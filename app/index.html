@@ -236,13 +236,12 @@
       .app-bar { padding: env(safe-area-inset-top) 14px 0; }
       .widget-shell:has(.track.is-shop) {
         align-self: start;
-        height: 100lvh;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
         background: #000;
       }
-      #frame-shop {
+      .widget-shell:has(.track.is-shop) .deck {
         --shop-bottom-radius: clamp(36px, 12vw, 52px);
-        border-bottom-left-radius: var(--shop-bottom-radius);
-        border-bottom-right-radius: var(--shop-bottom-radius);
+        clip-path: inset(0 round 18px 18px var(--shop-bottom-radius) var(--shop-bottom-radius));
       }
     }
   </style>
