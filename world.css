@@ -36,7 +36,6 @@ button{font:inherit;color:inherit;border:0;padding:0;background:none;cursor:poin
 .manifesto p{font-size:clamp(.95rem,1.35vw,1.35rem);line-height:1.3}
 .catalog{display:grid;grid-template-rows:auto auto 1fr auto auto;gap:1rem;padding:clamp(1rem,2.3vw,2.4rem) 0;color:var(--lime)}
 .catalog-head,.catalog footer{display:flex;align-items:center;justify-content:space-between;padding-inline:2.2vw}
-.catalog-head img{filter:brightness(0) saturate(100%) invert(89%) sepia(94%) saturate(1862%) hue-rotate(24deg) brightness(108%) contrast(106%)}
 .catalog-wordmark{width:clamp(105px,14.38vw,207px)}
 .catalog-mark{width:2.5rem}
 .catalog-views,.catalog-arrows{display:flex;justify-content:center;gap:clamp(2rem,12vw,11rem)}
@@ -327,13 +326,16 @@ body:is([data-scene="catalog"], [data-scene="upload"]) .cirkular-back:is(:hover,
  align-items:baseline;
  gap:1px;
  margin:0 0 0 auto;
+ color:#acff07;
  font:700 clamp(12px,1.2vw,16px)/1.25 "Cirkular Inter",Arial,sans-serif;
  letter-spacing:-.01em;
  white-space:nowrap;
 }
-.catalog-heading img {
+.catalog-wordmark-mask {
  height:clamp(12px,1.3vw,18px);
- width:auto;
+ aspect-ratio:1283 / 110;
+ background:currentColor;
+ mask:url("./media/wordmark.svg") left center / contain no-repeat;
 }
 .catalog-live-dot {
  width:6px;
