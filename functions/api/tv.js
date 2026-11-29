@@ -1,3 +1,4 @@
+import { discoverFilms } from "../../tv/archive-feeds.js";
 import { filmCatalog, programLineup } from "../../tv/catalog.js";
 
 const FALLBACK_CHANNELS = [
@@ -51,7 +52,9 @@ async function resolveMp4Url(identifier, requestedFile) {
 export async function onRequestGet({ request }) {
   const url = new URL(request.url);
   if (url.searchParams.get("list") === "1") {
-    return Response.json({ channels: programLineup(filmCatalog), catalog: filmCatalog }, {
+    const liveFilms = await discoverFilms(url.origin);
+    const catalog = [...liveFilms, ...filmCatalog.map(film => ({...film, reserve: true}))];
+    return Response.json({ channels: programLineup(catalog), catalog }, {
       headers: { "access-control-allow-origin": "*", "cache-control": "no-store" },
     });
   }

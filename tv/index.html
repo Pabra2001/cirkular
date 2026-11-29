@@ -731,6 +731,10 @@
 
     const MODES = ["green", "color", "raw"];
     const video = document.getElementById("tv-video");
+    video.crossOrigin = "anonymous";
+    const hlsMime = "application/vnd.apple.mpegurl";
+    const nativeHls = video.canPlayType(hlsMime)
+      && (navigator.vendor.startsWith("Apple") || !window.MediaSource);
     const canvas = document.getElementById("tv-canvas");
     const stageEl = document.getElementById("tv-frame");
     const pictureEl = document.getElementById("tv-picture");
@@ -750,6 +754,9 @@
     const subsFeed = document.getElementById("subs-feed");
 
     let activeCh = 0;
+    let activeStream;
+    let hlsPlayer;
+    let hlsModule;
     let renderMode = "green";
     let cues = [];
     let lastCueIdx = -2;
@@ -983,14 +990,7 @@
         b.setAttribute("aria-pressed", String(i === idx));
         if (i === idx) channelsEl.scrollTop = b.offsetTop;
       });
-      if (mobileAppAudio) {
-        startMobileStream(fromTap);
-      } else {
-        video.src = ch.src;
-        video.load();
-        playWithSmartAudio();
-        watchPlayback();
-      }
+      startChannelStream(ch, fromTap);
       loadSubtitles(ch.id);
     }
 
@@ -1000,6 +1000,8 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "ch-row";
+        btn.dataset.film = ch.identifier || "";
+        btn.dataset.collection = ch.collection || "";
         btn.setAttribute("aria-pressed", String(idx === activeCh));
 
         const title = document.createElement("span");
@@ -1048,20 +1050,36 @@
       try { localStorage.setItem(historyKey, JSON.stringify(recentlyPlayed)); } catch {}
     }
 
-    async function bootChannels() {
+    const scheduleModule = import("/tv/catalog.js?rev=archive-feeds-1").catch(() => null);
+    let upcomingCatalog;
+
+    async function fetchCatalog() {
       try {
-        const res = await fetch("/api/tv?list=1", { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data.channels) && data.channels.length) {
-            CHANNELS = data.channels;
-          }
-          if (Array.isArray(data.catalog) && data.catalog.length) {
-            const { programLineup } = await import("/tv/catalog.js?rev=curated-1");
-            CHANNELS = programLineup(data.catalog, recentlyPlayed);
-          }
-        }
+        const res = await fetch("/api/tv?list=1", { cache: "no-store", signal: AbortSignal.timeout(6500) });
+        if (res.ok) return await res.json();
       } catch {}
+      return null;
+    }
+
+    function selectChannels(module, catalog) {
+      const playable = catalog.filter(film =>
+        (!film.mediaType || video.canPlayType(film.mediaType))
+        && (!film.hls || nativeHls || window.MediaSource));
+      if (playable.some(film => film.hls) && !nativeHls) {
+        hlsModule ||= import("/tv/vendor/hls-1.7.4.mjs").catch(() => null);
+      }
+      return module.programLineup(playable, recentlyPlayed);
+    }
+
+    async function bootChannels() {
+      const [data, module] = await Promise.all([fetchCatalog(), scheduleModule]);
+      if (module) {
+        const fallback = module.filmCatalog.map(film => ({...film, reserve: true}));
+        const lineup = selectChannels(module, data?.catalog || fallback);
+        if (lineup.length === 12) CHANNELS = lineup;
+      } else if (data?.channels?.length === 12) {
+        CHANNELS = data.channels;
+      }
       const unwatched = CHANNELS.map((channel, index) => ({channel, index}))
         .filter(({channel}) => !recentlyPlayed.includes(channel.identifier));
       const startIdx = unwatched.length
@@ -1095,8 +1113,23 @@
     let autoplayBlocked = false;
     let retriedAtCanPlay = false;
 
-    function advanceChannel() {
-      tuneChannel((activeCh + 1) % CHANNELS.length);
+    async function advanceChannel() {
+      const next = (activeCh + 1) % CHANNELS.length;
+      if (next === 0) {
+        const previous = CHANNELS[activeCh];
+        const [data, module] = await Promise.all([upcomingCatalog || fetchCatalog(), scheduleModule]);
+        upcomingCatalog = undefined;
+        if (!stationActive || !video.ended || CHANNELS[activeCh] !== previous) return;
+        if (module && data?.catalog) {
+          const lineup = selectChannels(module, data.catalog);
+          if (lineup.length === 12) {
+            CHANNELS = lineup;
+            failedChannels.clear();
+            renderChannelButtons();
+          }
+        }
+      }
+      tuneChannel(next);
     }
 
     function tuneRandomChannel() {
@@ -1175,17 +1208,51 @@
       }, delay);
     }
 
-    function startMobileStream(fromTap) {
-      const source = new URL(CHANNELS[activeCh].src, location.href);
-      if (source.origin === location.origin && source.pathname === "/api/tv") {
+    function startChannelStream(channel, fromTap) {
+      const source = new URL(channel.src, location.href);
+      if (mobileAppAudio && source.origin === location.origin && source.pathname === "/api/tv") {
         source.searchParams.set("mobile", "1");
       }
-      video.muted = userExplicitlyMuted || !(fromTap || mobileSoundEnabled);
-      video.autoplay = stationActive && video.muted;
-      video.src = source.href;
+      const stream = {};
+      activeStream = stream;
+      hlsPlayer?.destroy();
+      hlsPlayer = undefined;
+      if (mobileAppAudio) {
+        video.muted = userExplicitlyMuted || !(fromTap || mobileSoundEnabled);
+        video.autoplay = stationActive && video.muted;
+      }
+
+      function play() {
+        if (mobileAppAudio) playMobileTv(fromTap);
+        else playWithSmartAudio();
+        watchPlayback();
+      }
+
+      if (!channel.hls || nativeHls) {
+        video.src = source.href;
+        video.load();
+        play();
+        return;
+      }
+
+      video.removeAttribute("src");
       video.load();
-      playMobileTv(fromTap);
-      watchPlayback();
+      (hlsModule ||= import("/tv/vendor/hls-1.7.4.mjs").catch(() => null)).then(module => {
+        if (stream !== activeStream) return;
+        const Hls = module?.default;
+        if (!Hls?.isSupported()) {
+          skipUnavailableChannel();
+          return;
+        }
+        const player = new Hls({enableWorker: false});
+        hlsPlayer = player;
+        player.on(Hls.Events.ERROR, (_, error) => {
+          if (error.fatal && stream === activeStream) skipUnavailableChannel();
+        });
+        player.once(Hls.Events.MEDIA_ATTACHED, play);
+        player.loadSource(source.href);
+        player.attachMedia(video);
+      });
     }
 
     if (mobileAppAudio) {
@@ -1368,6 +1435,7 @@
       clearPlaybackWatch();
       channelStarted = true;
       rememberFilm();
+      if (activeCh === CHANNELS.length - 1) upcomingCatalog = fetchCatalog();
       autoplayBlocked = false;
       failedChannels.clear();
       statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${renderMode.toUpperCase()}`;

@@ -56,22 +56,31 @@ export const filmCatalog = Object.entries(collections).flatMap(([collection, fil
 
 export function programLineup(catalog, recentlyPlayed = []) {
   const recency = new Map(recentlyPlayed.map((identifier, index) => [identifier, recentlyPlayed.length - index]));
-  const groups = new Map();
-  for (const film of catalog) {
-    if (!groups.has(film.collection)) groups.set(film.collection, []);
-    groups.get(film.collection).push({film, rank: (recency.get(film.identifier) || 0) + Math.random()});
-  }
-  const collections = [...groups.values()].map(group =>
-    group.sort((a, b) => a.rank - b.rank)
-  );
+  const titleKey = film => film.title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9\p{L}]/gu, "");
+  const ranked = catalog.map(film => ({
+    film,
+    rank: (recency.get(film.identifier) || 0) + (film.reserve ? 0.5 : 0) + Math.random() / 2,
+  })).sort((a, b) => a.rank - b.rank);
   const lineup = [];
-  for (let i = 0; i < 3; i++) {
-    for (const group of collections) if (group[i]?.rank < 1) lineup.push(group[i].film);
+  const ids = new Set();
+  const titles = new Set();
+  function add(film) {
+    const title = titleKey(film);
+    if (lineup.length >= 12 || ids.has(film.identifier) || titles.has(title)) return;
+    ids.add(film.identifier);
+    titles.add(title);
+    lineup.push(film);
   }
-  const selectedIds = new Set(lineup.map(film => film.identifier));
-  const reserve = collections.flat().filter(({film}) => !selectedIds.has(film.identifier))
-    .sort((a, b) => a.rank - b.rank);
-  lineup.push(...reserve.slice(0, 12 - lineup.length).map(({film}) => film));
+  const liveGroups = new Map();
+  for (const {film, rank} of ranked) {
+    if (film.reserve || rank >= 1) continue;
+    if (!liveGroups.has(film.collection)) liveGroups.set(film.collection, []);
+    liveGroups.get(film.collection).push(film);
+  }
+  for (let index = 0; index < 4; index++) {
+    for (const group of liveGroups.values()) if (group[index]) add(group[index]);
+  }
+  for (const {film} of ranked) add(film);
   return lineup.map((film, index) => {
     const id = String(index + 1).padStart(2, "0");
     return {...film, id, label: `CH.${id} / ${film.title}`};
