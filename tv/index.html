@@ -1165,7 +1165,7 @@
     if (mobileAppAudio) {
       video.autoplay = false;
       window.cirkularRetryAutoplay = () => {
-        if (stationActive && autoplayBlocked && video.paused && !video.ended) playMobileTv();
+        if (stationActive && video.paused && !video.ended) playMobileTv();
       };
       video.addEventListener("canplay", () => {
         if (!autoplayBlocked || retriedAtCanPlay) return;
@@ -1327,11 +1327,13 @@
     });
 
     video.addEventListener("loadedmetadata", () => {
+      // Start mobile TV from the initial buffer so autoplay does not wait for a seek.
+      if (mobileAppAudio) return;
       const { duration } = video;
       if (Number.isFinite(duration) && duration > 1) {
         try { video.currentTime = duration * (0.20 + Math.random() * 0.52); } catch {}
       }
-      if (!mobileAppAudio) playWithSmartAudio();
+      playWithSmartAudio();
     });
     video.addEventListener("playing", () => {
       if (!stationActive || failedChannels.size >= CHANNELS.length) return;
