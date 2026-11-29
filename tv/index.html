@@ -1061,7 +1061,7 @@
     let userExplicitlyMuted = isEmbeddedTv && !mobileAppAudio;
 
     let mobilePlayRequest = 0;
-    let mobileAudioBlocked = false;
+    let mobileSoundEnabled = false;
     let recoveryTimer;
     let reconnectTimer;
     const failedChannels = new Set();
@@ -1108,22 +1108,22 @@
       if (!stationActive || failedChannels.size >= CHANNELS.length || !video.hasAttribute("src")) return;
       const request = ++mobilePlayRequest;
       if (fromTap) {
-        mobileAudioBlocked = false;
+        mobileSoundEnabled = !userExplicitlyMuted;
         autoplayBlocked = false;
       }
-      video.muted = userExplicitlyMuted || mobileAudioBlocked;
+      video.muted = userExplicitlyMuted || !mobileSoundEnabled;
       video.autoplay = video.muted;
       syncMuteUi();
       video.play().catch(error => {
         if (request !== mobilePlayRequest || !stationActive || error.name !== "NotAllowedError") return;
         if (!video.muted) {
-          mobileAudioBlocked = true;
+          mobileSoundEnabled = false;
           playMobileTv();
           return;
         }
         autoplayBlocked = true;
         clearPlaybackWatch();
-        statusEl.textContent = `CH.${CHANNELS[activeCh].id} · PAUSED`;
+        statusEl.textContent = `CH.${CHANNELS[activeCh].id}`;
       });
     }
 
@@ -1154,6 +1154,8 @@
       if (source.origin === location.origin && source.pathname === "/api/tv") {
         source.searchParams.set("mobile", "1");
       }
+      video.muted = userExplicitlyMuted || !(fromTap || mobileSoundEnabled);
+      video.autoplay = stationActive && video.muted;
       video.src = source.href;
       video.load();
       playMobileTv(fromTap);
@@ -1238,7 +1240,7 @@
 
     if (mobileAppAudio) {
       document.addEventListener("click", event => {
-        if (!event.isTrusted || !mobileAudioBlocked || userExplicitlyMuted) return;
+        if (!event.isTrusted || !video.muted || userExplicitlyMuted) return;
         if (event.target.closest("#btn-mute, .ch-row, #tv-frame, a")) return;
         playMobileTv(true);
       });
