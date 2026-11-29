@@ -5,7 +5,7 @@
   font-display: swap;
 }
 :root {
-  --lime: #bbff29;
+  --lime: var(--cirkular-green);
   --ink: #0b0d08;
   --paper: #f8f9f2;
   background: var(--lime);
@@ -139,7 +139,7 @@ dialog.install-dialog .dlg-sub {
 }
 dialog.install-dialog code {
   font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: #bbff29;
+  color: var(--cirkular-green);
 }
 dialog.install-dialog .dlg-steps {
   list-style: none;
@@ -159,7 +159,7 @@ dialog.install-dialog .dlg-steps li {
 dialog.install-dialog .dlg-num {
   font: 700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace;
   letter-spacing: .1em;
-  color: #bbff29;
+  color: var(--cirkular-green);
   padding-top: 2px;
 }
 dialog.install-dialog .dlg-cta {
@@ -167,7 +167,7 @@ dialog.install-dialog .dlg-cta {
   min-height: 42px;
   border: 0;
   border-radius: 24px;
-  background: #bbff29;
+  background: var(--cirkular-green);
   color: #060705;
   font: 750 13.5px "Cirkular Inter", sans-serif;
   cursor: pointer;

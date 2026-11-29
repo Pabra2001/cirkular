@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#050604">
   <title>CIRKULAR.radio</title>
+  <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../cirkular-back-arrow.css">
+  <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
   <link rel="stylesheet" href="../transitions.css">
   <style>
     @font-face {
@@ -18,7 +19,7 @@
 
     :root {
       --bg: #050604;
-      --lime: #bbff29;
+      --lime: var(--cirkular-green);
     }
 
     * { box-sizing: border-box; }
@@ -69,7 +70,7 @@
       height: 46px;
       padding: 0 22px;
       background: var(--bg);
-      border-bottom: 1px solid rgba(187, 255, 41, .28);
+      border-bottom: 1px solid rgb(var(--cirkular-green-rgb) / .28);
     }
     .radio-embedded .back-arrow,
     .radio-embedded .radio-get-app { display: none !important; }
@@ -81,11 +82,11 @@
       font: 500 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
       letter-spacing: .14em;
       text-transform: uppercase;
-      color: rgba(187, 255, 41, .68);
+      color: rgb(var(--cirkular-green-rgb) / .68);
       text-decoration: none;
       transition: color .15s ease;
     }
-    .radio-get-app:hover { color: #bbff29; }
+    .radio-get-app:hover { color: var(--cirkular-green); }
 
     .brand-lockup {
       display: inline-flex;
@@ -648,6 +649,8 @@
         lastSlice = now;
       }
 
+      const brandGreen = getComputedStyle(document.documentElement).getPropertyValue('--cirkular-green-rgb').trim();
+
       function draw(now) {
         mx += (tx - mx) * 0.1;
         my += (ty - my) * 0.1;
@@ -732,7 +735,7 @@
             if (s === 0) c.moveTo(pts[s][0], pts[s][1]);
             else c.lineTo(pts[s][0], pts[s][1]);
           }
-          c.strokeStyle = `rgba(187, 255, 41, ${depthAlpha})`;
+          c.strokeStyle = `rgb(${brandGreen} / ${depthAlpha})`;
           c.lineWidth = 1.05 + accents[i] * 0.45;
           c.stroke();
         }

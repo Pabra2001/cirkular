@@ -7,6 +7,7 @@ const BAYER_4 = [
 ];
 
 export function drawDithered(canvas, sourceEl, crop, opts = {}) {
+  const [greenRed, greenGreen, greenBlue] = getComputedStyle(document.documentElement).getPropertyValue('--cirkular-green-rgb').trim().split(/\s+/).map(Number);
   const W = opts.width || 320;
   const H = opts.height || Math.round(W * 0.75);
   if (canvas.width !== W) canvas.width = W;
@@ -77,7 +78,7 @@ export function drawDithered(canvas, sourceEl, crop, opts = {}) {
         const b = (BAYER_4[y & 3][x & 3] + 0.5) / 16;
         const on = lum[idx] + (0.5 - t) > b ? 1 : 0;
         const p = idx * 4;
-        if (on) { d[p] = 187; d[p + 1] = 255; d[p + 2] = 41; }
+        if (on) { d[p] = greenRed; d[p + 1] = greenGreen; d[p + 2] = greenBlue; }
         else { d[p] = 2; d[p + 1] = 3; d[p + 2] = 1; }
         d[p + 3] = 255;
       }
@@ -97,7 +98,7 @@ export function drawDithered(canvas, sourceEl, crop, opts = {}) {
           if (x + 1 < W) lum[idx + W + 1] += (err * 1) / 16;
         }
         const p = idx * 4;
-        if (on) { d[p] = 187; d[p + 1] = 255; d[p + 2] = 41; }
+        if (on) { d[p] = greenRed; d[p + 1] = greenGreen; d[p + 2] = greenBlue; }
         else { d[p] = 2; d[p + 1] = 3; d[p + 2] = 1; }
         d[p + 3] = 255;
       }

@@ -1,0 +1,5 @@
+/* CIRKULAR green (#ACFF07). The RGB channels also drive translucent accents and canvas. */
+:root {
+  --cirkular-green-rgb: 172 255 7;
+  --cirkular-green: rgb(var(--cirkular-green-rgb));
+}

@@ -1,4 +1,4 @@
-import { drawDithered } from './catalog-dither.js?rev=floyd-video';
+import { drawDithered } from './catalog-dither.js?rev=brand-green';
 
 function openLibrary() {
   return new Promise((resolve, reject) => {

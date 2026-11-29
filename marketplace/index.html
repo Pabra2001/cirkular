@@ -6,7 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Find secondhand pieces with Cirkular Marketplace.">
   <title>Cirkular Marketplace</title>
-  <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-back-arrow.css?rev=1">
+  <link rel="stylesheet" href="/cirkular-brand.css">
+  <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-product/styles/marketplace.css?rev=card-line-limits">
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-pagination.css?rev=1">
   <script src="https://prnce.pages.dev/cirkular-product/data/live_index.js"></script>
@@ -16,6 +17,7 @@
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-gestures.css?rev=1">
   <script defer src="https://prnce.pages.dev/cirkular-gestures.js?rev=1"></script>
   <style>
+    :root { --green: var(--cirkular-green); }
     .result-card { position: relative; }
     .ck-market-reload {
       position: absolute;
@@ -36,10 +38,10 @@
     }
     .ck-market-reload:hover {
       background: transparent;
-      color: #bbff29;
+      color: var(--cirkular-green);
     }
     .ck-market-reload.is-loading {
-      color: #bbff29;
+      color: var(--cirkular-green);
       pointer-events: none;
     }
     .ck-market-reload.is-loading svg {

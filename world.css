@@ -1,5 +1,5 @@
 @font-face{font-family:Inter;src:url(../fonts/Inter-Latin.woff2) format("woff2");font-display:swap}
-:root{--lime:#bbff29;--black:#000;font-family:Inter,Arial,sans-serif;background:var(--lime);color:var(--black)}
+:root{--lime:var(--cirkular-green);--black:#000;font-family:Inter,Arial,sans-serif;background:var(--lime);color:var(--black)}
 *{box-sizing:border-box}
 body{margin:0}
 body[data-scene="catalog"]{background:var(--black);color:var(--lime)}
@@ -65,7 +65,6 @@ button{font:inherit;color:inherit;border:0;padding:0;background:none;cursor:poin
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* The prototype's green is sampled from its landing frame. */
-:root{--lime:#c0fc25}
 .opening-nav{font-size:clamp(.72rem,.9vw,.9rem)}
 .manifesto header a:last-child{justify-self:end}
 .manifesto-prologue{max-width:48rem;margin:clamp(4rem,12vw,13rem) auto}
@@ -326,7 +325,7 @@ body:is([data-scene="catalog"], [data-scene="upload"]) .cirkular-back:is(:hover,
  align-items:baseline;
  gap:1px;
  margin:0 0 0 auto;
- color:#acff07;
+ color:var(--cirkular-green);
  font:700 clamp(12px,1.2vw,16px)/1.25 "Cirkular Inter",Arial,sans-serif;
  letter-spacing:-.01em;
  white-space:nowrap;
@@ -508,7 +507,7 @@ body[data-scene="upload"], html:has(body[data-scene="upload"]) { background: #00
 }
 .v1-pill {
   background: #060705;
-  color: #bbff29;
+  color: var(--cirkular-green);
   padding: 10px 18px;
   border-radius: 99px;
   font: 700 12.5px "Cirkular Inter", -apple-system, sans-serif;
@@ -641,13 +640,13 @@ body[data-scene="upload"], html:has(body[data-scene="upload"]) { background: #00
   transition: background .18s ease, color .18s ease;
 }
 body[data-scene="catalog"] .cirkular-back.back-arrow {
-  color: #bbff29 !important;
-  border-color: #bbff29 !important;
+  color: var(--cirkular-green) !important;
+  border-color: var(--cirkular-green) !important;
 }
 body[data-scene="catalog"] .cirkular-back.back-arrow:hover {
-  background: #bbff29 !important;
+  background: var(--cirkular-green) !important;
   color: #060705 !important;
-  border-color: #bbff29 !important;
+  border-color: var(--cirkular-green) !important;
 }
 body:not([data-scene="catalog"]) .cirkular-back.back-arrow {
   color: #060705 !important;
@@ -655,7 +654,7 @@ body:not([data-scene="catalog"]) .cirkular-back.back-arrow {
 }
 body:not([data-scene="catalog"]) .cirkular-back.back-arrow:hover {
   background: #060705 !important;
-  color: #bbff29 !important;
+  color: var(--cirkular-green) !important;
   border-color: #060705 !important;
 }
 
@@ -708,7 +707,7 @@ body[data-scene="catalog"] .cirkular-back.back-arrow svg {
   background: transparent;
 }
 .br-cell i.on {
-  background: #bbff29;
+  background: var(--cirkular-green);
   opacity: 0;
   animation: br-dot-in 320ms cubic-bezier(.2, .8, .2, 1) forwards;
   animation-delay: calc(var(--ci) * 85ms + var(--di) * 28ms);
@@ -764,7 +763,7 @@ body[data-scene="catalog"] .cirkular-back.back-arrow svg {
   letter-spacing: .2em !important;
   text-transform: uppercase !important;
   text-decoration: none !important;
-  color: #bbff29 !important;
+  color: var(--cirkular-green) !important;
   filter: blur(1.2px);
   animation: choose-blink 1.4s ease-in-out infinite !important;
 }
@@ -804,7 +803,7 @@ body:has(.catalog-entry:not([hidden])) .cirkular-back.back-arrow {
   border-radius: 0 !important;
   padding: 0 !important;
   background: transparent !important;
-  color: #bbff29 !important;
+  color: var(--cirkular-green) !important;
 }
 .art-dialog .art-close:focus,
 .art-dialog .art-close:focus-visible {
@@ -881,13 +880,13 @@ dialog.art-dialog canvas,
 .cirkular-back.back-arrow {
   border: 0 !important;
   background: transparent !important;
-  color: #bbff29 !important;
+  color: var(--cirkular-green) !important;
   transform: none !important;
 }
 .cirkular-back.back-arrow svg {
   transform: none !important;
 }
 .cirkular-back.back-arrow:is(:hover, :focus-visible) {
-  background: #bbff29 !important;
+  background: var(--cirkular-green) !important;
   color: #060705 !important;
 }

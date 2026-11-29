@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CIRKULAR PLUGIN</title>
+  <link rel="stylesheet" href="/cirkular-brand.css">
   <style>
     @font-face {
       font-family: "Cirkular Inter";
@@ -13,7 +14,7 @@
     }
 
     :root {
-      --lime: #bbff29;
+      --lime: var(--cirkular-green);
       --stone: #d4d6ce;
       --black: #060705;
       --ink: #f5f7ee;
@@ -114,7 +115,7 @@
       place-items: center;
       overflow: hidden;
       background:
-        radial-gradient(circle at 50% 50%, rgba(187, 255, 41, .06), transparent 64%),
+        radial-gradient(circle at 50% 50%, rgb(var(--cirkular-green-rgb) / .06), transparent 64%),
         repeating-linear-gradient(90deg, transparent 0 47px, rgba(116, 123, 109, .08) 47px 48px);
     }
 

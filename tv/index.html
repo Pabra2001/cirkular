@@ -9,8 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="CIRKULAR TV">
   <link rel="manifest" href="./manifest.webmanifest">
   <title>CIRKULAR TV</title>
+  <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../cirkular-back-arrow.css">
+  <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
   <link rel="stylesheet" href="../transitions.css">
   <style>
     @font-face {
@@ -21,9 +22,9 @@
     }
     :root {
       --bg: #050604;
-      --lime: #bbff29;
-      --lime-dim: rgba(187, 255, 41, .42);
-      --rule: 1px solid rgba(187, 255, 41, .55);
+      --lime: var(--cirkular-green);
+      --lime-dim: rgb(var(--cirkular-green-rgb) / .42);
+      --rule: 1px solid rgb(var(--cirkular-green-rgb) / .55);
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     * { box-sizing: border-box; }
@@ -178,7 +179,7 @@
       transition: background .12s ease, color .12s ease;
     }
     .ch-row:hover {
-      background: rgba(187, 255, 41, .12);
+      background: rgb(var(--cirkular-green-rgb) / .12);
     }
     .ch-row[aria-pressed="true"] {
       background: var(--lime);
@@ -244,7 +245,7 @@
       flex-direction: column;
       gap: 10px;
       padding-right: 12px;
-      border-right: 1px solid rgba(187, 255, 41, .28);
+      border-right: 1px solid rgb(var(--cirkular-green-rgb) / .28);
     }
     .fader-title {
       font-size: 11px;
@@ -278,7 +279,7 @@
     .sub-line {
       font: 400 10.5px/1.35 var(--mono);
       letter-spacing: .04em;
-      color: rgba(187, 255, 41, .48);
+      color: rgb(var(--cirkular-green-rgb) / .48);
       transition: color .2s ease, opacity .2s ease;
     }
     .sub-line.is-now {
@@ -330,7 +331,7 @@
       display: flex;
       gap: 14px;
       padding-top: 8px;
-      border-top: 1px solid rgba(187, 255, 41, .2);
+      border-top: 1px solid rgb(var(--cirkular-green-rgb) / .2);
       font-size: 11px;
       letter-spacing: .12em;
     }
@@ -493,7 +494,7 @@
         width: 34px;
         height: 3px;
         border-radius: 999px;
-        background: rgba(187, 255, 41, .45);
+        background: rgb(var(--cirkular-green-rgb) / .45);
         transition: background .15s ease, width .15s ease;
       }
       .drawer-handle:hover::before,

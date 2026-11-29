@@ -6,7 +6,7 @@
 }
 
 :root, :host {
-  --lime: #bbff29;
+  --lime: var(--cirkular-green);
   --ink: #0f110c;
   --black: #060705;
   font: 14px "Cirkular Inter", Arial, sans-serif;

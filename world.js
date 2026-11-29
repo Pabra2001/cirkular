@@ -1,4 +1,6 @@
-import { installCatalogUpload } from './catalog-upload.js?rev=floyd-video';
+import { installCatalogUpload } from './catalog-upload.js?rev=brand-green';
+
+const [greenRed, greenGreen, greenBlue] = getComputedStyle(document.documentElement).getPropertyValue('--cirkular-green-rgb').trim().split(/\s+/).map(Number);
 
 const scenes = [...document.querySelectorAll('[data-scene]')];
 const video = document.querySelector('.opening video');
@@ -45,7 +47,7 @@ async function ditherMuseumImage(url) {
         ctx.drawImage(img, 0, 0, w, h);
         const srcData = ctx.getImageData(0, 0, w, h);
 
-        // 1. Floyd-Steinberg Green Dither (#060705 obsidian + #bbff29 acid lime)
+        // 1. Floyd-Steinberg Green Dither (#060705 obsidian and CIRKULAR green)
         const limeImg = ctx.createImageData(w, h);
         const ld = limeImg.data;
         const luma = new Float32Array(w * h);
@@ -66,7 +68,7 @@ async function ditherMuseumImage(url) {
             }
             const p = idx * 4;
             if (val > 0) {
-              ld[p] = 187; ld[p + 1] = 255; ld[p + 2] = 41; ld[p + 3] = 255;
+              ld[p] = greenRed; ld[p + 1] = greenGreen; ld[p + 2] = greenBlue; ld[p + 3] = 255;
             } else {
               ld[p] = 6; ld[p + 1] = 7; ld[p + 2] = 5; ld[p + 3] = 255;
             }
@@ -421,7 +423,7 @@ function stepArtwork(direction) {
     b.type = 'button';
     b.className = 'fs-dot';
     b.setAttribute('aria-label', `Jump to position ${bucket + 1}`);
-    b.style.cssText = 'width:8px;height:8px;border-radius:999px;border:0;padding:0;background:rgba(187,255,41,.35);cursor:pointer;transition:width .18s ease,background .18s ease;';
+    b.style.cssText = 'width:8px;height:8px;border-radius:999px;border:0;padding:0;background:rgb(var(--cirkular-green-rgb) / .35);cursor:pointer;transition:width .18s ease,background .18s ease;';
     b.addEventListener('click', () => {
       const len = collections[collection].length;
       const target = Math.round(bucket * (len - 1) / 2);
@@ -433,7 +435,7 @@ function stepArtwork(direction) {
   style.textContent = [
     '.fs-dots{display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:18px!important;}',
     '.fs-dot{width:6px!important;height:6px!important;}',
-    '.fs-dot[aria-current="true"]{width:20px!important;background:#bbff29!important;}',
+    '.fs-dot[aria-current="true"]{width:20px!important;background:var(--cirkular-green)!important;}',
     '.art-dialog .art-caption{padding-bottom:14px!important;}',
     '.art-caption span[data-clickable="true"]:hover{text-decoration:underline;text-underline-offset:4px;}',
     '.art-dialog .art-controls button,.art-dialog .art-controls a,.art-dialog .art-caption span{background:rgba(5,6,4,.88)!important;padding:1px 3px!important;min-height:0!important;height:auto!important;line-height:1!important;border-radius:0!important;}',

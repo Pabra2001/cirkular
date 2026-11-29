@@ -10,8 +10,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-512.png">
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../cirkular-back-arrow.css">
+  <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
     <title>CIRKULAR.app</title>
+  <link rel="stylesheet" href="/cirkular-brand.css">
   <style>
     @font-face {
       font-family: "Cirkular Inter";
@@ -25,7 +26,7 @@
       width: 100%;
       height: 100%;
       min-height: 100dvh;
-      background: #bbff29;
+      background: var(--cirkular-green);
       color: #060705;
       font: 14px/1.4 "Cirkular Inter", -apple-system, BlinkMacSystemFont, sans-serif;
       -webkit-font-smoothing: antialiased;
@@ -47,7 +48,7 @@
       height: 40px;
       border-radius: 50%;
       background: #060705;
-      color: #bbff29;
+      color: var(--cirkular-green);
       display: grid;
       place-items: center;
       text-decoration: none;
@@ -74,7 +75,7 @@
       border-radius: 18px;
       overflow: hidden;
       background: #060705;
-      color: #bbff29;
+      color: var(--cirkular-green);
       box-shadow: 0 24px 60px rgba(6, 7, 5, .28);
       display: grid;
       grid-template-rows: 36px minmax(0, 1fr);
@@ -85,7 +86,7 @@
       align-items: center;
       justify-content: space-between;
       background: #060705;
-      border-bottom: 1px solid rgba(187, 255, 41, .18);
+      border-bottom: 1px solid rgb(var(--cirkular-green-rgb) / .18);
       z-index: 10;
     }
     .mode-pills {
@@ -99,15 +100,15 @@
       border-radius: 10.5px;
       border: 0;
       background: transparent;
-      color: rgba(187, 255, 41, .45);
+      color: rgb(var(--cirkular-green-rgb) / .45);
       display: grid;
       place-items: center;
       cursor: pointer;
       transition: background .18s ease, color .18s ease;
     }
     .mode-btn[aria-pressed="true"] {
-      background: rgba(187, 255, 41, .18);
-      color: #bbff29;
+      background: rgb(var(--cirkular-green-rgb) / .18);
+      color: var(--cirkular-green);
     }
     .win-controls { display: flex; align-items: center; gap: 4px; }
     .win-btn {
@@ -116,7 +117,7 @@
       border: 0;
       padding: 0;
       background: transparent;
-      color: rgba(187, 255, 41, .45);
+      color: rgb(var(--cirkular-green-rgb) / .45);
       display: grid;
       place-items: center;
       cursor: default;
@@ -181,7 +182,7 @@
     /* Fullscreen standalone mobile PWA mode — zero green frame, pure edge-to-edge app */
     @media (display-mode: standalone) {
       html, body { background: #060705; overflow: hidden; }
-      html:has(.track.is-shop), body:has(.track.is-shop) { background-color: #bbff29; }
+      html:has(.track.is-shop), body:has(.track.is-shop) { background-color: var(--cirkular-green); }
       body { padding: 0; gap: 0; grid-template-rows: 1fr; }
       .page-top, .caption, .win-controls { display: none; }
       .widget-shell {
