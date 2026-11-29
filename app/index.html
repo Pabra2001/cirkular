@@ -127,7 +127,13 @@
       width: 100vw; height: 100dvh; max-width: none; border-radius: 0; box-shadow: none;
     }
     .widget-shell.is-fs { position: fixed; inset: 0; z-index: 99999; }
-    .widget-shell.is-video-fs { grid-template-rows: minmax(0, 1fr); }
+    .widget-shell.is-video-fs {
+      grid-template-rows: minmax(0, 1fr);
+      --tv-safe-top: env(safe-area-inset-top, 0px);
+      --tv-safe-right: env(safe-area-inset-right, 0px);
+      --tv-safe-bottom: env(safe-area-inset-bottom, 0px);
+      --tv-safe-left: env(safe-area-inset-left, 0px);
+    }
     .widget-shell.is-video-fs .app-bar { display: none; }
     .deck {
       position: relative;
@@ -337,10 +343,23 @@
 
     const shell = document.querySelector(".widget-shell");
 
+    function syncTvSafeArea() {
+      if (!shell.classList.contains("is-video-fs")) return;
+      const tvStyle = frameTv.contentDocument?.documentElement.style;
+      if (!tvStyle) return;
+      const shellStyle = getComputedStyle(shell);
+      for (const side of ["top", "right", "bottom", "left"]) {
+        const name = `--tv-safe-${side}`;
+        tvStyle.setProperty(name, shellStyle.getPropertyValue(name));
+      }
+    }
+    window.addEventListener("resize", syncTvSafeArea);
+
     // Fullscreen request from the TV inside the card (CSS fullscreen always, native fullscreen as a bonus)
     function setCardFullscreen(on, videoOnly = false) {
       shell.classList.toggle("is-fs", on);
       shell.classList.toggle("is-video-fs", on && videoOnly);
+      syncTvSafeArea();
       if (on && !videoOnly) { shell.requestFullscreen?.().catch(() => {}); }
       else if (!on && document.fullscreenElement) { document.exitFullscreen().catch(() => {}); }
     }

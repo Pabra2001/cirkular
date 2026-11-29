@@ -434,11 +434,48 @@
     .stage:fullscreen .tv-frame :is(video, canvas) {
       object-fit: contain;
     }
+    :is(body.is-tv-fs .stage, .stage:fullscreen) {
+      --hud-top: max(14px, env(safe-area-inset-top), var(--tv-safe-top, 0px));
+      --hud-right: max(16px, env(safe-area-inset-right), var(--tv-safe-right, 0px));
+      --hud-bottom: max(14px, env(safe-area-inset-bottom), var(--tv-safe-bottom, 0px));
+      --hud-left: max(16px, env(safe-area-inset-left), var(--tv-safe-left, 0px));
+    }
+    :is(body.is-tv-fs .stage, .stage:fullscreen) .stage-status {
+      top: var(--hud-top);
+      left: var(--hud-left);
+      max-width: calc(100% - var(--hud-left) - var(--hud-right) - 52px);
+      z-index: 3;
+    }
+    :is(body.is-tv-fs .stage, .stage:fullscreen) .stage-timecode {
+      bottom: var(--hud-bottom);
+      right: var(--hud-right);
+      z-index: 3;
+    }
+    .stage-caption {
+      display: none;
+      position: absolute;
+      inset-inline: var(--hud-left) var(--hud-right);
+      bottom: max(calc(var(--hud-bottom) + 38px), calc(var(--caption-video-inset, 0px) + 16px));
+      z-index: 3;
+      width: fit-content;
+      max-width: min(40rem, calc(100% - var(--hud-left) - var(--hud-right)));
+      margin-inline: auto;
+      padding: .45em .7em;
+      background: rgba(5, 6, 4, .88);
+      color: var(--lime);
+      font: 500 clamp(13px, 3.6vw, 18px)/1.4 var(--mono);
+      text-align: center;
+      overflow-wrap: anywhere;
+      pointer-events: none;
+    }
+    :is(body.is-tv-fs .stage, .stage:fullscreen) .stage-caption:not([hidden]) {
+      display: block;
+    }
     .fs-exit-btn {
       display: none;
       position: absolute;
-      top: max(14px, env(safe-area-inset-top));
-      right: max(14px, env(safe-area-inset-right));
+      top: var(--hud-top);
+      right: var(--hud-right);
       z-index: 10;
       background: rgba(5, 6, 4, .82);
       border: 1px solid var(--lime);
@@ -455,7 +492,6 @@
       .app-embedded .stage-status,
       .app-embedded .stage-timecode { z-index: 3; }
       .app-embedded .fs-exit-btn {
-        top: max(14px, 7svh);
         width: 44px;
         height: 44px;
         align-items: center;
@@ -631,6 +667,7 @@
         </button>
         <div class="stage-status" id="stage-status" role="status">TUNING CH.01…</div>
         <div class="stage-timecode" id="stage-timecode">00:00:00</div>
+        <div class="stage-caption" id="stage-caption" hidden></div>
       </div>
     </section>
   </main>
@@ -657,6 +694,7 @@
     const stageEl = document.getElementById("tv-frame");
     const statusEl = document.getElementById("stage-status");
     const timecodeEl = document.getElementById("stage-timecode");
+    const captionEl = document.getElementById("stage-caption");
     const channelsEl = document.getElementById("channels");
     const faderTrack = document.getElementById("fader-track");
     const faderThumb = document.getElementById("fader-thumb");
@@ -692,10 +730,13 @@
     async function loadSubtitles(chId) {
       cues = [];
       lastCueIdx = -2;
+      captionEl.textContent = "";
+      captionEl.hidden = true;
       subsFeed.innerHTML = '<div class="sub-line is-now">Syncing transcript…</div>';
       try {
         const chObj = CHANNELS[activeCh];
-        const subUrl = chObj?.src ? `${chObj.src}&subs=1` : `/api/tv?ch=${chId}&subs=1`;
+        const subUrl = new URL(chObj?.src || `/api/tv?ch=${chId}`, location.href);
+        subUrl.searchParams.set("subs", "1");
         const res = await fetch(subUrl);
         if (!res.ok) return;
         const txt = await res.text();
@@ -715,6 +756,11 @@
       for (let i = 0; i < cues.length; i++) {
         if (nowSec >= cues[i].start) idx = i;
         else break;
+      }
+      const caption = cues[idx]?.end > nowSec ? cues[idx].text : "";
+      if (captionEl.textContent !== caption) {
+        captionEl.textContent = caption;
+        captionEl.hidden = !caption;
       }
       if (idx === lastCueIdx) return;
       lastCueIdx = idx;
@@ -814,6 +860,8 @@
       uModeLoc = gl.getUniformLocation(program, "u_mode");
     }
 
+    let captionVideoInset = 0;
+
     function syncSize() {
       const rect = stageEl.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -822,6 +870,11 @@
       const fitVideo = fullscreen && Number.isFinite(aspect) && aspect > 0;
       const width = fitVideo ? Math.min(rect.width, rect.height * aspect) : rect.width;
       const height = fitVideo ? Math.min(rect.height, rect.width / aspect) : rect.height;
+      const nextInset = Math.round((rect.height - height) / 2);
+      if (captionVideoInset !== nextInset) {
+        captionVideoInset = nextInset;
+        captionEl.style.setProperty("--caption-video-inset", `${captionVideoInset}px`);
+      }
       const w = Math.max(2, Math.round(width * dpr));
       const h = Math.max(2, Math.round(height * dpr));
       if (canvas.width !== w || canvas.height !== h) {
