@@ -6,9 +6,11 @@ const LOC_GENRE = /comedy|fiction film|animated film|dance|trick film|fantasy|ex
 const EXCLUDE = /\b(trailer|teaser|interview|lecture|webinar|podcast|gameplay|porn|deepfake|ai.generated)\b/i;
 
 async function json(url, signal) {
-  const response = await fetch(url, {
+  const response = await fetch(url.href, {
     signal,
-    headers: { "Api-User-Agent": "CirkularTV/1.0 (https://cirkular.pages.dev/tv/)" },
+    ...(typeof window === "undefined" ? {
+      headers: { "User-Agent": "CirkularTV/1.0 (https://cirkular.pages.dev/tv/)" },
+    } : {}),
   });
   if (!response.ok) throw new Error(`Archive HTTP ${response.status}`);
   return response.json();
@@ -84,7 +86,7 @@ async function commonsCategory(category, signal) {
   url.search = new URLSearchParams({
     action: "query", generator: "categorymembers", gcmtitle: `Category:${category}`,
     gcmtype: "file", gcmlimit: "100", prop: "videoinfo", viprop: "derivatives|extmetadata",
-    format: "json", formatversion: "2",
+    format: "json", formatversion: "2", origin: "*",
   });
   const first = await json(url, signal);
   const films = parseCommons(first);
@@ -115,17 +117,24 @@ async function discoverFeed(origin, key, load) {
       } catch {}
     }
     return films;
-  } catch {
+  } catch (error) {
+    if (typeof window === "undefined") console.warn("TV archive query failed", key, error.message);
     return [];
   }
 }
 
-export async function discoverFilms(origin) {
-  const feeds = [
-    ...[1, 2, 3, 4].map(page => discoverFeed(origin, `loc-${page}`, signal => libraryPage(page, signal))),
-    ...WIKI_CATEGORIES.map((category, index) =>
-      discoverFeed(origin, `commons-${index}`, signal => commonsCategory(category, signal))),
-  ];
+export async function discoverFilms(origin, existingCollections = []) {
+  const feeds = [];
+  if (!existingCollections.includes(LIBRARY)) {
+    for (const page of [1, 2, 3, 4]) {
+      feeds.push(discoverFeed(origin, `loc-${page}`, signal => libraryPage(page, signal)));
+    }
+  }
+  if (!existingCollections.includes(COMMONS)) {
+    WIKI_CATEGORIES.forEach((category, index) => {
+      feeds.push(discoverFeed(origin, `commons-${index}`, signal => commonsCategory(category, signal)));
+    });
+  }
   const films = (await Promise.all(feeds)).flat();
   return [...new Map(films.map(film => [film.identifier, film])).values()];
 }

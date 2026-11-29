@@ -1054,11 +1054,25 @@
     let upcomingCatalog;
 
     async function fetchCatalog() {
+      let data;
       try {
-        const res = await fetch("/api/tv?list=1", { cache: "no-store", signal: AbortSignal.timeout(6500) });
-        if (res.ok) return await res.json();
+        const res = await fetch("/api/tv?list=1", { cache: "no-store", signal: AbortSignal.timeout(5000) });
+        if (res.ok) data = await res.json();
       } catch {}
-      return null;
+      const catalog = data?.catalog || [];
+      const collections = [...new Set(catalog.filter(film => !film.reserve).map(film => film.collection))];
+      if (collections.length >= 2) return data;
+
+      try {
+        const { discoverFilms } = await import("/tv/archive-feeds.js?rev=browser-1");
+        const discovered = await discoverFilms(location.origin, collections);
+        if (discovered.length) {
+          const module = await scheduleModule;
+          const fallback = module?.filmCatalog.map(film => ({...film, reserve: true})) || [];
+          return {...data, catalog: [...discovered, ...(catalog.length ? catalog : fallback)]};
+        }
+      } catch {}
+      return data;
     }
 
     function selectChannels(module, catalog) {
