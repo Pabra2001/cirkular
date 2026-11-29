@@ -235,7 +235,8 @@
       }
       .app-bar { padding: env(safe-area-inset-top) 14px 0; }
       html:has(.track.is-shop) {
-        --shop-height: calc(100dvh + max(0px, env(safe-area-inset-bottom, 0px) - 14px));
+        --shop-safe-bottom: env(safe-area-inset-bottom, 0px);
+        --shop-height: calc(100dvh + max(0px, var(--shop-safe-bottom) - 14px));
         min-height: var(--shop-height);
       }
       body:has(.track.is-shop),
@@ -329,6 +330,15 @@
 
     const btnShop = document.getElementById("btn-shop");
     const frameShop = document.getElementById("frame-shop");
+    function syncShopSafeArea() {
+      const root = frameShop.contentDocument?.documentElement;
+      if (!root) return;
+      const inset = getComputedStyle(document.documentElement).getPropertyValue("--shop-safe-bottom");
+      root.style.setProperty("--shop-safe-bottom", inset);
+    }
+    frameShop.addEventListener("load", syncShopSafeArea);
+    window.addEventListener("resize", syncShopSafeArea);
+
     let shopLoaded = false;
     let activeMode = "tv";
 

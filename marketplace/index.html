@@ -388,6 +388,14 @@
     @media (max-width: 680px) {
       .market-frame:has(.listing-carousel, .product-detail) { overflow: clip; }
 
+      html.mp-embedded:has(.product-detail) { overflow-y: auto; }
+      .mp-embedded main:has(.product-detail) {
+        padding-block-end: calc(var(--market-top) + var(--shop-safe-bottom, 0px));
+      }
+      .mp-embedded .market-frame:has(.product-detail) {
+        grid-template-rows: auto auto;
+      }
+
       .mp-embedded .market-frame:has(.listing-carousel, .product-detail) {
         border-end-start-radius: 36px;
         border-end-end-radius: 36px;
