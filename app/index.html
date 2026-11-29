@@ -37,6 +37,41 @@
       padding: 20px 24px;
       gap: 14px;
     }
+    .launch-intro {
+      --launch-blur: clamp(2.4px, .77vw, 6px);
+      position: fixed;
+      inset: 0;
+      z-index: 100000;
+      display: grid;
+      place-items: center;
+      background: #000;
+      pointer-events: none;
+      -webkit-font-smoothing: auto;
+      animation: launch-reveal 1.65s ease-in-out both;
+    }
+    .launch-phrase {
+      margin: 0;
+      color: var(--cirkular-green);
+      font: 750 clamp(23px, 8.7vw, 60px)/.83 "Cirkular Inter", sans-serif;
+      letter-spacing: -.085em;
+      white-space: nowrap;
+      filter: blur(var(--launch-blur));
+      animation: launch-focus 1.65s ease-out both;
+    }
+    @keyframes launch-focus {
+      0% { opacity: .40; filter: blur(10px); }
+      30%, 68% { opacity: 1; filter: blur(var(--launch-blur)); }
+      100% { opacity: .55; filter: blur(9px); }
+    }
+    @keyframes launch-reveal {
+      0%, 68% { opacity: 1; }
+      100% { opacity: 0; visibility: hidden; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .launch-intro { animation: launch-reveal .7s step-end both; }
+      .launch-phrase { animation: none; }
+    }
+
     .page-top {
       align-self: start;
       display: flex;
@@ -208,6 +243,7 @@
   </style>
 </head>
 <body>
+  <div class="launch-intro" aria-hidden="true"><p class="launch-phrase">consume consciously</p></div>
   <header class="page-top">
     <a class="back back-arrow" href="../" aria-label="Back to CIRKULAR">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
