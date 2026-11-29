@@ -1079,12 +1079,21 @@
 
     function startLineup() {
       const options = CHANNELS.map((channel, index) => ({channel, index}));
-      const withSound = isMacWidget ? options.filter(({channel}) => !channel.silent) : [];
-      const candidates = withSound.length ? withSound : options;
+      let candidates = options;
+      if (isMacWidget) {
+        try {
+          const last = localStorage.getItem("cirkular-tv-widget-opener");
+          const alternatives = options.filter(({channel}) => channel.identifier !== last);
+          if (alternatives.length) candidates = alternatives;
+        } catch {}
+      }
       const unwatched = candidates.filter(({channel}) => !recentlyPlayed.includes(channel.identifier));
       const startIdx = unwatched.length
         ? unwatched[Math.floor(Math.random() * unwatched.length)].index
         : candidates[Math.floor(Math.random() * candidates.length)].index;
+      if (isMacWidget) {
+        try { localStorage.setItem("cirkular-tv-widget-opener", CHANNELS[startIdx].identifier); } catch {}
+      }
       renderChannelButtons();
       tuneChannel(startIdx);
     }
@@ -1135,12 +1144,12 @@
       setMode(frac < 0.33 ? "green" : frac < 0.67 ? "color" : "raw");
     });
 
-    const isEmbeddedTv = document.documentElement.classList.contains("tv-embedded");
     const isMacWidget = document.documentElement.classList.contains("mac-widget");
     const mobileAppAudio = document.documentElement.classList.contains("app-embedded")
       && matchMedia("(pointer: coarse)").matches;
     let stationActive = !mobileAppAudio;
-    let userExplicitlyMuted = isEmbeddedTv && !mobileAppAudio;
+    let userExplicitlyMuted = !mobileAppAudio;
+    if (isMacWidget) document.documentElement.dataset.tvAudioPreference = "muted";
 
     let mobilePlayRequest = 0;
     let mobileSoundEnabled = false;
@@ -1226,15 +1235,19 @@
 
     function watchPlayback(delay, startedAt = performance.now()) {
       const channel = CHANNELS[activeCh];
-      delay ??= channelStarted ? 8000 : channel.collection && !channel.reserve ? 10000 : 20000;
+      delay ??= !mobileAppAudio ? (channelStarted ? 6500 : 8000)
+        : channelStarted ? 8000 : channel.collection && !channel.reserve ? 10000 : 20000;
       if (!stationActive || autoplayBlocked || failedChannels.size >= CHANNELS.length || recoveryTimer !== undefined) return;
       const playbackTime = video.currentTime;
       recoveryTimer = setTimeout(() => {
         recoveryTimer = undefined;
         const now = performance.now();
         if (!video.paused && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA
-            && Math.abs(video.currentTime - playbackTime) > .1) return;
-        if (!video.paused && now - lastStreamProgressAt < 5000 && now - startedAt < 45000) {
+            && !video.seeking && Math.abs(video.currentTime - playbackTime) > .1) {
+          if (!mobileAppAudio) watchPlayback();
+          return;
+        }
+        if (mobileAppAudio && !video.paused && now - lastStreamProgressAt < 5000 && now - startedAt < 45000) {
           watchPlayback(3000, startedAt);
           return;
         }
@@ -1382,15 +1395,6 @@
       });
     }
 
-    // If browser blocked unmuted autoplay on a cold refresh, unmute automatically on first interaction
-    if (!mobileAppAudio) document.addEventListener("pointerdown", (e) => {
-      if (!stationActive || userExplicitlyMuted || !video.muted) return;
-      if (e.target?.closest?.("#btn-mute")) return;
-      video.muted = false;
-      syncMuteUi();
-      if (video.paused) video.play().catch(() => {});
-    }, { passive: true });
-
     const fsExitBtn = document.getElementById("btn-fs-exit");
     function setMobileVideoFullscreen(on) {
       document.body.classList.toggle("is-tv-fs", on);
@@ -1479,6 +1483,7 @@
       clearPlaybackWatch();
       channelStarted = true;
       rememberFilm();
+      if (!mobileAppAudio) watchPlayback();
       if (activeCh === CHANNELS.length - 1) upcomingCatalog ||= fetchCatalog();
       autoplayBlocked = false;
       failedChannels.clear();
