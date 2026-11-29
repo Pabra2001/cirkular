@@ -234,6 +234,14 @@
         grid-template-rows: calc(40px + env(safe-area-inset-top)) minmax(0, 1fr);
       }
       .app-bar { padding: env(safe-area-inset-top) 14px 0; }
+      html:has(.track.is-shop) {
+        --shop-height: calc(100dvh + env(safe-area-inset-bottom, 0px));
+        min-height: var(--shop-height);
+      }
+      body:has(.track.is-shop),
+      .widget-shell:has(.track.is-shop) {
+        height: var(--shop-height);
+      }
       .widget-shell:has(.track.is-shop) {
         align-self: start;
         background: #000;
