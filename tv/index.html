@@ -426,12 +426,10 @@
       background: #000;
     }
     .stage:fullscreen { padding: 0; background: #000; }
-    body.is-tv-fs .tv-frame,
-    .stage:fullscreen .tv-frame {
+    :is(body.is-tv-fs .stage, .stage:fullscreen) .tv-frame {
       border-radius: 0;
     }
-    body.is-tv-fs .tv-frame :is(video, canvas),
-    .stage:fullscreen .tv-frame :is(video, canvas) {
+    :is(body.is-tv-fs .stage, .stage:fullscreen) :is(video, canvas) {
       object-fit: contain;
     }
     :is(body.is-tv-fs .stage, .stage:fullscreen) {
@@ -445,6 +443,10 @@
       left: var(--hud-left);
       max-width: calc(100% - var(--hud-left) - var(--hud-right) - 52px);
       z-index: 3;
+    }
+    body.is-tv-fs .stage .stage-status {
+      top: calc(var(--hud-top) + 22px);
+      transform: translateY(-50%);
     }
     :is(body.is-tv-fs .stage, .stage:fullscreen) .stage-timecode {
       bottom: var(--hud-bottom);
@@ -486,7 +488,7 @@
       border-radius: 999px;
       cursor: pointer;
     }
-    body.is-tv-fs .fs-exit-btn { display: inline-flex; gap: .35em; }
+    body.is-tv-fs .fs-exit-btn { display: inline-flex; align-items: center; height: 44px; gap: .35em; }
     @media (pointer: coarse) {
       .app-embedded .ch-row { touch-action: manipulation; }
       .app-embedded .stage-status,

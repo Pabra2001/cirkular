@@ -123,11 +123,12 @@
       cursor: default;
     }
     .win-x { font: 600 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .widget-shell:fullscreen, .widget-shell.is-fs {
+    .widget-shell:is(.is-fs, :fullscreen) {
       width: 100vw; height: 100dvh; max-width: none; border-radius: 0; box-shadow: none;
     }
     .widget-shell.is-fs { position: fixed; inset: 0; z-index: 99999; }
     .widget-shell.is-video-fs {
+      border-radius: 0;
       grid-template-rows: minmax(0, 1fr);
       --tv-safe-top: env(safe-area-inset-top, 0px);
       --tv-safe-right: env(safe-area-inset-right, 0px);
