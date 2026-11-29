@@ -388,12 +388,19 @@
     @media (max-width: 680px) {
       .market-frame:has(.listing-carousel, .product-detail) { overflow: clip; }
 
-      html.mp-embedded:has(.product-detail) { overflow-y: auto; }
+      html.mp-embedded:has(.product-detail) {
+        overflow-y: hidden;
+      }
       .mp-embedded .product-detail {
         padding-block-end: calc(9px + var(--shop-safe-bottom, 0px));
       }
       .mp-embedded .market-frame:has(.product-detail) {
-        grid-template-rows: auto auto;
+        block-size: calc(100dvh - 2 * var(--market-top));
+      }
+      .mp-embedded .market-frame:has(.product-detail) #marketplace-results {
+        min-block-size: 0;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
       }
 
       .mp-embedded .market-frame:has(.listing-carousel, .product-detail) {
