@@ -782,6 +782,10 @@
       subsFeed.innerHTML = '<div class="sub-line is-now">Syncing transcript…</div>';
       try {
         const chObj = CHANNELS[activeCh];
+        if (chObj?.captioned === false) {
+          subsFeed.textContent = "No caption track for this video";
+          return;
+        }
         const subUrl = new URL(chObj?.src || `/api/tv?ch=${chId}`, location.href);
         subUrl.searchParams.set("subs", "1");
         subUrl.searchParams.set("track", "matched");
@@ -1003,13 +1007,13 @@
         title.textContent = ch.label;
         btn.appendChild(title);
 
-        if (ch.identifier) {
+        if (ch.creditsUrl || ch.identifier) {
           const link = document.createElement("a");
           link.className = "ch-source";
-          link.href = `https://archive.org/details/${encodeURIComponent(ch.identifier)}`;
+          link.href = ch.creditsUrl || `https://archive.org/details/${encodeURIComponent(ch.identifier)}`;
           link.target = "_blank";
           link.rel = "noopener noreferrer";
-          link.title = "Open source film on Internet Archive";
+          link.title = "Open film credits and source";
           link.setAttribute("aria-label", `Explore ${ch.label} source`);
           link.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h17M14 5l7 7-7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg>';
           link.addEventListener("click", (e) => e.stopPropagation());
@@ -1030,6 +1034,20 @@
       });
     }
 
+    const historyKey = "cirkular-tv-recent-films";
+    let recentlyPlayed = [];
+    try {
+      const saved = JSON.parse(localStorage.getItem(historyKey) || "[]");
+      if (Array.isArray(saved)) recentlyPlayed = saved.filter(id => typeof id === "string").slice(0, 32);
+    } catch {}
+
+    function rememberFilm() {
+      const { identifier } = CHANNELS[activeCh];
+      if (!identifier || recentlyPlayed[0] === identifier) return;
+      recentlyPlayed = [identifier, ...recentlyPlayed.filter(id => id !== identifier)].slice(0, 32);
+      try { localStorage.setItem(historyKey, JSON.stringify(recentlyPlayed)); } catch {}
+    }
+
     async function bootChannels() {
       try {
         const res = await fetch("/api/tv?list=1", { cache: "no-store" });
@@ -1038,9 +1056,17 @@
           if (Array.isArray(data.channels) && data.channels.length) {
             CHANNELS = data.channels;
           }
+          if (Array.isArray(data.catalog) && data.catalog.length) {
+            const { programLineup } = await import("/tv/catalog.js?rev=curated-1");
+            CHANNELS = programLineup(data.catalog, recentlyPlayed);
+          }
         }
       } catch {}
-      const startIdx = Math.floor(Math.random() * CHANNELS.length);
+      const unwatched = CHANNELS.map((channel, index) => ({channel, index}))
+        .filter(({channel}) => !recentlyPlayed.includes(channel.identifier));
+      const startIdx = unwatched.length
+        ? unwatched[Math.floor(Math.random() * unwatched.length)].index
+        : Math.floor(Math.random() * CHANNELS.length);
       renderChannelButtons();
       tuneChannel(startIdx);
     }
@@ -1341,6 +1367,7 @@
       if (!stationActive || failedChannels.size >= CHANNELS.length) return;
       clearPlaybackWatch();
       channelStarted = true;
+      rememberFilm();
       autoplayBlocked = false;
       failedChannels.clear();
       statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${renderMode.toUpperCase()}`;

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CIRKULAR.tv Film Credits</title>
+<link rel="stylesheet" href="/cirkular-brand.css">
+<style>
+  :root { color-scheme: dark; background: #050604; color: var(--cirkular-green); font: 15px/1.5 ui-monospace, monospace; }
+  body { margin: 0 auto; max-width: 58rem; padding: 1.5rem; }
+  h1, h2, p { margin-block: 0 .5rem; }
+  h1 { margin-block: 1rem; }
+  h2 { font-size: 1.1rem; }
+  a { color: inherit; text-underline-offset: .2em; }
+  article { border-top: 1px solid rgb(var(--cirkular-green-rgb) / .32); padding: 1rem 0; scroll-margin-top: 1rem; }
+  article:target { border-top-color: currentColor; }
+  .source { display: flex; gap: 1rem; flex-wrap: wrap; }
+</style>
+<body>
+  <a href="/tv/">Back to CIRKULAR.tv</a>
+  <main>
+    <h1>Film credits</h1>
+    <div id="films"></div>
+  </main>
+  <script type="module">
+    import { filmCatalog } from "./catalog.js?rev=curated-1";
+
+    function link(text, href) {
+      const anchor = document.createElement("a");
+      anchor.href = href;
+      anchor.textContent = text;
+      return anchor;
+    }
+
+    const list = document.getElementById("films");
+    for (const film of filmCatalog) {
+      const article = document.createElement("article");
+      article.id = film.identifier;
+      const title = document.createElement("h2");
+      title.textContent = film.title;
+      const credit = document.createElement("p");
+      credit.textContent = film.credit;
+      const source = document.createElement("p");
+      source.className = "source";
+      source.append(link(film.collection, film.sourceUrl), link(film.license, film.licenseUrl));
+      const changes = document.createElement("p");
+      changes.textContent = film.silent
+        ? "Encoded for CIRKULAR TV as a silent film. Green and Color modes apply a display effect."
+        : "Encoded for CIRKULAR TV. Green and Color modes apply a display effect.";
+      article.append(title, credit, source, changes);
+      list.append(article);
+    }
+    document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  </script>
+</body>
+</html>
