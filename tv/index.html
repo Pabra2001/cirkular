@@ -1068,6 +1068,7 @@
     let channelStarted = false;
     let autoplayBlocked = false;
     let retriedAtCanPlay = false;
+    let mobileCuePending = false;
 
     function advanceChannel() {
       tuneChannel((activeCh + 1) % CHANNELS.length);
@@ -1112,8 +1113,8 @@
       if (!stationActive || failedChannels.size >= CHANNELS.length || !video.hasAttribute("src")) return;
       const request = ++mobilePlayRequest;
       video.muted = userExplicitlyMuted || !mobileSoundEnabled;
-      video.autoplay = video.muted;
       syncMuteUi();
+      if (mobileCuePending || video.seeking) return;
       video.play().catch(error => {
         if (request !== mobilePlayRequest || !stationActive || error.name !== "NotAllowedError") return;
         if (!video.muted) {
@@ -1155,7 +1156,7 @@
         source.searchParams.set("mobile", "1");
       }
       video.muted = userExplicitlyMuted || !(fromTap || mobileSoundEnabled);
-      video.autoplay = stationActive && video.muted;
+      mobileCuePending = true;
       video.src = source.href;
       video.load();
       playMobileTv(fromTap);
@@ -1167,8 +1168,13 @@
       window.cirkularRetryAutoplay = () => {
         if (stationActive && video.paused && !video.ended) playMobileTv();
       };
+      video.addEventListener("seeked", () => {
+        if (!mobileCuePending) return;
+        mobileCuePending = false;
+        window.cirkularRetryAutoplay();
+      });
       video.addEventListener("canplay", () => {
-        if (!autoplayBlocked || retriedAtCanPlay) return;
+        if (mobileCuePending || !video.paused || retriedAtCanPlay) return;
         retriedAtCanPlay = true;
         window.cirkularRetryAutoplay();
       });
@@ -1327,13 +1333,18 @@
     });
 
     video.addEventListener("loadedmetadata", () => {
-      // Start mobile TV from the initial buffer so autoplay does not wait for a seek.
-      if (mobileAppAudio) return;
       const { duration } = video;
       if (Number.isFinite(duration) && duration > 1) {
         try { video.currentTime = duration * (0.20 + Math.random() * 0.52); } catch {}
       }
-      playWithSmartAudio();
+      if (mobileAppAudio) {
+        // A fresh tune-in starts at its cue. If seeking is unavailable, let this stream play.
+        if (video.seeking) return;
+        mobileCuePending = false;
+        window.cirkularRetryAutoplay();
+      } else {
+        playWithSmartAudio();
+      }
     });
     video.addEventListener("playing", () => {
       if (!stationActive || failedChannels.size >= CHANNELS.length) return;
