@@ -494,19 +494,17 @@
       z-index: 4;
       min-width: 52px;
       min-height: 44px;
-      border: 1px solid var(--lime);
-      border-radius: 999px;
-      background: rgba(5, 6, 4, .88);
-      color: var(--lime);
-      font: 700 13px/1 var(--mono);
-      cursor: pointer;
+      font: 500 11px/1 var(--mono);
+      letter-spacing: .12em;
       touch-action: manipulation;
     }
     :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) .stage-cc {
       display: grid;
       place-items: center;
     }
-    .stage-cc[aria-pressed="true"] { background: var(--lime); color: var(--bg); }
+    .stage-cc:is(:hover, [aria-pressed="true"]) { text-decoration: none; }
+    .stage-cc span { padding: 4px 5px; }
+    .stage-cc[aria-pressed="true"] span { outline: 1px solid currentColor; }
     .fs-exit-btn {
       display: none;
       position: absolute;
@@ -706,7 +704,7 @@
         <div class="stage-status" id="stage-status" role="status">TUNING CH.01…</div>
         <div class="stage-timecode" id="stage-timecode">00:00:00</div>
         <div class="stage-caption" id="stage-caption" hidden></div>
-        <button class="stage-cc" id="btn-cc" type="button" aria-label="Closed captions" aria-pressed="true">CC</button>
+        <button class="util-btn stage-cc" id="btn-cc" type="button" aria-label="Closed captions" aria-pressed="true"><span>CC</span></button>
       </div>
     </section>
   </main>
