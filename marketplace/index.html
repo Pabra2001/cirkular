@@ -389,8 +389,8 @@
       .market-frame:has(.listing-carousel, .product-detail) { overflow: clip; }
 
       html.mp-embedded:has(.product-detail) { overflow-y: auto; }
-      .mp-embedded main:has(.product-detail) {
-        padding-block-end: calc(var(--market-top) + var(--shop-safe-bottom, 0px));
+      .mp-embedded .product-detail {
+        padding-block-end: calc(9px + var(--shop-safe-bottom, 0px));
       }
       .mp-embedded .market-frame:has(.product-detail) {
         grid-template-rows: auto auto;
