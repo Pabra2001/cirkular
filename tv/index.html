@@ -418,9 +418,13 @@
       font-size: 11px;
       letter-spacing: .14em;
       color: var(--lime);
+      pointer-events: none;
+    }
+
+    .stage-timecode,
+    .stage-cc span {
       background: rgba(5, 6, 4, .72);
       padding: 4px 8px;
-      pointer-events: none;
     }
 
     /* Mobile & fallback full-screen mode (iOS Safari doesn't support div.requestFullscreen) */
@@ -496,6 +500,7 @@
       min-height: 44px;
       font: 500 11px/1 var(--mono);
       letter-spacing: .12em;
+      opacity: 1;
       touch-action: manipulation;
     }
     :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) .stage-cc {
@@ -503,7 +508,6 @@
       place-items: center;
     }
     .stage-cc:is(:hover, [aria-pressed="true"]) { text-decoration: none; }
-    .stage-cc span { padding: 4px 5px; }
     .stage-cc[aria-pressed="true"] span { outline: 1px solid currentColor; }
     .fs-exit-btn {
       display: none;
