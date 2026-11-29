@@ -926,6 +926,7 @@
     let userExplicitlyMuted = isEmbeddedTv && !mobileAppAudio;
 
     let mobilePlayRequest = 0;
+    let mobileAudioBlocked = false;
     let recoveryTimer;
     let reconnectTimer;
     let channelFailures = 0;
@@ -960,11 +961,12 @@
     function playMobileTv(fromTap = false) {
       if (!stationActive || channelFailures >= CHANNELS.length || !video.hasAttribute("src")) return;
       const request = ++mobilePlayRequest;
-      if (userExplicitlyMuted || fromTap) video.muted = userExplicitlyMuted;
+      if (fromTap) mobileAudioBlocked = false;
+      video.muted = userExplicitlyMuted || mobileAudioBlocked;
       syncMuteUi();
       video.play().catch(error => {
         if (request !== mobilePlayRequest || !stationActive || error.name !== "NotAllowedError" || video.muted) return;
-        video.muted = true;
+        mobileAudioBlocked = true;
         playMobileTv();
       });
     }
@@ -1054,13 +1056,23 @@
     }
 
     muteBtn.addEventListener("click", () => {
-      video.muted = !video.muted;
-      userExplicitlyMuted = video.muted;
-      syncMuteUi();
+      userExplicitlyMuted = !video.muted;
       if (mobileAppAudio) {
-        if (video.paused) playMobileTv(true);
-      } else if (video.paused) video.play().catch(() => {});
+        playMobileTv(true);
+        return;
+      }
+      video.muted = userExplicitlyMuted;
+      syncMuteUi();
+      if (video.paused) video.play().catch(() => {});
     });
+
+    if (mobileAppAudio) {
+      document.addEventListener("click", event => {
+        if (!event.isTrusted || !mobileAudioBlocked || userExplicitlyMuted) return;
+        if (event.target.closest("#btn-mute, .ch-row, #tv-frame, a")) return;
+        playMobileTv(true);
+      });
+    }
 
     // If browser blocked unmuted autoplay on a cold refresh, unmute automatically on first interaction
     if (!mobileAppAudio) document.addEventListener("pointerdown", (e) => {
