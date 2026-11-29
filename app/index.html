@@ -302,7 +302,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="/tv/?embed=app&rev=mobile-autoplay-recovery" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="/tv/?embed=app&rev=mobile-tap-to-play" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
         </div>
@@ -350,6 +350,11 @@
     }
 
     if (mobileAudio) {
+      document.addEventListener("click", event => {
+        if (event.isTrusted && activeMode === "tv" && !event.target.closest("button, a")) {
+          frameTv.contentWindow.cirkularResumeFromTap?.();
+        }
+      });
       document.querySelector(".launch-intro").addEventListener("animationend", event => {
         if (event.animationName === "launch-reveal") retryVisibleTv();
       });

@@ -967,6 +967,7 @@
       clearPlaybackWatch();
       lastStreamProgressAt = 0;
       channelStarted = false;
+      setTapToPlay(false);
       retriedAfterPlayError = false;
       retriedAtCanPlay = false;
       activeCh = idx;
@@ -1069,6 +1070,15 @@
     let retriedAfterPlayError = false;
     let retriedAtCanPlay = false;
     let mobileCuePending = false;
+    let tapToPlay = false;
+
+    function setTapToPlay(needed) {
+      if (tapToPlay === needed) return;
+      tapToPlay = needed;
+      const title = channelsEl.querySelector('.ch-row[aria-pressed="true"] .ch-title');
+      if (title) title.textContent = needed ? "TAP TO PLAY" : CHANNELS[activeCh].label;
+      if (needed) statusEl.textContent = `CH.${CHANNELS[activeCh].id}`;
+    }
 
     function advanceChannel() {
       tuneChannel((activeCh + 1) % CHANNELS.length);
@@ -1122,6 +1132,11 @@
           playMobileTv();
           return;
         }
+        if (error.name === "NotAllowedError") {
+          setTapToPlay(true);
+          clearPlaybackWatch();
+          return;
+        }
         if (!retriedAfterPlayError) {
           retriedAfterPlayError = true;
           clearPlaybackWatch();
@@ -1131,7 +1146,7 @@
     }
 
     function watchPlayback(delay = channelStarted ? 8000 : 20000, startedAt = performance.now()) {
-      if (!stationActive || failedChannels.size >= CHANNELS.length || recoveryTimer !== undefined) return;
+      if (!stationActive || tapToPlay || failedChannels.size >= CHANNELS.length || recoveryTimer !== undefined) return;
       const playbackTime = video.currentTime;
       recoveryTimer = setTimeout(() => {
         recoveryTimer = undefined;
@@ -1168,6 +1183,12 @@
 
     if (mobileAppAudio) {
       video.autoplay = false;
+      window.cirkularResumeFromTap = () => {
+        if (tapToPlay && video.paused && !video.ended) playMobileTv(true);
+      };
+      document.addEventListener("click", event => {
+        if (event.isTrusted && !event.target.closest("button, a")) window.cirkularResumeFromTap();
+      });
       window.cirkularRetryAutoplay = () => {
         if (stationActive && video.paused && !video.ended) playMobileTv();
       };
@@ -1314,7 +1335,7 @@
     stageEl.addEventListener("click", event => {
       if (event.target.closest("button")) return;
       if (mobileAppAudio) {
-        if (video.paused || (video.muted && !userExplicitlyMuted)) playMobileTv(event.isTrusted);
+        if (!tapToPlay && (video.paused || (video.muted && !userExplicitlyMuted))) playMobileTv(event.isTrusted);
       } else if (video.paused) video.play().catch(() => {});
     });
 
@@ -1323,7 +1344,7 @@
       lastStreamProgressAt = performance.now();
     });
     video.addEventListener("waiting", () => {
-      if (stationActive && failedChannels.size < CHANNELS.length) {
+      if (stationActive && !tapToPlay && failedChannels.size < CHANNELS.length) {
         statusEl.textContent = `BUFFERING CH.${CHANNELS[activeCh].id}…`;
         watchPlayback();
       }
@@ -1353,6 +1374,7 @@
       if (!stationActive || failedChannels.size >= CHANNELS.length) return;
       clearPlaybackWatch();
       channelStarted = true;
+      setTapToPlay(false);
       retriedAfterPlayError = false;
       failedChannels.clear();
       statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${renderMode.toUpperCase()}`;
