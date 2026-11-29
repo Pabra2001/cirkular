@@ -278,13 +278,13 @@
     let shopLoaded = false;
     let activeMode = "tv";
 
-    function syncStationAudio(visible, retuneRadio = false) {
+    function syncStationAudio(visible, retuneRadio = false, activateTvAudio = false) {
       if (!mobileAudio) return;
       const tvActive = visible && activeMode === "tv";
       const radioActive = visible && activeMode === "radio";
       if (!tvActive) frameTv.contentWindow.cirkularSetActive?.(false);
       if (!radioActive) frameRadio.contentWindow.cirkularSetActive?.(false);
-      if (tvActive) frameTv.contentWindow.cirkularSetActive?.(true);
+      if (tvActive) frameTv.contentWindow.cirkularSetActive?.(true, activateTvAudio);
       if (radioActive) frameRadio.contentWindow.cirkularSetActive?.(true, retuneRadio);
     }
 
@@ -306,12 +306,12 @@
       }
     });
 
-    function setMode(mode) {
+    function setMode(mode, fromTap = false) {
       const isRadio = mode === "radio";
       const retuneRadio = isRadio && radioVisited && activeMode !== "radio";
       if (isRadio) radioVisited = true;
       activeMode = mode;
-      syncStationAudio(!document.hidden, retuneRadio);
+      syncStationAudio(!document.hidden, retuneRadio, fromTap && mode === "tv");
       if (retuneRadio && !mobileAudio) frameRadio.contentWindow.cirkularRetune?.();
       const isShop = mode === "shop";
       if (isRadio && !radioLoaded) {
@@ -331,7 +331,7 @@
     }
     btnShop.addEventListener("click", () => setMode("shop"));
 
-    btnTv.addEventListener("click", () => setMode("tv"));
+    btnTv.addEventListener("click", event => setMode("tv", event.isTrusted));
     btnRadio.addEventListener("click", () => setMode("radio"));
 
 

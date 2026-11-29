@@ -215,14 +215,22 @@ export async function onRequestGet({ request }) {
   const range = request.headers.get("range");
   if (range) headers.set("range", range);
 
-  const upstream = await fetch(resolved.mp4, { headers, redirect: "follow" });
+  // Fetch explicit byte ranges from the archive instead of reusing an edge-cached full response.
+  const upstream = await fetch(resolved.mp4, { headers, redirect: "follow", ...(range ? { cache: "no-store" } : {}) });
+  if (range && upstream.status === 200 && url.searchParams.get("mobile") === "1") {
+    await upstream.body?.cancel().catch(() => {});
+    return new Response("Archive stream did not honor the byte range", {
+      status: 502,
+      headers: { "cache-control": "no-store" }
+    });
+  }
   const outHeaders = new Headers();
   for (const h of ["content-type", "content-length", "content-range", "accept-ranges"]) {
     const val = upstream.headers.get(h);
     if (val) outHeaders.set(h, val);
   }
   outHeaders.set("access-control-allow-origin", "*");
-  outHeaders.set("cache-control", "public, max-age=3600");
+  outHeaders.set("cache-control", range ? "private, max-age=3600" : "public, max-age=3600");
 
   return new Response(upstream.body, {
     status: upstream.status,
