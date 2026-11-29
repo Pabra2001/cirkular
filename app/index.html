@@ -321,6 +321,14 @@
     let shopLoaded = false;
     let activeMode = "tv";
 
+    if (mobileAudio) {
+      document.querySelector(".launch-intro").addEventListener("animationend", event => {
+        if (event.animationName === "launch-reveal" && activeMode === "tv" && !document.hidden) {
+          frameTv.contentWindow.cirkularRetryAutoplay?.();
+        }
+      });
+    }
+
     function syncStationAudio(visible, retuneRadio = false, activateTvAudio = false) {
       if (!mobileAudio) return;
       const tvActive = visible && activeMode === "tv";
