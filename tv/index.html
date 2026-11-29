@@ -460,7 +460,7 @@
       max-width: calc(100% - var(--hud-left) - var(--hud-right) - 52px);
       z-index: 3;
     }
-    body.is-tv-fs .tv-frame .stage-status {
+    :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) .stage-status {
       top: calc(var(--hud-top) + 22px);
       transform: translateY(-50%);
     }
@@ -477,7 +477,7 @@
       bottom: max(calc(var(--hud-bottom) + 54px), calc(var(--caption-video-inset, 0px) + 16px));
       z-index: 3;
       width: fit-content;
-      max-width: min(40rem, calc(100% - var(--hud-left) - var(--hud-right)));
+      max-width: min(40rem, calc(var(--tv-picture-width, 100%) - 24px), calc(100% - var(--hud-left) - var(--hud-right)));
       margin-inline: auto;
       padding: .45em .7em;
       background: rgba(5, 6, 4, .88);
@@ -505,7 +505,7 @@
     }
     :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) .stage-cc {
       display: grid;
-      place-items: center;
+      place-items: center start;
     }
     .stage-cc:is(:hover, [aria-pressed="true"]) { text-decoration: none; }
     .stage-cc[aria-pressed="true"] span { outline: 1px solid currentColor; }
@@ -515,33 +515,21 @@
       top: var(--hud-top);
       right: var(--hud-right);
       z-index: 10;
-      background: rgba(5, 6, 4, .82);
-      border: 1px solid var(--lime);
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 0;
+      background: transparent;
       color: var(--lime);
-      font: 600 11px/1 var(--mono);
-      letter-spacing: .12em;
-      padding: 7px 12px;
-      border-radius: 999px;
+      font: 600 20px/1 var(--mono);
+      text-shadow: 0 1px 2px #060705, 0 0 5px #060705;
       cursor: pointer;
     }
-    body.is-tv-fs .fs-exit-btn { display: inline-flex; align-items: center; height: 44px; gap: .35em; }
+    :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) .fs-exit-btn { display: grid; place-items: center; }
     @media (pointer: coarse) {
       .app-embedded .ch-row { touch-action: manipulation; }
       .app-embedded .stage-status,
       .app-embedded .stage-timecode { z-index: 3; }
-      .app-embedded .fs-exit-btn {
-        width: 44px;
-        height: 44px;
-        align-items: center;
-        justify-content: center;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        font-size: 20px;
-        letter-spacing: 0;
-        text-shadow: 0 1px 2px #060705, 0 0 5px #060705;
-      }
-      .app-embedded .fs-exit-label { display: none; }
     }
 
     .drawer-handle {
@@ -703,7 +691,7 @@
           <canvas id="tv-canvas" aria-label="CIRKULAR.tv live dithered broadcast"></canvas>
         </div>
         <button class="fs-exit-btn" id="btn-fs-exit" type="button" aria-label="Exit fullscreen">
-          <span class="fs-exit-label" aria-hidden="true">EXIT</span><span aria-hidden="true">✕</span>
+          <span aria-hidden="true">✕</span>
         </button>
         <div class="stage-status" id="stage-status" role="status">TUNING CH.01…</div>
         <div class="stage-timecode" id="stage-timecode">00:00:00</div>
@@ -733,7 +721,6 @@
     const video = document.getElementById("tv-video");
     const canvas = document.getElementById("tv-canvas");
     const stageEl = document.getElementById("tv-frame");
-    const pictureEl = document.getElementById("tv-picture");
     const statusEl = document.getElementById("stage-status");
     const timecodeEl = document.getElementById("stage-timecode");
     const captionEl = document.getElementById("stage-caption");
@@ -774,27 +761,34 @@
       return out;
     }
 
-    async function loadSubtitles(chId) {
+    let subtitleRequest = 0;
+
+    async function loadSubtitles(channel) {
+      const request = ++subtitleRequest;
+      const emptyTranscript = '<div class="sub-line">No matching captions for this video</div>';
       cues = [];
       lastCueIdx = -2;
       captionEl.textContent = "";
       captionEl.hidden = true;
       subsFeed.innerHTML = '<div class="sub-line is-now">Syncing transcript…</div>';
       try {
-        const chObj = CHANNELS[activeCh];
-        const subUrl = new URL(chObj?.src || `/api/tv?ch=${chId}`, location.href);
+        if (channel.captioned === false) {
+          subsFeed.innerHTML = emptyTranscript;
+          return;
+        }
+        const subUrl = new URL(channel.src, location.href);
         subUrl.searchParams.set("subs", "1");
         subUrl.searchParams.set("track", "matched");
         const res = await fetch(subUrl);
         if (!res.ok) throw new Error("Captions unavailable");
         const txt = await res.text();
-        if (CHANNELS[activeCh]?.id !== chId) return;
+        if (request !== subtitleRequest) return;
         cues = parseSrt(txt);
         if (!cues.length) {
-          subsFeed.innerHTML = '<div class="sub-line">No matching captions for this video</div>';
+          subsFeed.innerHTML = emptyTranscript;
         }
       } catch {
-        if (CHANNELS[activeCh]?.id === chId) subsFeed.innerHTML = '<div class="sub-line">Archive reel · no captions</div>';
+        if (request === subtitleRequest) subsFeed.innerHTML = emptyTranscript;
       }
     }
 
@@ -921,13 +915,16 @@
       const fullscreen = document.body.classList.contains("is-tv-fs") || document.fullscreenElement === stageEl;
       const aspect = video.videoWidth / video.videoHeight;
       const fitVideo = fullscreen && Number.isFinite(aspect) && aspect > 0;
-      const width = fitVideo ? Math.min(rect.width, rect.height * aspect) : rect.width;
-      const height = fitVideo ? Math.min(rect.height, rect.width / aspect) : rect.height;
+      const gutter = fullscreen ? Math.min(24, Math.max(12, rect.width * .03)) : 0;
+      const usableWidth = Math.max(0, rect.width - gutter * 2);
+      const usableHeight = Math.max(0, rect.height - gutter * 2);
+      const width = fitVideo ? Math.min(usableWidth, usableHeight * aspect) : usableWidth;
+      const height = fitVideo ? Math.min(usableHeight, usableWidth / aspect) : usableHeight;
       if (pictureWidth !== width || pictureHeight !== height) {
         pictureWidth = width;
         pictureHeight = height;
-        pictureEl.style.setProperty("--tv-picture-width", `${width}px`);
-        pictureEl.style.setProperty("--tv-picture-height", `${height}px`);
+        stageEl.style.setProperty("--tv-picture-width", `${width}px`);
+        stageEl.style.setProperty("--tv-picture-height", `${height}px`);
       }
       const nextInset = Math.round((rect.height - height) / 2);
       if (captionVideoInset !== nextInset) {
@@ -987,7 +984,7 @@
         playWithSmartAudio();
         watchPlayback();
       }
-      loadSubtitles(ch.id);
+      loadSubtitles(ch);
     }
 
     function renderChannelButtons() {
@@ -1055,10 +1052,13 @@
     });
 
     const isEmbeddedTv = document.documentElement.classList.contains("tv-embedded");
+    const isMacWidget = document.documentElement.classList.contains("mac-widget");
     const mobileAppAudio = document.documentElement.classList.contains("app-embedded")
       && matchMedia("(pointer: coarse)").matches;
     let stationActive = !mobileAppAudio;
-    let userExplicitlyMuted = isEmbeddedTv && !mobileAppAudio;
+    let userExplicitlyMuted = isEmbeddedTv || isMacWidget;
+
+    if (isMacWidget) document.documentElement.dataset.tvAudioPreference = "muted";
 
     let mobilePlayRequest = 0;
     let mobileSoundEnabled = false;
@@ -1105,12 +1105,12 @@
     }
 
     function playMobileTv(fromTap = false) {
-      if (!stationActive || failedChannels.size >= CHANNELS.length || !video.hasAttribute("src")) return;
-      const request = ++mobilePlayRequest;
       if (fromTap) {
         mobileSoundEnabled = !userExplicitlyMuted;
         autoplayBlocked = false;
       }
+      if (!stationActive || failedChannels.size >= CHANNELS.length || !video.hasAttribute("src")) return;
+      const request = ++mobilePlayRequest;
       video.muted = userExplicitlyMuted || !mobileSoundEnabled;
       video.autoplay = video.muted;
       syncMuteUi();
@@ -1227,14 +1227,16 @@
       }
     }
 
+    video.addEventListener("volumechange", syncMuteUi);
     muteBtn.addEventListener("click", () => {
       userExplicitlyMuted = !video.muted;
+      video.muted = userExplicitlyMuted;
+      syncMuteUi();
+      if (isMacWidget) document.documentElement.dataset.tvAudioPreference = userExplicitlyMuted ? "muted" : "audible";
       if (mobileAppAudio) {
         playMobileTv(true);
         return;
       }
-      video.muted = userExplicitlyMuted;
-      syncMuteUi();
       if (video.paused) video.play().catch(() => {});
     });
 
@@ -1247,7 +1249,7 @@
     }
 
     // If browser blocked unmuted autoplay on a cold refresh, unmute automatically on first interaction
-    if (!mobileAppAudio) document.addEventListener("pointerdown", (e) => {
+    if (!mobileAppAudio && !isMacWidget && !isEmbeddedTv) document.addEventListener("pointerdown", (e) => {
       if (!stationActive || userExplicitlyMuted || !video.muted) return;
       if (e.target?.closest?.("#btn-mute")) return;
       video.muted = false;
@@ -1256,31 +1258,26 @@
     }, { passive: true });
 
     const fsExitBtn = document.getElementById("btn-fs-exit");
-    function setMobileVideoFullscreen(on) {
+    function setEmbeddedVideoFullscreen(on) {
       document.body.classList.toggle("is-tv-fs", on);
       fsBtn.setAttribute("aria-pressed", String(on));
       window.parent.postMessage({ ckFullscreen: true, videoOnly: on }, location.origin);
     }
 
-    if (mobileAppAudio) {
+    if (document.documentElement.classList.contains("app-embedded")) {
       window.addEventListener("message", event => {
         if (event.origin === location.origin && event.source === window.parent && event.data?.ckExitVideoFullscreen) {
-          setMobileVideoFullscreen(false);
+          setEmbeddedVideoFullscreen(false);
         }
       });
       window.addEventListener("keydown", event => {
-        if (event.key === "Escape" && document.body.classList.contains("is-tv-fs")) setMobileVideoFullscreen(false);
+        if (event.key === "Escape" && document.body.classList.contains("is-tv-fs")) setEmbeddedVideoFullscreen(false);
       });
     }
 
     function toggleFullscreen() {
-      if (mobileAppAudio && window.parent !== window) {
-        setMobileVideoFullscreen(!document.body.classList.contains("is-tv-fs"));
-        return;
-      }
-      // Desktop CIRKULAR.app expands the whole card. Other embeds fullscreen their stage.
       if (document.documentElement.classList.contains("app-embedded") && window.parent !== window) {
-        window.parent.postMessage({ ckFullscreen: true }, location.origin);
+        setEmbeddedVideoFullscreen(!document.body.classList.contains("is-tv-fs"));
         return;
       }
       if (document.body.classList.contains("is-tv-fs")) {
@@ -1330,12 +1327,11 @@
     });
 
     video.addEventListener("loadedmetadata", () => {
-      if (mobileAppAudio) return;
-      // Retain the live-broadcast tune-in feel (fast now that we stream small web MP4s directly)
-      if (Number.isFinite(video.duration) && video.duration > 10) {
-        try { video.currentTime = (Date.now() / 1000) % video.duration; } catch {}
+      const { duration } = video;
+      if (Number.isFinite(duration) && duration > 1) {
+        try { video.currentTime = duration * (0.20 + Math.random() * 0.52); } catch {}
       }
-      playWithSmartAudio();
+      if (!mobileAppAudio) playWithSmartAudio();
     });
     video.addEventListener("playing", () => {
       if (!stationActive || failedChannels.size >= CHANNELS.length) return;
