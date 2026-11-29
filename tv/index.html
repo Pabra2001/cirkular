@@ -370,6 +370,12 @@
       overflow: hidden;
       background: #000;
     }
+    .tv-picture {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      isolation: isolate;
+    }
     .tv-frame canvas {
       position: absolute;
       inset: 0;
@@ -425,30 +431,36 @@
       padding: 0;
       background: #000;
     }
-    .stage:fullscreen { padding: 0; background: #000; }
-    :is(body.is-tv-fs .stage, .stage:fullscreen) .tv-frame {
+    :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) {
       border-radius: 0;
     }
-    :is(body.is-tv-fs .stage, .stage:fullscreen) :is(video, canvas) {
+    :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) .tv-picture {
+      inset: 50% auto auto 50%;
+      width: var(--tv-picture-width, 100%);
+      height: var(--tv-picture-height, 100%);
+      transform: translate(-50%, -50%);
+      border-radius: 16px;
+    }
+    :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) :is(video, canvas) {
       object-fit: contain;
     }
-    :is(body.is-tv-fs .stage, .stage:fullscreen) {
+    :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) {
       --hud-top: max(14px, env(safe-area-inset-top), var(--tv-safe-top, 0px));
       --hud-right: max(16px, env(safe-area-inset-right), var(--tv-safe-right, 0px));
       --hud-bottom: max(14px, env(safe-area-inset-bottom), var(--tv-safe-bottom, 0px));
       --hud-left: max(16px, env(safe-area-inset-left), var(--tv-safe-left, 0px));
     }
-    :is(body.is-tv-fs .stage, .stage:fullscreen) .stage-status {
+    :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) .stage-status {
       top: var(--hud-top);
       left: var(--hud-left);
       max-width: calc(100% - var(--hud-left) - var(--hud-right) - 52px);
       z-index: 3;
     }
-    body.is-tv-fs .stage .stage-status {
+    body.is-tv-fs .tv-frame .stage-status {
       top: calc(var(--hud-top) + 22px);
       transform: translateY(-50%);
     }
-    :is(body.is-tv-fs .stage, .stage:fullscreen) .stage-timecode {
+    :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) .stage-timecode {
       bottom: calc(var(--hud-bottom) + 22px);
       right: var(--hud-right);
       transform: translateY(50%);
@@ -471,7 +483,7 @@
       overflow-wrap: anywhere;
       pointer-events: none;
     }
-    :is(body.is-tv-fs .stage, .stage:fullscreen) .tv-frame:not([data-captions-off]) .stage-caption:not([hidden]) {
+    :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen):not([data-captions-off]) .stage-caption:not([hidden]) {
       display: block;
     }
     .stage-cc {
@@ -490,7 +502,7 @@
       cursor: pointer;
       touch-action: manipulation;
     }
-    :is(body.is-tv-fs .stage, .stage:fullscreen) .stage-cc {
+    :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) .stage-cc {
       display: grid;
       place-items: center;
     }
@@ -684,8 +696,10 @@
 
     <section class="stage" id="tv-stage">
       <div class="tv-frame" id="tv-frame">
-        <video id="tv-video" class="is-hidden" playsinline webkit-playsinline autoplay muted preload="auto"></video>
-        <canvas id="tv-canvas" aria-label="CIRKULAR.tv live dithered broadcast"></canvas>
+        <div class="tv-picture" id="tv-picture">
+          <video id="tv-video" class="is-hidden" playsinline webkit-playsinline autoplay muted preload="auto"></video>
+          <canvas id="tv-canvas" aria-label="CIRKULAR.tv live dithered broadcast"></canvas>
+        </div>
         <button class="fs-exit-btn" id="btn-fs-exit" type="button" aria-label="Exit fullscreen">
           <span class="fs-exit-label" aria-hidden="true">EXIT</span><span aria-hidden="true">✕</span>
         </button>
@@ -717,6 +731,7 @@
     const video = document.getElementById("tv-video");
     const canvas = document.getElementById("tv-canvas");
     const stageEl = document.getElementById("tv-frame");
+    const pictureEl = document.getElementById("tv-picture");
     const statusEl = document.getElementById("stage-status");
     const timecodeEl = document.getElementById("stage-timecode");
     const captionEl = document.getElementById("stage-caption");
@@ -895,6 +910,8 @@
     }
 
     let captionVideoInset = 0;
+    let pictureWidth;
+    let pictureHeight;
 
     function syncSize() {
       const rect = stageEl.getBoundingClientRect();
@@ -904,6 +921,12 @@
       const fitVideo = fullscreen && Number.isFinite(aspect) && aspect > 0;
       const width = fitVideo ? Math.min(rect.width, rect.height * aspect) : rect.width;
       const height = fitVideo ? Math.min(rect.height, rect.width / aspect) : rect.height;
+      if (pictureWidth !== width || pictureHeight !== height) {
+        pictureWidth = width;
+        pictureHeight = height;
+        pictureEl.style.setProperty("--tv-picture-width", `${width}px`);
+        pictureEl.style.setProperty("--tv-picture-height", `${height}px`);
+      }
       const nextInset = Math.round((rect.height - height) / 2);
       if (captionVideoInset !== nextInset) {
         captionVideoInset = nextInset;
