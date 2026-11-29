@@ -618,7 +618,7 @@
 
     <section class="stage" id="tv-stage">
       <div class="tv-frame" id="tv-frame">
-        <video id="tv-video" class="is-hidden" playsinline webkit-playsinline autoplay muted loop preload="auto"></video>
+        <video id="tv-video" class="is-hidden" playsinline webkit-playsinline autoplay muted preload="auto"></video>
         <canvas id="tv-canvas" aria-label="CIRKULAR.tv live dithered broadcast"></canvas>
         <button class="fs-exit-btn" id="btn-fs-exit" type="button" aria-label="Exit fullscreen">
           <span class="fs-exit-label" aria-hidden="true">EXIT</span><span aria-hidden="true">✕</span>
@@ -841,8 +841,8 @@
     }
 
     function tuneChannel(idx, fromTap = false) {
-      clearTimeout(channelTimer);
-      channelTimer = undefined;
+      clearTimeout(reconnectTimer);
+      reconnectTimer = undefined;
       if (fromTap) channelFailures = 0;
       clearPlaybackWatch();
       lastStreamProgressAt = 0;
@@ -927,7 +927,7 @@
 
     let mobilePlayRequest = 0;
     let recoveryTimer;
-    let channelTimer;
+    let reconnectTimer;
     let channelFailures = 0;
 
     function advanceChannel() {
@@ -941,10 +941,10 @@
         advanceChannel();
         return;
       }
-      clearTimeout(channelTimer);
+      clearTimeout(reconnectTimer);
       video.pause();
       statusEl.textContent = "CHANNELS TEMPORARILY UNAVAILABLE · RECONNECTING…";
-      channelTimer = setTimeout(() => {
+      reconnectTimer = setTimeout(() => {
         channelFailures = 0;
         advanceChannel();
       }, 20000);
@@ -1012,13 +1012,15 @@
             channelFailures = 0;
             advanceChannel();
           } else if (video.error) skipUnavailableChannel();
-          else {
+          else if (video.ended) {
+            if (CHANNELS.length > 1) advanceChannel();
+          } else {
             playMobileTv(fromTap);
             watchPlayback();
           }
         } else {
-          clearTimeout(channelTimer);
-          channelTimer = undefined;
+          clearTimeout(reconnectTimer);
+          reconnectTimer = undefined;
           clearPlaybackWatch();
           ++mobilePlayRequest;
           video.muted = true;
@@ -1139,7 +1141,9 @@
     video.addEventListener("stalled", () => {
       if (video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) watchPlayback();
     });
-    if (mobileAppAudio) video.addEventListener("pause", () => watchPlayback(600));
+    if (mobileAppAudio) video.addEventListener("pause", () => {
+      if (!video.ended) watchPlayback(600);
+    });
 
     video.addEventListener("loadedmetadata", () => {
       if (mobileAppAudio) return;
@@ -1153,10 +1157,10 @@
       if (!stationActive || channelFailures >= CHANNELS.length) return;
       clearPlaybackWatch();
       channelFailures = 0;
-      if (channelTimer === undefined && CHANNELS.length > 1) {
-        channelTimer = setTimeout(advanceChannel, 60000 + Math.random() * 90000);
-      }
       statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${renderMode.toUpperCase()}`;
+    });
+    video.addEventListener("ended", () => {
+      if (stationActive && CHANNELS.length > 1) advanceChannel();
     });
     video.addEventListener("error", () => {
       if (video.error) skipUnavailableChannel();
