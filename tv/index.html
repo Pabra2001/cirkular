@@ -753,6 +753,8 @@
 
     let activeCh = 0;
     let activeStream;
+    let pictureReady = false;
+    let useNativePicture = false;
     let hlsPlayer;
     let hlsModule;
     let renderMode = "green";
@@ -958,20 +960,21 @@
 
     function setMode(mode) {
       renderMode = mode;
-      const idx = MODES.indexOf(mode);
+      const displayMode = useNativePicture ? "raw" : mode;
+      const idx = MODES.indexOf(displayMode);
       const trackH = faderTrack.clientHeight || 118;
       const thumbH = faderThumb.clientHeight || 28;
       const top = idx === 0 ? 0 : idx === 1 ? Math.round((trackH - thumbH) / 2) : trackH - thumbH;
       faderThumb.style.top = `${top}px`;
 
       document.querySelectorAll(".fader-stop").forEach((b) => {
-        b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+        b.setAttribute("aria-pressed", String(b.dataset.mode === displayMode));
       });
-      const isRaw = mode === "raw" || !gl;
+      const isRaw = displayMode === "raw" || !gl;
       video.classList.toggle("is-hidden", !isRaw);
       canvas.style.display = isRaw ? "none" : "block";
       if (!video.paused) {
-        statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${mode.toUpperCase()}`;
+        statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${displayMode.toUpperCase()}`;
       }
     }
 
@@ -986,8 +989,16 @@
       retriedAtCanPlay = false;
       activeCh = idx;
       const ch = CHANNELS[idx];
-      statusEl.textContent = `TUNING CH.${ch.id}…`;
       stageEl.setAttribute("data-channel-tuning", "");
+      pictureReady = false;
+      useNativePicture = appleMobile && Boolean(ch.collection && !ch.reserve);
+      setMode(renderMode);
+      statusEl.textContent = `TUNING CH.${ch.id}…`;
+      if (gl && tex) {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
       timecodeEl.textContent = "00:00:00";
       channelsEl.querySelectorAll(".ch-row").forEach((b, i) => {
         b.setAttribute("aria-pressed", String(i === idx));
@@ -1156,6 +1167,8 @@
     });
 
     const isMacWidget = document.documentElement.classList.contains("mac-widget");
+    const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const mobileAppAudio = document.documentElement.classList.contains("app-embedded")
       && matchMedia("(pointer: coarse)").matches;
     let stationActive = !mobileAppAudio;
@@ -1498,13 +1511,20 @@
       if (activeCh === CHANNELS.length - 1) upcomingCatalog ||= fetchCatalog();
       autoplayBlocked = false;
       failedChannels.clear();
-      statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${renderMode.toUpperCase()}`;
+      statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${(useNativePicture ? "raw" : renderMode).toUpperCase()}`;
     });
     video.addEventListener("timeupdate", () => {
-      if (!video.paused && !video.seeking && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-        stageEl.removeAttribute("data-channel-tuning");
-      }
+      if (!video.paused && !video.seeking && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+          && (useNativePicture || !video.requestVideoFrameCallback)) pictureReady = true;
     });
+
+    if (video.requestVideoFrameCallback) {
+      function onVideoFrame() {
+        if (channelStarted && !video.seeking) pictureReady = true;
+        video.requestVideoFrameCallback(onVideoFrame);
+      }
+      video.requestVideoFrameCallback(onVideoFrame);
+    }
     video.addEventListener("ended", () => {
       if (stationActive && CHANNELS.length > 1) advanceChannel();
     });
@@ -1521,18 +1541,25 @@
 
     function loop() {
       syncSize();
-      if (video.readyState >= 2) {
+      if (pictureReady && video.readyState >= 2) {
         timecodeEl.textContent = fmt(video.currentTime);
         updateSubtitles(video.currentTime);
-        if (gl && renderMode !== "raw") {
+        if (gl && !useNativePicture && renderMode !== "raw") {
           gl.useProgram(program);
           gl.uniform1i(uModeLoc, renderMode === "green" ? 0 : 1);
           gl.bindTexture(gl.TEXTURE_2D, tex);
           try {
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-          } catch {}
+            if (stageEl.hasAttribute("data-channel-tuning") && gl.getError() !== gl.NO_ERROR) {
+              throw new Error("Video texture unavailable");
+            }
+          } catch {
+            useNativePicture = true;
+            setMode(renderMode);
+          }
         }
+        stageEl.removeAttribute("data-channel-tuning");
       }
       requestAnimationFrame(loop);
     }
