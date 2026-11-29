@@ -967,7 +967,7 @@
       clearPlaybackWatch();
       lastStreamProgressAt = 0;
       channelStarted = false;
-      autoplayBlocked = false;
+      retriedAfterPlayError = false;
       retriedAtCanPlay = false;
       activeCh = idx;
       const ch = CHANNELS[idx];
@@ -1066,7 +1066,7 @@
     let reconnectTimer;
     const failedChannels = new Set();
     let channelStarted = false;
-    let autoplayBlocked = false;
+    let retriedAfterPlayError = false;
     let retriedAtCanPlay = false;
     let mobileCuePending = false;
 
@@ -1108,28 +1108,30 @@
     function playMobileTv(fromTap = false) {
       if (fromTap) {
         mobileSoundEnabled = !userExplicitlyMuted;
-        autoplayBlocked = false;
       }
       if (!stationActive || failedChannels.size >= CHANNELS.length || !video.hasAttribute("src")) return;
       const request = ++mobilePlayRequest;
       video.muted = userExplicitlyMuted || !mobileSoundEnabled;
       syncMuteUi();
       if (mobileCuePending || video.seeking) return;
+      video.autoplay = video.muted;
       video.play().catch(error => {
-        if (request !== mobilePlayRequest || !stationActive || error.name !== "NotAllowedError") return;
-        if (!video.muted) {
+        if (request !== mobilePlayRequest || !stationActive || !video.paused) return;
+        if (error.name === "NotAllowedError" && !video.muted) {
           mobileSoundEnabled = false;
           playMobileTv();
           return;
         }
-        autoplayBlocked = true;
-        clearPlaybackWatch();
-        statusEl.textContent = `CH.${CHANNELS[activeCh].id}`;
+        if (!retriedAfterPlayError) {
+          retriedAfterPlayError = true;
+          clearPlaybackWatch();
+          watchPlayback(500);
+        }
       });
     }
 
     function watchPlayback(delay = channelStarted ? 8000 : 20000, startedAt = performance.now()) {
-      if (!stationActive || autoplayBlocked || failedChannels.size >= CHANNELS.length || recoveryTimer !== undefined) return;
+      if (!stationActive || failedChannels.size >= CHANNELS.length || recoveryTimer !== undefined) return;
       const playbackTime = video.currentTime;
       recoveryTimer = setTimeout(() => {
         recoveryTimer = undefined;
@@ -1157,6 +1159,7 @@
       }
       video.muted = userExplicitlyMuted || !(fromTap || mobileSoundEnabled);
       mobileCuePending = true;
+      video.autoplay = false;
       video.src = source.href;
       video.load();
       playMobileTv(fromTap);
@@ -1320,7 +1323,7 @@
       lastStreamProgressAt = performance.now();
     });
     video.addEventListener("waiting", () => {
-      if (stationActive && !autoplayBlocked && failedChannels.size < CHANNELS.length) {
+      if (stationActive && failedChannels.size < CHANNELS.length) {
         statusEl.textContent = `BUFFERING CH.${CHANNELS[activeCh].id}…`;
         watchPlayback();
       }
@@ -1329,7 +1332,7 @@
       if (video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) watchPlayback();
     });
     if (mobileAppAudio) video.addEventListener("pause", () => {
-      if (channelStarted && !video.ended) watchPlayback(600);
+      if (!mobileCuePending && !video.ended) watchPlayback(600);
     });
 
     video.addEventListener("loadedmetadata", () => {
@@ -1350,7 +1353,7 @@
       if (!stationActive || failedChannels.size >= CHANNELS.length) return;
       clearPlaybackWatch();
       channelStarted = true;
-      autoplayBlocked = false;
+      retriedAfterPlayError = false;
       failedChannels.clear();
       statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${renderMode.toUpperCase()}`;
     });
