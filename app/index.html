@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#060705">
+  <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CIRKULAR">
-  <link rel="manifest" href="./manifest.webmanifest?rev=fullscreen-rotation">
+  <link rel="manifest" href="./manifest.webmanifest?rev=black-backdrop">
   <link rel="apple-touch-icon" href="./icon-512.png?rev=brand-green">
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
@@ -223,7 +223,7 @@
 
     /* Fullscreen standalone mobile PWA mode — zero green frame, pure edge-to-edge app */
     @media (display-mode: standalone) {
-      html, body { background: #060705; overflow: hidden; }
+      html, body { background: #000; overflow: hidden; }
       body { padding: 0; gap: 0; grid-template-rows: 1fr; }
       .page-top, .caption, .win-controls { display: none; }
       .widget-shell {
@@ -237,6 +237,12 @@
       .widget-shell:has(.track.is-shop) {
         align-self: start;
         height: 100lvh;
+        background: #000;
+      }
+      #frame-shop {
+        --shop-bottom-radius: clamp(36px, 12vw, 52px);
+        border-bottom-left-radius: var(--shop-bottom-radius);
+        border-bottom-right-radius: var(--shop-bottom-radius);
       }
     }
   </style>
