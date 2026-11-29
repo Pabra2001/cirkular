@@ -396,15 +396,6 @@
       display: block;
     }
     /* Keep the source video visible to WebKit behind the opaque canvas. */
-    .tv-frame[data-channel-tuning]::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: #000;
-      z-index: 2;
-      pointer-events: none;
-    }
-    .tv-frame[data-channel-tuning] :is(.stage-status, .stage-timecode) { z-index: 3; }
     .tv-frame video.is-hidden {
       pointer-events: none;
     }
@@ -445,7 +436,6 @@
       background: #000;
     }
     :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) {
-      background: #000;
       border-radius: 0;
     }
     :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) .tv-picture {
@@ -470,7 +460,7 @@
       max-width: calc(100% - var(--hud-left) - var(--hud-right) - 52px);
       z-index: 3;
     }
-    :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) .stage-status {
+    body.is-tv-fs .tv-frame .stage-status {
       top: calc(var(--hud-top) + 22px);
       transform: translateY(-50%);
     }
@@ -525,21 +515,33 @@
       top: var(--hud-top);
       right: var(--hud-right);
       z-index: 10;
-      width: 44px;
-      height: 44px;
-      padding: 0;
-      border: 0;
-      background: transparent;
+      background: rgba(5, 6, 4, .82);
+      border: 1px solid var(--lime);
       color: var(--lime);
-      font: 600 20px/1 var(--mono);
-      text-shadow: 0 1px 2px #060705, 0 0 5px #060705;
+      font: 600 11px/1 var(--mono);
+      letter-spacing: .12em;
+      padding: 7px 12px;
+      border-radius: 999px;
       cursor: pointer;
     }
-    :is(body.is-tv-fs .tv-frame, .tv-frame:fullscreen) .fs-exit-btn { display: grid; place-items: center; }
+    body.is-tv-fs .fs-exit-btn { display: inline-flex; align-items: center; height: 44px; gap: .35em; }
     @media (pointer: coarse) {
       .app-embedded .ch-row { touch-action: manipulation; }
       .app-embedded .stage-status,
       .app-embedded .stage-timecode { z-index: 3; }
+      .app-embedded .fs-exit-btn {
+        width: 44px;
+        height: 44px;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        font-size: 20px;
+        letter-spacing: 0;
+        text-shadow: 0 1px 2px #060705, 0 0 5px #060705;
+      }
+      .app-embedded .fs-exit-label { display: none; }
     }
 
     .drawer-handle {
@@ -701,7 +703,7 @@
           <canvas id="tv-canvas" aria-label="CIRKULAR.tv live dithered broadcast"></canvas>
         </div>
         <button class="fs-exit-btn" id="btn-fs-exit" type="button" aria-label="Exit fullscreen">
-          <span aria-hidden="true">✕</span>
+          <span class="fs-exit-label" aria-hidden="true">EXIT</span><span aria-hidden="true">✕</span>
         </button>
         <div class="stage-status" id="stage-status" role="status">TUNING CH.01…</div>
         <div class="stage-timecode" id="stage-timecode">00:00:00</div>
@@ -729,10 +731,6 @@
 
     const MODES = ["green", "color", "raw"];
     const video = document.getElementById("tv-video");
-    video.crossOrigin = "anonymous";
-    const hlsMime = "application/vnd.apple.mpegurl";
-    const nativeHls = video.canPlayType(hlsMime)
-      && (navigator.vendor.startsWith("Apple") || !window.MediaSource);
     const canvas = document.getElementById("tv-canvas");
     const stageEl = document.getElementById("tv-frame");
     const pictureEl = document.getElementById("tv-picture");
@@ -752,11 +750,6 @@
     const subsFeed = document.getElementById("subs-feed");
 
     let activeCh = 0;
-    let activeStream;
-    let pictureReady = false;
-    let useNativePicture = false;
-    let hlsPlayer;
-    let hlsModule;
     let renderMode = "green";
     let cues = [];
     let lastCueIdx = -2;
@@ -789,10 +782,6 @@
       subsFeed.innerHTML = '<div class="sub-line is-now">Syncing transcript…</div>';
       try {
         const chObj = CHANNELS[activeCh];
-        if (chObj?.captioned === false) {
-          subsFeed.innerHTML = '<div class="sub-line">No matching captions for this video</div>';
-          return;
-        }
         const subUrl = new URL(chObj?.src || `/api/tv?ch=${chId}`, location.href);
         subUrl.searchParams.set("subs", "1");
         subUrl.searchParams.set("track", "matched");
@@ -932,11 +921,8 @@
       const fullscreen = document.body.classList.contains("is-tv-fs") || document.fullscreenElement === stageEl;
       const aspect = video.videoWidth / video.videoHeight;
       const fitVideo = fullscreen && Number.isFinite(aspect) && aspect > 0;
-      const gutter = fullscreen ? Math.min(24, Math.max(12, rect.width * .03)) : 0;
-      const usableWidth = Math.max(0, rect.width - gutter * 2);
-      const usableHeight = Math.max(0, rect.height - gutter * 2);
-      const width = fitVideo ? Math.min(usableWidth, usableHeight * aspect) : usableWidth;
-      const height = fitVideo ? Math.min(usableHeight, usableWidth / aspect) : usableHeight;
+      const width = fitVideo ? Math.min(rect.width, rect.height * aspect) : rect.width;
+      const height = fitVideo ? Math.min(rect.height, rect.width / aspect) : rect.height;
       if (pictureWidth !== width || pictureHeight !== height) {
         pictureWidth = width;
         pictureHeight = height;
@@ -960,21 +946,20 @@
 
     function setMode(mode) {
       renderMode = mode;
-      const displayMode = useNativePicture ? "raw" : mode;
-      const idx = MODES.indexOf(displayMode);
+      const idx = MODES.indexOf(mode);
       const trackH = faderTrack.clientHeight || 118;
       const thumbH = faderThumb.clientHeight || 28;
       const top = idx === 0 ? 0 : idx === 1 ? Math.round((trackH - thumbH) / 2) : trackH - thumbH;
       faderThumb.style.top = `${top}px`;
 
       document.querySelectorAll(".fader-stop").forEach((b) => {
-        b.setAttribute("aria-pressed", String(b.dataset.mode === displayMode));
+        b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
       });
-      const isRaw = displayMode === "raw" || !gl;
+      const isRaw = mode === "raw" || !gl;
       video.classList.toggle("is-hidden", !isRaw);
       canvas.style.display = isRaw ? "none" : "block";
       if (!video.paused) {
-        statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${displayMode.toUpperCase()}`;
+        statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${mode.toUpperCase()}`;
       }
     }
 
@@ -989,22 +974,19 @@
       retriedAtCanPlay = false;
       activeCh = idx;
       const ch = CHANNELS[idx];
-      stageEl.setAttribute("data-channel-tuning", "");
-      pictureReady = false;
-      useNativePicture = appleMobile && Boolean(ch.collection && !ch.reserve);
-      setMode(renderMode);
       statusEl.textContent = `TUNING CH.${ch.id}…`;
-      if (gl && tex) {
-        gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-        gl.clear(gl.COLOR_BUFFER_BIT);
-      }
-      timecodeEl.textContent = "00:00:00";
       channelsEl.querySelectorAll(".ch-row").forEach((b, i) => {
         b.setAttribute("aria-pressed", String(i === idx));
         if (i === idx) channelsEl.scrollTop = b.offsetTop;
       });
-      startChannelStream(ch, fromTap);
+      if (mobileAppAudio) {
+        startMobileStream(fromTap);
+      } else {
+        video.src = ch.src;
+        video.load();
+        playWithSmartAudio();
+        watchPlayback();
+      }
       loadSubtitles(ch.id);
     }
 
@@ -1014,8 +996,6 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "ch-row";
-        btn.dataset.film = ch.identifier || "";
-        btn.dataset.collection = ch.collection || "";
         btn.setAttribute("aria-pressed", String(idx === activeCh));
 
         const title = document.createElement("span");
@@ -1023,13 +1003,13 @@
         title.textContent = ch.label;
         btn.appendChild(title);
 
-        if (ch.creditsUrl || ch.identifier) {
+        if (ch.identifier) {
           const link = document.createElement("a");
           link.className = "ch-source";
-          link.href = ch.creditsUrl || `https://archive.org/details/${encodeURIComponent(ch.identifier)}`;
+          link.href = `https://archive.org/details/${encodeURIComponent(ch.identifier)}`;
           link.target = "_blank";
           link.rel = "noopener noreferrer";
-          link.title = "Open film credits and source";
+          link.title = "Open source film on Internet Archive";
           link.setAttribute("aria-label", `Explore ${ch.label} source`);
           link.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h17M14 5l7 7-7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg>';
           link.addEventListener("click", (e) => e.stopPropagation());
@@ -1050,111 +1030,19 @@
       });
     }
 
-    const historyKey = "cirkular-tv-recent-films";
-    let recentlyPlayed = [];
-    try {
-      const saved = JSON.parse(localStorage.getItem(historyKey) || "[]");
-      if (Array.isArray(saved)) recentlyPlayed = saved.filter(id => typeof id === "string").slice(0, 32);
-    } catch {}
-
-    function rememberFilm() {
-      const { identifier } = CHANNELS[activeCh];
-      if (!identifier || recentlyPlayed[0] === identifier) return;
-      recentlyPlayed = [identifier, ...recentlyPlayed.filter(id => id !== identifier)].slice(0, 32);
-      try { localStorage.setItem(historyKey, JSON.stringify(recentlyPlayed)); } catch {}
-    }
-
-    const scheduleModule = import("/tv/catalog.js?rev=archive-feeds-1").catch(() => null);
-    let upcomingCatalog;
-
-    async function fetchCatalog() {
-      let data;
+    async function bootChannels() {
       try {
-        const res = await fetch("/api/tv?list=1", { cache: "no-store", signal: AbortSignal.timeout(5000) });
-        if (res.ok) data = await res.json();
-      } catch {}
-      const catalog = data?.catalog || [];
-      const collections = [...new Set(catalog.filter(film => !film.reserve).map(film => film.collection))];
-      if (collections.length >= 2) return data;
-
-      try {
-        const { discoverFilms } = await import("/tv/archive-feeds.js?rev=browser-1");
-        const discovered = await discoverFilms(location.origin, collections);
-        if (discovered.length) {
-          const module = await scheduleModule;
-          const fallback = module?.filmCatalog.map(film => ({...film, reserve: true})) || [];
-          return {...data, catalog: [...discovered, ...(catalog.length ? catalog : fallback)]};
+        const res = await fetch("/api/tv?list=1", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.channels) && data.channels.length) {
+            CHANNELS = data.channels;
+          }
         }
       } catch {}
-      return data;
-    }
-
-    function selectChannels(module, catalog) {
-      const playable = catalog.filter(film =>
-        (!film.mediaType || video.canPlayType(film.mediaType))
-        && (!film.hls || nativeHls || window.MediaSource));
-      if (playable.some(film => film.hls) && !nativeHls) {
-        hlsModule ||= import("/tv/vendor/hls-1.7.4.mjs").catch(() => null);
-      }
-      return module.programLineup(playable, recentlyPlayed);
-    }
-
-    function startLineup() {
-      const options = CHANNELS.map((channel, index) => ({channel, index}));
-      let candidates = options;
-      if (isMacWidget) {
-        try {
-          const last = localStorage.getItem("cirkular-tv-widget-opener");
-          const alternatives = options.filter(({channel}) => channel.identifier !== last);
-          if (alternatives.length) candidates = alternatives;
-        } catch {}
-      }
-      const unwatched = candidates.filter(({channel}) => !recentlyPlayed.includes(channel.identifier));
-      const startIdx = unwatched.length
-        ? unwatched[Math.floor(Math.random() * unwatched.length)].index
-        : candidates[Math.floor(Math.random() * candidates.length)].index;
-      if (isMacWidget) {
-        try { localStorage.setItem("cirkular-tv-widget-opener", CHANNELS[startIdx].identifier); } catch {}
-      }
+      const startIdx = Math.floor(Math.random() * CHANNELS.length);
       renderChannelButtons();
       tuneChannel(startIdx);
-    }
-
-    async function bootChannels() {
-      const pendingCatalog = fetchCatalog();
-      const module = await scheduleModule;
-      const fallback = module?.filmCatalog.map(film => ({...film, reserve: true}));
-
-      if (module && isMacWidget) {
-        // Start a reliable same-origin film while the remote feeds are loading.
-        CHANNELS = selectChannels(module, fallback);
-        startLineup();
-        if (activeCh === CHANNELS.length - 1) upcomingCatalog = pendingCatalog;
-        const data = await pendingCatalog;
-        if (!data?.catalog) return;
-        const current = CHANNELS[activeCh];
-        const lineup = selectChannels(module, data.catalog.filter(film => film.identifier !== current.identifier));
-        if (lineup.length === 12) {
-          lineup.splice(activeCh, 0, current);
-          lineup.pop();
-          CHANNELS = lineup.map((film, index) => {
-            const id = String(index + 1).padStart(2, "0");
-            return {...film, id, label: `CH.${id} / ${film.title}`};
-          });
-          if (failedChannels.size < CHANNELS.length) failedChannels.clear();
-          renderChannelButtons();
-        }
-        return;
-      }
-
-      const data = await pendingCatalog;
-      if (module) {
-        const lineup = selectChannels(module, data?.catalog || fallback);
-        if (lineup.length === 12) CHANNELS = lineup;
-      } else if (data?.channels?.length === 12) {
-        CHANNELS = data.channels;
-      }
-      startLineup();
     }
 
     document.querySelectorAll(".fader-stop").forEach((b) => {
@@ -1166,14 +1054,11 @@
       setMode(frac < 0.33 ? "green" : frac < 0.67 ? "color" : "raw");
     });
 
-    const isMacWidget = document.documentElement.classList.contains("mac-widget");
-    const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent)
-      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isEmbeddedTv = document.documentElement.classList.contains("tv-embedded");
     const mobileAppAudio = document.documentElement.classList.contains("app-embedded")
       && matchMedia("(pointer: coarse)").matches;
     let stationActive = !mobileAppAudio;
-    let userExplicitlyMuted = !mobileAppAudio;
-    if (isMacWidget) document.documentElement.dataset.tvAudioPreference = "muted";
+    let userExplicitlyMuted = isEmbeddedTv && !mobileAppAudio;
 
     let mobilePlayRequest = 0;
     let mobileSoundEnabled = false;
@@ -1184,23 +1069,8 @@
     let autoplayBlocked = false;
     let retriedAtCanPlay = false;
 
-    async function advanceChannel() {
-      const next = (activeCh + 1) % CHANNELS.length;
-      if (next === 0) {
-        const previous = CHANNELS[activeCh];
-        const [data, module] = await Promise.all([upcomingCatalog || fetchCatalog(), scheduleModule]);
-        upcomingCatalog = undefined;
-        if (!stationActive || !video.ended || CHANNELS[activeCh] !== previous) return;
-        if (module && data?.catalog) {
-          const lineup = selectChannels(module, data.catalog);
-          if (lineup.length === 12) {
-            CHANNELS = lineup;
-            failedChannels.clear();
-            renderChannelButtons();
-          }
-        }
-      }
-      tuneChannel(next);
+    function advanceChannel() {
+      tuneChannel((activeCh + 1) % CHANNELS.length);
     }
 
     function tuneRandomChannel() {
@@ -1257,21 +1127,15 @@
       });
     }
 
-    function watchPlayback(delay, startedAt = performance.now()) {
-      const channel = CHANNELS[activeCh];
-      delay ??= !mobileAppAudio ? (channelStarted ? 6500 : 8000)
-        : channelStarted ? 8000 : channel.collection && !channel.reserve ? 10000 : 20000;
+    function watchPlayback(delay = channelStarted ? 8000 : 20000, startedAt = performance.now()) {
       if (!stationActive || autoplayBlocked || failedChannels.size >= CHANNELS.length || recoveryTimer !== undefined) return;
       const playbackTime = video.currentTime;
       recoveryTimer = setTimeout(() => {
         recoveryTimer = undefined;
         const now = performance.now();
         if (!video.paused && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA
-            && !video.seeking && Math.abs(video.currentTime - playbackTime) > .1) {
-          if (!mobileAppAudio) watchPlayback();
-          return;
-        }
-        if (mobileAppAudio && !video.paused && now - lastStreamProgressAt < 5000 && now - startedAt < 45000) {
+            && Math.abs(video.currentTime - playbackTime) > .1) return;
+        if (!video.paused && now - lastStreamProgressAt < 5000 && now - startedAt < 45000) {
           watchPlayback(3000, startedAt);
           return;
         }
@@ -1285,52 +1149,17 @@
       }, delay);
     }
 
-    function startChannelStream(channel, fromTap) {
-      const source = new URL(channel.src, location.href);
-      if (mobileAppAudio && source.origin === location.origin && source.pathname === "/api/tv") {
+    function startMobileStream(fromTap) {
+      const source = new URL(CHANNELS[activeCh].src, location.href);
+      if (source.origin === location.origin && source.pathname === "/api/tv") {
         source.searchParams.set("mobile", "1");
       }
-      const stream = {};
-      activeStream = stream;
-      hlsPlayer?.destroy();
-      hlsPlayer = undefined;
-      if (mobileAppAudio) {
-        video.muted = userExplicitlyMuted || !(fromTap || mobileSoundEnabled);
-        video.autoplay = stationActive && video.muted;
-      }
-
-      function play() {
-        if (mobileAppAudio) playMobileTv(fromTap);
-        else playWithSmartAudio();
-        watchPlayback();
-      }
-
-      if (!channel.hls || nativeHls) {
-        video.src = source.href;
-        video.load();
-        play();
-        return;
-      }
-
-      video.removeAttribute("src");
+      video.muted = userExplicitlyMuted || !(fromTap || mobileSoundEnabled);
+      video.autoplay = stationActive && video.muted;
+      video.src = source.href;
       video.load();
+      playMobileTv(fromTap);
       watchPlayback();
-      (hlsModule ||= import("/tv/vendor/hls-1.7.4.mjs").catch(() => null)).then(module => {
-        if (stream !== activeStream) return;
-        const Hls = module?.default;
-        if (!Hls?.isSupported()) {
-          skipUnavailableChannel();
-          return;
-        }
-        const player = new Hls({enableWorker: false});
-        hlsPlayer = player;
-        player.on(Hls.Events.ERROR, (_, error) => {
-          if (error.fatal && stream === activeStream) skipUnavailableChannel();
-        });
-        player.once(Hls.Events.MEDIA_ATTACHED, play);
-        player.loadSource(source.href);
-        player.attachMedia(video);
-      });
     }
 
     if (mobileAppAudio) {
@@ -1398,10 +1227,8 @@
       }
     }
 
-    video.addEventListener("volumechange", syncMuteUi);
     muteBtn.addEventListener("click", () => {
       userExplicitlyMuted = !video.muted;
-      if (isMacWidget) document.documentElement.dataset.tvAudioPreference = userExplicitlyMuted ? "muted" : "audible";
       if (mobileAppAudio) {
         playMobileTv(true);
         return;
@@ -1418,6 +1245,15 @@
         playMobileTv(true);
       });
     }
+
+    // If browser blocked unmuted autoplay on a cold refresh, unmute automatically on first interaction
+    if (!mobileAppAudio) document.addEventListener("pointerdown", (e) => {
+      if (!stationActive || userExplicitlyMuted || !video.muted) return;
+      if (e.target?.closest?.("#btn-mute")) return;
+      video.muted = false;
+      syncMuteUi();
+      if (video.paused) video.play().catch(() => {});
+    }, { passive: true });
 
     const fsExitBtn = document.getElementById("btn-fs-exit");
     function setMobileVideoFullscreen(on) {
@@ -1494,37 +1330,21 @@
     });
 
     video.addEventListener("loadedmetadata", () => {
-      const { duration } = video;
-      if (Number.isFinite(duration) && duration > 1) {
-        // Drop into the body of the film and leave enough to play before advancing.
-        const position = duration * (0.20 + Math.random() * 0.52);
-        try { video.currentTime = position; } catch {}
+      if (mobileAppAudio) return;
+      // Retain the live-broadcast tune-in feel (fast now that we stream small web MP4s directly)
+      if (Number.isFinite(video.duration) && video.duration > 10) {
+        try { video.currentTime = (Date.now() / 1000) % video.duration; } catch {}
       }
-      if (!mobileAppAudio) playWithSmartAudio();
+      playWithSmartAudio();
     });
     video.addEventListener("playing", () => {
       if (!stationActive || failedChannels.size >= CHANNELS.length) return;
       clearPlaybackWatch();
       channelStarted = true;
-      rememberFilm();
-      if (!mobileAppAudio) watchPlayback();
-      if (activeCh === CHANNELS.length - 1) upcomingCatalog ||= fetchCatalog();
       autoplayBlocked = false;
       failedChannels.clear();
-      statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${(useNativePicture ? "raw" : renderMode).toUpperCase()}`;
+      statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${renderMode.toUpperCase()}`;
     });
-    video.addEventListener("timeupdate", () => {
-      if (!video.paused && !video.seeking && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
-          && (useNativePicture || !video.requestVideoFrameCallback)) pictureReady = true;
-    });
-
-    if (video.requestVideoFrameCallback) {
-      function onVideoFrame() {
-        if (channelStarted && !video.seeking) pictureReady = true;
-        video.requestVideoFrameCallback(onVideoFrame);
-      }
-      video.requestVideoFrameCallback(onVideoFrame);
-    }
     video.addEventListener("ended", () => {
       if (stationActive && CHANNELS.length > 1) advanceChannel();
     });
@@ -1541,25 +1361,18 @@
 
     function loop() {
       syncSize();
-      if (pictureReady && video.readyState >= 2) {
+      if (video.readyState >= 2) {
         timecodeEl.textContent = fmt(video.currentTime);
         updateSubtitles(video.currentTime);
-        if (gl && !useNativePicture && renderMode !== "raw") {
+        if (gl && renderMode !== "raw") {
           gl.useProgram(program);
           gl.uniform1i(uModeLoc, renderMode === "green" ? 0 : 1);
           gl.bindTexture(gl.TEXTURE_2D, tex);
           try {
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-            if (stageEl.hasAttribute("data-channel-tuning") && gl.getError() !== gl.NO_ERROR) {
-              throw new Error("Video texture unavailable");
-            }
-          } catch {
-            useNativePicture = true;
-            setMode(renderMode);
-          }
+          } catch {}
         }
-        stageEl.removeAttribute("data-channel-tuning");
       }
       requestAnimationFrame(loop);
     }
