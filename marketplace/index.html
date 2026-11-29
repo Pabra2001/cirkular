@@ -392,7 +392,8 @@
         overflow-y: hidden;
       }
       .mp-embedded .product-detail {
-        padding-block-end: calc(9px + var(--shop-safe-bottom, 0px));
+        /* The panel margin and the copy's 6px padding already clear part of the inset. */
+        padding-block-end: max(9px, calc(var(--shop-safe-bottom, 0px) - var(--market-top) - 6px));
       }
       .mp-embedded .market-frame:has(.product-detail) {
         block-size: calc(100dvh - 2 * var(--market-top));
