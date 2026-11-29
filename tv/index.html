@@ -449,15 +449,16 @@
       transform: translateY(-50%);
     }
     :is(body.is-tv-fs .stage, .stage:fullscreen) .stage-timecode {
-      bottom: var(--hud-bottom);
+      bottom: calc(var(--hud-bottom) + 22px);
       right: var(--hud-right);
+      transform: translateY(50%);
       z-index: 3;
     }
     .stage-caption {
       display: none;
       position: absolute;
       inset-inline: var(--hud-left) var(--hud-right);
-      bottom: max(calc(var(--hud-bottom) + 38px), calc(var(--caption-video-inset, 0px) + 16px));
+      bottom: max(calc(var(--hud-bottom) + 54px), calc(var(--caption-video-inset, 0px) + 16px));
       z-index: 3;
       width: fit-content;
       max-width: min(40rem, calc(100% - var(--hud-left) - var(--hud-right)));
@@ -470,9 +471,30 @@
       overflow-wrap: anywhere;
       pointer-events: none;
     }
-    :is(body.is-tv-fs .stage, .stage:fullscreen) .stage-caption:not([hidden]) {
+    :is(body.is-tv-fs .stage, .stage:fullscreen) .tv-frame:not([data-captions-off]) .stage-caption:not([hidden]) {
       display: block;
     }
+    .stage-cc {
+      display: none;
+      position: absolute;
+      bottom: var(--hud-bottom);
+      left: var(--hud-left);
+      z-index: 4;
+      min-width: 52px;
+      min-height: 44px;
+      border: 1px solid var(--lime);
+      border-radius: 999px;
+      background: rgba(5, 6, 4, .88);
+      color: var(--lime);
+      font: 700 13px/1 var(--mono);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    :is(body.is-tv-fs .stage, .stage:fullscreen) .stage-cc {
+      display: grid;
+      place-items: center;
+    }
+    .stage-cc[aria-pressed="true"] { background: var(--lime); color: var(--bg); }
     .fs-exit-btn {
       display: none;
       position: absolute;
@@ -670,6 +692,7 @@
         <div class="stage-status" id="stage-status" role="status">TUNING CH.01…</div>
         <div class="stage-timecode" id="stage-timecode">00:00:00</div>
         <div class="stage-caption" id="stage-caption" hidden></div>
+        <button class="stage-cc" id="btn-cc" type="button" aria-label="Closed captions" aria-pressed="true">CC</button>
       </div>
     </section>
   </main>
@@ -697,6 +720,11 @@
     const statusEl = document.getElementById("stage-status");
     const timecodeEl = document.getElementById("stage-timecode");
     const captionEl = document.getElementById("stage-caption");
+    const ccBtn = document.getElementById("btn-cc");
+    ccBtn.addEventListener("click", () => {
+      const off = stageEl.toggleAttribute("data-captions-off");
+      ccBtn.setAttribute("aria-pressed", String(!off));
+    });
     const channelsEl = document.getElementById("channels");
     const faderTrack = document.getElementById("fader-track");
     const faderThumb = document.getElementById("fader-thumb");
@@ -739,13 +767,14 @@
         const chObj = CHANNELS[activeCh];
         const subUrl = new URL(chObj?.src || `/api/tv?ch=${chId}`, location.href);
         subUrl.searchParams.set("subs", "1");
+        subUrl.searchParams.set("track", "matched");
         const res = await fetch(subUrl);
-        if (!res.ok) return;
+        if (!res.ok) throw new Error("Captions unavailable");
         const txt = await res.text();
         if (CHANNELS[activeCh]?.id !== chId) return;
         cues = parseSrt(txt);
         if (!cues.length) {
-          subsFeed.innerHTML = '<div class="sub-line">Instrumental / ambient reel</div>';
+          subsFeed.innerHTML = '<div class="sub-line">No matching captions for this video</div>';
         }
       } catch {
         if (CHANNELS[activeCh]?.id === chId) subsFeed.innerHTML = '<div class="sub-line">Archive reel · no captions</div>';
@@ -771,9 +800,12 @@
         return;
       }
       const windowCues = cues.slice(Math.max(0, idx - 3), idx + 1);
-      subsFeed.innerHTML = windowCues
-        .map((c, i) => `<div class="sub-line${i === windowCues.length - 1 ? " is-now" : ""}">${c.text}</div>`)
-        .join("");
+      subsFeed.replaceChildren(...windowCues.map((cue, index) => {
+        const line = document.createElement("div");
+        line.className = index === windowCues.length - 1 ? "sub-line is-now" : "sub-line";
+        line.textContent = cue.text;
+        return line;
+      }));
     }
 
     // 60fps WebGL Bayer 4x4 Dither Shader

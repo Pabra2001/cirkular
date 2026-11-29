@@ -12,9 +12,10 @@ const FALLBACK_CHANNELS = [
 
 const MP4_CACHE = new Map();
 
-async function resolveMp4Url(identifier) {
+async function resolveMp4Url(identifier, requestedFile) {
   if (!/^[A-Za-z0-9._-]{2,120}$/.test(identifier)) return null;
-  if (MP4_CACHE.has(identifier)) return MP4_CACHE.get(identifier);
+  const cacheKey = requestedFile ? `${identifier}/${requestedFile}` : identifier;
+  if (MP4_CACHE.has(cacheKey)) return MP4_CACHE.get(cacheKey);
   try {
     const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}/files`);
     if (!res.ok) return null;
@@ -23,16 +24,22 @@ async function resolveMp4Url(identifier) {
     // Prefer fast-starting web MP4s (512kb / < 80MB) — identical sharpness in dither, 5x faster startup
     const mp4s = files.filter((f) => /\.mp4$/i.test(f.name) && !/\.ia\.mp4$/i.test(f.name));
     mp4s.sort((a, b) => (Number(a.size || 9e12) - Number(b.size || 9e12)));
-    const mp4 = mp4s.find((f) => Number(f.size || 0) > 400_000) || mp4s[0] || files.find((f) => /\.mp4$/i.test(f.name));
+    const mp4 = requestedFile
+      ? files.find(f => f.name === requestedFile && /\.mp4$/i.test(f.name))
+      : mp4s.find(f => Number(f.size || 0) > 400_000) || mp4s[0] || files.find(f => /\.mp4$/i.test(f.name));
     if (!mp4) return null;
-    const srt = files.find((f) => /\.(asr\.)?srt$/i.test(f.name));
+    const stem = mp4.name.slice(0, -4).toLowerCase();
+    const subtitleNames = [".en.srt", ".eng.srt", ".en-us.srt", ".en-gb.srt", ".srt"];
+    const srt = subtitleNames.map(suffix => files.find(f =>
+      f.name.toLowerCase() === stem + suffix && !/asr|automatic speech/i.test(f.format || "")
+    )).find(Boolean);
     const out = {
       file: mp4.name,
       mp4: `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(mp4.name)}`,
       srt: srt ? `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(srt.name)}` : ""
     };
     if (MP4_CACHE.size > 200) MP4_CACHE.clear();
-    MP4_CACHE.set(identifier, out);
+    MP4_CACHE.set(cacheKey, out);
     return out;
   } catch {
     return null;
@@ -187,7 +194,7 @@ export async function onRequestGet({ request }) {
       srt: ""
     };
   } else {
-    resolved = await resolveMp4Url(id);
+    resolved = await resolveMp4Url(id, directFile);
   }
   if (!resolved) {
     return new Response("Stream unavailable", { status: 404 });
