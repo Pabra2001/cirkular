@@ -396,6 +396,15 @@
       display: block;
     }
     /* Keep the source video visible to WebKit behind the opaque canvas. */
+    .tv-frame[data-desktop-tuning]::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: #000;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .tv-frame[data-desktop-tuning] :is(.stage-status, .stage-timecode) { z-index: 3; }
     .tv-frame video.is-hidden {
       pointer-events: none;
     }
@@ -978,6 +987,10 @@
       activeCh = idx;
       const ch = CHANNELS[idx];
       statusEl.textContent = `TUNING CH.${ch.id}…`;
+      if (!mobileAppAudio) {
+        stageEl.setAttribute("data-desktop-tuning", "");
+        timecodeEl.textContent = "00:00:00";
+      }
       channelsEl.querySelectorAll(".ch-row").forEach((b, i) => {
         b.setAttribute("aria-pressed", String(i === idx));
         if (i === idx) channelsEl.scrollTop = b.offsetTop;
@@ -1488,6 +1501,11 @@
       autoplayBlocked = false;
       failedChannels.clear();
       statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${renderMode.toUpperCase()}`;
+    });
+    video.addEventListener("timeupdate", () => {
+      if (!mobileAppAudio && !video.paused && !video.seeking && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        stageEl.removeAttribute("data-desktop-tuning");
+      }
     });
     video.addEventListener("ended", () => {
       if (stationActive && CHANNELS.length > 1) advanceChannel();
