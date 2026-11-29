@@ -355,7 +355,12 @@
       setCardFullscreen(false);
     });
     window.addEventListener("message", (e) => {
-      if (e.origin !== location.origin || e.source !== frameTv.contentWindow || !e.data?.ckFullscreen) return;
+      if (e.origin !== location.origin || e.source !== frameTv.contentWindow) return;
+      if (e.data?.ckTvReady) {
+        syncStationAudio(!document.hidden);
+        return;
+      }
+      if (!e.data?.ckFullscreen) return;
       if (typeof e.data.videoOnly === "boolean") {
         setCardFullscreen(e.data.videoOnly, true);
       } else {
