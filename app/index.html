@@ -290,7 +290,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="/tv/?embed=app" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="/tv/?embed=app&rev=foreground-autoplay" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
         </div>
@@ -321,11 +321,16 @@
     let shopLoaded = false;
     let activeMode = "tv";
 
+    function retryVisibleTv() {
+      if (!mobileAudio || activeMode !== "tv" || document.hidden) return;
+      requestAnimationFrame(() => {
+        if (activeMode === "tv" && !document.hidden) frameTv.contentWindow.cirkularRetryAutoplay?.();
+      });
+    }
+
     if (mobileAudio) {
       document.querySelector(".launch-intro").addEventListener("animationend", event => {
-        if (event.animationName === "launch-reveal" && activeMode === "tv" && !document.hidden) {
-          frameTv.contentWindow.cirkularRetryAutoplay?.();
-        }
+        if (event.animationName === "launch-reveal") retryVisibleTv();
       });
     }
 
@@ -343,8 +348,12 @@
       for (const frame of [frameTv, frameRadio]) {
         frame.addEventListener("load", () => syncStationAudio(!document.hidden));
       }
-      document.addEventListener("visibilitychange", () => syncStationAudio(!document.hidden));
+      document.addEventListener("visibilitychange", () => {
+        syncStationAudio(!document.hidden);
+        retryVisibleTv();
+      });
       window.addEventListener("pagehide", () => syncStationAudio(false));
+      window.addEventListener("focus", retryVisibleTv);
       // Have the Radio document ready so its play call can run inside the tab tap.
       frameRadio.src = "/radio/?embed=app";
       radioLoaded = true;
@@ -352,6 +361,7 @@
 
     window.addEventListener("pageshow", event => {
       syncStationAudio(!document.hidden, event.persisted);
+      retryVisibleTv();
       if (event.persisted && !mobileAudio && activeMode === "radio") {
         frameRadio.contentWindow.cirkularRetune?.();
       }
