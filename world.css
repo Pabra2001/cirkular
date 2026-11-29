@@ -316,9 +316,38 @@ body:is([data-scene="catalog"], [data-scene="upload"]) .cirkular-back:is(:hover,
  color:var(--cirkular-arrow-lime);
 }
 .cirkular-back:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
-.catalog-heading { margin:0 0 0 auto; width:clamp(72px,8vw,112px); }
-@media (max-width:640px), (max-height:500px) and (pointer:coarse) {
- .catalog-heading { width:30px; }
+@font-face {
+ font-family:"Cirkular Inter";
+ src:url("./assets/inter.woff2") format("woff2");
+ font-weight:100 900;
+ font-display:swap;
+}
+.catalog-heading {
+ display:inline-flex;
+ align-items:baseline;
+ gap:1px;
+ margin:0 0 0 auto;
+ font:700 clamp(12px,1.2vw,16px)/1 "Cirkular Inter",Arial,sans-serif;
+ letter-spacing:-.01em;
+ white-space:nowrap;
+}
+.catalog-heading img {
+ height:clamp(12px,1.3vw,18px);
+ width:auto;
+}
+.catalog-live-dot {
+ width:6px;
+ height:6px;
+ margin-left:3px;
+ border-radius:50%;
+ background:currentColor;
+ box-shadow:0 0 8px currentColor;
+ transform:translateY(-.6em);
+ animation:catalog-live-pulse 1.4s ease-in-out infinite;
+}
+@keyframes catalog-live-pulse { 0%,100% { opacity:1; } 50% { opacity:.15; } }
+@media (prefers-reduced-motion:reduce) {
+ .catalog-live-dot { animation:none; }
 }
 
 .opening { position: relative; }
