@@ -1010,7 +1010,7 @@
       } else {
         channelIntroRequested = false;
         window.cirkularIntroduceChannels = undefined;
-        rollChannelList(true);
+        rollChannelList(true, fromTap);
       }
       if (mobileAppAudio) {
         startMobileStream(fromTap);
@@ -1070,13 +1070,10 @@
       && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     let channelIntroRequested = false;
     let channelIntroFrame = 0;
-    let channelRowAnimation;
 
     function stopChannelIntro() {
       if (channelIntroFrame) cancelAnimationFrame(channelIntroFrame);
       channelIntroFrame = 0;
-      channelRowAnimation?.cancel();
-      channelRowAnimation = undefined;
       channelsEl.classList.remove("is-introducing-channels");
     }
 
@@ -1089,36 +1086,31 @@
       return { row, landing, maxScroll, travel: row.offsetHeight * 5 };
     }
 
-    function rollChannelList(channelChanged = false) {
+    function rollChannelList(channelChanged = false, fromTap = false) {
       if (!channelChanged && !channelIntroRequested) return;
       const position = selectedChannelPosition();
       if (!position) return;
       channelIntroRequested = false;
-      const { row, landing, maxScroll } = position;
+      const { row, landing } = position;
+      const start = channelsEl.scrollTop;
+      const distance = Math.abs(start - landing);
+      if (distance < 1) return;
+      if (fromTap) {
+        const item = row.getBoundingClientRect();
+        const strip = channelsEl.getBoundingClientRect();
+        if (item.bottom > strip.top && item.top < strip.bottom) return;
+      }
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
         channelsEl.scrollTop = landing;
         return;
       }
-      let start = channelsEl.scrollTop;
-      if (Math.abs(start - landing) < 1 && channelChanged && maxScroll > 0) {
-        start = landing >= row.offsetHeight
-          ? landing - row.offsetHeight
-          : Math.min(maxScroll, landing + row.offsetHeight);
-      }
-      if (Math.abs(start - landing) < 1) {
-        if (channelChanged) {
-          channelRowAnimation = row.animate([
-            { clipPath: "inset(100% 0 0 0)", transform: "translateY(100%)" },
-            { clipPath: "inset(0)", transform: "translateY(0)" },
-          ], { duration: 420, easing: "ease-out" });
-        }
-        return;
-      }
+      const duration = channelChanged
+        ? Math.min(850, 160 + 90 * distance / Math.max(1, row.offsetHeight))
+        : 850;
       channelsEl.classList.add("is-introducing-channels");
-      channelsEl.scrollTop = start;
       const startedAt = performance.now();
       function step(now) {
-        const progress = Math.min(1, (now - startedAt) / 850);
+        const progress = Math.min(1, (now - startedAt) / duration);
         channelsEl.scrollTop = landing + (start - landing) * (1 - progress) ** 3;
         if (progress < 1) channelIntroFrame = requestAnimationFrame(step);
         else stopChannelIntro();
