@@ -157,6 +157,7 @@
       scrollbar-width: none;
       -webkit-overflow-scrolling: touch;
     }
+    .channels.is-introducing-channels { scroll-snap-type: none; }
     .channels::-webkit-scrollbar { display: none; }
     .ch-row {
       appearance: none;
@@ -960,7 +961,8 @@
       }
     }
 
-    function tuneChannel(idx, fromTap = false) {
+    function tuneChannel(idx, fromTap = false, initialTune = false) {
+      stopChannelIntro();
       clearTimeout(reconnectTimer);
       reconnectTimer = undefined;
       if (fromTap) failedChannels.clear();
@@ -973,9 +975,10 @@
       activeCh = idx;
       const ch = CHANNELS[idx];
       statusEl.textContent = `TUNING CH.${ch.id}…`;
+      const revealActive = initialTune || !matchMedia("(max-width: 820px)").matches;
       channelsEl.querySelectorAll(".ch-row").forEach((b, i) => {
         b.setAttribute("aria-pressed", String(i === idx));
-        if (i === idx) channelsEl.scrollTop = b.offsetTop;
+        if (revealActive && i === idx) channelsEl.scrollTop = b.offsetTop;
       });
       if (mobileAppAudio) {
         startMobileStream(fromTap);
@@ -1028,6 +1031,62 @@
       });
     }
 
+    const canIntroduceChannels = document.documentElement.classList.contains("app-embedded")
+      && matchMedia("(max-width: 820px) and (pointer: coarse)").matches
+      && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let channelIntroRequested = false;
+    let channelIntroFrame = 0;
+
+    function stopChannelIntro() {
+      if (channelIntroFrame) cancelAnimationFrame(channelIntroFrame);
+      channelIntroFrame = 0;
+      channelsEl.classList.remove("is-introducing-channels");
+    }
+
+    function selectedChannelPosition() {
+      const row = channelsEl.querySelector('.ch-row[aria-pressed="true"]');
+      if (!row) return null;
+      const maxScroll = channelsEl.scrollHeight - channelsEl.clientHeight;
+      if (maxScroll <= 0) return null;
+      const landing = Math.max(0, Math.min(maxScroll, channelsEl.scrollTop
+        + row.getBoundingClientRect().top - channelsEl.getBoundingClientRect().top));
+      return { landing, maxScroll, travel: row.offsetHeight * 5 };
+    }
+
+    function spinChannelList() {
+      if (!channelIntroRequested) return;
+      const position = selectedChannelPosition();
+      if (!position) return;
+      channelIntroRequested = false;
+      const { landing } = position;
+      const start = channelsEl.scrollTop;
+      if (start === landing) return;
+      channelsEl.classList.add("is-introducing-channels");
+      const startedAt = performance.now();
+      function step(now) {
+        const progress = Math.min(1, (now - startedAt) / 850);
+        channelsEl.scrollTop = landing + (start - landing) * (1 - progress) ** 3;
+        if (progress < 1) channelIntroFrame = requestAnimationFrame(step);
+        else stopChannelIntro();
+      }
+      channelIntroFrame = requestAnimationFrame(step);
+    }
+
+    if (canIntroduceChannels) {
+      window.cirkularIntroduceChannels = () => {
+        window.cirkularIntroduceChannels = undefined;
+        channelIntroRequested = true;
+        spinChannelList();
+      };
+      for (const event of ["pointerdown", "wheel", "keydown"]) {
+        channelsEl.addEventListener(event, () => {
+          window.cirkularIntroduceChannels = undefined;
+          channelIntroRequested = false;
+          stopChannelIntro();
+        }, { passive: true });
+      }
+    }
+
     async function bootChannels() {
       try {
         const res = await fetch("/api/tv?list=1", { cache: "no-store" });
@@ -1040,7 +1099,17 @@
       } catch {}
       const startIdx = Math.floor(Math.random() * CHANNELS.length);
       renderChannelButtons();
-      tuneChannel(startIdx);
+      tuneChannel(startIdx, false, !canIntroduceChannels);
+      if (canIntroduceChannels && (window.cirkularIntroduceChannels || channelIntroRequested)) {
+        const position = selectedChannelPosition();
+        if (position) {
+          const { landing, maxScroll, travel } = position;
+          channelsEl.scrollTop = landing >= travel / 2
+            ? Math.max(0, landing - travel)
+            : Math.min(maxScroll, landing + travel);
+        }
+        spinChannelList();
+      }
     }
 
     document.querySelectorAll(".fader-stop").forEach((b) => {
@@ -1222,6 +1291,8 @@
             watchPlayback();
           }
         } else {
+          channelIntroRequested = false;
+          stopChannelIntro();
           clearTimeout(reconnectTimer);
           reconnectTimer = undefined;
           clearPlaybackWatch();
