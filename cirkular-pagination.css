@@ -1,5 +1,93 @@
-.cirkular-pagination { display:flex; justify-content:center; gap:.35rem; }
-.cirkular-pagination button { display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:transparent; color:inherit; }
-.cirkular-pagination button::before { content:""; width:7px; height:7px; border-radius:999px; background:currentColor; opacity:.65; transition:width .2s; }
-.cirkular-pagination button[aria-current="true"]::before { width:18px; opacity:1; }
-@media (prefers-reduced-motion: reduce) { .cirkular-pagination button::before { transition: none; } }
+/* Apple-style Interactive Sliding-Window Dot Scrubber (pure floating dots, zero capsule/outline) */
+.cirkular-pagination {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 8px;
+  margin-inline: auto;
+  border: 0;
+  background: transparent;
+  color: var(--cirkular-green, #ACFF07);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 8;
+}
+
+.cirkular-pagination.is-scrubbing {
+  cursor: grabbing;
+}
+
+.ck-dot-viewport {
+  position: relative;
+  overflow: hidden;
+  height: 20px;
+  display: flex;
+  align-items: center;
+}
+
+.ck-dot-track {
+  display: flex;
+  align-items: center;
+  will-change: transform;
+  transition: transform .28s cubic-bezier(.22, 1, .36, 1);
+}
+
+.cirkular-pagination.is-scrubbing .ck-dot-track {
+  transition-duration: .12s;
+}
+
+.cirkular-pagination button.ck-dot {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: flex-basis .26s cubic-bezier(.22, 1, .36, 1), width .26s cubic-bezier(.22, 1, .36, 1);
+}
+
+.cirkular-pagination button.ck-dot[aria-current="true"] {
+  flex-basis: 26px;
+  width: 26px;
+}
+
+.cirkular-pagination button.ck-dot::before {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.36;
+  transform: scale(var(--dot-scale, 1));
+  transition: width .26s cubic-bezier(.22, 1, .36, 1), opacity .22s ease, transform .26s cubic-bezier(.22, 1, .36, 1), box-shadow .22s ease;
+}
+
+.cirkular-pagination button.ck-dot:hover::before {
+  opacity: 0.78;
+}
+
+.cirkular-pagination button.ck-dot[aria-current="true"]::before {
+  width: 18px;
+  height: 6px;
+  opacity: 1;
+  transform: scale(1);
+  box-shadow: 0 0 8px rgba(172, 255, 7, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ck-dot-track,
+  .cirkular-pagination button.ck-dot,
+  .cirkular-pagination button.ck-dot::before {
+    transition: none;
+  }
+}

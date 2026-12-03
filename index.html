@@ -157,6 +157,40 @@
       visibility: hidden;
       pointer-events: none;
     }
+    .cirkular-intro-sound {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 100000;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(172, 255, 7, .35);
+      background: rgba(6, 8, 5, .72);
+      color: var(--cirkular-green);
+      font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: opacity .25s ease, background .18s ease;
+    }
+    .cirkular-intro-sound.is-visible {
+      display: inline-flex;
+    }
+    .cirkular-intro-sound:hover {
+      background: rgba(172, 255, 7, .16);
+    }
+    .cirkular-intro-sound i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--cirkular-green);
+      box-shadow: 0 0 10px var(--cirkular-green);
+    }
     @media (max-width: 820px) {
       body { padding: 20px; gap: 24px; grid-template-rows: 1fr auto; }
       .top, .pill-arrow, .footer-desktop-tagline { display: none; }
@@ -169,12 +203,17 @@
 <body>
   <div id="cirkular-intro" class="cirkular-intro" role="button" tabindex="0" aria-label="Enter CIRKULAR">
     <canvas id="cirkular-intro-canvas" aria-hidden="true"></canvas>
+    <button id="cirkular-intro-sound" class="cirkular-intro-sound" type="button" aria-label="Enable loading sound">
+      <i aria-hidden="true"></i><span>sound</span>
+    </button>
   </div>
-  <script src="./cirkular-3d-engine.js?v=1"></script>
+  <script src="./cirkular-3d-engine.js?v=4"></script>
+  <script src="./cirkular-organic-gel-sound.js?v=1"></script>
   <script>
     (() => {
       const intro = document.getElementById("cirkular-intro");
       const canvas = document.getElementById("cirkular-intro-canvas");
+      const soundBtn = document.getElementById("cirkular-intro-sound");
       if (!intro || !canvas) return;
 
       if (document.documentElement.dataset.vt) {
@@ -185,12 +224,36 @@
       const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
       let closed = false;
       let engine = null;
+      let gelSound = null;
       let safetyTimer = 0;
+
+      if (!reduce && window.CirkularOrganicGelSound) {
+        gelSound = window.CirkularOrganicGelSound.create({
+          volume: 0.78,
+          onStateChange(st) {
+            if (!soundBtn || closed) return;
+            soundBtn.classList.toggle("is-visible", st === "suspended");
+          },
+        });
+      }
+
+      if (soundBtn) {
+        soundBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          gelSound?.unlock().then((ok) => {
+            if (ok) soundBtn.classList.remove("is-visible");
+          });
+        });
+      }
 
       function openHome() {
         if (closed) return;
         closed = true;
         clearTimeout(safetyTimer);
+        soundBtn?.classList.remove("is-visible");
+        gelSound?.fadeOutAndDestroy(420);
+        gelSound = null;
         intro.classList.add("is-leaving");
         window.removeEventListener("keydown", onKey);
         setTimeout(() => {
@@ -208,6 +271,7 @@
       }
 
       intro.addEventListener("click", (e) => {
+        if (e.target.closest("#cirkular-intro-sound")) return;
         e.preventDefault();
         e.stopPropagation();
         openHome();
@@ -220,6 +284,7 @@
           startPhase: reduce ? 0.48 : 0.0,
           zoom: 0.96,
           autoStart: !reduce,
+          onPhase: (phase, speed) => gelSound?.update(phase, speed),
           onCycleComplete: () => openHome(),
         });
         if (reduce) engine.setPhase(0.48);
@@ -240,7 +305,7 @@
       <img class="wm" src="./media/wordmark.svg" alt="CIRKULAR">
       <nav aria-label="CIRKULAR">
         <a href="./world#manifesto"><span>manifesto</span><span class="n">01</span></a>
-        <a href="./world#catalog-intro"><span>catalog</span><span class="n">02</span></a>
+        <a href="./world#catalog-intro"><span>archive</span><span class="n">02</span></a>
         <a href="./marketplace/"><span>marketplace</span><span class="n">03</span></a>
         <a href="./cirkular-plugin/"><span>plugin</span><span class="n">04</span></a>
         <a href="./tv/"><span>tv</span><span class="n">05</span></a>

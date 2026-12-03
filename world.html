@@ -3,12 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cirkular</title>
+<title>CIRKULAR.archive</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
 <link rel="stylesheet" href="./cirkular-back-arrow.css?rev=brand-green">
-<link rel="stylesheet" href="world.css?rev=brand-green">
-<link rel="stylesheet" href="./cirkular-pagination.css?rev=1">
-<script type="module" src="world.js?rev=brand-green"></script>
+<link rel="stylesheet" href="world.css?rev=archive-app-12">
+<link rel="stylesheet" href="./cirkular-pagination.css?rev=apple-bare">
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  const isMacWidget = Boolean(window.webkit?.messageHandlers?.haptic);
+  const isApp = q.get('embed') === 'app' || isMacWidget;
+  if (isApp) document.documentElement.classList.add('app-embedded');
+  if (isMacWidget) document.documentElement.classList.add('mac-widget');
+})();
+</script>
+<script type="module" src="world.js?rev=apple-bare-3"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
   <link rel="stylesheet" href="./cirkular-gestures.css?rev=1">
@@ -16,6 +25,9 @@
   <script defer src="./cirkular-gestures.js?rev=1"></script>
 </head>
 <body>
+<div class="catalog-intro-seq" id="catalog-intro-seq" role="button" tabindex="0" aria-label="Enter CIRKULAR Archive">
+  <canvas id="catalog-intro-canvas" aria-hidden="true"></canvas>
+</div>
 <main>
   <a class="cirkular-back back-arrow" href="./" target="_top" aria-label="Back to CIRKULAR"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
   <section class="opening scene" data-scene="home" hidden>
@@ -23,7 +35,7 @@
     <img class="opening-wordmark" src="media/wordmark.svg?rev=syne" alt="Cirkular">
     <div class="aperture"><video autoplay muted playsinline loop preload="metadata" poster="media/homepage-cinematic-poster.jpg?rev=acff07" src="media/homepage-cinematic-loop.mp4?rev=acff07" aria-label="Dithered film of people, landscapes, and wildlife"></video></div>
     <nav class="opening-nav" aria-label="Cirkular">
-      <a href="#manifesto">manifesto</a><a href="#catalog-intro">catalog</a><a href="./marketplace/" target="_top">marketplace</a><a href="./cirkular-plugin/" target="_top">plugin</a>
+      <a href="#manifesto">manifesto</a><a href="#catalog-intro">archive</a><a href="./marketplace/" target="_top">marketplace</a><a href="./cirkular-plugin/" target="_top">plugin</a>
     </nav>
   </section>
   <section class="manifesto scene" data-scene="manifesto" hidden>
@@ -39,10 +51,6 @@
     </div>
   </section>
   <section class="catalog-entry scene" aria-label="Catalog entrance" hidden>
-    <div class="catalog-intro-seq" id="catalog-intro-seq" aria-hidden="true">
-      <div class="seq-braille" id="seq-braille"></div>
-      <img class="seq-logo" src="./media/mark.svg" alt="">
-    </div>
     <div class="catalog-entry-frame" id="catalog-entry-frame">
       <div class="catalog-entry-lettering">
         <nav class="catalog-entry-choices" aria-label="Choose a Catalog view">
@@ -59,25 +67,25 @@
   <section class="catalog scene" data-scene="catalog" hidden>
     <header class="catalog-head">
       <h1 class="catalog-heading">
-        <span class="catalog-wordmark-mask" role="img" aria-label="CIRKULAR"></span><span>.catalog</span><span class="catalog-live-dot" aria-hidden="true"></span>
+        <span class="catalog-wordmark-mask" role="img" aria-label="CIRKULAR"></span><span class="archive-dot-wrap"><span class="archive-suffix">.archive</span><span class="catalog-live-dot" aria-hidden="true"></span></span>
       </h1>
     </header>
     <div class="catalog-stage">
-    <nav class="catalog-views" aria-label="Catalog view" hidden><button type="button" data-collection="world" aria-pressed="false">world</button><button type="button" data-collection="history" aria-pressed="true">history</button></nav>
-    <div class="catalog-strip" id="catalog-strip" tabindex="0" aria-label="Catalog artworks"></div>
-    <nav class="catalog-pagination cirkular-pagination" aria-label="Catalog carousel navigation"><button data-slide="0" aria-label="Start"></button><button data-slide="2" aria-label="Middle"></button><button data-slide="4" aria-label="End"></button></nav>
+    <nav class="catalog-views" aria-label="Archive view" hidden><button type="button" data-collection="world" aria-pressed="false">world</button><button type="button" data-collection="history" aria-pressed="true">history</button></nav>
+    <div class="catalog-strip" id="catalog-strip" tabindex="0" aria-label="Archive artworks"></div>
+    <nav class="catalog-pagination cirkular-pagination" aria-label="Archive carousel navigation"><button data-slide="0" aria-label="Start"></button><button data-slide="2" aria-label="Middle"></button><button data-slide="4" aria-label="End"></button></nav>
     </div>
     <dialog class="art-dialog" aria-label="Inspect artwork">
       <div class="art-controls">
-        <button type="button" data-art="invert" aria-pressed="false">invert</button>
+        <button type="button" data-art="invert" aria-pressed="false">color</button>
         <button type="button" id="art-mute-btn" data-art="mute" aria-pressed="true">unmute</button>
         <button type="button" data-art="upload">upload</button>
         <a data-art="download" download>download</a>
       </div>
       <img class="art-image" alt="">
-      <video class="art-video" muted loop playsinline aria-label="Catalog moving artwork" hidden></video>
+      <video class="art-video" muted loop playsinline aria-label="Archive moving artwork" hidden></video>
       <div class="art-caption">
-        <span>101101100110</span>
+        <span>Archive</span>
       </div>
       <button class="art-close" type="button" data-art="close" autofocus aria-label="Close artwork">×</button>
     </dialog>
@@ -86,7 +94,7 @@
 
     <div class="upload-panel">
       <h1>upload</h1>
-      <p class="upload-instruction" id="catalog-upload-instruction">Choose a video to dither and add to your Catalog.</p>
+      <p class="upload-instruction" id="catalog-upload-instruction">Choose a video to dither and add to your Archive.</p>
       <label for="catalog-file" class="upload-picker">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
           <path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>
@@ -95,12 +103,14 @@
       <input id="catalog-file" type="file" accept="video/*" aria-label="Upload a video" aria-describedby="catalog-upload-instruction">
       <canvas aria-label="Dithered video preview" hidden></canvas>
       <p role="status"></p>
-      <button type="button" class="upload-save" hidden disabled>Add to Catalog</button>
+      <button type="button" class="upload-save" hidden disabled>Add to Archive</button>
     </div>
     <small class="upload-note">Saved on this device.</small>
   </section>
 </main>
-<!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "09eef96fe7b44e15b57fe6b0170f31a6"}'></script><!-- Cloudflare Pages Analytics --><script>
+<!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "09eef96fe7b44e15b57fe6b0170f31a6"}'></script><!-- Cloudflare Pages Analytics -->
+<script src="./cirkular-3d-engine.js?v=4"></script>
+<script>
 (() => {
   const isManifesto = location.hash === '#manifesto';
   const enterCls = isManifesto ? 'ck-enter-left' : 'ck-enter-down';
@@ -115,34 +125,65 @@
   }
   document.body.classList.add(enterCls);
 
-  // Play Braille (CIRKULAR) -> Blurred Glowing Mark -> world / choose a view / history sequence on #catalog-intro
-  if (location.hash === '#catalog-intro') {
+  const isAppEmbedded = document.documentElement.classList.contains('app-embedded');
+  if (isAppEmbedded) {
+    document.body.dataset.embed = 'app';
+    if (!location.hash || location.hash === '#home' || location.hash === '#catalog-intro') {
+      history.replaceState(null, '', '#history');
+    }
+  }
+
+  // Play smooth 3D Cirkular Logo Loading Screen on #catalog-intro OR while embedded app Archive loads
+  if (location.hash === '#catalog-intro' || isAppEmbedded) {
     const seq = document.getElementById('catalog-intro-seq');
-    const brailleEl = document.getElementById('seq-braille');
+    const canvas = document.getElementById('catalog-intro-canvas');
     const frame = document.getElementById('catalog-entry-frame');
-    if (seq && brailleEl && frame) {
-      // Exact Braille cells for C I R K U L A R
-      const cells = [
-        [1,0,0,1,0,0], // C
-        [0,1,0,1,0,0], // I
-        [1,1,1,0,1,0], // R
-        [1,0,1,0,0,0], // K
-        [1,0,1,0,0,1], // U
-        [1,1,1,0,0,0], // L
-        [1,0,0,0,0,0], // A
-        [1,1,1,0,1,0]  // R
-      ];
-      brailleEl.innerHTML = cells.map((dots, ci) => `
-        <span class="br-cell" style="--ci:${ci}">
-          ${dots.map((on, di) => `<i class="${on ? 'on' : ''}" style="--di:${di}"></i>`).join('')}
-        </span>`).join('');
-      frame.classList.add('seq-hidden');
-      seq.classList.add('seq-active');
-      setTimeout(() => seq.classList.add('seq-phase-logo'), 1150);
-      setTimeout(() => {
+    if (seq && canvas) {
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let finished = false;
+      let engine = null;
+      let safetyTimer = 0;
+
+      function finishCatalogIntro() {
+        if (finished) return;
+        finished = true;
+        clearTimeout(safetyTimer);
+        window.removeEventListener('ck-archive-ready', finishCatalogIntro);
         seq.classList.add('seq-done');
-        location.replace('#history');
-      }, 2150);
+        if (!isAppEmbedded && location.hash === '#catalog-intro') {
+          location.replace('#history');
+        }
+        setTimeout(() => {
+          engine?.destroy();
+          engine = null;
+          seq.classList.remove('seq-active');
+        }, 460);
+      }
+
+      if (!isAppEmbedded && frame) frame.classList.add('seq-hidden');
+      seq.classList.add('seq-active');
+      seq.addEventListener('click', (e) => {
+        e.preventDefault();
+        finishCatalogIntro();
+      }, { once: true });
+
+      if (isAppEmbedded) {
+        window.addEventListener('ck-archive-ready', finishCatalogIntro, { once: true });
+      }
+
+      if (window.Cirkular3DEngine) {
+        engine = window.Cirkular3DEngine.create(canvas, {
+          mode: 'loader',
+          startPhase: reduce ? 0.48 : 0.0,
+          zoom: isAppEmbedded ? 0.88 : 0.96,
+          speed: 3.4,
+          autoStart: !reduce,
+          onCycleComplete: isAppEmbedded ? null : finishCatalogIntro,
+        });
+        if (reduce) engine.setPhase(0.48);
+      }
+
+      safetyTimer = setTimeout(finishCatalogIntro, reduce ? 750 : (isAppEmbedded ? 5200 : 3800));
     }
   }
 

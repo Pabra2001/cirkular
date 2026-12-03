@@ -29,6 +29,7 @@ let collection = 'history';
 const localArt = new Set();
 const localColor = new Map();
 const localSourceUrl = new Map();
+const localMeta = new Map();
 
 async function ditherMuseumImage(url) {
   return new Promise((resolve) => {
@@ -132,6 +133,12 @@ async function ditherMuseumImage(url) {
         localArt.add(pair.limeUrl);
         localColor.set(pair.limeUrl, pair.colorUrl);
         if (item.url) localSourceUrl.set(pair.limeUrl, item.url);
+        localMeta.set(pair.limeUrl, {
+          title: (item.title || '').trim(),
+          artist: (item.artist || '').trim(),
+          date: (item.date || '').trim(),
+          url: item.url || '',
+        });
         return pair.limeUrl;
       })
     );
@@ -140,8 +147,9 @@ async function ditherMuseumImage(url) {
       collections.history = dithered;
       if (document.body.dataset.scene === 'catalog' && collection === 'history') {
         renderCollection();
-        requestAnimationFrame(() => {
+        requestAnimationFrame(() => requestAnimationFrame(() => {
           centerSlide(Math.min(2, dithered.length - 1), 'instant');
+          window.dispatchEvent(new CustomEvent('ck-archive-ready'));
           if (!reducedMotion.matches) {
             strip.animate(
               [
@@ -151,11 +159,15 @@ async function ditherMuseumImage(url) {
               { duration: 480, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both' }
             );
           }
-        });
+        }));
+      } else {
+        window.dispatchEvent(new CustomEvent('ck-archive-ready'));
       }
+    } else {
+      window.dispatchEvent(new CustomEvent('ck-archive-ready'));
     }
   } catch {
-    // Keep fallback if museum API is unreachable
+    window.dispatchEvent(new CustomEvent('ck-archive-ready'));
   }
 })();
 const backLink = document.querySelector('.cirkular-back');
@@ -232,7 +244,7 @@ function showRoute() {
   const backToCaseStudy = activeRoute === 'catalog' && portfolioCatalogReturn;
   backLink.href = activeRoute === 'upload' ? uploadReturn : backToCaseStudy ? caseStudyUrl : './';
   backLink.target = '_self';
-  backLink.setAttribute('aria-label', activeRoute === 'upload' ? 'Back to Catalog' : backToCaseStudy ? 'Back to the Cirkular case study' : 'Back to Cirkular');
+  backLink.setAttribute('aria-label', activeRoute === 'upload' ? 'Back to Archive' : backToCaseStudy ? 'Back to the Cirkular case study' : 'Back to Cirkular');
   if (dialog.open) dialog.close();
   if (activeRoute !== 'catalog' || entering) focusVideo.pause();
   for (const clip of strip.querySelectorAll('video')) {
@@ -273,9 +285,22 @@ function renderCollection() {
       media.preload = 'metadata';
     } else media.alt = '';
     button.append(media);
-    button.addEventListener('click', () => blurThen(button, () => inspect(itemIndex)));
+    button.addEventListener('click', () => {
+      if (stripDragSuppressClick) return;
+      if (isEdge) {
+        stepArtwork(position < 0 ? -1 : 1);
+        return;
+      }
+      if (itemIndex !== selectedIndex) {
+        centerSlide(itemIndex, reducedMotion.matches ? 'instant' : 'smooth');
+        return;
+      }
+      blurThen(button, () => inspect(itemIndex));
+    });
     return button;
   }));
+  mainDotPill?.setCount(items.length);
+  fsDotPill?.setCount(items.length);
 }
 
 let viewerReturnIndex;
@@ -302,20 +327,48 @@ function inspect(itemIndex) {
   download.href = src;
   download.download = localArt.has(src) ? 'cirkular-compost.' + (src.endsWith('#mp4') ? 'mp4' : 'webm') : file;
 
-  // Wire clickable binary number -> direct artwork source URL + 3-dot fullscreen carousel indicator
+  // Wire clickable artwork title / artist name -> direct source URL (replaces binary number)
+  const meta = localMeta.get(src);
+  const cleanArtist = meta?.artist && !/^archive$/i.test(meta.artist)
+    ? meta.artist.replace(/\s*\([^)]*\)\s*/g, '').trim()
+    : '';
+  const cleanTitle = meta?.title || '';
+  let captionLabel = '';
+  if (cleanTitle && cleanArtist) {
+    captionLabel = `${cleanTitle} — ${cleanArtist}`;
+  } else if (cleanTitle) {
+    captionLabel = cleanTitle;
+  } else if (cleanArtist) {
+    captionLabel = cleanArtist;
+  } else if (localArt.has(src)) {
+    captionLabel = 'Your Archive Upload';
+  } else {
+    captionLabel = `Archive · Plate ${itemIndex + 1}`;
+  }
+  if (captionLabel.length > 68) {
+    captionLabel = captionLabel.slice(0, 65).trimEnd() + '…';
+  }
+  artwork.alt = captionLabel;
+
   const captionSpan = dialog.querySelector('.art-caption span');
   if (captionSpan) {
-    const sourceUrl = localSourceUrl.get(src);
+    const sourceUrl = meta?.url || localSourceUrl.get(src);
+    captionSpan.textContent = sourceUrl ? `${captionLabel} ↗` : captionLabel;
     captionSpan.dataset.clickable = sourceUrl ? 'true' : 'false';
     captionSpan.style.cursor = sourceUrl ? 'pointer' : '';
-    captionSpan.title = sourceUrl ? 'Open artwork source' : '';
+    captionSpan.title = sourceUrl ? `View "${cleanTitle || 'artwork'}" source` : '';
+    captionSpan.setAttribute('role', sourceUrl ? 'link' : 'text');
+    captionSpan.tabIndex = sourceUrl ? 0 : -1;
     captionSpan.onclick = sourceUrl ? () => window.open(sourceUrl, '_blank', 'noopener,noreferrer') : null;
+    captionSpan.onkeydown = sourceUrl ? (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        window.open(sourceUrl, '_blank', 'noopener,noreferrer');
+      }
+    } : null;
   }
-  const fsDots = dialog.querySelectorAll('.fs-dot');
-  if (fsDots.length === 3) {
-    const bucket = Math.round(itemIndex * 2 / Math.max(1, items.length - 1));
-    fsDots.forEach((d, idx) => d.setAttribute('aria-current', String(idx === bucket)));
-  }
+  fsDotPill?.setCount(items.length);
+  fsDotPill?.sync(itemIndex);
   const wasOpen = dialog.open;
   const keepInvert = wasOpen && dialog.querySelector('button[data-art="invert"]')?.getAttribute('aria-pressed') === 'true';
   const keepMag = wasOpen && collection === 'history' && magActive;
@@ -372,22 +425,181 @@ document.querySelectorAll('[data-collection]').forEach(button => button.addEvent
     else location.hash = button.dataset.collection;
   });
 }));
-const pagination = document.querySelectorAll('[data-slide]');
+// =========================================================================
+// Apple-Style Interactive Sliding-Window Dot-Pill Controller (Click + Scrub)
+// =========================================================================
+function createAppleDotPill(container, onSelect, onStep) {
+  if (!container) return null;
+  container.classList.add('cirkular-pagination');
+  container.replaceChildren();
+
+  const viewport = document.createElement('div');
+  viewport.className = 'ck-dot-viewport';
+  const track = document.createElement('div');
+  track.className = 'ck-dot-track';
+  viewport.appendChild(track);
+  container.appendChild(viewport);
+
+  const MAX_VISIBLE = 7;
+  const DOT_STEP = 14;
+  const ACTIVE_W = 26;
+  let count = 0;
+  let activeIndex = 0;
+  let dots = [];
+
+  function fireHaptic() {
+    try { window.webkit?.messageHandlers?.haptic?.postMessage(null); } catch {}
+  }
+
+  function setCount(n) {
+    const next = Math.max(0, n | 0);
+    if (next === count && dots.length === next) return;
+    count = next;
+    track.replaceChildren();
+    dots = [];
+    const vis = Math.max(1, Math.min(count, MAX_VISIBLE));
+    viewport.style.width = `${(vis - 1) * DOT_STEP + ACTIVE_W}px`;
+
+    for (let i = 0; i < count; i++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ck-dot';
+      btn.dataset.index = String(i);
+      btn.setAttribute('aria-label', `Go to artwork ${i + 1} of ${count}`);
+      btn.addEventListener('click', (e) => {
+        if (didScrub) return;
+        e.stopPropagation();
+        if (i === activeIndex) {
+          // Clicking the active pill's left/right edge gently advances in that direction
+          const rect = container.getBoundingClientRect();
+          const relX = e.clientX - (rect.left + rect.width * 0.5);
+          onStep(relX < 0 ? -1 : 1);
+          fireHaptic();
+          return;
+        }
+        onSelect(i);
+        fireHaptic();
+      });
+      track.appendChild(btn);
+      dots.push(btn);
+    }
+    sync(Math.min(activeIndex, Math.max(0, count - 1)));
+  }
+
+  function sync(index) {
+    if (!count) return;
+    activeIndex = ((index % count) + count) % count;
+
+    // Sliding window keeping active dot centered when count > MAX_VISIBLE
+    const vis = Math.min(count, MAX_VISIBLE);
+    const half = Math.floor(vis / 2);
+    const maxStart = Math.max(0, count - vis);
+    const winStart = Math.max(0, Math.min(maxStart, activeIndex - half));
+    const winEnd = winStart + vis - 1;
+
+    track.style.transform = `translateX(${-winStart * DOT_STEP}px)`;
+
+    for (let i = 0; i < count; i++) {
+      const btn = dots[i];
+      const isCurrent = i === activeIndex;
+      btn.setAttribute('aria-current', String(isCurrent));
+
+      // Apple progressive edge scaling: outer dots shrink smoothly when more slides exist beyond
+      let scale = 1;
+      if (!isCurrent) {
+        if (i === winStart && winStart > 0) scale = 0.54;
+        else if (i === winStart + 1 && winStart > 0) scale = 0.78;
+        else if (i === winEnd && winEnd < count - 1) scale = 0.54;
+        else if (i === winEnd - 1 && winEnd < count - 1) scale = 0.78;
+        else if (i < winStart || i > winEnd) scale = 0.45;
+      }
+      btn.style.setProperty('--dot-scale', String(scale));
+    }
+  }
+
+  // Interactive Press-and-Scrub across the dots (fluid in BOTH directions, never stuck!)
+  // Only capture pointer once movement exceeds 6px so clean clicks always hit individual dots!
+  let scrubbing = false;
+  let didScrub = false;
+  let activePointerId = null;
+  let scrubOriginX = 0;
+  let scrubLastStepX = 0;
+  const SCRUB_PX_PER_SLIDE = 16;
+
+  container.addEventListener('pointerdown', (e) => {
+    if (e.button && e.button !== 0) return;
+    scrubbing = true;
+    didScrub = false;
+    activePointerId = e.pointerId;
+    scrubOriginX = e.clientX;
+    scrubLastStepX = e.clientX;
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!scrubbing || count <= 1) return;
+    const totalDx = e.clientX - scrubOriginX;
+    if (!didScrub && Math.abs(totalDx) >= 6) {
+      didScrub = true;
+      container.classList.add('is-scrubbing');
+      if (activePointerId !== null) {
+        try { container.setPointerCapture?.(activePointerId); } catch {}
+      }
+    }
+    if (!didScrub) return;
+    const delta = e.clientX - scrubLastStepX;
+    if (Math.abs(delta) >= SCRUB_PX_PER_SLIDE) {
+      const steps = Math.trunc(delta / SCRUB_PX_PER_SLIDE);
+      scrubLastStepX += steps * SCRUB_PX_PER_SLIDE;
+      onStep(steps > 0 ? 1 : -1);
+      fireHaptic();
+    }
+  });
+
+  const endScrub = (e) => {
+    if (!scrubbing) return;
+    scrubbing = false;
+    activePointerId = null;
+    container.classList.remove('is-scrubbing');
+    if (didScrub) {
+      e?.preventDefault?.();
+      setTimeout(() => { didScrub = false; }, 40);
+    }
+  };
+  window.addEventListener('pointerup', endScrub);
+  window.addEventListener('pointercancel', endScrub);
+
+  return { setCount, sync };
+}
+
+const mainDotPill = createAppleDotPill(
+  document.querySelector('.catalog-pagination'),
+  (idx) => centerSlide(idx, reducedMotion.matches ? 'instant' : 'smooth'),
+  (dir) => stepArtwork(dir)
+);
+
 new ResizeObserver(() => {
   if (strip.clientWidth && strip.querySelector('[data-centered]')) centerSlide(selectedIndex, 'instant');
 }).observe(strip);
+
 let selectedIndex = 2;
+let stripDragSuppressClick = false;
 const catalogCards = () => [...strip.querySelectorAll('[data-catalog-item]')];
+
 function centerSlide(index, behavior) {
-  const card = catalogCards()[index];
-  if (!card || !strip.clientWidth) return;
+  const cards = catalogCards();
+  if (!cards.length || !strip.clientWidth) return;
+  const norm = ((index % cards.length) + cards.length) % cards.length;
+  const card = cards[norm];
+  if (!card) return;
   const offset = card.getBoundingClientRect().left - strip.getBoundingClientRect().left;
-  selectedIndex = index;
-  strip.scrollTo({left: strip.scrollLeft + offset + (card.offsetWidth - strip.clientWidth) / 2, behavior});
+  selectedIndex = norm;
+  strip.scrollTo({ left: strip.scrollLeft + offset + (card.offsetWidth - strip.clientWidth) / 2, behavior });
   updateGalleryFocus(card);
 }
+
 function updateGalleryFocus(active) {
   const cards = catalogCards();
+  const idx = cards.indexOf(active);
   cards.forEach(card => {
     card.toggleAttribute('data-centered', card === active);
     card.tabIndex = card === active ? 0 : -1;
@@ -403,43 +615,98 @@ function updateGalleryFocus(active) {
   } else if (focusVideo.paused) {
     focusVideo.play().catch(() => {});
   }
-  pagination.forEach(dot => dot.setAttribute('aria-current', String(Number(dot.dataset.slide) === Math.round(cards.indexOf(active) * 2 / (cards.length - 1)) * 2)));
+  if (idx >= 0) mainDotPill?.sync(idx);
 }
+
 function stepArtwork(direction) {
   const count = collections[collection].length;
-  const next = (selectedIndex + direction + count) % count;
-  const wrap = Math.abs(next - selectedIndex) > 1;
-  centerSlide(next, wrap || reducedMotion.matches ? 'instant' : 'smooth');
+  if (!count) return;
+  const dir = direction >= 0 ? 1 : -1;
+  const next = (selectedIndex + dir + count) % count;
+  const wrapped = (dir > 0 && next === 0) || (dir < 0 && next === count - 1);
+  if (wrapped && !reducedMotion.matches) {
+    // Seamless infinite wrap via the adjacent edge clone card, then snap silently to real index
+    const allBtns = [...strip.children];
+    const cloneBtn = dir > 0 ? allBtns[allBtns.length - 2] : allBtns[1];
+    if (cloneBtn) {
+      const off = cloneBtn.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+      strip.scrollTo({ left: strip.scrollLeft + off + (cloneBtn.offsetWidth - strip.clientWidth) / 2, behavior: 'smooth' });
+      selectedIndex = next;
+      mainDotPill?.sync(next);
+      setTimeout(() => centerSlide(next, 'instant'), 240);
+      return;
+    }
+  }
+  centerSlide(next, reducedMotion.matches ? 'instant' : 'smooth');
 }
-// Inject 3-dot carousel indicator directly above the binary number in fullscreen dialog
+
+// Smooth mouse drag-to-browse on the artwork strip itself (desktop + trackpad friendly)
+(() => {
+  let dragging = false;
+  let startX = 0;
+  let startScroll = 0;
+  let moved = false;
+
+  strip.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' || (e.button && e.button !== 0)) return;
+    dragging = true;
+    moved = false;
+    startX = e.clientX;
+    startScroll = strip.scrollLeft;
+    strip.classList.add('is-dragging');
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    if (Math.abs(dx) > 8) moved = true;
+    if (moved) strip.scrollLeft = startScroll - dx;
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (!dragging) return;
+    dragging = false;
+    strip.classList.remove('is-dragging');
+    const dx = e.clientX - startX;
+    if (moved) {
+      stripDragSuppressClick = true;
+      setTimeout(() => { stripDragSuppressClick = false; }, 60);
+      if (Math.abs(dx) >= 28) {
+        stepArtwork(dx < 0 ? 1 : -1);
+      } else {
+        centerSlide(selectedIndex, 'smooth');
+      }
+    }
+  });
+})();
+
+// Inject Apple-style interactive dot-pill directly above the clickable artwork title in fullscreen dialog
+let fsDotPill = null;
 (() => {
   const cap = dialog.querySelector('.art-caption');
   if (!cap || dialog.querySelector('.fs-dots')) return;
-  const dots = document.createElement('div');
-  dots.className = 'fs-dots';
-  dots.style.cssText = 'display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:8px;';
-  [0, 1, 2].forEach((bucket) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'fs-dot';
-    b.setAttribute('aria-label', `Jump to position ${bucket + 1}`);
-    b.style.cssText = 'width:8px;height:8px;border-radius:999px;border:0;padding:0;background:rgb(var(--cirkular-green-rgb) / .35);cursor:pointer;transition:width .18s ease,background .18s ease;';
-    b.addEventListener('click', () => {
+  const dots = document.createElement('nav');
+  dots.className = 'fs-dots cirkular-pagination';
+  dots.setAttribute('aria-label', 'Fullscreen archive navigation');
+  fsDotPill = createAppleDotPill(
+    dots,
+    (idx) => inspect(idx),
+    (dir) => {
       const len = collections[collection].length;
-      const target = Math.round(bucket * (len - 1) / 2);
-      inspect(target);
-    });
-    dots.appendChild(b);
-  });
+      if (len) inspect((viewerReturnIndex + dir + len) % len);
+    }
+  );
   const style = document.createElement('style');
   style.textContent = [
-    '.fs-dots{display:flex;justify-content:center;align-items:center;gap:8px;margin-bottom:18px!important;}',
-    '.fs-dot{width:6px!important;height:6px!important;}',
-    '.fs-dot[aria-current="true"]{width:20px!important;background:var(--cirkular-green)!important;}',
-    '.art-dialog .art-caption{padding-bottom:14px!important;}',
-    '.art-caption span[data-clickable="true"]:hover{text-decoration:underline;text-underline-offset:4px;}',
-    '.art-dialog .art-controls button,.art-dialog .art-controls a,.art-dialog .art-caption span{background:rgba(5,6,4,.88)!important;padding:1px 3px!important;min-height:0!important;height:auto!important;line-height:1!important;border-radius:0!important;}',
-    '.art-dialog .art-close{background:rgba(5,6,4,.88)!important;min-height:0!important;width:26px!important;height:26px!important;line-height:1!important;border-radius:0!important;}'
+    '.fs-dots{height:20px!important;margin:0!important;}',
+    '.art-dialog .art-caption{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 20px 14px!important;text-align:center;max-width:92vw;margin-inline:auto;z-index:3;}',
+    '.art-caption span[data-clickable="true"]{display:inline-block;max-width:100%;padding-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px/1.35 "Cirkular Inter",Inter,Arial,sans-serif;letter-spacing:.01em;text-decoration:none!important;opacity:.9;transition:opacity .15s ease;}',
+    '.art-caption span[data-clickable="true"]:hover,.art-caption span[data-clickable="true"]:focus-visible,.art-caption span[data-clickable="true"]:active{opacity:1;text-decoration:underline!important;text-underline-offset:4px!important;text-decoration-thickness:1px!important;}',
+    '.art-dialog .art-controls button,.art-dialog .art-controls a,.art-dialog .art-caption span{background:transparent!important;border:0!important;min-height:0!important;height:auto!important;line-height:1.2!important;border-radius:0!important;}',
+    '.art-dialog .art-controls button,.art-dialog .art-controls a{padding:4px 0!important;font:500 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace!important;letter-spacing:.13em!important;text-transform:uppercase!important;text-decoration:none!important;opacity:.78;transition:opacity .15s ease;}',
+    '.art-dialog .art-controls button:hover,.art-dialog .art-controls a:hover,.art-dialog .art-controls button:focus-visible,.art-dialog .art-controls a:focus-visible,.art-dialog .art-controls button:active,.art-dialog .art-controls a:active,.art-dialog .art-controls button[aria-pressed="true"]{opacity:1;text-decoration:underline!important;text-underline-offset:4px!important;text-decoration-thickness:1px!important;}',
+    '.art-dialog .art-close{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;min-height:0!important;width:28px!important;height:28px!important;line-height:1!important;font-size:22px!important;opacity:.82;transition:opacity .15s ease;}',
+    '.art-dialog .art-close:hover{opacity:1;text-decoration:none!important;}'
   ].join('');
   dialog.appendChild(style);
   cap.prepend(dots);
@@ -498,7 +765,6 @@ dialog.addEventListener('touchend', (e) => {
     inspect((viewerReturnIndex + (dx < 0 ? 1 : -1) + len) % len);
   }
 }, {passive: true});
-pagination.forEach(dot => dot.addEventListener('click', () => centerSlide(Math.round(Number(dot.dataset.slide) * (collections[collection].length - 1) / 4), reducedMotion.matches ? 'instant' : 'smooth')));
 // Magnify & drag-to-pan mode for History dithered artworks
 let magActive = false;
 let panX = 0, panY = 0;
