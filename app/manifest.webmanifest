@@ -9,7 +9,7 @@
   "theme_color": "#000000",
   "icons": [
     {
-      "src": "/app/icon-512.png?rev=stronger-icon",
+      "src": "/app/icon-512.png?rev=vibrant-icon",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
