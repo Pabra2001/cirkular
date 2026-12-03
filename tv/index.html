@@ -992,7 +992,6 @@
 
     let activeCh = 0;
     let renderMode = "green";
-    let lastColorMode = "raw";
     let cues = [];
     let lastCueIdx = -2;
 
@@ -1201,7 +1200,6 @@
 
     function setMode(mode) {
       renderMode = mode;
-      if (mode !== "green") lastColorMode = mode;
       const idx = MODES.indexOf(mode);
       const trackH = faderTrack.clientHeight || 118;
       const thumbH = faderThumb.clientHeight || 28;
@@ -1212,9 +1210,9 @@
         b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
       });
       if (miniColorBtn) {
-        const isColor = mode !== "green";
+        const isColor = mode === "color";
         miniColorBtn.setAttribute("aria-pressed", String(isColor));
-        miniColorBtn.setAttribute("aria-label", isColor ? "Switch to green dither" : "Switch to color");
+        miniColorBtn.setAttribute("aria-label", isColor ? "Switch to green dither" : "Switch to color dither");
       }
       const isRaw = mode === "raw" || !gl;
       video.classList.toggle("is-hidden", !isRaw);
@@ -1403,7 +1401,14 @@
       b.addEventListener("click", () => setMode(b.dataset.mode));
     });
     miniColorBtn?.addEventListener("click", () => {
-      setMode(renderMode === "green" ? lastColorMode : "green");
+      setMode(renderMode === "color" ? "green" : "color");
+    });
+    window.addEventListener("resize", () => {
+      if (document.documentElement.classList.contains("mac-widget")
+          && renderMode === "raw"
+          && (window.innerWidth <= 225 || window.innerHeight <= 255)) {
+        setMode("color");
+      }
     });
     faderTrack.addEventListener("click", (e) => {
       const rect = faderTrack.getBoundingClientRect();
