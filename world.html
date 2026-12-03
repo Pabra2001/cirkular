@@ -6,7 +6,7 @@
 <title>CIRKULAR.archive</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
 <link rel="stylesheet" href="./cirkular-back-arrow.css?rev=brand-green">
-<link rel="stylesheet" href="world.css?rev=archive-app-19">
+<link rel="stylesheet" href="world.css?rev=archive-app-20">
 <link rel="stylesheet" href="./cirkular-pagination.css?rev=apple-bare">
 <script>
 (() => {
@@ -17,7 +17,7 @@
   if (isMacWidget) document.documentElement.classList.add('mac-widget');
 })();
 </script>
-<script type="module" src="world.js?rev=apple-bare-9"></script>
+<script type="module" src="world.js?rev=apple-bare-10"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
   <link rel="stylesheet" href="./cirkular-gestures.css?rev=1">
@@ -122,7 +122,7 @@
     if (!location.hash || location.hash === '#home' || location.hash === '#catalog-intro') {
       history.replaceState(null, '', '#history');
     }
-    // Mobile app & widget: skip 3D blob loader and reveal CIRKULAR.archive + blinking dot immediately
+    // Keep CIRKULAR.archive header + blinking dot visible immediately while centered 3D loader covers stage below
     const c = document.querySelector('section[data-scene="catalog"]');
     if (c) c.hidden = false;
     document.documentElement.style.background = '#000';
@@ -136,8 +136,8 @@
   }
   document.body.classList.add(enterCls);
 
-  // Play smooth 3D Cirkular Logo Loading Screen on standalone #catalog-intro only (never inside app/widget)
-  if (!isAppEmbedded && location.hash === '#catalog-intro') {
+  // Play smooth 3D Cirkular Logo Loading Screen on standalone #catalog-intro OR centered below header in app/widget while Archive loads
+  if (location.hash === '#catalog-intro' || isAppEmbedded) {
     const seq = document.getElementById('catalog-intro-seq');
     const canvas = document.getElementById('catalog-intro-canvas');
     const frame = document.getElementById('catalog-entry-frame');
@@ -151,8 +151,9 @@
         if (finished) return;
         finished = true;
         clearTimeout(safetyTimer);
+        window.removeEventListener('ck-archive-ready', finishCatalogIntro);
         seq.classList.add('seq-done');
-        if (location.hash === '#catalog-intro') {
+        if (!isAppEmbedded && location.hash === '#catalog-intro') {
           location.replace('#history');
         }
         setTimeout(() => {
@@ -162,26 +163,30 @@
         }, 460);
       }
 
-      if (frame) frame.classList.add('seq-hidden');
+      if (!isAppEmbedded && frame) frame.classList.add('seq-hidden');
       seq.classList.add('seq-active');
       seq.addEventListener('click', (e) => {
         e.preventDefault();
         finishCatalogIntro();
       }, { once: true });
 
+      if (isAppEmbedded) {
+        window.addEventListener('ck-archive-ready', finishCatalogIntro, { once: true });
+      }
+
       if (window.Cirkular3DEngine) {
         engine = window.Cirkular3DEngine.create(canvas, {
           mode: 'loader',
           startPhase: reduce ? 0.48 : 0.0,
-          zoom: 0.96,
+          zoom: isAppEmbedded ? 0.84 : 0.96,
           speed: 3.4,
           autoStart: !reduce,
-          onCycleComplete: finishCatalogIntro,
+          onCycleComplete: isAppEmbedded ? null : finishCatalogIntro,
         });
         if (reduce) engine.setPhase(0.48);
       }
 
-      safetyTimer = setTimeout(finishCatalogIntro, reduce ? 750 : 3800);
+      safetyTimer = setTimeout(finishCatalogIntro, reduce ? 750 : (isAppEmbedded ? 5200 : 3800));
     }
   }
 
