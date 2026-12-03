@@ -10,11 +10,28 @@
   <link rel="preload" href="./media/wordmark.svg" as="image">
   <link rel="stylesheet" href="./transitions.css">
   <script>
-    const vt = sessionStorage.getItem("ck-vt");
-    if (vt) {
-      document.documentElement.dataset.vt = vt;
-      sessionStorage.removeItem("ck-vt");
-    }
+    (() => {
+      const vt = sessionStorage.getItem("ck-vt");
+      if (vt) {
+        document.documentElement.dataset.vt = vt;
+        sessionStorage.removeItem("ck-vt");
+      }
+      const navEntry = performance.getEntriesByType?.("navigation")?.[0];
+      const navType = navEntry?.type || "";
+      let fromSameOrigin = false;
+      try {
+        if (document.referrer) {
+          fromSameOrigin = new URL(document.referrer).origin === location.origin;
+        }
+      } catch {}
+      const alreadySeen = sessionStorage.getItem("ck_home_intro_seen") === "1";
+      const skipIntro = Boolean(vt) || fromSameOrigin || alreadySeen || navType === "back_forward";
+      if (skipIntro) {
+        document.documentElement.classList.add("skip-home-intro");
+      } else {
+        sessionStorage.setItem("ck_home_intro_seen", "1");
+      }
+    })();
   </script>
   <style>
     @font-face {
@@ -136,6 +153,9 @@
       display: block;
     }
     .footer-mobile-zero { display: none; }
+    html.skip-home-intro .cirkular-intro {
+      display: none !important;
+    }
     .cirkular-intro {
       position: fixed;
       inset: 0;
@@ -216,7 +236,7 @@
       const soundBtn = document.getElementById("cirkular-intro-sound");
       if (!intro || !canvas) return;
 
-      if (document.documentElement.dataset.vt) {
+      if (document.documentElement.classList.contains("skip-home-intro") || document.documentElement.dataset.vt) {
         intro.remove();
         return;
       }
@@ -277,6 +297,10 @@
         openHome();
       });
       window.addEventListener("keydown", onKey);
+      window.addEventListener("pagehide", () => {
+        gelSound?.fadeOutAndDestroy(120);
+        gelSound = null;
+      }, { once: true });
 
       if (window.Cirkular3DEngine) {
         engine = window.Cirkular3DEngine.create(canvas, {
