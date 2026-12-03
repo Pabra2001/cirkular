@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#050604">
   <title>CIRKULAR.radio</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
@@ -25,6 +25,8 @@
     * { box-sizing: border-box; }
 
     html, body {
+      position: fixed;
+      inset: 0;
       margin: 0;
       width: 100%;
       height: 100%;
@@ -33,7 +35,11 @@
       color: var(--lime);
       -webkit-font-smoothing: antialiased;
       overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
       user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
 
     :root { --radio-page-gutter: 28px; }
@@ -250,7 +256,7 @@
   <button class="radio-playback" id="radio-playback" type="button" aria-label="Play radio"></button>
   <a class="radio-get-app" id="btn-radio-app" href="../cirkular-mac.zip" download style="display:inline-flex;align-items:center;gap:5px;"><span id="btn-radio-app-label">WIDGET</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
 
-  <script src="../cirkular-3d-engine.js?v=1"></script>
+  <script src="../cirkular-3d-engine.js?v=5"></script>
   <script>
     (() => {
       let isPlaying = false;
@@ -259,20 +265,32 @@
       let station = null;
       let lastStation = null;
       try { lastStation = localStorage.getItem("ck_radio_station"); } catch {}
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+        || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       let audioEl = null;
+      let mediaSource = null;
+      let silentAudioEl = null;
+      let silentBlobUrl = null;
       let ctx = null;
       let analyser = null;
       let freqData;
-      let timeData;
+      let byteTimeData;
       let binHz;
       let radioEngine = null;
       let bass = 0, mids = 0, highs = 0, energy = 0, drop = 0;
-      let peakBass = 0.22, peakMid = 0.20, peakHigh = 0.16, peakEnergy = 0.18;
-      let avgBass = 0.18, prevBass = 0;
+      let peakBass = 0.20, peakMid = 0.18, peakHigh = 0.14, peakEnergy = 0.16;
+      let avgBass = 0.16, prevBass = 0;
       let kickEnv = 0, beatCount = 0, smoothBeatCount = 0;
       let kickCooldown = 0;
       let lastAudioFrame = 0;
       let output = null;
+      let zeroSignalTimer = 0;
+      let preferWebAudioStream = isIOS && typeof ReadableStream !== "undefined";
+      let webAudioStreamActive = false;
+      let streamAbort = null;
+      let streamNextTime = 0;
+      const activeSources = new Set();
+
       const appEmbedded = document.documentElement.classList.contains("app-embedded");
       const portfolioEmbedded = document.documentElement.classList.contains("portfolio-embedded");
       const compact = appEmbedded || document.documentElement.classList.contains("mac-widget");
@@ -291,6 +309,49 @@
         else radioEngine.stop();
       }
 
+      function setPlaybackAudioSession() {
+        try {
+          if (navigator.audioSession && navigator.audioSession.type !== "playback") {
+            navigator.audioSession.type = "playback";
+          }
+        } catch {}
+      }
+
+      function ensureSilentKeepAlive() {
+        if (silentAudioEl) return silentAudioEl;
+        // Tiny 0.25s silent 8kHz mono PCM WAV keeps iOS playback audio session & mute-switch bypass active
+        const sampleCount = 2000;
+        const buf = new ArrayBuffer(44 + sampleCount * 2);
+        const view = new DataView(buf);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + sampleCount * 2, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, 8000, true);
+        view.setUint32(28, 16000, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, sampleCount * 2, true);
+        silentBlobUrl = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+        silentAudioEl = new Audio(silentBlobUrl);
+        silentAudioEl.loop = true;
+        silentAudioEl.playsInline = true;
+        silentAudioEl.setAttribute("playsinline", "");
+        return silentAudioEl;
+      }
+
+      function unlockAudioContext() {
+        setPlaybackAudioSession();
+        if (ctx && ctx.state !== "running") {
+          ctx.resume().catch(() => {});
+        }
+      }
+
       const mobileAppAudio = appEmbedded && matchMedia("(pointer: coarse)").matches;
       let pausedByUser = false;
       if (mobileAppAudio) {
@@ -302,8 +363,9 @@
             return;
           }
           updateOutput();
-          if (!active || pausedByUser) return;
-          if (ctx?.state === "suspended") ctx.resume().catch(() => {});
+          if (!active) return;
+          if (pausedByUser) return;
+          unlockAudioContext();
           if (!isPlaying && !pendingStart) startStream();
         };
       } else if (appEmbedded) {
@@ -384,18 +446,10 @@
 
       function initAudio() {
         if (ctx) return;
+        setPlaybackAudioSession();
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         ctx = new AudioCtx();
-        audioEl = new Audio();
-        audioEl.crossOrigin = "anonymous";
-        audioEl.preload = "none";
-        for (const event of ["ended", "error"]) {
-          audioEl.addEventListener(event, () => {
-            if (isPlaying && (audioEl.ended || audioEl.error)) setPlaying(false);
-          });
-        }
 
-        const src = ctx.createMediaElementSource(audioEl);
         const filter = ctx.createBiquadFilter();
         filter.type = "lowpass";
         filter.frequency.value = 9500;
@@ -418,12 +472,11 @@
 
         analyser = ctx.createAnalyser();
         analyser.fftSize = 2048;
-        analyser.smoothingTimeConstant = 0.55;
+        analyser.smoothingTimeConstant = 0.52;
         binHz = ctx.sampleRate / analyser.fftSize;
         freqData = new Uint8Array(analyser.frequencyBinCount);
-        timeData = new Float32Array(analyser.fftSize);
+        byteTimeData = new Uint8Array(analyser.fftSize);
 
-        src.connect(analyser);
         analyser.connect(filter);
         filter.connect(dry);
         filter.connect(preDelay);
@@ -438,6 +491,256 @@
         setupMediaSession();
       }
 
+      function ensureMediaElement() {
+        if (audioEl) return audioEl;
+        initAudio();
+        audioEl = new Audio();
+        audioEl.crossOrigin = "anonymous";
+        audioEl.preload = "none";
+        audioEl.playsInline = true;
+        audioEl.setAttribute("playsinline", "");
+        audioEl.addEventListener("playing", () => {
+          if (!webAudioStreamActive && !pausedByUser) setPlaying(true);
+        });
+        for (const event of ["ended", "error"]) {
+          audioEl.addEventListener(event, () => {
+            if (!webAudioStreamActive && isPlaying && (audioEl.ended || audioEl.error)) setPlaying(false);
+          });
+        }
+        mediaSource = ctx.createMediaElementSource(audioEl);
+        mediaSource.connect(analyser);
+        return audioEl;
+      }
+
+      // =========================================================================
+      // MP3 Frame-Aligned WebAudio Stream Player
+      // Solves iOS Safari WebKit Bug #180696/#211394 where MediaElementAudioSourceNode
+      // outputs pure zeros to AnalyserNode for live HTTP audio streams.
+      // Feeds 100% real-time, sample-accurate PCM directly into AnalyserNode + Cavern Reverb!
+      // =========================================================================
+      const MPEG1_L3_BR = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];
+      const MPEG2_L3_BR = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0];
+      const MPEG_SR = {
+        3: [44100, 48000, 32000],
+        2: [22050, 24000, 16000],
+        0: [11025, 12000, 8000],
+      };
+
+      function parseMp3FrameHeader(buf, offset) {
+        if (offset + 4 > buf.length) return null;
+        const b0 = buf[offset];
+        const b1 = buf[offset + 1];
+        const b2 = buf[offset + 2];
+        if (b0 !== 0xFF || (b1 & 0xE0) !== 0xE0) return null;
+        const ver = (b1 >> 3) & 0x03;
+        const layer = (b1 >> 1) & 0x03;
+        const brIdx = (b2 >> 4) & 0x0F;
+        const srIdx = (b2 >> 2) & 0x03;
+        const pad = (b2 >> 1) & 0x01;
+        if (ver === 1 || layer !== 1 || brIdx === 0 || brIdx === 15 || srIdx === 3) return null;
+        const br = (ver === 3 ? MPEG1_L3_BR : MPEG2_L3_BR)[brIdx];
+        const sr = MPEG_SR[ver][srIdx];
+        const samples = ver === 3 ? 1152 : 576;
+        const len = Math.floor(((ver === 3 ? 144 : 72) * br * 1000) / sr) + pad;
+        if (len < 24 || len > 2048) return null;
+        return { len, sr, samples };
+      }
+
+      function stopWebAudioStream() {
+        webAudioStreamActive = false;
+        if (streamAbort) {
+          try { streamAbort.abort(); } catch {}
+          streamAbort = null;
+        }
+        for (const src of activeSources) {
+          try { src.stop(); } catch {}
+          try { src.disconnect(); } catch {}
+        }
+        activeSources.clear();
+        streamNextTime = 0;
+        if (silentAudioEl) {
+          try { silentAudioEl.pause(); } catch {}
+        }
+      }
+
+      async function startWebAudioStream(url, attempt) {
+        stopWebAudioStream();
+        initAudio();
+        unlockAudioContext();
+        // Keep iOS hardware playback audio session awake even if physical silent switch is ON
+        if (isIOS) {
+          try { ensureSilentKeepAlive().play().catch(() => {}); } catch {}
+        }
+
+        const abort = new AbortController();
+        streamAbort = abort;
+        webAudioStreamActive = true;
+
+        const res = await fetch(url, { signal: abort.signal, cache: "no-store" });
+        if (!res.ok || !res.body) throw new Error("Stream fetch unavailable");
+        if (abort.signal.aborted || pendingStart !== attempt) {
+          try { res.body.cancel(); } catch {}
+          return;
+        }
+
+        // Wait briefly for AudioContext to enter running state inside user gesture
+        if (ctx.state !== "running") {
+          try { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 350))]); } catch {}
+        }
+        if (pendingStart === attempt) setPlaying(true);
+
+        const reader = res.body.getReader();
+        let rawBuf = new Uint8Array(0);
+        let leadFrames = [];
+        let pendingFrames = [];
+        let pendingSamples = 0;
+        let lastSr = 44100;
+        let decodedCount = 0;
+        const FRAMES_PER_CHUNK = 18; // ~0.47s per chunk at 44.1kHz
+        const LEAD_FRAME_COUNT = 2;  // 2 lead frames prime the MP3 bit reservoir cleanly
+        const XFADE = 0.008;         // 8ms click-free boundary crossfade
+
+        const concatBytes = (arrays) => {
+          let total = 0;
+          for (let i = 0; i < arrays.length; i++) total += arrays[i].length;
+          const out = new Uint8Array(total);
+          let off = 0;
+          for (let i = 0; i < arrays.length; i++) {
+            out.set(arrays[i], off);
+            off += arrays[i].length;
+          }
+          return out;
+        };
+
+        const scheduleBatch = async (frames, batchSamples, sr) => {
+          const allFrames = leadFrames.length ? [...leadFrames, ...frames] : frames;
+          const packet = concatBytes(allFrames);
+          leadFrames = frames.slice(-LEAD_FRAME_COUNT);
+
+          const decoded = await ctx.decodeAudioData(packet.buffer.slice(0));
+          if (abort.signal.aborted || !webAudioStreamActive) return;
+
+          const batchDur = batchSamples / sr;
+          const sliceDur = Math.min(decoded.duration, batchDur);
+          const tailOffset = Math.max(0, decoded.duration - sliceDur);
+          const startOff = Math.max(0, tailOffset - XFADE);
+          const playDur = Math.min(decoded.duration - startOff, sliceDur + XFADE);
+          if (playDur <= 0.02) return;
+
+          const now = ctx.currentTime;
+          if (streamNextTime < now + 0.04) {
+            streamNextTime = now + 0.09;
+          }
+          const playAt = streamNextTime;
+          streamNextTime = playAt + sliceDur;
+
+          const src = ctx.createBufferSource();
+          src.buffer = decoded;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, playAt);
+          g.gain.linearRampToValueAtTime(1.0, playAt + XFADE);
+          g.gain.setValueAtTime(1.0, Math.max(playAt + XFADE, playAt + sliceDur));
+          g.gain.linearRampToValueAtTime(0.0001, playAt + playDur);
+          src.connect(g);
+          g.connect(analyser);
+
+          activeSources.add(src);
+          src.onended = () => {
+            activeSources.delete(src);
+            try { src.disconnect(); g.disconnect(); } catch {}
+          };
+          src.start(playAt, startOff, playDur);
+          decodedCount++;
+        };
+
+        // Background pump loop reading live MP3 stream
+        (async () => {
+          try {
+            let badBytes = 0;
+            while (!abort.signal.aborted && webAudioStreamActive) {
+              // Keep ~1.8s lookahead max so memory stays tiny during long sessions
+              while (webAudioStreamActive && !abort.signal.aborted && streamNextTime - ctx.currentTime > 1.9) {
+                await new Promise(r => setTimeout(r, 120));
+              }
+              const { done, value } = await reader.read();
+              if (done || abort.signal.aborted || !webAudioStreamActive) break;
+              if (!value || !value.length) continue;
+
+              const merged = new Uint8Array(rawBuf.length + value.length);
+              merged.set(rawBuf, 0);
+              merged.set(value, rawBuf.length);
+              rawBuf = merged;
+
+              // Extract validated MP3 frames
+              let pos = 0;
+              while (pos + 4 <= rawBuf.length) {
+                const hdr = parseMp3FrameHeader(rawBuf, pos);
+                if (!hdr) {
+                  pos++;
+                  badBytes++;
+                  continue;
+                }
+                if (pos + hdr.len > rawBuf.length) break;
+                // Confirm next frame sync when enough bytes exist to reject false sync words
+                if (pos + hdr.len + 2 <= rawBuf.length) {
+                  const nb0 = rawBuf[pos + hdr.len];
+                  const nb1 = rawBuf[pos + hdr.len + 1];
+                  if (nb0 !== 0xFF || (nb1 & 0xE0) !== 0xE0) {
+                    pos++;
+                    badBytes++;
+                    continue;
+                  }
+                }
+                badBytes = 0;
+                pendingFrames.push(rawBuf.slice(pos, pos + hdr.len));
+                pendingSamples += hdr.samples;
+                lastSr = hdr.sr;
+                pos += hdr.len;
+
+                if (pendingFrames.length >= FRAMES_PER_CHUNK) {
+                  const batch = pendingFrames;
+                  const bSamples = pendingSamples;
+                  pendingFrames = [];
+                  pendingSamples = 0;
+                  try {
+                    await scheduleBatch(batch, bSamples, lastSr);
+                  } catch {
+                    leadFrames = [];
+                  }
+                }
+              }
+
+              if (pos > 0) {
+                rawBuf = rawBuf.slice(pos);
+              }
+              // Safety fallback if upstream isn't MP3
+              if (decodedCount === 0 && badBytes > 32768) {
+                throw new Error("Non-MP3 stream");
+              }
+            }
+          } catch {
+            if (!abort.signal.aborted && webAudioStreamActive) {
+              stopWebAudioStream();
+              preferWebAudioStream = false;
+              if (!pausedByUser) {
+                startElementPlayback(url);
+              }
+            }
+          } finally {
+            try { reader.cancel(); } catch {}
+          }
+        })();
+      }
+
+      async function startElementPlayback(url) {
+        const el = ensureMediaElement();
+        if (!el.hasAttribute("src") || el.error || el.ended || url) {
+          el.src = url || `/api/radio?ch=${station}&t=${Date.now()}`;
+        }
+        unlockAudioContext();
+        await el.play();
+      }
+
       function syncPlaybackButton() {
         const wantsPlayback = isPlaying || pendingStart !== null;
         playback.toggleAttribute("data-playing", wantsPlayback);
@@ -446,6 +749,7 @@
 
       function setPlaying(playing) {
         isPlaying = playing;
+        if (!playing) zeroSignalTimer = 0;
         if (navigator.mediaSession) navigator.mediaSession.playbackState = playing ? "playing" : "paused";
         syncPlaybackButton();
         updateOutput();
@@ -475,15 +779,18 @@
         syncPlaybackButton();
         try {
           initAudio();
-          if (!station || !audioEl.hasAttribute("src") || audioEl.error || audioEl.ended) {
-            station ||= selectStation();
-            audioEl.src = `/api/radio?ch=${station}&t=${Date.now()}`;
+          unlockAudioContext();
+          station ||= selectStation();
+          const url = `/api/radio?ch=${station}&t=${Date.now()}`;
+          if (preferWebAudioStream) {
+            await startWebAudioStream(url, attempt);
+          } else {
+            await startElementPlayback(url);
+            if (pendingStart === attempt) setPlaying(true);
           }
-          const resume = ctx.state === "running" ? undefined : ctx.resume();
-          await Promise.all([audioEl.play(), resume]);
-          if (pendingStart === attempt) setPlaying(true);
         } catch {
           if (pendingStart === attempt) {
+            stopWebAudioStream();
             audioEl?.pause();
             setPlaying(false);
           }
@@ -508,6 +815,7 @@
       function pauseStream() {
         pausedByUser = true;
         pendingStart = null;
+        stopWebAudioStream();
         setPlaying(false);
         audioEl?.pause();
       }
@@ -517,6 +825,16 @@
       window.addEventListener("keydown", (e) => {
         if (e.code === "Space" && e.target !== playback) { e.preventDefault(); togglePlay(); }
       });
+
+      // Ensure iOS/mobile tap gestures always unlock AudioContext & start playback reliably
+      function onUserGestureUnlock() {
+        unlockAudioContext();
+        if (!isPlaying && !pendingStart && !pausedByUser && !portfolioEmbedded) {
+          startStream();
+        }
+      }
+      canvas.addEventListener("touchend", onUserGestureUnlock, { passive: true });
+      canvas.addEventListener("click", onUserGestureUnlock);
 
       const homePlayer = document.documentElement.classList.contains("home-player");
       if (window.Cirkular3DEngine) {
@@ -528,8 +846,11 @@
           interactive: true,
           autoStart: !homePlayer && !mobileAppAudio,
           onInteract: (kind) => {
-            if (kind === "down" && !isPlaying && !pendingStart && !pausedByUser && !portfolioEmbedded) {
-              startStream();
+            if (kind === "down") {
+              unlockAudioContext();
+              if (!isPlaying && !pendingStart && !pausedByUser && !portfolioEmbedded) {
+                startStream();
+              }
             }
           },
         });
@@ -562,8 +883,10 @@
           });
         }
         document.getElementById("btn-radio-app").target = "_top";
-      } else if (mobileAppAudio) initAudio();
-      else if (!portfolioEmbedded) startStream();
+      } else if (!mobileAppAudio && !portfolioEmbedded) {
+        // On desktop, attempt immediate autoplay; on mobile Safari, first tap unlocks seamlessly
+        if (!isIOS) startStream();
+      }
       if (!homePlayer && !appEmbedded && !portfolioEmbedded) {
         window.addEventListener("pageshow", event => {
           if (event.persisted) tuneNextVisit();
@@ -589,24 +912,51 @@
         lastAudioFrame = now;
 
         let rawLow = 0, rawMid = 0, rawHigh = 0, rawVol = 0;
-        if (analyser && isPlaying && !(embedded && muted)) {
+        const canAnalyse = analyser && isPlaying && !(embedded && muted);
+        if (canAnalyse) {
           analyser.getByteFrequencyData(freqData);
-          analyser.getFloatTimeDomainData(timeData);
-          for (let i = 0; i < timeData.length; i++) rawVol += timeData[i] * timeData[i];
-          rawVol = Math.sqrt(rawVol / timeData.length);
+          analyser.getByteTimeDomainData(byteTimeData);
+          for (let i = 0; i < byteTimeData.length; i++) {
+            const s = (byteTimeData[i] - 128) / 128;
+            rawVol += s * s;
+          }
+          rawVol = Math.sqrt(rawVol / byteTimeData.length);
           rawLow = bandEnergy(35, 165);
           rawMid = bandEnergy(165, 2200);
           rawHigh = bandEnergy(2200, 7500);
+
+          // Automatic watchdog: if a mobile browser plays <audio> while MediaElementSource outputs zeros,
+          // seamlessly upgrade to the real-PCM WebAudio MP3 stream player!
+          const hasSignal = rawVol > 0.0025 || rawLow > 0.012 || rawMid > 0.012;
+          if (!hasSignal && !webAudioStreamActive && audioEl && !audioEl.paused && audioEl.readyState >= 2 && typeof ReadableStream !== "undefined") {
+            zeroSignalTimer += dt;
+            if (zeroSignalTimer > 1.4 && ctx && ctx.state === "running") {
+              zeroSignalTimer = 0;
+              preferWebAudioStream = true;
+              const currentUrl = audioEl.src;
+              audioEl.pause();
+              const attempt = {};
+              pendingStart = attempt;
+              startWebAudioStream(currentUrl, attempt).catch(() => {
+                preferWebAudioStream = false;
+                startElementPlayback(currentUrl).catch(() => {});
+              }).finally(() => {
+                if (pendingStart === attempt) pendingStart = null;
+              });
+            }
+          } else {
+            zeroSignalTimer = 0;
+          }
         }
 
-        const live = rawVol > 0.002 || rawLow > 0.015;
+        const live = rawVol > 0.002 || rawLow > 0.012 || rawMid > 0.012;
         if (live) {
           // Adaptive auto-gain so quiet drone and punchy dub/punk/jazz react equally vividly
           const decay = Math.exp(-dt * 0.28);
-          peakBass = Math.max(0.14, peakBass * decay, rawLow);
-          peakMid = Math.max(0.12, peakMid * decay, rawMid);
-          peakHigh = Math.max(0.09, peakHigh * decay, rawHigh);
-          peakEnergy = Math.max(0.08, peakEnergy * decay, rawVol);
+          peakBass = Math.max(0.11, peakBass * decay, rawLow);
+          peakMid = Math.max(0.09, peakMid * decay, rawMid);
+          peakHigh = Math.max(0.07, peakHigh * decay, rawHigh);
+          peakEnergy = Math.max(0.06, peakEnergy * decay, rawVol);
         }
 
         const nLow = live ? Math.min(1.25, rawLow / peakBass) : 0;
@@ -614,30 +964,27 @@
         const nHigh = live ? Math.min(1.25, rawHigh / peakHigh) : 0;
         const nEnergy = live ? Math.min(1.25, rawVol / peakEnergy) : 0;
 
-        // Snappy attack, velvety organic release (mirrors Cirkular 3D Studio music engine)
+        // Snappy attack, velvety organic release
         const sm = (cur, target, att, rel) => {
           const tau = target > cur ? att : rel;
           return cur + (target - cur) * (1 - Math.exp(-dt / tau));
         };
-        bass = sm(bass, nLow, 0.032, 0.14);
-        mids = sm(mids, nMid, 0.055, 0.18);
-        highs = sm(highs, nHigh, 0.042, 0.13);
-        energy = sm(energy, nEnergy, 0.08, 0.24);
-        drop = sm(drop, Math.max(0, Math.min(1, (energy - 0.30) / 0.55)), 0.35, 0.65);
+        bass = sm(bass, nLow, 0.030, 0.15);
+        mids = sm(mids, nMid, 0.050, 0.19);
+        highs = sm(highs, nHigh, 0.038, 0.14);
+        energy = sm(energy, nEnergy, 0.075, 0.26);
+        drop = sm(drop, Math.max(0, Math.min(1, (energy - 0.28) / 0.54)), 0.32, 0.65);
 
-        // Adaptive kick / beat onset detection
+        // Adaptive kick / beat onset detection (drives satellite launches & elastic bloom, zero ripples!)
         const flux = Math.max(0, nLow - prevBass * 0.85);
         prevBass = nLow;
-        avgBass += (nLow - avgBass) * (1 - Math.exp(-dt / 0.65));
+        avgBass += (nLow - avgBass) * (1 - Math.exp(-dt / 0.62));
         kickCooldown = Math.max(0, kickCooldown - dt);
 
-        if (live && kickCooldown <= 0 && nLow > avgBass * 1.24 && nLow > 0.32 && flux > 0.075) {
-          kickEnv = Math.min(1.0, 0.55 + nLow * 0.52);
+        if (live && kickCooldown <= 0 && nLow > avgBass * 1.22 && nLow > 0.30 && flux > 0.07) {
+          kickEnv = Math.min(1.0, 0.56 + nLow * 0.50);
           kickCooldown = 0.175;
           beatCount += 1;
-          if (kickEnv > 0.72) {
-            radioEngine?.pulseRipple(0, -0.06, 0.14, 0.34 * kickEnv);
-          }
         } else {
           kickEnv *= Math.exp(-dt / 0.17);
         }

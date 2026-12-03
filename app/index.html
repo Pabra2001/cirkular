@@ -187,6 +187,7 @@
       overflow: hidden;
     }
     .mode-shop { display: none; }
+    #frame-shop { display: none; }
     .track {
       display: flex;
       width: 100%;
@@ -194,11 +195,13 @@
       transition: transform .28s cubic-bezier(.4, 0, .2, 1);
     }
     .track.is-radio { transform: translateX(-100%); }
+    .track.is-archive { transform: translateX(-200%); }
     @media (pointer: coarse) {
       .mode-shop { display: grid; }
+      #frame-shop { display: block; border-radius: 18px 18px 0 0; }
       .track.is-shop { transform: translateX(-200%); }
+      .track.is-archive { transform: translateX(-300%); }
       .widget-shell:has(.track.is-shop) .app-bar { border-bottom-color: transparent; }
-      #frame-shop { border-radius: 18px 18px 0 0; }
     }
     .pane {
       flex: 0 0 100%;
@@ -333,6 +336,14 @@
               <path d="M9 8V6a3 3 0 0 1 6 0v2"/>
             </svg>
           </button>
+          <button class="mode-btn" id="btn-archive" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Archive">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1.2"/>
+              <rect x="14" y="3" width="7" height="7" rx="1.2"/>
+              <rect x="3" y="14" width="7" height="7" rx="1.2"/>
+              <rect x="14" y="14" width="7" height="7" rx="1.2"/>
+            </svg>
+          </button>
         </div>
         <div class="win-controls" id="win-controls">
           <button class="win-btn" id="btn-pin" type="button" aria-label="Pin on top" disabled>
@@ -347,6 +358,7 @@
           <iframe class="pane" id="frame-tv" src="/tv/?embed=app&rev=3d-loader" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
+          <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
         </div>
       </div>
     </div>
@@ -354,7 +366,7 @@
 
   <footer class="caption">
     <span class="cap-desktop">
-      <a href="../cirkular-mac.zip?rev=1.7.3" download>Download Mac widget <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
+      <a href="../cirkular-mac.zip?rev=1.8.0" download>Download Mac widget <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
       &nbsp;·&nbsp; On phone, tap Share → Add to Home Screen
     </span>
     <span class="cap-mobile">Tap Share → Add to Home Screen to install as an app</span>
@@ -372,6 +384,8 @@
 
     const btnShop = document.getElementById("btn-shop");
     const frameShop = document.getElementById("frame-shop");
+    const btnArchive = document.getElementById("btn-archive");
+    const frameArchive = document.getElementById("frame-archive");
     function syncShopSafeArea() {
       const root = frameShop.contentDocument?.documentElement;
       if (!root) return;
@@ -382,6 +396,7 @@
     window.addEventListener("resize", syncShopSafeArea);
 
     let shopLoaded = false;
+    let archiveLoaded = false;
     let activeMode = "tv";
 
     function retryVisibleTv() {
@@ -432,7 +447,7 @@
       window.addEventListener("pagehide", () => syncStationAudio(false));
       window.addEventListener("focus", retryVisibleTv);
       // Have the Radio document ready so its play call can run inside the tab tap.
-      frameRadio.src = "/radio/?embed=app&rev=3d-radio";
+      frameRadio.src = "/radio/?embed=app&rev=3d-radio-webs";
       radioLoaded = true;
     }
 
@@ -446,28 +461,36 @@
 
     function setMode(mode, fromTap = false) {
       const isRadio = mode === "radio";
+      const isShop = mode === "shop";
+      const isArchive = mode === "archive";
       const retuneRadio = isRadio && radioVisited && activeMode !== "radio";
       if (isRadio) radioVisited = true;
       activeMode = mode;
       syncStationAudio(!document.hidden, retuneRadio, fromTap && mode === "tv");
       if (retuneRadio && !mobileAudio) frameRadio.contentWindow.cirkularRetune?.();
-      const isShop = mode === "shop";
       if (isRadio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=3d-radio";
+        frameRadio.src = "/radio/?embed=app&rev=3d-radio-webs";
         radioLoaded = true;
       }
       if (isShop && !shopLoaded) {
         frameShop.src = "/marketplace/?embed=1";
         shopLoaded = true;
       }
+      if (isArchive && !archiveLoaded) {
+        frameArchive.src = "/world?embed=app#history";
+        archiveLoaded = true;
+      }
       track.classList.toggle("is-radio", isRadio);
       track.classList.toggle("is-shop", isShop);
-      btnTv.setAttribute("aria-pressed", String(!isRadio && !isShop));
+      track.classList.toggle("is-archive", isArchive);
+      btnTv.setAttribute("aria-pressed", String(!isRadio && !isShop && !isArchive));
       btnRadio.setAttribute("aria-pressed", String(isRadio));
       btnShop.setAttribute("aria-pressed", String(isShop));
+      btnArchive.setAttribute("aria-pressed", String(isArchive));
       localStorage.setItem("ck_mobile_mode", mode);
     }
     btnShop.addEventListener("click", () => setMode("shop"));
+    btnArchive.addEventListener("click", () => setMode("archive"));
 
     btnTv.addEventListener("click", event => setMode("tv", event.isTrusted));
     btnRadio.addEventListener("click", () => setMode("radio"));
@@ -521,7 +544,7 @@
 
     {
       const saved = localStorage.getItem("ck_mobile_mode");
-      if (saved === "radio" || (saved === "shop" && mobileAudio)) setMode(saved);
+      if (saved === "radio" || saved === "archive" || (saved === "shop" && mobileAudio)) setMode(saved);
     }
   </script>
 </body>

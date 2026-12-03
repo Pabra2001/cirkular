@@ -6,8 +6,9 @@
    * Shared WebGL2 raymarched SDF + 4-level cascading Gaussian optical pyramid
    * powering:
    *  - 'loader' mode: exact Frosted Plasma 5-beat loop (homepage intro + TV video loader)
-   *  - 'radio'  mode: blurred music-reactive 3D sculpture with full 3D orbit,
-   *                   elastic drag-pull-stretch physics, and 3D liquid surface ripples
+   *  - 'radio'  mode: blurred music-reactive 3D sculpture that organically grows,
+   *                   retracts, shoots out dynamic metaball buds & liquid webs,
+   *                   with bounded elastic stretch and 3D orbit
    */
 
   const PRESETS = {
@@ -112,12 +113,14 @@
     uniform float uDof;
     uniform float uGlobalBlur;
 
-    // Interactive tactile stretch & 3D surface ripple uniforms
+    // Interactive tactile elastic web & dynamic music-reactive satellite balls/webs (radio mode)
     uniform vec3 uPullOrigin;
     uniform vec3 uPullTip;
     uniform float uPullStrength;
-    uniform vec4 uRipples[4];
-    uniform float uRippleAmps[4];
+    uniform int uExtraCount;
+    uniform vec4 uExtraBalls[6];
+    uniform vec4 uExtraAnchors[6];
+    uniform vec4 uCrossWebs;
 
     float smin(float a, float b, float k) {
       float h = max(k - abs(a - b), 0.0) / max(k, 0.0001);
@@ -132,6 +135,16 @@
       vec3 pa = p - a;
       vec3 ba = b - a;
       float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+      return length(pa - ba * h) - r;
+    }
+
+    // Tapered viscous liquid web: flared at both attachment roots, sleek & taut at center
+    float sdLiquidWeb(vec3 p, vec3 a, vec3 b, float rEnd, float rMid) {
+      vec3 pa = p - a;
+      vec3 ba = b - a;
+      float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+      float pinch = 4.0 * h * (1.0 - h);
+      float r = mix(rEnd, rMid, pinch);
       return length(pa - ba * h) - r;
     }
 
@@ -182,28 +195,49 @@
         d = smin(d, sdCapsule(p, hipR, tipBR, uBridgeBot), kBridgeBot);
       }
 
-      // Elastic gooey pull tendril when dragging/stretching the sculpture
-      if (uPullStrength > 0.002) {
-        float pullLen = length(uPullTip - uPullOrigin);
-        float tendrilR = mix(0.088, 0.048, clamp(pullLen * 1.15, 0.0, 1.0)) * clamp(uPullStrength, 0.0, 1.0);
-        float dPull = sdCapsule(p, uPullOrigin, uPullTip, tendrilR);
-        float dTip = sdSphere(p, uPullTip, tendrilR * 1.12);
-        d = smin(d, smin(dPull, dTip, 0.14), 0.22 + uGoo * 0.14);
+      // Dynamic cross-lobe liquid webs (radio mode: arches & flanks that weave with the music)
+      float kWeb = 0.07 + uGoo * 0.12;
+      if (uCrossWebs.x > 0.002) {
+        d = smin(d, sdLiquidWeb(p, uNodeTL, uNodeTR, uCrossWebs.x * 1.65, uCrossWebs.x * 0.46), kWeb);
+      }
+      if (uCrossWebs.y > 0.002) {
+        d = smin(d, sdLiquidWeb(p, uNodeBL, uNodeBR, uCrossWebs.y * 1.65, uCrossWebs.y * 0.46), kWeb);
+      }
+      if (uCrossWebs.z > 0.002) {
+        d = smin(d, sdLiquidWeb(p, uNodeTL, uNodeBL, uCrossWebs.z * 1.60, uCrossWebs.z * 0.44), kWeb);
+      }
+      if (uCrossWebs.w > 0.002) {
+        d = smin(d, sdLiquidWeb(p, uNodeTR, uNodeBR, uCrossWebs.w * 1.60, uCrossWebs.w * 0.44), kWeb);
       }
 
-      // Propagating 3D liquid surface ripples
-      float rippleDisp = 0.0;
-      for (int i = 0; i < 4; i++) {
-        float amp = uRippleAmps[i];
-        if (amp > 0.002) {
-          float age = uRipples[i].w;
-          float dist = length(p - uRipples[i].xyz);
-          float waveFront = age * 1.42;
-          float env = exp(-pow((dist - waveFront) * 4.2, 2.0)) * exp(-age * 1.85);
-          rippleDisp += sin((dist - waveFront) * 24.0) * amp * env * 0.052;
+      // Dynamic budding satellite metaballs + shooting liquid web strands (radio mode)
+      if (uExtraCount > 0) {
+        float kSat = 0.062 + uGoo * 0.128;
+        for (int i = 0; i < 6; i++) {
+          if (i >= uExtraCount) break;
+          float satR = uExtraBalls[i].w;
+          if (satR > 0.003) {
+            vec3 satPos = uExtraBalls[i].xyz;
+            d = smin(d, sdSphere(p, satPos, satR), kSat);
+            float webR = uExtraAnchors[i].w;
+            if (webR > 0.002) {
+              vec3 anc = uExtraAnchors[i].xyz;
+              d = smin(d, sdLiquidWeb(p, anc, satPos, webR * 1.75, webR * 0.42), kSat * 0.90);
+            }
+          }
         }
       }
-      d -= rippleDisp;
+
+      // Bounded elastic gooey pull tendril when dragging the sculpture
+      if (uPullStrength > 0.002) {
+        float pullLen = length(uPullTip - uPullOrigin);
+        float s = clamp(uPullStrength, 0.0, 1.0);
+        float rootR = mix(0.064, 0.042, clamp(pullLen * 1.8, 0.0, 1.0)) * s;
+        float midR  = mix(0.034, 0.016, clamp(pullLen * 2.1, 0.0, 1.0)) * s;
+        float dPull = sdLiquidWeb(p, uPullOrigin, uPullTip, rootR, midR);
+        float dTip = sdSphere(p, uPullTip, rootR * 1.12);
+        d = smin(d, smin(dPull, dTip, 0.10), 0.16 + uGoo * 0.11);
+      }
 
       return d;
     }
@@ -277,7 +311,7 @@
           break;
         }
         if (t > tMax) break;
-        t += d * 0.88;
+        t += d * 0.84;
       }
 
       if (!hit) {
@@ -506,6 +540,8 @@
       maxDpr: options.maxDpr ?? 1.75,
       interactive: options.interactive ?? (mode === 'radio'),
       startPhase: options.startPhase ?? 0.0,
+      speed: options.speed ?? basePreset.speed,
+      onPhase: options.onPhase || null,
       onCycleComplete: options.onCycleComplete || null,
       onInteract: options.onInteract || null,
     };
@@ -570,7 +606,8 @@
       'uNodeTL', 'uNodeTR', 'uNodeBL', 'uNodeBR', 'uTopRadius', 'uBotRadius',
       'uBridgeTop', 'uBridgeBot', 'uGoo', 'uRigYaw', 'uRigPitch', 'uCamOrbit',
       'uSss', 'uDof', 'uGlobalBlur',
-      'uPullOrigin', 'uPullTip', 'uPullStrength', 'uRipples', 'uRippleAmps',
+      'uPullOrigin', 'uPullTip', 'uPullStrength',
+      'uExtraCount', 'uExtraBalls', 'uExtraAnchors', 'uCrossWebs',
     ]);
     const uGauss = getUniforms(progGauss, ['uTex', 'uTexelSize', 'uDir', 'uSpread']);
     const uComp = getUniforms(progComp, [
@@ -673,7 +710,7 @@
       springs[k] = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
     }
 
-    // Pull tendril state (in rig space)
+    // Pull tendril state (in rig space, strictly bounded for tactile elastic feel)
     const pull = {
       active: false,
       nodeKey: 'core',
@@ -687,26 +724,122 @@
       lastMoveX: 0,
       lastMoveY: 0,
       dragDist: 0,
-      lastSwipeRipple: 0,
+      maxStretch: 0.32,
+      dragGain: 0.72,
+      isTouch: false,
     };
 
-    // 4 simultaneous 3D liquid surface ripples
-    const ripples = [
-      { x: 0, y: 0, z: 0, age: 99, amp: 0 },
-      { x: 0, y: 0, z: 0, age: 99, amp: 0 },
-      { x: 0, y: 0, z: 0, age: 99, amp: 0 },
-      { x: 0, y: 0, z: 0, age: 99, amp: 0 },
-    ];
-    let nextRippleIdx = 0;
+    // Dynamic music-reactive satellite balls & liquid web strands (up to 6 simultaneous in radio mode)
+    const MAX_SATELLITES = 6;
+    const OUTER_KEYS = ['tl', 'tr', 'bl', 'br'];
+    const satellites = Array.from({ length: MAX_SATELLITES }, () => ({
+      active: false,
+      parentKey: 'tl',
+      dir: [0, 1, 0],
+      maxDist: 0.4,
+      baseRadius: 0.085,
+      webBase: 0.026,
+      life: 0,
+      duration: 1.4,
+      swayPhase: 0,
+      swayFreq: 2.2,
+      swayAmp: 0.08,
+      curPos: [0, 0, 0],
+      curAnchor: [0, 0, 0],
+      curRadius: 0,
+      curWeb: 0,
+      detachPeak: false,
+    }));
 
-    function spawnRipple(x, y, z, amp = 1.0) {
-      const r = ripples[nextRippleIdx];
-      nextRippleIdx = (nextRippleIdx + 1) % ripples.length;
-      r.x = x;
-      r.y = y;
-      r.z = z;
-      r.age = 0;
-      r.amp = Math.min(1.5, amp);
+    // Macro organic growth/retraction spring & cross-lobe web envelopes
+    const radioMotion = {
+      spread: 1.0,
+      spreadVel: 0,
+      retractPhase: 0,
+      prevKick: 0,
+      prevHigh: 0,
+      kickCooldown: 0,
+      highCooldown: 0,
+      budTimer: 0.25,
+      lobeCursor: 0,
+      crossWebs: [0, 0, 0, 0], // top(TL-TR), bot(BL-BR), left(TL-BL), right(TR-BR)
+    };
+
+    function pickSatelliteDirection(parentKey) {
+      const narrow = cssW / Math.max(1, cssH) < 0.72;
+      const xScale = narrow ? 0.68 : 0.92;
+      const rand = (a, b) => a + Math.random() * (b - a);
+      let dx = 0, dy = 0, dz = 0;
+      if (parentKey === 'tl') {
+        dx = rand(-0.88, -0.18) * xScale;
+        dy = rand(0.24, 0.92);
+        dz = rand(-0.58, 0.44);
+      } else if (parentKey === 'tr') {
+        dx = rand(0.18, 0.88) * xScale;
+        dy = rand(0.24, 0.92);
+        dz = rand(-0.58, 0.44);
+      } else if (parentKey === 'bl') {
+        dx = rand(-0.88, -0.18) * xScale;
+        dy = rand(-0.92, -0.22);
+        dz = rand(-0.58, 0.44);
+      } else if (parentKey === 'br') {
+        dx = rand(0.18, 0.88) * xScale;
+        dy = rand(-0.92, -0.22);
+        dz = rand(-0.58, 0.44);
+      } else {
+        const ang = Math.random() * Math.PI * 2;
+        dx = Math.cos(ang) * 0.55 * xScale;
+        dy = (Math.random() < 0.65 ? rand(0.50, 0.95) : rand(-0.95, -0.50));
+        dz = Math.sin(ang) * 0.48;
+      }
+      const len = Math.hypot(dx, dy, dz) || 1;
+      return [dx / len, dy / len, dz / len];
+    }
+
+    function spawnSatellite(parentKey, opts = {}) {
+      // Find an inactive slot, or recycle the one closest to finishing its retraction
+      let slot = null;
+      let bestProgress = -1;
+      for (let i = 0; i < MAX_SATELLITES; i++) {
+        if (!satellites[i].active) {
+          slot = satellites[i];
+          break;
+        }
+        const prog = satellites[i].life / Math.max(0.1, satellites[i].duration);
+        if (prog > 0.72 && prog > bestProgress) {
+          bestProgress = prog;
+          slot = satellites[i];
+        }
+      }
+      if (!slot) return null;
+
+      const narrow = cssW / Math.max(1, cssH) < 0.72;
+      const distScale = narrow ? 0.84 : 1.0;
+      const key = parentKey || OUTER_KEYS[radioMotion.lobeCursor++ % OUTER_KEYS.length];
+      slot.active = true;
+      slot.parentKey = key;
+      slot.dir = opts.dir || pickSatelliteDirection(key);
+      slot.maxDist = (opts.maxDist ?? (0.30 + Math.random() * 0.24)) * distScale;
+      slot.baseRadius = opts.radius ?? (0.068 + Math.random() * 0.044);
+      slot.webBase = opts.webBase ?? (0.022 + Math.random() * 0.014);
+      slot.life = 0;
+      slot.duration = opts.duration ?? (1.15 + Math.random() * 0.95);
+      slot.swayPhase = Math.random() * Math.PI * 2;
+      slot.swayFreq = 1.6 + Math.random() * 1.9;
+      slot.swayAmp = 0.045 + Math.random() * 0.055;
+      slot.detachPeak = Boolean(opts.detachPeak);
+      slot.curRadius = 0;
+      slot.curWeb = 0;
+
+      // Subtle launch recoil on the parent lobe so budding feels genuinely physical
+      const sp = springs[key];
+      if (sp) {
+        const kickImp = opts.impulse ?? 0.42;
+        sp.vx += slot.dir[0] * kickImp;
+        sp.vy += slot.dir[1] * kickImp;
+        sp.vz += slot.dir[2] * kickImp * 0.7;
+      }
+      return slot;
     }
 
     function triggerHaptic() {
@@ -958,88 +1091,160 @@
       };
     }
 
-    // Blurred, music-reactive & tactile-spring Cirkular sculpture for 'radio' mode
+    // Blurred, music-reactive & tactile-spring Cirkular sculpture for 'radio' mode:
+    // organically grows, retracts, shoots out extra satellite metaballs & liquid webs
     function evaluateRadioChoreography(sec) {
       const zAmp = cfg.zdepth;
       const kick = Math.min(1.35, audio.kick);
       const bass = Math.min(1.35, audio.bass);
       const mid = Math.min(1.35, audio.mid);
       const high = Math.min(1.35, audio.high);
+      const energy = Math.min(1.35, audio.energy);
       const drop = Math.min(1.2, audio.drop);
+      const musicAlive = audio.playing && (energy > 0.02 || bass > 0.02 || mid > 0.02 || high > 0.02 || kick > 0.02);
 
-      // Gentle ambient breath even when paused, dramatically energized by live music
-      const idleBreath = Math.sin(sec * 1.15) * 0.018;
-      const beatSway = Math.sin(audio.beatCount * Math.PI * 0.5 + sec * 0.72);
-      const waveA = Math.sin(sec * 1.95 + audio.beatCount * 0.55) * (0.018 + mid * 0.052);
-      const waveB = Math.cos(sec * 1.55 - audio.beatCount * 0.45) * (0.015 + high * 0.044);
+      // Gentle ambient breath when paused; dramatic organic expansion & retraction when music plays
+      const idleBreath = Math.sin(sec * 1.1) * 0.022;
+      const beatSway = Math.sin(audio.beatCount * Math.PI * 0.5 + sec * 0.68);
+      const waveA = Math.sin(sec * 1.85 + audio.beatCount * 0.52) * (0.016 + mid * 0.068 + energy * 0.022);
+      const waveB = Math.cos(sec * 1.48 - audio.beatCount * 0.44) * (0.014 + high * 0.056 + bass * 0.020);
 
-      const expandScale = 1.0 + idleBreath + kick * 0.125 + bass * 0.075 + drop * 0.03;
-      const yawAmt = (beatSway * (0.07 + 0.14 * Math.min(1, mid + kick)) + Math.sin(sec * 0.65) * 0.09) * zAmp;
-      const pitchAmt = (Math.cos(sec * 0.55) * 0.065 - kick * 0.075) * zAmp;
-      const zWave = (0.07 + kick * 0.22 + mid * 0.14) * zAmp;
+      // Spring-driven macro spread: retracts tightly (~0.66) on quiet dips, blooms wide (~1.26) on beats/drops
+      const expandScale = radioMotion.spread + idleBreath;
+      // Conservation of liquid volume: core swells softly as outer lobes retract inward, plus pumps on bass/kick
+      const retractMass = Math.max(0, 1.0 - expandScale) * 0.34;
 
-      // Apply elastic 3D spring offsets from user grab/pull/stretch
+      const yawAmt = (beatSway * (0.06 + 0.17 * Math.min(1, mid + kick * 0.8)) + Math.sin(sec * 0.58) * 0.095) * zAmp;
+      const pitchAmt = (Math.cos(sec * 0.48) * 0.065 - kick * 0.095 + (expandScale - 1.0) * 0.14) * zAmp;
+      const zWave = (0.065 + kick * 0.25 + mid * 0.17 + drop * 0.10) * zAmp;
+
+      // Apply elastic 3D spring offsets from user grab/stretch & satellite launch recoil
       const sCore = springs.core;
       const sTL = springs.tl;
       const sTR = springs.tr;
       const sBL = springs.bl;
       const sBR = springs.br;
 
+      const coreLift = Math.max(0, 1.0 - expandScale) * 0.12;
       const corePos = [
         sCore.x,
-        HERO.core[1] + Math.sin(sec * 1.2) * 0.014 + sCore.y,
-        -kick * 0.065 * zAmp + sCore.z,
+        HERO.core[1] + coreLift + Math.sin(sec * 1.15) * 0.016 + sCore.y,
+        -kick * 0.075 * zAmp + sCore.z,
       ];
-      const coreR = HERO.coreR * (1 + idleBreath * 0.6 + kick * 0.12 + bass * 0.055);
-      const saddleW = HERO.saddleW * (1 + bass * 0.15 + pull.strength * 0.12);
+      const coreR = HERO.coreR * (1.0 + retractMass + idleBreath * 0.5 + kick * 0.15 + bass * 0.09);
+      const saddleW = HERO.saddleW * (0.85 + expandScale * 0.20 + bass * 0.16 + pull.strength * 0.08);
+
+      // Asymmetric lobe expansion & retraction so upper & lower pairs dance independently
+      const topSpread = expandScale * (1.0 + mid * 0.065 + high * 0.045);
+      const botSpread = expandScale * (1.0 + bass * 0.075 + kick * 0.055);
 
       const tl = [
-        HERO.tl[0] * expandScale - waveB * 0.36 + sTL.x,
-        HERO.tl[1] * expandScale + waveA + kick * 0.032 + sTL.y,
-        zWave * (0.65 + 0.35 * beatSway) + waveA * 2.1 * zAmp + sTL.z,
+        HERO.tl[0] * topSpread - waveB * 0.48 + sTL.x,
+        HERO.tl[1] * topSpread + waveA + kick * 0.042 + sTL.y,
+        zWave * (0.65 + 0.38 * beatSway) + waveA * 2.2 * zAmp + sTL.z,
       ];
       const tr = [
-        HERO.tr[0] * expandScale + waveB * 0.36 + sTR.x,
-        HERO.tr[1] * expandScale - waveA + kick * 0.032 + sTR.y,
-        zWave * (0.65 - 0.35 * beatSway) - waveA * 2.1 * zAmp + sTR.z,
+        HERO.tr[0] * topSpread + waveB * 0.48 + sTR.x,
+        HERO.tr[1] * topSpread - waveA + kick * 0.042 + sTR.y,
+        zWave * (0.65 - 0.38 * beatSway) - waveA * 2.2 * zAmp + sTR.z,
       ];
       const bl = [
-        HERO.bl[0] * expandScale - waveA * 0.36 + sBL.x,
-        HERO.bl[1] * expandScale - waveB - kick * 0.022 + sBL.y,
-        -zWave * (0.60 - 0.35 * beatSway) - waveB * 1.9 * zAmp + sBL.z,
+        HERO.bl[0] * botSpread - waveA * 0.46 + sBL.x,
+        HERO.bl[1] * botSpread - waveB - kick * 0.032 + sBL.y,
+        -zWave * (0.60 - 0.38 * beatSway) - waveB * 2.0 * zAmp + sBL.z,
       ];
       const br = [
-        HERO.br[0] * expandScale + waveA * 0.36 + sBR.x,
-        HERO.br[1] * expandScale + waveB - kick * 0.022 + sBR.y,
-        -zWave * (0.60 + 0.35 * beatSway) + waveB * 1.9 * zAmp + sBR.z,
+        HERO.br[0] * botSpread + waveA * 0.46 + sBR.x,
+        HERO.br[1] * botSpread + waveB - kick * 0.032 + sBR.y,
+        -zWave * (0.60 + 0.38 * beatSway) + waveB * 2.0 * zAmp + sBR.z,
       ];
 
-      const topR = HERO.topR * (1 + kick * 0.10 + high * 0.05);
-      const botR = HERO.botR * (1 + bass * 0.09 + mid * 0.05);
+      // Lobe radii swell on kicks/bass and slim slightly when retracted tightly
+      const lobeRetractFactor = lerp(0.84, 1.0, clamp01((expandScale - 0.58) / 0.42));
+      const topR = HERO.topR * lobeRetractFactor * (1.0 + kick * 0.12 + high * 0.075 + mid * 0.045);
+      const botR = HERO.botR * lobeRetractFactor * (1.0 + bass * 0.12 + mid * 0.06 + kick * 0.06);
 
-      // Bridges thicken slightly when pulled so stretched lobes stay lush & liquid
-      const bridgePulse = 1.0 + bass * 0.18 - kick * 0.06 + pull.strength * 0.25;
+      // Viscous bridges stretch taut as lobes expand and thicken richly when retracting
+      const stretchThin = lerp(1.26, 0.72, clamp01((expandScale - 0.68) / 0.58));
+      const bridgePulse = stretchThin * (1.0 + bass * 0.14 + pull.strength * 0.16);
       const bridgeTop = HERO.bridgeTop * bridgePulse;
       const bridgeBot = HERO.bridgeBot * bridgePulse;
 
-      // Stay unmistakably in the dreamy Cirkular blur while subtly breathing with beats & touch
-      const rackFocusSharpness = clamp01(kick * 0.65 + high * 0.20 + pull.strength * 0.25);
+      // Update live satellite ball positions & liquid web strands attached to the moving lobes
+      const nodeMap = { core: corePos, tl, tr, bl, br };
+      let satEnergy = 0;
+      for (let i = 0; i < MAX_SATELLITES; i++) {
+        const sat = satellites[i];
+        if (!sat.active) {
+          sat.curRadius = 0;
+          sat.curWeb = 0;
+          continue;
+        }
+        const anchor = nodeMap[sat.parentKey] || corePos;
+        const u = clamp01(sat.life / Math.max(0.1, sat.duration));
+
+        // 0..0.24: elastic bud & shoot out | 0.24..0.68: float/orbit/pulse | 0.68..1.0: smooth retract
+        let ext = 0;
+        let radEnv = 0;
+        if (u < 0.24) {
+          const p = u / 0.24;
+          ext = easeOutBack(p, 0.75);
+          radEnv = smoothstep(0.0, 0.55, p);
+        } else if (u < 0.68) {
+          const p = (u - 0.24) / 0.44;
+          ext = 1.0 + Math.sin(p * Math.PI) * 0.09 + kick * 0.12;
+          radEnv = 1.0 + kick * 0.16 + high * 0.08;
+        } else {
+          const p = (u - 0.68) / 0.32;
+          const r = 1.0 - easeInOutCubic(p);
+          ext = r;
+          radEnv = smoothstep(0.0, 0.45, r);
+        }
+
+        // Organic lateral orbital drift perpendicular to shoot direction
+        const sway = Math.sin(sat.life * sat.swayFreq + sat.swayPhase) * sat.swayAmp * clamp01(ext);
+        const swayZ = Math.cos(sat.life * sat.swayFreq * 0.82 + sat.swayPhase) * sat.swayAmp * 0.9 * clamp01(ext);
+        const dist = sat.maxDist * Math.max(0, ext);
+
+        // Tangential vector perpendicular to dir in XY
+        const tx = -sat.dir[1];
+        const ty = sat.dir[0];
+        const tLen = Math.hypot(tx, ty) || 1;
+
+        sat.curAnchor[0] = anchor[0];
+        sat.curAnchor[1] = anchor[1];
+        sat.curAnchor[2] = anchor[2];
+
+        sat.curPos[0] = anchor[0] + sat.dir[0] * dist + (tx / tLen) * sway;
+        sat.curPos[1] = anchor[1] + sat.dir[1] * dist + (ty / tLen) * sway;
+        sat.curPos[2] = anchor[2] + sat.dir[2] * dist * zAmp + swayZ * zAmp;
+
+        sat.curRadius = sat.baseRadius * radEnv * (0.88 + 0.18 * energy);
+        // Viscous web thins gracefully as the satellite stretches farther out; can briefly kiss zero at peak burst
+        const extNorm = clamp01(ext);
+        let webScale = lerp(1.15, 0.46, extNorm) * smoothstep(0.05, 0.22, extNorm);
+        if (sat.detachPeak && u > 0.34 && u < 0.56) {
+          const detachBell = Math.sin(((u - 0.34) / 0.22) * Math.PI);
+          webScale *= (1.0 - detachBell * 0.85);
+        }
+        sat.curWeb = sat.webBase * webScale * (0.9 + bass * 0.22);
+        satEnergy += radEnv * 0.18;
+      }
+
+      // Keep unmistakably in the dreamy Cirkular blur while subtly breathing with musical motion
+      const rackFocusSharpness = clamp01(kick * 0.58 + high * 0.22 + (musicAlive ? 0.10 : 0) + pull.strength * 0.22);
       const rackBlurFactor = 1.0 - rackFocusSharpness;
       const globalBlur = clamp01(
-        lerp(cfg.blur, cfg.blur * (0.38 + 0.84 * rackBlurFactor), cfg.rack) - state.dynamicBlurShift
+        lerp(cfg.blur, cfg.blur * (0.40 + 0.80 * rackBlurFactor), cfg.rack) - state.dynamicBlurShift
       );
 
-      // Dynamic halo & chromatic shimmer on beats + ripples
-      let rippleEnergy = 0;
-      for (let i = 0; i < ripples.length; i++) {
-        if (ripples[i].amp > 0.005) rippleEnergy += ripples[i].amp * Math.exp(-ripples[i].age * 2.2);
-      }
-      state.dynamicBloomBoost = high * 0.28 + kick * 0.26 + Math.min(0.45, rippleEnergy * 0.25) + pull.strength * 0.16;
-      state.dynamicChromaBoost = high * 0.24 + kick * 0.18 + Math.min(0.35, rippleEnergy * 0.22);
+      // Dynamic halo & chromatic shimmer on beats + blooming webs (no ripples)
+      state.dynamicBloomBoost = high * 0.26 + kick * 0.28 + Math.min(0.32, satEnergy * 0.35) + pull.strength * 0.14;
+      state.dynamicChromaBoost = high * 0.22 + kick * 0.16 + Math.min(0.22, satEnergy * 0.24);
 
       // Subtle tilt torque toward pulled lobe so stretching feels physical in 3D
-      const stretchTorqueYaw = (pull.tip[0] - pull.origin[0]) * pull.strength * 0.26;
-      const stretchTorquePitch = -(pull.tip[1] - pull.origin[1]) * pull.strength * 0.22;
+      const stretchTorqueYaw = (pull.tip[0] - pull.origin[0]) * pull.strength * 0.22;
+      const stretchTorquePitch = -(pull.tip[1] - pull.origin[1]) * pull.strength * 0.18;
 
       return {
         corePos, coreR, saddleW, tl, tr, bl, br,
@@ -1051,21 +1256,140 @@
     }
 
     function stepPhysics(dt) {
-      // Advance ripples
-      for (let i = 0; i < ripples.length; i++) {
-        const r = ripples[i];
-        if (r.amp > 0.001) {
-          r.age += dt;
-          if (r.age > 2.4) r.amp = 0;
-        }
-      }
-
       // Smoothly decay transient blur shift
       state.dynamicBlurShift *= Math.exp(-dt * 4.5);
 
-      // Spring-damper integration on all 5 nodes (underdamped jelly bounce on release!)
-      const stiffness = 132.0;
-      const damping = 7.8;
+      const kick = Math.min(1.35, audio.kick);
+      const bass = Math.min(1.35, audio.bass);
+      const mid = Math.min(1.35, audio.mid);
+      const high = Math.min(1.35, audio.high);
+      const energy = Math.min(1.35, audio.energy);
+      const drop = Math.min(1.2, audio.drop);
+      const musicAlive = audio.playing && (energy > 0.025 || bass > 0.03 || mid > 0.03 || high > 0.03 || kick > 0.03);
+
+      // 1) Macro organic growth & retraction spring
+      radioMotion.retractPhase += dt * (0.45 + energy * 0.85 + mid * 0.45);
+      const phraseWave = Math.sin(radioMotion.retractPhase) * 0.11 + Math.sin(radioMotion.retractPhase * 0.47 + 1.3) * 0.07;
+
+      let targetSpread = 0.98;
+      if (musicAlive) {
+        // Quiet sections retract tightly (~0.66-0.78); energetic drops & kicks bloom wide (~1.12-1.20)
+        const energySpread = lerp(0.66, 1.09, clamp01(energy * 1.12 + bass * 0.32));
+        targetSpread = energySpread + phraseWave * (0.50 + mid * 0.55) + kick * 0.16 + drop * 0.06;
+        targetSpread = Math.max(0.58, Math.min(1.20, targetSpread));
+      } else {
+        targetSpread = 0.96 + Math.sin(state.elapsed * 0.85) * 0.03;
+      }
+
+      const spreadStiff = 46.0;
+      const spreadDamp = 8.4;
+      const spreadAcc = (targetSpread - radioMotion.spread) * spreadStiff - radioMotion.spreadVel * spreadDamp;
+      radioMotion.spreadVel += spreadAcc * dt;
+      radioMotion.spread += radioMotion.spreadVel * dt;
+
+      // 2) Cross-lobe liquid webs (smoothly weave in & out with mids, bass, highs, and drops)
+      const cw = radioMotion.crossWebs;
+      const sway = Math.sin(audio.beatCount * Math.PI * 0.5 + state.elapsed * 0.9);
+      const targetTopWeb = musicAlive ? clamp01((mid * 0.85 + high * 0.45 + drop * 0.35 - 0.16) * 1.35) * 0.026 : 0;
+      const targetBotWeb = musicAlive ? clamp01((bass * 0.85 + kick * 0.55 + drop * 0.25 - 0.18) * 1.35) * 0.024 : 0;
+      const targetLeftWeb = musicAlive ? clamp01((energy * 0.75 + mid * 0.55 + Math.max(0, sway) * 0.32 - 0.24) * 1.35) * 0.022 : 0;
+      const targetRightWeb = musicAlive ? clamp01((energy * 0.75 + high * 0.55 + Math.max(0, -sway) * 0.32 - 0.24) * 1.35) * 0.022 : 0;
+      const webLerp = 1 - Math.exp(-dt * 6.5);
+      cw[0] += (targetTopWeb - cw[0]) * webLerp;
+      cw[1] += (targetBotWeb - cw[1]) * webLerp;
+      cw[2] += (targetLeftWeb - cw[2]) * webLerp;
+      cw[3] += (targetRightWeb - cw[3]) * webLerp;
+
+      // 3) Advance active satellite metaballs & spawn new ones from live music dynamics
+      let activeCount = 0;
+      for (let i = 0; i < MAX_SATELLITES; i++) {
+        const sat = satellites[i];
+        if (!sat.active) continue;
+        // Retract faster if music was paused so sculpture settles cleanly
+        const speedMult = audio.playing ? 1.0 : 1.85;
+        sat.life += dt * speedMult;
+        if (sat.life >= sat.duration) {
+          sat.active = false;
+          sat.curRadius = 0;
+          sat.curWeb = 0;
+        } else {
+          activeCount++;
+        }
+      }
+
+      radioMotion.kickCooldown = Math.max(0, radioMotion.kickCooldown - dt);
+      radioMotion.highCooldown = Math.max(0, radioMotion.highCooldown - dt);
+      radioMotion.budTimer -= dt;
+
+      if (musicAlive) {
+        // Bold satellite launch on kick/beat hits
+        const kickRise = kick - radioMotion.prevKick;
+        if (radioMotion.kickCooldown <= 0 && kick > 0.34 && (kickRise > 0.10 || kick > 0.68)) {
+          radioMotion.kickCooldown = 0.24;
+          const k1 = OUTER_KEYS[radioMotion.lobeCursor++ % OUTER_KEYS.length];
+          spawnSatellite(k1, {
+            maxDist: 0.30 + kick * 0.14,
+            radius: 0.078 + kick * 0.030,
+            webBase: 0.026 + bass * 0.009,
+            duration: 1.15 + (1 - Math.min(1, energy)) * 0.55,
+            detachPeak: kick > 0.78,
+            impulse: 0.44 * kick,
+          });
+          // Heavy kick/drop launches an opposing second ball + web simultaneously!
+          if (kick > 0.66 || drop > 0.52) {
+            const oppMap = { tl: 'br', tr: 'bl', bl: 'tr', br: 'tl' };
+            spawnSatellite(oppMap[k1], {
+              maxDist: 0.28 + drop * 0.13,
+              radius: 0.070 + bass * 0.026,
+              webBase: 0.024 + mid * 0.008,
+              duration: 1.05 + Math.random() * 0.45,
+              detachPeak: drop > 0.65,
+              impulse: 0.34 * kick,
+            });
+          }
+          // Outward elastic bloom punch on the macro spread spring
+          radioMotion.spreadVel += 0.52 * kick;
+        }
+
+        // Crisp fast peripheral droplet + fine web on hi-hat / snare / high-freq sparkle
+        const highRise = high - radioMotion.prevHigh;
+        if (radioMotion.highCooldown <= 0 && high > 0.38 && highRise > 0.08) {
+          radioMotion.highCooldown = 0.28;
+          const hk = OUTER_KEYS[radioMotion.lobeCursor++ % OUTER_KEYS.length];
+          spawnSatellite(hk, {
+            maxDist: 0.26 + high * 0.16,
+            radius: 0.052 + high * 0.024,
+            webBase: 0.017 + high * 0.006,
+            duration: 0.78 + Math.random() * 0.38,
+            detachPeak: high > 0.72,
+            impulse: 0.24 * high,
+          });
+        }
+
+        // Continuous organic budding on sustained swells (keeps drone, jazz, ambient & grooves richly alive!)
+        const desiredActive = Math.min(
+          MAX_SATELLITES,
+          Math.max(1, Math.round(1.0 + energy * 3.0 + drop * 1.8 + mid * 1.2))
+        );
+        if (radioMotion.budTimer <= 0 && activeCount < desiredActive) {
+          radioMotion.budTimer = lerp(0.95, 0.28, clamp01(energy * 0.85 + mid * 0.35));
+          const key = Math.random() < 0.16 ? 'core' : OUTER_KEYS[radioMotion.lobeCursor++ % OUTER_KEYS.length];
+          spawnSatellite(key, {
+            maxDist: 0.25 + energy * 0.18 + Math.random() * 0.08,
+            radius: 0.066 + bass * 0.028 + Math.random() * 0.016,
+            webBase: 0.023 + mid * 0.009,
+            duration: lerp(2.25, 1.15, clamp01(energy)),
+            detachPeak: false,
+            impulse: 0.20 + energy * 0.20,
+          });
+        }
+      }
+      radioMotion.prevKick = kick;
+      radioMotion.prevHigh = high;
+
+      // 4) Spring-damper integration on all 5 nodes (firm, responsive elastic gel recoil)
+      const stiffness = 152.0;
+      const damping = 10.2;
 
       for (const key of NODE_KEYS) {
         const s = springs[key];
@@ -1089,15 +1413,15 @@
 
       // Smooth pull tendril tip & strength
       const targetStr = pull.active ? 1.0 : 0.0;
-      pull.strength += (targetStr - pull.strength) * (1 - Math.exp(-dt * (pull.active ? 18 : 11)));
+      pull.strength += (targetStr - pull.strength) * (1 - Math.exp(-dt * (pull.active ? 18 : 13)));
       if (pull.active) {
         pull.tip[0] += (pull.targetTip[0] - pull.tip[0]) * (1 - Math.exp(-dt * 24));
         pull.tip[1] += (pull.targetTip[1] - pull.tip[1]) * (1 - Math.exp(-dt * 24));
         pull.tip[2] += (pull.targetTip[2] - pull.tip[2]) * (1 - Math.exp(-dt * 24));
       } else {
-        pull.tip[0] += (pull.origin[0] - pull.tip[0]) * (1 - Math.exp(-dt * 14));
-        pull.tip[1] += (pull.origin[1] - pull.tip[1]) * (1 - Math.exp(-dt * 14));
-        pull.tip[2] += (pull.origin[2] - pull.tip[2]) * (1 - Math.exp(-dt * 14));
+        pull.tip[0] += (pull.origin[0] - pull.tip[0]) * (1 - Math.exp(-dt * 16));
+        pull.tip[1] += (pull.origin[1] - pull.tip[1]) * (1 - Math.exp(-dt * 16));
+        pull.tip[2] += (pull.origin[2] - pull.tip[2]) * (1 - Math.exp(-dt * 16));
       }
     }
 
@@ -1130,8 +1454,9 @@
       }
     }
 
-    const rippleVec4Buf = new Float32Array(16);
-    const rippleAmpBuf = new Float32Array(4);
+    const extraBallBuf = new Float32Array(MAX_SATELLITES * 4);
+    const extraAnchorBuf = new Float32Array(MAX_SATELLITES * 4);
+    const crossWebBuf = new Float32Array(4);
 
     function renderFrame(nowSec, dt) {
       resize();
@@ -1161,26 +1486,44 @@
       state.camPitch += (state.targetPitch - state.camPitch) * camLerp;
       state.zoom += (state.targetZoom - state.zoom) * camLerp;
 
-      // Pack ripple uniforms
-      for (let i = 0; i < 4; i++) {
-        const r = ripples[i];
-        rippleVec4Buf[i * 4 + 0] = r.x;
-        rippleVec4Buf[i * 4 + 1] = r.y;
-        rippleVec4Buf[i * 4 + 2] = r.z;
-        rippleVec4Buf[i * 4 + 3] = r.age;
-        rippleAmpBuf[i] = r.amp;
+      // Pack active satellite metaballs, liquid webs & cross-lobe webs (radio mode only)
+      let extraCount = 0;
+      let maxR = 1.08;
+      if (mode === 'radio') {
+        for (let i = 0; i < MAX_SATELLITES; i++) {
+          const sat = satellites[i];
+          if (sat.active && sat.curRadius > 0.003) {
+            const o = extraCount * 4;
+            extraBallBuf[o + 0] = sat.curPos[0];
+            extraBallBuf[o + 1] = sat.curPos[1];
+            extraBallBuf[o + 2] = sat.curPos[2];
+            extraBallBuf[o + 3] = sat.curRadius;
+            extraAnchorBuf[o + 0] = sat.curAnchor[0];
+            extraAnchorBuf[o + 1] = sat.curAnchor[1];
+            extraAnchorBuf[o + 2] = sat.curAnchor[2];
+            extraAnchorBuf[o + 3] = sat.curWeb;
+            const sd = Math.hypot(sat.curPos[0], sat.curPos[1], sat.curPos[2]) + sat.curRadius + 0.24;
+            if (sd > maxR) maxR = sd;
+            extraCount++;
+          }
+        }
+        crossWebBuf[0] = radioMotion.crossWebs[0];
+        crossWebBuf[1] = radioMotion.crossWebs[1];
+        crossWebBuf[2] = radioMotion.crossWebs[2];
+        crossWebBuf[3] = radioMotion.crossWebs[3];
+      } else {
+        crossWebBuf[0] = crossWebBuf[1] = crossWebBuf[2] = crossWebBuf[3] = 0;
       }
 
-      // Compute tight conservative bounding sphere radius around all 5 nodes + pull tip
-      let maxR = 1.05;
+      // Compute tight conservative bounding sphere radius around all 5 nodes + pull tip + satellites
       const pts = [c.corePos, c.tl, c.tr, c.bl, c.br];
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i];
-        const dist = Math.hypot(p[0], p[1], p[2]) + 0.34;
+        const dist = Math.hypot(p[0], p[1], p[2]) + 0.36;
         if (dist > maxR) maxR = dist;
       }
       if (pull.strength > 0.002) {
-        const pd = Math.hypot(pull.tip[0], pull.tip[1], pull.tip[2]) + 0.38;
+        const pd = Math.hypot(pull.tip[0], pull.tip[1], pull.tip[2]) + 0.34;
         if (pd > maxR) maxR = pd;
       }
 
@@ -1217,8 +1560,10 @@
       gl.uniform3fv(uScene.uPullOrigin, pull.origin);
       gl.uniform3fv(uScene.uPullTip, pull.tip);
       gl.uniform1f(uScene.uPullStrength, pull.strength);
-      gl.uniform4fv(uScene.uRipples, rippleVec4Buf);
-      gl.uniform1fv(uScene.uRippleAmps, rippleAmpBuf);
+      gl.uniform1i(uScene.uExtraCount, extraCount);
+      gl.uniform4fv(uScene.uExtraBalls, extraBallBuf);
+      gl.uniform4fv(uScene.uExtraAnchors, extraAnchorBuf);
+      gl.uniform4fv(uScene.uCrossWebs, crossWebBuf);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       // PASS 2-4: Cascading 4-level Gaussian Pyramid (resolution-normalized across mobile, widget, & 4K)
@@ -1255,10 +1600,10 @@
 
     // =========================================================================
     // INTERACTIVE 3D TOUCH/POINTER PHYSICS (Radio Mode)
-    // - Grab on shape: elastic stretch/pull + gooey tendril + spring bounce + ripple
+    // - Grab on shape: firmly bounded elastic stretch + gooey web + snap-back if over-pulled
     // - Drag around shape (or 2 fingers / right-drag): 360° 3D orbit rotation
-    // - Tap / hover swipe on shape: liquid 3D surface ripples
-    // - Double-click / double-tap: smooth reset to front view + center ripple
+    // - Tap on shape: shoots out an organic budding satellite ball & liquid web (zero ripples)
+    // - Double-click / double-tap: smooth reset to front view
     // =========================================================================
     const activePointers = new Map();
     let dragMode = null; // 'stretch' | 'orbit' | 'pinch'
@@ -1270,22 +1615,21 @@
     let lastPinchMidX = 0;
     let lastPinchMidY = 0;
     let lastTapAt = 0;
-    let lastHoverRippleAt = 0;
 
     function computeStretchWeights(hitKey) {
       if (hitKey === 'core') {
-        return { core: 1.0, tl: 0.42, tr: 0.42, bl: 0.46, br: 0.46 };
+        return { core: 0.54, tl: 0.24, tr: 0.24, bl: 0.26, br: 0.26 };
       }
-      const w = { core: 0.32, tl: 0.12, tr: 0.12, bl: 0.12, br: 0.12 };
-      w[hitKey] = 1.0;
-      if (hitKey === 'tl') w.bl = 0.28;
-      if (hitKey === 'bl') w.tl = 0.28;
-      if (hitKey === 'tr') w.br = 0.28;
-      if (hitKey === 'br') w.tr = 0.28;
+      const w = { core: 0.22, tl: 0.08, tr: 0.08, bl: 0.08, br: 0.08 };
+      w[hitKey] = 0.56;
+      if (hitKey === 'tl') w.bl = 0.18;
+      if (hitKey === 'bl') w.tl = 0.18;
+      if (hitKey === 'tr') w.br = 0.18;
+      if (hitKey === 'br') w.tr = 0.18;
       return w;
     }
 
-    function softClampVec(vx, vy, vz, maxMag = 0.62) {
+    function softClampVec(vx, vy, vz, maxMag = 0.30) {
       const mag = Math.hypot(vx, vy, vz);
       if (mag < 1e-5) return [0, 0, 0];
       const clamped = Math.tanh(mag / maxMag) * maxMag;
@@ -1293,12 +1637,17 @@
       return [vx * scale, vy * scale, vz * scale];
     }
 
+    function getZoomBounds() {
+      const narrow = cssW < 640 || (cssW / Math.max(1, cssH)) < 0.72;
+      return narrow ? [0.84, 1.16] : [0.76, 1.32];
+    }
+
     function resetView() {
       state.targetYaw = 0;
       state.targetPitch = 0;
       state.targetZoom = cfg.zoom;
-      spawnRipple(0, -0.05, 0.15, 0.95);
-      state.dynamicBlurShift = 0.08;
+      radioMotion.spreadVel += 0.45;
+      state.dynamicBlurShift = 0.07;
       triggerHaptic();
     }
 
@@ -1310,7 +1659,7 @@
 
       if (cfg.onInteract) cfg.onInteract('down', e);
 
-      // Two-finger touch: smooth 3D orbit + pinch zoom
+      // Two-finger touch: smooth 3D orbit + tightly bounded pinch zoom
       if (activePointers.size === 2) {
         if (pull.active) endPull(false);
         const pts = Array.from(activePointers.values());
@@ -1338,8 +1687,12 @@
       dragPointerId = e.pointerId;
 
       if (hit && !forceOrbit) {
+        const isTouch = e.pointerType === 'touch' || cssW < 640;
         dragMode = 'stretch';
         pull.active = true;
+        pull.isTouch = isTouch;
+        pull.maxStretch = isTouch ? 0.25 : 0.34;
+        pull.dragGain = isTouch ? 0.62 : 0.78;
         pull.nodeKey = hit.key;
         pull.weights = computeStretchWeights(hit.key);
         pull.origin = [...hit.pt];
@@ -1352,9 +1705,10 @@
         pull.dragDist = 0;
         pullRefDepth = hit.proj.depth;
 
-        // Instant tactile touch ripple + subtle sharpen flash
-        spawnRipple(hit.pt[0], hit.pt[1], hit.pt[2] + 0.12, 1.05);
-        state.dynamicBlurShift = 0.09;
+        // Tactile organic press response: subtle bloom shift + gentle spring squish (zero ripples!)
+        const sp = springs[hit.key];
+        if (sp) sp.vz -= 0.45;
+        state.dynamicBlurShift = 0.06;
         canvas.style.cursor = 'grabbing';
         triggerHaptic();
       } else {
@@ -1371,15 +1725,16 @@
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
       }
 
-      // Two-finger pinch zoom + 3D orbit
+      // Two-finger pinch zoom (strictly bounded) + 3D orbit
       if (dragMode === 'pinch' && activePointers.size === 2) {
         const pts = Array.from(activePointers.values());
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
         const midX = (pts[0].x + pts[1].x) * 0.5;
         const midY = (pts[0].y + pts[1].y) * 0.5;
         if (lastPinchDist > 10) {
+          const [minZ, maxZ] = getZoomBounds();
           const scaleRatio = dist / lastPinchDist;
-          state.targetZoom = Math.max(0.72, Math.min(1.42, state.targetZoom * scaleRatio));
+          state.targetZoom = Math.max(minZ, Math.min(maxZ, state.targetZoom * scaleRatio));
         }
         state.targetYaw += (midX - lastPinchMidX) * 0.008;
         state.targetPitch = Math.max(-1.15, Math.min(1.15, state.targetPitch + (midY - lastPinchMidY) * 0.008));
@@ -1392,27 +1747,39 @@
       if (dragMode === 'stretch' && e.pointerId === dragPointerId && pull.active) {
         const dxTotal = e.clientX - pull.startClientX;
         const dyTotal = e.clientY - pull.startClientY;
-        const stepDx = e.clientX - pull.lastMoveX;
-        const stepDy = e.clientY - pull.lastMoveY;
         pull.lastMoveX = e.clientX;
         pull.lastMoveY = e.clientY;
         pull.dragDist = Math.hypot(dxTotal, dyTotal);
 
         const rigDelta = clientDeltaToRigVec(dxTotal, dyTotal, pullRefDepth);
-        const clamped = softClampVec(rigDelta[0] * 1.18, rigDelta[1] * 1.18, rigDelta[2] * 1.18, 0.64);
-        pull.targetTip = [
-          pull.origin[0] + clamped[0],
-          pull.origin[1] + clamped[1],
-          pull.origin[2] + clamped[2],
-        ];
+        const rawMag = Math.hypot(rigDelta[0], rigDelta[1], rigDelta[2]);
 
-        // Shed liquid ripples while pulling fast
-        const speed = Math.hypot(stepDx, stepDy);
-        const now = performance.now();
-        if (speed > 14 && now - pull.lastSwipeRipple > 115) {
-          pull.lastSwipeRipple = now;
-          spawnRipple(pull.tip[0], pull.tip[1], pull.tip[2] + 0.08, Math.min(0.95, 0.42 + speed * 0.015));
+        // Snap free cleanly if user over-pulls way past the elastic tension limit (prevents infinite mobile stretch!)
+        const snapThreshold = pull.maxStretch * (pull.isTouch ? 2.05 : 2.55);
+        if (rawMag > snapThreshold) {
+          endPull(true, true);
+          dragMode = null;
+          dragPointerId = null;
+          canvas.style.cursor = 'grab';
+          return;
         }
+
+        const clamped = softClampVec(
+          rigDelta[0] * pull.dragGain,
+          rigDelta[1] * pull.dragGain,
+          rigDelta[2] * pull.dragGain,
+          pull.maxStretch
+        );
+
+        // Viewport-safe clamp so stretched lobes never distort off the edges of narrow mobile screens
+        const camDist = getCamDist();
+        const aspect = cssW / Math.max(1, cssH);
+        const halfVisX = camDist * (0.5 * 1.18 / 1.65) * Math.max(1.0, aspect);
+        const halfVisY = camDist * (0.5 * 1.18 / 1.65) * Math.max(1.0, 1 / Math.max(0.35, aspect));
+        const tx = Math.max(-halfVisX * 0.78, Math.min(halfVisX * 0.78, pull.origin[0] + clamped[0]));
+        const ty = Math.max(-halfVisY * 0.76, Math.min(halfVisY * 0.76, pull.origin[1] + clamped[1]));
+        const tz = Math.max(-0.55, Math.min(0.55, pull.origin[2] + clamped[2]));
+        pull.targetTip = [tx, ty, tz];
         return;
       }
 
@@ -1426,7 +1793,7 @@
         return;
       }
 
-      // Passive hover feedback on mouse: subtle 3D follow + surface ripple when gliding over lobes
+      // Passive hover feedback on mouse: subtle 3D parallax follow only (no ripples!)
       if (e.pointerType === 'mouse' && activePointers.size === 0) {
         const rect = canvas.getBoundingClientRect();
         const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
@@ -1436,25 +1803,43 @@
 
         const hit = hitTestShape(e.clientX, e.clientY);
         canvas.style.cursor = hit ? 'grab' : 'move';
-        const now = performance.now();
-        if (hit && now - lastHoverRippleAt > 240) {
-          lastHoverRippleAt = now;
-          spawnRipple(hit.pt[0], hit.pt[1], hit.pt[2] + 0.1, 0.42);
-        }
       }
     }
 
-    function endPull(withRipple = true) {
+    function endPull(withFeedback = true, snapped = false) {
       if (!pull.active) return;
-      const stretchMag = Math.hypot(
-        pull.tip[0] - pull.origin[0],
-        pull.tip[1] - pull.origin[1],
-        pull.tip[2] - pull.origin[2]
-      );
-      if (withRipple && stretchMag > 0.03) {
-        spawnRipple(pull.origin[0], pull.origin[1], pull.origin[2] + 0.1, Math.min(1.45, 0.72 + stretchMag * 1.45));
-        state.dynamicBlurShift = Math.min(0.14, 0.06 + stretchMag * 0.14);
-        triggerHaptic();
+      const dx = pull.tip[0] - pull.origin[0];
+      const dy = pull.tip[1] - pull.origin[1];
+      const dz = pull.tip[2] - pull.origin[2];
+      const stretchMag = Math.hypot(dx, dy, dz);
+
+      if (withFeedback) {
+        if (stretchMag < 0.045 && pull.dragDist < 14) {
+          // Crisp tap on a lobe: bud an organic satellite ball & web outward (zero ripples!)
+          spawnSatellite(pull.nodeKey, {
+            maxDist: 0.30,
+            radius: 0.072,
+            webBase: 0.022,
+            duration: 1.05,
+            impulse: 0.38,
+          });
+        } else if (snapped && stretchMag > 0.05) {
+          // Over-pull snap: release a quick detached plasma droplet along the pull direction that zips back in
+          const dir = [dx / stretchMag, dy / stretchMag, dz / stretchMag];
+          spawnSatellite(pull.nodeKey, {
+            dir,
+            maxDist: Math.min(0.32, stretchMag * 1.1),
+            radius: 0.062,
+            webBase: 0.018,
+            duration: 0.78,
+            detachPeak: true,
+            impulse: -0.45,
+          });
+          triggerHaptic();
+        } else if (stretchMag > 0.04) {
+          state.dynamicBlurShift = Math.min(0.10, 0.04 + stretchMag * 0.12);
+          triggerHaptic();
+        }
       }
       pull.active = false;
     }
@@ -1462,7 +1847,7 @@
     function onPointerUp(e) {
       activePointers.delete(e.pointerId);
       if (e.pointerId === dragPointerId) {
-        if (dragMode === 'stretch') endPull(true);
+        if (dragMode === 'stretch') endPull(true, false);
         dragMode = null;
         dragPointerId = null;
         canvas.style.cursor = 'grab';
@@ -1480,8 +1865,9 @@
     function onWheel(e) {
       if (!cfg.interactive) return;
       e.preventDefault();
+      const [minZ, maxZ] = getZoomBounds();
       const factor = Math.exp(-e.deltaY * 0.0012);
-      state.targetZoom = Math.max(0.72, Math.min(1.42, state.targetZoom * factor));
+      state.targetZoom = Math.max(minZ, Math.min(maxZ, state.targetZoom * factor));
     }
 
     function onContextMenu(e) {
@@ -1513,6 +1899,7 @@
       if (mode === 'loader') {
         const prevPhase = state.phase;
         state.phase = (state.phase + dt / cfg.speed) % 1;
+        if (cfg.onPhase) cfg.onPhase(state.phase, cfg.speed);
         if (state.phase < prevPhase) {
           state.cycleCount++;
           if (cfg.onCycleComplete) cfg.onCycleComplete(state.cycleCount);
@@ -1556,9 +1943,10 @@
         if (typeof f.beatCount === 'number') audio.beatCount = f.beatCount;
         audio.playing = Boolean(f.playing);
       },
-      pulseRipple(x = 0, y = -0.04, z = 0.12, amp = 0.7) {
-        spawnRipple(x, y, z, amp);
+      shootBud(nodeKey, opts) {
+        if (mode === 'radio') spawnSatellite(nodeKey, opts);
       },
+      pulseRipple() {},
       resetView,
       resize,
       getState: () => state,
@@ -1606,6 +1994,7 @@
       if (mode === 'loader') {
         const prev = phase;
         phase = (phase + dt / cfg.speed) % 1;
+        if (cfg.onPhase) cfg.onPhase(phase, cfg.speed);
         if (phase < prev) {
           cycleCount++;
           if (cfg.onCycleComplete) cfg.onCycleComplete(cycleCount);
@@ -1660,6 +2049,7 @@
       },
       setPhase(p) { phase = ((p % 1) + 1) % 1; },
       setAudioFeatures() {},
+      shootBud() {},
       pulseRipple() {},
       resetView() {},
       resize() {},
