@@ -345,19 +345,43 @@
     html.mac-widget .top-bar,
     html.portfolio-embedded .top-bar { justify-content: center !important; }
 
-    /* Progressive compact Mac widget modes: strip header & station chrome so only the dancing 3D icon + pause/play remain */
+    /* Progressive compact Mac widget modes: keep dancing 3D icon + < || > controls only */
     @media (max-width: 280px), (max-height: 360px) {
       html.mac-widget {
         --radio-lift: clamp(12px, 6.5dvh, 22px);
       }
       html.mac-widget .top-bar,
-      html.mac-widget .station-hud {
+      html.mac-widget .station-btn,
+      html.mac-widget .station-show {
         display: none !important;
       }
       html.mac-widget .radio-playback {
         bottom: clamp(10px, 5dvh, 20px);
         width: 34px;
         height: 34px;
+        z-index: 22;
+      }
+      html.mac-widget .station-hud {
+        bottom: clamp(10px, 5dvh, 20px);
+        height: 34px;
+        justify-content: center;
+        pointer-events: none;
+        max-width: 100vw;
+        z-index: 21;
+      }
+      html.mac-widget .station-row {
+        gap: 44px;
+        align-items: center;
+      }
+      html.mac-widget .station-nav {
+        pointer-events: auto;
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 34px;
+        padding: 0;
+        font-size: 14px;
+        line-height: 1;
       }
     }
     @media (max-width: 195px), (max-height: 195px) {
@@ -368,6 +392,18 @@
         bottom: 5px;
         width: 26px;
         height: 26px;
+      }
+      html.mac-widget .station-hud {
+        bottom: 5px;
+        height: 26px;
+      }
+      html.mac-widget .station-row {
+        gap: 38px;
+      }
+      html.mac-widget .station-nav {
+        width: 24px;
+        height: 26px;
+        font-size: 13px;
       }
       html.mac-widget .radio-playback::before {
         width: 9px;

@@ -679,6 +679,8 @@
     }
     .app-embedded #btn-fs,
     .mac-widget #btn-fs { margin-left: auto; }
+    .mute-icons,
+    .tv-mini-color { display: none; }
 
     /* Progressive compact Mac widget modes for CIRKULAR.tv down to mini square pill */
     @media (max-width: 290px), (max-height: 390px) {
@@ -741,15 +743,46 @@
       }
       html.mac-widget .util-row {
         justify-content: center !important;
-        gap: 0 !important;
+        align-items: center !important;
+        gap: 18px !important;
         border-top: 0 !important;
         padding-top: 0 !important;
         margin-top: 0 !important;
       }
-      html.mac-widget #btn-mute {
-        font-size: 9.5px !important;
-        letter-spacing: .12em !important;
-        padding: 2px 6px !important;
+      html.mac-widget #btn-mute,
+      html.mac-widget .tv-mini-color {
+        display: inline-grid !important;
+        place-items: center !important;
+        width: 24px !important;
+        height: 22px !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent !important;
+        color: var(--lime) !important;
+        opacity: .68;
+        transition: opacity .15s ease, transform .12s ease;
+      }
+      html.mac-widget #btn-mute:hover,
+      html.mac-widget .tv-mini-color:hover,
+      html.mac-widget #btn-mute[aria-pressed="true"],
+      html.mac-widget .tv-mini-color[aria-pressed="true"] {
+        opacity: 1 !important;
+        text-decoration: none !important;
+      }
+      html.mac-widget #btn-mute .mute-label {
+        display: none !important;
+      }
+      html.mac-widget #btn-mute .mute-icons {
+        display: inline-grid !important;
+        place-items: center !important;
+      }
+      html.mac-widget #btn-mute[aria-pressed="true"] .icon-muted,
+      html.mac-widget #btn-mute[aria-pressed="false"] .icon-audible {
+        display: none !important;
+      }
+      html.mac-widget .tv-mini-color[aria-pressed="true"] .icon-mono,
+      html.mac-widget .tv-mini-color[aria-pressed="false"] .icon-color {
+        display: none !important;
       }
     }
   </style>
@@ -815,7 +848,29 @@
         </div>
 
         <div class="util-row">
-          <button class="util-btn" id="btn-mute" aria-pressed="false" type="button">UNMUTE</button>
+          <button class="util-btn" id="btn-mute" aria-pressed="false" aria-label="Unmute TV" type="button">
+            <span class="mute-label">UNMUTE</span>
+            <span class="mute-icons" aria-hidden="true">
+              <svg class="icon-muted" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+                <path d="M22 9l-6 6M16 9l6 6"/>
+              </svg>
+              <svg class="icon-audible" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+                <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+                <path d="M19 5a9.5 9.5 0 0 1 0 14"/>
+              </svg>
+            </span>
+          </button>
+          <button class="util-btn tv-mini-color" id="btn-mini-color" aria-pressed="false" aria-label="Toggle color" title="Toggle color" type="button">
+            <svg class="icon-mono" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>
+            </svg>
+            <svg class="icon-color" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" fill="currentColor"/>
+            </svg>
+          </button>
           <button class="util-btn" id="btn-fs" aria-pressed="false" type="button">FULLSCREEN</button>
           <a class="util-btn tv-get-app" id="btn-tv-app" href="../cirkular-mac.zip" download style="text-decoration:none;margin-left:auto;display:inline-flex;align-items:center;gap:5px;"><span id="btn-tv-app-label">WIDGET</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
         </div>
@@ -930,11 +985,14 @@
     const faderTrack = document.getElementById("fader-track");
     const faderThumb = document.getElementById("fader-thumb");
     const muteBtn = document.getElementById("btn-mute");
+    const muteLabel = muteBtn.querySelector(".mute-label");
+    const miniColorBtn = document.getElementById("btn-mini-color");
     const fsBtn = document.getElementById("btn-fs");
     const subsFeed = document.getElementById("subs-feed");
 
     let activeCh = 0;
     let renderMode = "green";
+    let lastColorMode = "raw";
     let cues = [];
     let lastCueIdx = -2;
 
@@ -1143,6 +1201,7 @@
 
     function setMode(mode) {
       renderMode = mode;
+      if (mode !== "green") lastColorMode = mode;
       const idx = MODES.indexOf(mode);
       const trackH = faderTrack.clientHeight || 118;
       const thumbH = faderThumb.clientHeight || 28;
@@ -1152,6 +1211,11 @@
       document.querySelectorAll(".fader-stop").forEach((b) => {
         b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
       });
+      if (miniColorBtn) {
+        const isColor = mode !== "green";
+        miniColorBtn.setAttribute("aria-pressed", String(isColor));
+        miniColorBtn.setAttribute("aria-label", isColor ? "Switch to green dither" : "Switch to color");
+      }
       const isRaw = mode === "raw" || !gl;
       video.classList.toggle("is-hidden", !isRaw);
       canvas.style.display = isRaw ? "none" : "block";
@@ -1337,6 +1401,9 @@
 
     document.querySelectorAll(".fader-stop").forEach((b) => {
       b.addEventListener("click", () => setMode(b.dataset.mode));
+    });
+    miniColorBtn?.addEventListener("click", () => {
+      setMode(renderMode === "green" ? lastColorMode : "green");
     });
     faderTrack.addEventListener("click", (e) => {
       const rect = faderTrack.getBoundingClientRect();
@@ -1550,8 +1617,10 @@
     }
 
     function syncMuteUi() {
-      muteBtn.textContent = video.muted ? "UNMUTE" : "MUTE";
+      if (muteLabel) muteLabel.textContent = video.muted ? "UNMUTE" : "MUTE";
+      else muteBtn.textContent = video.muted ? "UNMUTE" : "MUTE";
       muteBtn.setAttribute("aria-pressed", String(!video.muted));
+      muteBtn.setAttribute("aria-label", video.muted ? "Unmute TV" : "Mute TV");
     }
 
     function playWithSmartAudio() {

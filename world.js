@@ -425,9 +425,11 @@ function inspect(itemIndex) {
   fsDotPill?.setCount(items.length);
   fsDotPill?.sync(itemIndex);
   const wasOpen = dialog.open;
+  const miniArt = wasOpen ? (dialog.dataset.miniArt === 'true') : isCompactMacWidget();
+  dialog.dataset.miniArt = String(miniArt);
   const keepInvert = wasOpen && dialog.querySelector('button[data-art="invert"]')?.getAttribute('aria-pressed') === 'true';
   const keepMag = wasOpen && collection === 'history' && magActive;
-  const keepFullView = wasOpen && fullViewActive;
+  const keepFullView = miniArt || (wasOpen && fullViewActive);
 
   const muteBtn = dialog.querySelector('button[data-art="mute"]');
   if (muteBtn) {
@@ -439,6 +441,7 @@ function inspect(itemIndex) {
     fullViewBtn.textContent = 'fullscreen';
     fullViewBtn.setAttribute('aria-pressed', String(keepFullView));
   }
+  fullViewActive = keepFullView;
   dialog.dataset.fullview = String(keepFullView);
   if (keepMag) {
     panX = 0;
@@ -468,6 +471,7 @@ function inspect(itemIndex) {
     dialog.dataset[control.dataset.art] = 'false';
   }
   if (!dialog.open) dialog.showModal();
+  if (miniArt) reportMiniArchiveArt(true);
 }
 function selectCollection(next, startIndex = 2) {
   collection = next;
@@ -876,7 +880,38 @@ artwork.addEventListener('pointerup', endDrag);
 artwork.addEventListener('pointercancel', endDrag);
 
 // Full view toggle for embedded desktop web app & Mac widget
+const isMacWidget = document.documentElement.classList.contains('mac-widget');
+const isCompactMacWidget = () => isMacWidget && (window.innerWidth <= 280 || window.innerHeight <= 360);
 let fullViewActive = false;
+
+function reportMiniArchiveArt(open) {
+  if (!isMacWidget || !window.webkit?.messageHandlers?.widgetArchiveArt) return;
+  if (!open) {
+    try { window.webkit.messageHandlers.widgetArchiveArt.postMessage({ open: false }); } catch {}
+    return;
+  }
+  const isVideo = !artVideo.hidden;
+  const w = isVideo ? artVideo.videoWidth : artwork.naturalWidth;
+  const h = isVideo ? artVideo.videoHeight : artwork.naturalHeight;
+  try {
+    window.webkit.messageHandlers.widgetArchiveArt.postMessage({
+      open: true,
+      width: w || 0,
+      height: h || 0,
+    });
+  } catch {}
+}
+
+artwork.addEventListener('load', () => {
+  if (dialog.open && dialog.dataset.miniArt === 'true' && !artwork.hidden) {
+    reportMiniArchiveArt(true);
+  }
+});
+artVideo.addEventListener('loadedmetadata', () => {
+  if (dialog.open && dialog.dataset.miniArt === 'true' && !artVideo.hidden) {
+    reportMiniArchiveArt(true);
+  }
+});
 
 function setFullView(on, notifyParent = true) {
   fullViewActive = Boolean(on);
@@ -960,6 +995,9 @@ dialog.querySelectorAll('button[data-art]').forEach(button => button.addEventLis
   dialog.dataset[button.dataset.art] = String(enabled);
 }));
 dialog.addEventListener('close', () => {
+  const wasMiniArt = dialog.dataset.miniArt === 'true';
+  dialog.dataset.miniArt = 'false';
+  if (wasMiniArt) reportMiniArchiveArt(false);
   if (fullViewActive) setFullView(false);
   artVideo.pause();
   if (document.body.dataset.scene !== 'catalog' || strip.closest('.catalog').hidden) return;
