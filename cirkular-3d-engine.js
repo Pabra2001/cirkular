@@ -1164,7 +1164,7 @@
       }
 
       const globalBlur = clamp01(
-        lerp(cfg.blur, cfg.blur * (0.10 + 1.22 * rackBlurFactor), cfg.rack)
+        lerp(cfg.blur, cfg.blur * (0.58 + 0.58 * rackBlurFactor), cfg.rack)
       );
 
       state.dynamicBloomBoost = 0;

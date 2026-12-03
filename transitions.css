@@ -2,12 +2,32 @@
   navigation: auto;
 }
 
-::view-transition-new(root) {
+::view-transition-group(root) {
   animation: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: none;
+}
+
+::view-transition-new(root) {
   z-index: 1;
 }
 ::view-transition-old(root) {
   z-index: 2;
+}
+
+/* Prevent browser default cross-fade / plus-lighter flash when entering subpages */
+html:not([data-vt])::view-transition-old(root) {
+  opacity: 0;
+}
+
+/* Never run slide-in animations inside embedded app iframes */
+html.app-embedded body:is(.ck-enter-up, .ck-enter-down, .ck-enter-left, .ck-enter-right),
+html.radio-embedded body:is(.ck-enter-up, .ck-enter-down, .ck-enter-left, .ck-enter-right) {
+  animation: none !important;
 }
 
 html[data-vt="exit-left"]::view-transition-old(root) {

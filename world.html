@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
   <link rel="stylesheet" href="./cirkular-gestures.css?rev=1">
-  <link rel="stylesheet" href="./transitions.css">
+  <link rel="stylesheet" href="./transitions.css?rev=no-flash">
   <script defer src="./cirkular-gestures.js?rev=1"></script>
 </head>
 <body>
@@ -110,7 +110,7 @@
   </section>
 </main>
 <!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "09eef96fe7b44e15b57fe6b0170f31a6"}'></script><!-- Cloudflare Pages Analytics -->
-<script src="./cirkular-3d-engine.js?v=6"></script>
+<script src="./cirkular-3d-engine.js?v=10"></script>
 <script>
 (() => {
   const isAppEmbedded = document.documentElement.classList.contains('app-embedded');
@@ -134,7 +134,7 @@
     const e = document.querySelector('.catalog-entry');
     if (e) e.hidden = false;
   }
-  document.body.classList.add(enterCls);
+  if (!isAppEmbedded) document.body.classList.add(enterCls);
 
   // Play smooth 3D Cirkular Logo Loading Screen on standalone #catalog-intro OR centered below header in app/widget while Archive loads
   if (location.hash === '#catalog-intro' || isAppEmbedded) {
@@ -178,8 +178,10 @@
         engine = window.Cirkular3DEngine.create(canvas, {
           mode: 'loader',
           startPhase: reduce ? 0.48 : 0.0,
-          zoom: isAppEmbedded ? 0.84 : 0.96,
-          speed: 3.4,
+          zoom: isAppEmbedded ? 0.94 : 0.96,
+          speed: 3.8,
+          bgColor: [5 / 255, 6 / 255, 4 / 255],
+          maxDpr: isAppEmbedded ? 1.75 : 1.5,
           autoStart: !reduce,
           onCycleComplete: isAppEmbedded ? null : finishCatalogIntro,
         });

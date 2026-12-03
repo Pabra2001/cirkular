@@ -8,7 +8,7 @@
   <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./media/mark.svg" as="image">
   <link rel="preload" href="./media/wordmark.svg" as="image">
-  <link rel="stylesheet" href="./transitions.css">
+  <link rel="stylesheet" href="./transitions.css?rev=no-flash">
   <script>
     (() => {
       const vt = sessionStorage.getItem("ck-vt");
@@ -227,7 +227,7 @@
       <i aria-hidden="true"></i><span>sound</span>
     </button>
   </div>
-  <script src="./cirkular-3d-engine.js?v=6"></script>
+  <script src="./cirkular-3d-engine.js?v=10"></script>
   <script src="./cirkular-organic-gel-sound.js?v=1"></script>
   <script>
     (() => {
@@ -307,6 +307,8 @@
           mode: "loader",
           startPhase: reduce ? 0.48 : 0.0,
           zoom: 0.96,
+          speed: 3.8,
+          bgColor: [5 / 255, 6 / 255, 4 / 255],
           autoStart: !reduce,
           onPhase: (phase, speed) => gelSound?.update(phase, speed),
           onCycleComplete: () => openHome(),

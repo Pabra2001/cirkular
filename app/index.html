@@ -425,7 +425,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="/tv/?embed=app&rev=3d-loader-clean" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="/tv/?embed=app&rev=unified-v10" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
@@ -517,7 +517,7 @@
       window.addEventListener("pagehide", () => syncStationAudio(false));
       window.addEventListener("focus", retryVisibleTv);
       // Have the Radio document ready so its play call can run inside the tab tap.
-      frameRadio.src = "/radio/?embed=app&rev=radio-v5";
+      frameRadio.src = "/radio/?embed=app&rev=unified-v10";
       radioLoaded = true;
     }
 
@@ -539,7 +539,7 @@
       syncStationAudio(!document.hidden, retuneRadio, fromTap && mode === "tv");
       if (retuneRadio && !mobileAudio) frameRadio.contentWindow.cirkularRetune?.();
       if (isRadio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=radio-v5";
+        frameRadio.src = "/radio/?embed=app&rev=unified-v10";
         radioLoaded = true;
       }
       if (isShop && !shopLoaded) {
@@ -547,7 +547,7 @@
         shopLoaded = true;
       }
       if (isArchive && !archiveLoaded) {
-        frameArchive.src = "/world?embed=app#history";
+        frameArchive.src = "/world?embed=app&rev=unified-v10#history";
         archiveLoaded = true;
       }
       track.classList.toggle("is-radio", isRadio);

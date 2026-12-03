@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
-  <link rel="stylesheet" href="../transitions.css">
+  <link rel="stylesheet" href="../transitions.css?rev=no-flash">
   <style>
     @font-face {
       font-family: "Cirkular Inter";
@@ -404,7 +404,7 @@
       position: absolute;
       inset: 0;
       z-index: 3;
-      background: #000;
+      background: #050604;
       pointer-events: none;
       opacity: 1;
       transition: opacity .45s cubic-bezier(.22, 1, .36, 1);
@@ -414,7 +414,7 @@
       width: 100%;
       height: 100%;
       display: block;
-      background: #000;
+      background: #050604;
     }
     .tv-loader.is-ready {
       opacity: 0;
@@ -763,7 +763,7 @@
     </section>
   </main>
 
-  <script src="../cirkular-3d-engine.js?v=6"></script>
+  <script src="../cirkular-3d-engine.js?v=10"></script>
   <script>
     let CHANNELS = [
       { id: "01", label: "CH.01 / BUÑUEL & DALÍ — UN CHIEN ANDALOU", src: "/api/tv?ch=01" },
@@ -795,12 +795,15 @@
     let loaderStopTimer = 0;
     let bufferShowTimer = 0;
     const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isAppEmbeddedTv = document.documentElement.classList.contains("app-embedded");
     const tvLoaderEngine = window.Cirkular3DEngine && tvLoaderCanvas
       ? window.Cirkular3DEngine.create(tvLoaderCanvas, {
           mode: "loader",
           startPhase: reduceMotion ? 0.48 : 0.0,
-          zoom: 0.78,
-          maxDpr: 1.5,
+          zoom: isAppEmbeddedTv ? 0.94 : 0.96,
+          speed: 3.8,
+          bgColor: [5 / 255, 6 / 255, 4 / 255],
+          maxDpr: isAppEmbeddedTv ? 1.75 : 1.5,
           autoStart: !reduceMotion,
         })
       : null;
