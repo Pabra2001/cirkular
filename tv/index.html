@@ -400,10 +400,30 @@
     .tv-frame video.is-hidden {
       pointer-events: none;
     }
+    .tv-loader {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      background: #000;
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity .45s cubic-bezier(.22, 1, .36, 1);
+    }
+    .tv-loader canvas {
+      position: static;
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #000;
+    }
+    .tv-loader.is-ready {
+      opacity: 0;
+    }
     .stage-status {
       position: absolute;
       top: 14px;
       left: 16px;
+      z-index: 4;
       font-size: 10.5px;
       letter-spacing: .14em;
       text-transform: uppercase;
@@ -416,6 +436,7 @@
       position: absolute;
       bottom: 14px;
       right: 16px;
+      z-index: 4;
       font-size: 11px;
       letter-spacing: .14em;
       color: var(--lime);
@@ -715,6 +736,9 @@
           <video id="tv-video" class="is-hidden" playsinline webkit-playsinline autoplay muted preload="auto"></video>
           <canvas id="tv-canvas" aria-label="CIRKULAR.tv live dithered broadcast"></canvas>
         </div>
+        <div class="tv-loader" id="tv-loader" aria-hidden="true">
+          <canvas id="tv-loader-canvas"></canvas>
+        </div>
         <button class="fs-exit-btn" id="btn-fs-exit" type="button" aria-label="Exit fullscreen">
           <span aria-hidden="true">✕</span>
         </button>
@@ -726,6 +750,7 @@
     </section>
   </main>
 
+  <script src="../cirkular-3d-engine.js?v=1"></script>
   <script>
     let CHANNELS = [
       { id: "01", label: "CH.01 / BUÑUEL & DALÍ — UN CHIEN ANDALOU", src: "/api/tv?ch=01" },
@@ -746,10 +771,47 @@
     const video = document.getElementById("tv-video");
     const canvas = document.getElementById("tv-canvas");
     const stageEl = document.getElementById("tv-frame");
+    const tvLoaderEl = document.getElementById("tv-loader");
+    const tvLoaderCanvas = document.getElementById("tv-loader-canvas");
     const statusEl = document.getElementById("stage-status");
     const timecodeEl = document.getElementById("stage-timecode");
     const captionEl = document.getElementById("stage-caption");
     const ccBtn = document.getElementById("btn-cc");
+
+    let videoFrameReady = false;
+    let loaderStopTimer = 0;
+    let bufferShowTimer = 0;
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const tvLoaderEngine = window.Cirkular3DEngine && tvLoaderCanvas
+      ? window.Cirkular3DEngine.create(tvLoaderCanvas, {
+          mode: "loader",
+          startPhase: reduceMotion ? 0.48 : 0.0,
+          zoom: 0.78,
+          maxDpr: 1.5,
+          autoStart: !reduceMotion,
+        })
+      : null;
+    if (reduceMotion && tvLoaderEngine) tvLoaderEngine.setPhase(0.48);
+
+    function showTvLoader() {
+      clearTimeout(bufferShowTimer);
+      clearTimeout(loaderStopTimer);
+      videoFrameReady = false;
+      tvLoaderEl?.classList.remove("is-ready");
+      if (!reduceMotion) tvLoaderEngine?.start();
+      else tvLoaderEngine?.setPhase(0.48);
+    }
+
+    function hideTvLoader() {
+      clearTimeout(bufferShowTimer);
+      if (videoFrameReady) return;
+      videoFrameReady = true;
+      tvLoaderEl?.classList.add("is-ready");
+      clearTimeout(loaderStopTimer);
+      loaderStopTimer = setTimeout(() => {
+        if (videoFrameReady) tvLoaderEngine?.stop();
+      }, 500);
+    }
     ccBtn.addEventListener("click", () => {
       const off = stageEl.toggleAttribute("data-captions-off");
       ccBtn.setAttribute("aria-pressed", String(!off));
@@ -986,6 +1048,7 @@
     }
 
     function tuneChannel(idx, fromTap = false, initialTune = false) {
+      showTvLoader();
       stopChannelIntro();
       clearTimeout(reconnectTimer);
       reconnectTimer = undefined;
@@ -1334,10 +1397,12 @@
           else if (video.ended) {
             if (CHANNELS.length > 1) advanceChannel();
           } else {
+            if (!videoFrameReady && !reduceMotion) tvLoaderEngine?.start();
             playMobileTv(fromTap);
             watchPlayback();
           }
         } else {
+          tvLoaderEngine?.stop();
           channelIntroRequested = false;
           stopChannelIntro();
           clearTimeout(reconnectTimer);
@@ -1464,6 +1529,10 @@
     video.addEventListener("waiting", () => {
       if (stationActive && !tapToPlay && failedChannels.size < CHANNELS.length) {
         statusEl.textContent = `BUFFERING CH.${CHANNELS[activeCh].id}…`;
+        clearTimeout(bufferShowTimer);
+        bufferShowTimer = setTimeout(() => {
+          if (video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) showTvLoader();
+        }, 450);
         watchPlayback();
       }
     });
@@ -1516,6 +1585,7 @@
       if (video.readyState >= 2) {
         timecodeEl.textContent = fmt(video.currentTime);
         updateSubtitles(video.currentTime);
+        const canReveal = video.videoWidth > 0 && !video.paused && !video.seeking;
         if (gl && renderMode !== "raw") {
           gl.useProgram(program);
           gl.uniform1i(uModeLoc, renderMode === "green" ? 0 : 1);
@@ -1523,7 +1593,10 @@
           try {
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            if (canReveal) hideTvLoader();
           } catch {}
+        } else if (canReveal) {
+          hideTvLoader();
         }
       }
       requestAnimationFrame(loop);

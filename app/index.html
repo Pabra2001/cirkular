@@ -344,7 +344,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="/tv/?embed=app&rev=channel-intro-start" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="/tv/?embed=app&rev=3d-loader" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
         </div>
@@ -432,7 +432,7 @@
       window.addEventListener("pagehide", () => syncStationAudio(false));
       window.addEventListener("focus", retryVisibleTv);
       // Have the Radio document ready so its play call can run inside the tab tap.
-      frameRadio.src = "/radio/?embed=app";
+      frameRadio.src = "/radio/?embed=app&rev=3d-radio";
       radioLoaded = true;
     }
 
@@ -453,7 +453,7 @@
       if (retuneRadio && !mobileAudio) frameRadio.contentWindow.cirkularRetune?.();
       const isShop = mode === "shop";
       if (isRadio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app";
+        frameRadio.src = "/radio/?embed=app&rev=3d-radio";
         radioLoaded = true;
       }
       if (isShop && !shopLoaded) {

@@ -136,6 +136,27 @@
       display: block;
     }
     .footer-mobile-zero { display: none; }
+    .cirkular-intro {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: #000;
+      cursor: pointer;
+      opacity: 1;
+      visibility: visible;
+      transition: opacity .62s cubic-bezier(.22, 1, .36, 1), visibility .62s;
+      touch-action: manipulation;
+    }
+    .cirkular-intro canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .cirkular-intro.is-leaving {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
     @media (max-width: 820px) {
       body { padding: 20px; gap: 24px; grid-template-rows: 1fr auto; }
       .top, .pill-arrow, .footer-desktop-tagline { display: none; }
@@ -146,6 +167,68 @@
   </style>
 </head>
 <body>
+  <div id="cirkular-intro" class="cirkular-intro" role="button" tabindex="0" aria-label="Enter CIRKULAR">
+    <canvas id="cirkular-intro-canvas" aria-hidden="true"></canvas>
+  </div>
+  <script src="./cirkular-3d-engine.js?v=1"></script>
+  <script>
+    (() => {
+      const intro = document.getElementById("cirkular-intro");
+      const canvas = document.getElementById("cirkular-intro-canvas");
+      if (!intro || !canvas) return;
+
+      if (document.documentElement.dataset.vt) {
+        intro.remove();
+        return;
+      }
+
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let closed = false;
+      let engine = null;
+      let safetyTimer = 0;
+
+      function openHome() {
+        if (closed) return;
+        closed = true;
+        clearTimeout(safetyTimer);
+        intro.classList.add("is-leaving");
+        window.removeEventListener("keydown", onKey);
+        setTimeout(() => {
+          engine?.destroy();
+          engine = null;
+          intro.remove();
+        }, 680);
+      }
+
+      function onKey(e) {
+        if (e.key === "Enter" || e.key === " " || e.key === "Escape") {
+          e.preventDefault();
+          openHome();
+        }
+      }
+
+      intro.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openHome();
+      });
+      window.addEventListener("keydown", onKey);
+
+      if (window.Cirkular3DEngine) {
+        engine = window.Cirkular3DEngine.create(canvas, {
+          mode: "loader",
+          startPhase: reduce ? 0.48 : 0.0,
+          zoom: 0.96,
+          autoStart: !reduce,
+          onCycleComplete: () => openHome(),
+        });
+        if (reduce) engine.setPhase(0.48);
+      }
+
+      safetyTimer = setTimeout(openHome, reduce ? 750 : 5100);
+    })();
+  </script>
+
   <header class="top">
     <span class="meta">Zero data collected</span>
     <a class="pill" href="./cirkular-extension.zip" download>Download Plugin<span class="pill-arrow" aria-hidden="true"> ↓</span></a>

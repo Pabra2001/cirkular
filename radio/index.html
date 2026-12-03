@@ -142,18 +142,18 @@
       width: 100%;
       height: 100%;
       display: block;
-      cursor: pointer;
+      cursor: grab;
+      touch-action: none;
     }
 
     .app-embedded #waves,
     .mac-widget #waves {
-      cursor: default;
       touch-action: none;
     }
 
     .radio-playback {
       position: fixed;
-      z-index: 1;
+      z-index: 20;
       bottom: max(18px, env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%);
@@ -246,10 +246,11 @@
     }
   </script>
 
-  <canvas id="waves" aria-label="CIRKULAR live acoustic architecture"></canvas>
+  <canvas id="waves" aria-label="CIRKULAR live interactive 3D acoustic sculpture"></canvas>
   <button class="radio-playback" id="radio-playback" type="button" aria-label="Play radio"></button>
   <a class="radio-get-app" id="btn-radio-app" href="../cirkular-mac.zip" download style="display:inline-flex;align-items:center;gap:5px;"><span id="btn-radio-app-label">WIDGET</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
 
+  <script src="../cirkular-3d-engine.js?v=1"></script>
   <script>
     (() => {
       let isPlaying = false;
@@ -264,15 +265,13 @@
       let freqData;
       let timeData;
       let binHz;
-      const LINES = 32;
-      const BINS = 64;
-      const history = Array.from({ length: LINES }, () => new Float32Array(BINS));
-      const accents = new Float32Array(LINES);
-      let bass = 0, mids = 0, highs = 0;
-      let avgBass = 0, avgVolume = 0;
-      let beatPulse = 0;
-      let phase = 0;
-      let lastSlice = 0;
+      let radioEngine = null;
+      let bass = 0, mids = 0, highs = 0, energy = 0, drop = 0;
+      let peakBass = 0.22, peakMid = 0.20, peakHigh = 0.16, peakEnergy = 0.18;
+      let avgBass = 0.18, prevBass = 0;
+      let kickEnv = 0, beatCount = 0, smoothBeatCount = 0;
+      let kickCooldown = 0;
+      let lastAudioFrame = 0;
       let output = null;
       const appEmbedded = document.documentElement.classList.contains("app-embedded");
       const portfolioEmbedded = document.documentElement.classList.contains("portfolio-embedded");
@@ -286,11 +285,18 @@
         if (output) output.gain.value = !isPlaying || (embedded && muted) ? 0 : 1;
       }
 
+      function syncEngineActive(active) {
+        if (!radioEngine) return;
+        if (active) radioEngine.start();
+        else radioEngine.stop();
+      }
+
       const mobileAppAudio = appEmbedded && matchMedia("(pointer: coarse)").matches;
       let pausedByUser = false;
       if (mobileAppAudio) {
         window.cirkularSetActive = (active, retune) => {
           muted = !active;
+          syncEngineActive(active);
           if (active && retune) {
             tuneNextVisit();
             return;
@@ -306,6 +312,7 @@
         const syncVisibility = () => {
           muted = !visible || document.hidden;
           updateOutput();
+          syncEngineActive(visible && !document.hidden);
         };
         const observer = new IntersectionObserver(([entry]) => {
           visible = entry.intersectionRatio >= 0.5;
@@ -506,18 +513,33 @@
       }
 
       const canvas = document.getElementById("waves");
-      const c = canvas.getContext("2d");
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (!compact && embedded) canvas.addEventListener("click", togglePlay);
       playback.addEventListener("click", togglePlay);
       window.addEventListener("keydown", (e) => {
         if (e.code === "Space" && e.target !== playback) { e.preventDefault(); togglePlay(); }
       });
 
       const homePlayer = document.documentElement.classList.contains("home-player");
+      if (window.Cirkular3DEngine) {
+        radioEngine = window.Cirkular3DEngine.create(canvas, {
+          mode: "radio",
+          zoom: compact ? 0.94 : 1.04,
+          bgColor: [5 / 255, 6 / 255, 4 / 255],
+          maxDpr: compact ? 1.75 : 1.5,
+          interactive: true,
+          autoStart: !homePlayer && !mobileAppAudio,
+          onInteract: (kind) => {
+            if (kind === "down" && !isPlaying && !pendingStart && !pausedByUser && !portfolioEmbedded) {
+              startStream();
+            }
+          },
+        });
+        window.CIRKULAR_RADIO_3D = radioEngine;
+      }
+
       if (homePlayer) {
         window.cirkularShowHomePlayer = open => {
           document.documentElement.classList.toggle("home-player-open", open);
+          syncEngineActive(open);
           if (open) {
             pausedByUser = false;
             startStream();
@@ -554,43 +576,6 @@
         if (lbl) lbl.textContent = "GET APP";
       }
 
-      let w = 0, h = 0;
-      let mx = 0.5, my = 0.5, tx = 0.5, ty = 0.5;
-      let pointerActive = false;
-      let warpStrength = 0;
-
-      function resize() {
-        w = window.innerWidth;
-        h = window.innerHeight;
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-        c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      }
-
-      window.addEventListener("resize", resize);
-      function trackPointer(event) {
-        tx = event.clientX / (w || 1);
-        ty = event.clientY / (h || 1);
-        pointerActive = true;
-      }
-
-      canvas.addEventListener("pointermove", event => {
-        if (event.isPrimary) trackPointer(event);
-      });
-      canvas.addEventListener("pointerdown", event => {
-        if (!event.isPrimary) return;
-        trackPointer(event);
-        mx = tx;
-        my = ty;
-        warpStrength = Math.max(warpStrength, 0.7);
-      });
-      canvas.addEventListener("pointerleave", () => { pointerActive = false; });
-      canvas.addEventListener("pointercancel", () => { pointerActive = false; });
-      canvas.addEventListener("pointerup", event => {
-        if (event.isPrimary && event.pointerType !== "mouse") pointerActive = false;
-      });
-      resize();
-
       function bandEnergy(low, high) {
         const first = Math.ceil(low / binHz);
         const end = Math.min(freqData.length, Math.ceil(high / binHz));
@@ -599,151 +584,80 @@
         return Math.sqrt(sum / Math.max(1, end - first));
       }
 
-      function writeWaveSlice(now) {
-        const t = now * 0.00075;
-        const dt = Math.min(0.1, (now - lastSlice) / 1000);
-        const prev = history[0];
-        const slice = history.pop();
-        const cap = value => Math.max(0, Math.min(1, value));
-        let volume = 0;
-        let low = 0, mid = 0, high = 0;
+      function updateAudioReactive(now) {
+        const dt = lastAudioFrame ? Math.min(0.05, Math.max(0.001, (now - lastAudioFrame) / 1000)) : 1 / 60;
+        lastAudioFrame = now;
 
-        if (analyser && isPlaying) {
+        let rawLow = 0, rawMid = 0, rawHigh = 0, rawVol = 0;
+        if (analyser && isPlaying && !(embedded && muted)) {
           analyser.getByteFrequencyData(freqData);
           analyser.getFloatTimeDomainData(timeData);
-          for (const sample of timeData) volume += sample * sample;
-          volume = Math.sqrt(volume / timeData.length);
-          low = bandEnergy(35, 180);
-          mid = bandEnergy(180, 1400);
-          high = bandEnergy(1400, 6000);
+          for (let i = 0; i < timeData.length; i++) rawVol += timeData[i] * timeData[i];
+          rawVol = Math.sqrt(rawVol / timeData.length);
+          rawLow = bandEnergy(35, 165);
+          rawMid = bandEnergy(165, 2200);
+          rawHigh = bandEnergy(2200, 7500);
         }
 
-        const live = volume > 0.002;
-        avgVolume += (volume - avgVolume) * (1 - Math.exp(-dt / 1.4));
-        bass += (low - bass) * (1 - Math.exp(-dt / (low > bass ? 0.075 : 0.26)));
-        mids += (mid - mids) * (1 - Math.exp(-dt / 0.15));
-        highs += (high - highs) * (1 - Math.exp(-dt / 0.12));
-        avgBass += (bass - avgBass) * (1 - Math.exp(-dt / 0.8));
-
-        const attack = live ? cap((bass - avgBass - 0.025) * 5) : 0;
-        beatPulse = Math.max(attack, beatPulse * Math.exp(-dt / 0.29));
-        const dynamics = live ? cap(volume / Math.max(avgVolume * 1.65, 0.06)) : 0;
-        phase += dt * (0.8 + mids * 1.8 + beatPulse * 1.25);
-
-        const blend = 1 - Math.exp(-dt / 0.12);
-        for (let b = 0; b < BINS; b++) {
-          const u = b / (BINS - 1);
-          const idle = compact
-            ? 0.12 * Math.sin(u * 8 - t * 2.7) + 0.06 * Math.sin(u * 15 + t * 1.9)
-            : (Math.sin(u * 8 - t * 1.2) * 0.5 + 0.5) * 0.20;
-          const swell = (0.35 + 0.65 * Math.sin(u * 7.4 - phase) ** 2)
-            * (bass * 0.56 + beatPulse * 0.38);
-          const ripple = Math.sin(u * 16 + phase * 1.45) * mids * 0.28;
-          const detail = Math.sin(u * 30 - phase * 2.1) * highs * 0.12;
-          const target = idle + dynamics * (swell + ripple + detail);
-          slice[b] = prev[b] + (target - prev[b]) * blend;
+        const live = rawVol > 0.002 || rawLow > 0.015;
+        if (live) {
+          // Adaptive auto-gain so quiet drone and punchy dub/punk/jazz react equally vividly
+          const decay = Math.exp(-dt * 0.28);
+          peakBass = Math.max(0.14, peakBass * decay, rawLow);
+          peakMid = Math.max(0.12, peakMid * decay, rawMid);
+          peakHigh = Math.max(0.09, peakHigh * decay, rawHigh);
+          peakEnergy = Math.max(0.08, peakEnergy * decay, rawVol);
         }
-        history.unshift(slice);
-        accents.copyWithin(1, 0, LINES - 1);
-        accents[0] = beatPulse * dynamics;
-        lastSlice = now;
+
+        const nLow = live ? Math.min(1.25, rawLow / peakBass) : 0;
+        const nMid = live ? Math.min(1.25, rawMid / peakMid) : 0;
+        const nHigh = live ? Math.min(1.25, rawHigh / peakHigh) : 0;
+        const nEnergy = live ? Math.min(1.25, rawVol / peakEnergy) : 0;
+
+        // Snappy attack, velvety organic release (mirrors Cirkular 3D Studio music engine)
+        const sm = (cur, target, att, rel) => {
+          const tau = target > cur ? att : rel;
+          return cur + (target - cur) * (1 - Math.exp(-dt / tau));
+        };
+        bass = sm(bass, nLow, 0.032, 0.14);
+        mids = sm(mids, nMid, 0.055, 0.18);
+        highs = sm(highs, nHigh, 0.042, 0.13);
+        energy = sm(energy, nEnergy, 0.08, 0.24);
+        drop = sm(drop, Math.max(0, Math.min(1, (energy - 0.30) / 0.55)), 0.35, 0.65);
+
+        // Adaptive kick / beat onset detection
+        const flux = Math.max(0, nLow - prevBass * 0.85);
+        prevBass = nLow;
+        avgBass += (nLow - avgBass) * (1 - Math.exp(-dt / 0.65));
+        kickCooldown = Math.max(0, kickCooldown - dt);
+
+        if (live && kickCooldown <= 0 && nLow > avgBass * 1.24 && nLow > 0.32 && flux > 0.075) {
+          kickEnv = Math.min(1.0, 0.55 + nLow * 0.52);
+          kickCooldown = 0.175;
+          beatCount += 1;
+          if (kickEnv > 0.72) {
+            radioEngine?.pulseRipple(0, -0.06, 0.14, 0.34 * kickEnv);
+          }
+        } else {
+          kickEnv *= Math.exp(-dt / 0.17);
+        }
+        smoothBeatCount += (beatCount - smoothBeatCount) * (1 - Math.exp(-dt / 0.14));
+
+        radioEngine?.setAudioFeatures({
+          bass,
+          mid: mids,
+          high: highs,
+          energy,
+          kick: kickEnv,
+          drop,
+          beatCount: smoothBeatCount,
+          playing: isPlaying,
+        });
+
+        requestAnimationFrame(updateAudioReactive);
       }
 
-      const brandGreen = getComputedStyle(document.documentElement).getPropertyValue('--cirkular-green-rgb').trim();
-
-      function draw(now) {
-        mx += (tx - mx) * 0.1;
-        my += (ty - my) * 0.1;
-        warpStrength += ((pointerActive ? 1 : 0) - warpStrength) * 0.08;
-
-        if (now - lastSlice >= 40) writeWaveSlice(now);
-
-        c.fillStyle = "#050604";
-        c.fillRect(0, 0, w, h);
-
-        const lines = LINES;
-        const padX = w * 0.14;
-        const spanW = w - padX * 2;
-        const topY = h * 0.24;
-        const botY = h * 0.80;
-        const stepY = (botY - topY) / (lines - 1);
-        const waveHeight = compact
-          ? Math.min(w * 0.28, h * 0.20, 106)
-          : Math.min(w * 0.20, h * 0.12, 106);
-        const segs = 120;
-        const mxPx = mx * w;
-        const myPx = my * h;
-        const warpRadius = Math.min(w, h) * 0.16;
-
-        function computePoint(i, rowNorm, baseY, s) {
-          const u = s / segs;
-          let x = padX + u * spanW;
-
-          // Center envelope keeps the iconic pulsar silhouette while letting real audio define the peaks
-          const centerDist = (u - (0.46 + mx * 0.08)) / 0.28;
-          const env = Math.exp(-centerDist * centerDist);
-
-          const row = history[i];
-          const bf = u * (BINS - 1);
-          const b0 = Math.floor(bf);
-          const b1 = Math.min(BINS - 1, b0 + 1);
-          const frac = bf - b0;
-          const liveVal = row[b0] * (1 - frac) + row[b1] * frac;
-
-          const rowWeight = 0.55 + Math.sin(rowNorm * Math.PI) * 0.65;
-          let y = baseY - env * liveVal * rowWeight * waveHeight;
-
-          // Tactile warp field: lines smoothly bend and part around cursor / touch
-          if (warpStrength > 0.005) {
-            const dx = x - mxPx;
-            const dy = y - myPx;
-            const dist = Math.hypot(dx, dy);
-            const falloff = Math.exp(-(dist * dist) / (warpRadius * warpRadius));
-            const pushY = (dy >= 0 ? 1 : -1) * falloff * 52 * warpStrength;
-            const pushX = (dx / (dist + 24)) * falloff * 18 * warpStrength;
-            x += pushX;
-            y += pushY;
-          }
-
-          return [x, y];
-        }
-
-        for (let i = 0; i < lines; i++) {
-          const rowNorm = i / (lines - 1);
-          const baseY = topY + i * stepY;
-          const depth = Math.sin(rowNorm * Math.PI);
-          const depthAlpha = 0.20 + depth * (0.65 + accents[i] * 0.15);
-
-          const pts = new Array(segs + 1);
-          for (let s = 0; s <= segs; s++) {
-            pts[s] = computePoint(i, rowNorm, baseY, s);
-          }
-
-          c.beginPath();
-          for (let s = 0; s <= segs; s++) {
-            if (s === 0) c.moveTo(pts[s][0], pts[s][1]);
-            else c.lineTo(pts[s][0], pts[s][1]);
-          }
-          c.lineTo(padX + spanW, baseY + 36);
-          c.lineTo(padX, baseY + 36);
-          c.closePath();
-          c.fillStyle = "#050604";
-          c.fill();
-
-          c.beginPath();
-          for (let s = 0; s <= segs; s++) {
-            if (s === 0) c.moveTo(pts[s][0], pts[s][1]);
-            else c.lineTo(pts[s][0], pts[s][1]);
-          }
-          c.strokeStyle = `rgb(${brandGreen} / ${depthAlpha})`;
-          c.lineWidth = 1.05 + accents[i] * 0.45;
-          c.stroke();
-        }
-
-        requestAnimationFrame(draw);
-      }
-
-      requestAnimationFrame(draw);
+      requestAnimationFrame(updateAudioReactive);
     })();
   </script>
 </body>
