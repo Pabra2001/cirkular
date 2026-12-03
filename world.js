@@ -301,7 +301,27 @@ function renderCollection() {
   const items = collections[collection];
   strip.dataset.collection = collection;
   if (!items || !items.length) {
-    strip.replaceChildren();
+    // Immediate minimal card silhouettes under CIRKULAR.archive header while artworks load (no full-screen blob loader)
+    const skeletons = Array.from({ length: 5 }, (_, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'catalog-placeholder';
+      btn.tabIndex = -1;
+      btn.disabled = true;
+      btn.setAttribute('aria-hidden', 'true');
+      if (i === 2) btn.setAttribute('data-centered', '');
+      const box = document.createElement('span');
+      box.className = 'catalog-placeholder-box';
+      btn.append(box);
+      return btn;
+    });
+    strip.replaceChildren(...skeletons);
+    requestAnimationFrame(() => {
+      const mid = skeletons[2];
+      if (!mid) return;
+      const off = mid.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+      strip.scrollTo({ left: strip.scrollLeft + off + (mid.offsetWidth - strip.clientWidth) / 2, behavior: 'instant' });
+    });
     return;
   }
   const positions = [-2, -1, ...items.keys(), items.length, items.length + 1];

@@ -419,6 +419,19 @@
     .tv-loader.is-ready {
       opacity: 0;
     }
+    .tv-frame[data-loading] .stage-status,
+    .tv-frame[data-loading] .stage-timecode,
+    .tv-frame[data-loading] .stage-cc,
+    .tv-frame[data-loading] .stage-caption {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    .stage-status,
+    .stage-timecode,
+    .stage-cc {
+      transition: opacity .35s cubic-bezier(.22, 1, .36, 1), visibility .35s;
+    }
     .stage-status {
       position: absolute;
       top: 14px;
@@ -731,7 +744,7 @@
     </aside>
 
     <section class="stage" id="tv-stage">
-      <div class="tv-frame" id="tv-frame">
+      <div class="tv-frame" id="tv-frame" data-loading>
         <div class="tv-picture" id="tv-picture">
           <video id="tv-video" class="is-hidden" playsinline webkit-playsinline autoplay muted preload="auto"></video>
           <canvas id="tv-canvas" aria-label="CIRKULAR.tv live dithered broadcast"></canvas>
@@ -750,7 +763,7 @@
     </section>
   </main>
 
-  <script src="../cirkular-3d-engine.js?v=1"></script>
+  <script src="../cirkular-3d-engine.js?v=6"></script>
   <script>
     let CHANNELS = [
       { id: "01", label: "CH.01 / BUÑUEL & DALÍ — UN CHIEN ANDALOU", src: "/api/tv?ch=01" },
@@ -797,6 +810,7 @@
       clearTimeout(bufferShowTimer);
       clearTimeout(loaderStopTimer);
       videoFrameReady = false;
+      stageEl?.setAttribute("data-loading", "");
       tvLoaderEl?.classList.remove("is-ready");
       if (!reduceMotion) tvLoaderEngine?.start();
       else tvLoaderEngine?.setPhase(0.48);
@@ -806,6 +820,7 @@
       clearTimeout(bufferShowTimer);
       if (videoFrameReady) return;
       videoFrameReady = true;
+      stageEl?.removeAttribute("data-loading");
       tvLoaderEl?.classList.add("is-ready");
       clearTimeout(loaderStopTimer);
       loaderStopTimer = setTimeout(() => {

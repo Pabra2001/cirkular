@@ -13,15 +13,15 @@
 
   const PRESETS = {
     loader: {
-      blur: 0.58,
-      rack: 0.62,
-      dof: 1.20,
-      bloom: 1.05,
-      sss: 0.94,
+      blur: 0.80,
+      rack: 0.24,
+      dof: 0.62,
+      bloom: 0.96,
+      sss: 0.88,
       goo: 0.64,
-      zdepth: 1.15,
-      chroma: 0.55,
-      grain: 0.28,
+      zdepth: 0.78,
+      chroma: 0.28,
+      grain: 0.20,
       speed: 4.6,
     },
     radio: {

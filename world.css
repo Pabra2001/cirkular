@@ -1124,3 +1124,23 @@ html.app-embedded .art-dialog .art-caption {
   vertical-align: -0.12em;
   flex-shrink: 0;
 }
+.catalog-placeholder {
+  cursor: default !important;
+  pointer-events: none;
+}
+.catalog-placeholder-box {
+  display: block;
+  width: 100%;
+  aspect-ratio: 275 / 410;
+  border-radius: var(--portfolio-video-radius, 16px);
+  background: linear-gradient(180deg, rgba(172, 255, 7, .055) 0%, rgba(172, 255, 7, .018) 100%);
+  border: 1px solid rgba(172, 255, 7, .14);
+  animation: catalog-placeholder-pulse 1.5s ease-in-out infinite;
+}
+html.app-embedded .catalog-placeholder-box {
+  border-radius: 16px;
+}
+@keyframes catalog-placeholder-pulse {
+  0%, 100% { opacity: .42; }
+  50% { opacity: .88; }
+}
