@@ -231,7 +231,7 @@ async function blurThen(control, action) {
     if (!reducedMotion.matches) {
       animation = control.animate([{filter: getComputedStyle(control).filter}, {filter: 'blur(7px)'}],
         {duration: 180, easing: 'ease-in', fill: 'forwards'});
-      await animation.finished;
+      await Promise.race([animation.finished.catch(() => {}), new Promise(r => setTimeout(r, 220))]);
     }
     action();
   } finally {
@@ -330,8 +330,13 @@ function renderCollection() {
         stepArtwork(position < 0 ? -1 : 1);
         return;
       }
-      if (itemIndex !== selectedIndex) {
+      if (itemIndex !== selectedIndex && !isCompactMacWidget()) {
         centerSlide(itemIndex, reducedMotion.matches ? 'instant' : 'smooth');
+        return;
+      }
+      if (isCompactMacWidget()) {
+        selectedIndex = itemIndex;
+        inspect(itemIndex);
         return;
       }
       blurThen(button, () => inspect(itemIndex));
