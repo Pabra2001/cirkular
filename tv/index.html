@@ -422,22 +422,6 @@
     .tv-loader.is-ready {
       opacity: 0;
     }
-    /* Match CIRKULAR.archive & CIRKULAR.radio full-stage 3D loader below the 46px header on initial app/widget load */
-    html.tv-booting .grid,
-    html.tv-booting .stage,
-    html.tv-booting .tv-frame {
-      overflow: visible !important;
-      border-radius: 0 !important;
-    }
-    html.tv-booting .tv-loader {
-      position: fixed;
-      top: 46px;
-      right: 0;
-      bottom: 0;
-      left: 0;
-      z-index: 40;
-      border-radius: 0;
-    }
     .tv-frame[data-loading] .stage-status,
     .tv-frame[data-loading] .stage-timecode,
     .tv-frame[data-loading] .stage-cc,
@@ -702,10 +686,6 @@
       let embedded = embed.has("embed");
       if (embed.get("embed") === "app") document.documentElement.classList.add("app-embedded");
       if (window.webkit?.messageHandlers?.haptic) document.documentElement.classList.add("mac-widget");
-      if (document.documentElement.classList.contains("app-embedded")
-          || document.documentElement.classList.contains("mac-widget")) {
-        document.documentElement.classList.add("tv-booting");
-      }
       try { if (window.self !== window.top) embedded = true; } catch { embedded = true; }
       if (embedded) document.documentElement.classList.add("tv-embedded");
       if (window.self !== window.top && document.referrer &&
@@ -838,16 +818,13 @@
 
     function syncTvLoaderZoom() {
       if (!tvLoaderEngine?.setZoom || !tvLoaderCanvas) return;
-      if (document.documentElement.classList.contains("tv-booting")) {
-        tvLoaderEngine.setZoom(0.94);
-        return;
-      }
       const r = tvLoaderCanvas.getBoundingClientRect();
       const aspect = r.width > 0 && r.height > 0 ? r.width / r.height : 1;
       const baseZoom = isAppEmbeddedTv ? 0.94 : 0.96;
-      const compensated = aspect > 1.08 ? Math.min(1.26, baseZoom * Math.sqrt(aspect)) : baseZoom;
+      const compensated = aspect > 1.08 ? Math.min(1.24, baseZoom * Math.sqrt(aspect)) : baseZoom;
       tvLoaderEngine.setZoom(compensated);
     }
+    syncTvLoaderZoom();
 
     function showTvLoader() {
       clearTimeout(bufferShowTimer);
@@ -869,14 +846,7 @@
       tvLoaderEl?.classList.add("is-ready");
       clearTimeout(loaderStopTimer);
       loaderStopTimer = setTimeout(() => {
-        if (videoFrameReady) {
-          tvLoaderEngine?.stop();
-          if (document.documentElement.classList.contains("tv-booting")) {
-            document.documentElement.classList.remove("tv-booting");
-            syncTvLoaderZoom();
-            tvLoaderEngine?.resize?.();
-          }
-        }
+        if (videoFrameReady) tvLoaderEngine?.stop();
       }, 500);
     }
     ccBtn.addEventListener("click", () => {
@@ -1480,6 +1450,25 @@
           clearPlaybackWatch();
           ++mobilePlayRequest;
           video.autoplay = false;
+          video.muted = true;
+          video.pause();
+          syncMuteUi();
+        }
+      };
+    } else if (document.documentElement.classList.contains("app-embedded")) {
+      window.cirkularSetActive = (active) => {
+        if (stationActive === active) return;
+        stationActive = active;
+        if (active) {
+          if (!videoFrameReady && !reduceMotion) tvLoaderEngine?.start();
+          if (video.ended && CHANNELS.length > 1) advanceChannel();
+          else playWithSmartAudio();
+          watchPlayback();
+        } else {
+          tvLoaderEngine?.stop();
+          clearTimeout(reconnectTimer);
+          reconnectTimer = undefined;
+          clearPlaybackWatch();
           video.muted = true;
           video.pause();
           syncMuteUi();
