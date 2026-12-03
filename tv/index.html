@@ -679,6 +679,97 @@
     }
     .app-embedded #btn-fs,
     .mac-widget #btn-fs { margin-left: auto; }
+
+    /* Progressive compact widget modes for CIRKULAR.tv down to mini square pill */
+    @media (max-width: 290px), (max-height: 390px) {
+      html.app-embedded body,
+      html.mac-widget body {
+        grid-template-rows: minmax(0, 1fr) !important;
+      }
+      html.app-embedded .top-bar,
+      html.mac-widget .top-bar,
+      html.app-embedded .drawer-handle,
+      html.mac-widget .drawer-handle,
+      html.app-embedded .lower-quadrants,
+      html.mac-widget .lower-quadrants {
+        display: none !important;
+      }
+      html.app-embedded #tv-grid,
+      html.mac-widget #tv-grid {
+        --sidebar-h: auto !important;
+        grid-template-columns: 1fr !important;
+        grid-template-rows: minmax(0, 1fr) auto !important;
+      }
+      html.app-embedded .stage,
+      html.mac-widget .stage {
+        padding: 8px !important;
+      }
+      html.app-embedded .sidebar-lower,
+      html.mac-widget .sidebar-lower {
+        padding: 6px 12px !important;
+        gap: 0 !important;
+      }
+      html.app-embedded .channels,
+      html.mac-widget .channels {
+        flex: 0 0 32px !important;
+        block-size: 32px !important;
+        max-height: 32px !important;
+      }
+      html.app-embedded .ch-row,
+      html.mac-widget .ch-row {
+        block-size: 32px !important;
+        padding: 6px 10px !important;
+        font-size: 10px !important;
+      }
+      html.app-embedded .stage-status,
+      html.mac-widget .stage-status,
+      html.app-embedded .stage-timecode,
+      html.mac-widget .stage-timecode {
+        font-size: 9px !important;
+      }
+    }
+    @media (max-width: 225px), (max-height: 255px) {
+      html.app-embedded .channels,
+      html.mac-widget .channels,
+      html.app-embedded #btn-fs,
+      html.mac-widget #btn-fs,
+      html.app-embedded .stage-status,
+      html.mac-widget .stage-status,
+      html.app-embedded .stage-timecode,
+      html.mac-widget .stage-timecode,
+      html.app-embedded .stage-caption,
+      html.mac-widget .stage-caption {
+        display: none !important;
+      }
+      html.app-embedded .stage,
+      html.mac-widget .stage {
+        padding: 6px 6px 2px !important;
+      }
+      html.app-embedded .tv-frame,
+      html.mac-widget .tv-frame {
+        border-radius: 10px !important;
+      }
+      html.app-embedded .sidebar,
+      html.mac-widget .sidebar {
+        border-top: 0 !important;
+        background: transparent !important;
+      }
+      html.app-embedded .sidebar-lower,
+      html.mac-widget .sidebar-lower {
+        padding: 3px 6px 6px !important;
+      }
+      html.app-embedded .util-row,
+      html.mac-widget .util-row {
+        justify-content: center !important;
+        gap: 0 !important;
+      }
+      html.app-embedded #btn-mute,
+      html.mac-widget #btn-mute {
+        font-size: 9.5px !important;
+        letter-spacing: .12em !important;
+        padding: 2px 6px !important;
+      }
+    }
   </style>
   <script>
     (() => {

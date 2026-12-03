@@ -1142,3 +1142,74 @@ html.app-embedded .catalog-head {
   position: relative;
   z-index: 100000;
 }
+
+/* Progressive compact widget modes for CIRKULAR.archive down to mini square pill */
+@media (max-width: 280px), (max-height: 360px) {
+  html.app-embedded .catalog {
+    grid-template-rows: minmax(0, 1fr) !important;
+  }
+  html.app-embedded .catalog-head {
+    display: none !important;
+  }
+  html.app-embedded .catalog-intro-seq {
+    top: 0 !important;
+  }
+  html.app-embedded .catalog-stage {
+    align-content: center !important;
+    gap: 8px !important;
+    padding: 10px 0 8px !important;
+  }
+  html.app-embedded .catalog-strip {
+    --slide-width: min(72vw, calc((100dvh - 42px) * 0.6707)) !important;
+    gap: 10px !important;
+  }
+  html.app-embedded .catalog-strip img,
+  html.app-embedded .catalog-strip video {
+    border-radius: 12px !important;
+  }
+}
+@media (max-width: 205px), (max-height: 215px) {
+  html.app-embedded .catalog-pagination {
+    display: none !important;
+  }
+  html.app-embedded .catalog-stage {
+    gap: 0 !important;
+    padding: 8px 0 !important;
+  }
+  html.app-embedded .catalog-stage::before,
+  html.app-embedded .catalog-stage::after {
+    width: 10px !important;
+  }
+  html.app-embedded .catalog-strip {
+    --slide-width: min(82vw, calc(100dvh - 16px)) !important;
+    gap: 8px !important;
+  }
+  html.app-embedded .catalog-strip img,
+  html.app-embedded .catalog-strip video {
+    aspect-ratio: 1 / 1 !important;
+    border-radius: 12px !important;
+  }
+  html.app-embedded .art-dialog[open] {
+    grid-template-rows: 34px minmax(0, 1fr) !important;
+  }
+  html.app-embedded .art-dialog .art-controls {
+    height: 34px !important;
+    gap: 10px !important;
+    padding: 0 32px 0 10px !important;
+    font-size: 10px !important;
+  }
+  html.app-embedded .art-dialog .art-close {
+    top: 2px !important;
+    right: 4px !important;
+    width: 30px !important;
+    height: 30px !important;
+  }
+  html.app-embedded .art-dialog .art-caption {
+    display: none !important;
+  }
+  html.app-embedded .art-dialog .art-image,
+  html.app-embedded .art-dialog .art-video {
+    max-width: calc(100vw - 12px) !important;
+    max-height: calc(100dvh - 42px) !important;
+  }
+}

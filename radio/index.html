@@ -344,6 +344,48 @@
     html.app-embedded .top-bar,
     html.mac-widget .top-bar,
     html.portfolio-embedded .top-bar { justify-content: center !important; }
+
+    /* Progressive compact widget modes: strip header & station chrome so only the dancing 3D icon + pause/play remain */
+    @media (max-width: 280px), (max-height: 360px) {
+      html.app-embedded,
+      html.mac-widget {
+        --radio-lift: clamp(12px, 6.5dvh, 22px);
+      }
+      html.app-embedded .top-bar,
+      html.mac-widget .top-bar,
+      html.app-embedded .station-hud,
+      html.mac-widget .station-hud {
+        display: none !important;
+      }
+      html.app-embedded .radio-playback,
+      html.mac-widget .radio-playback {
+        bottom: clamp(10px, 5dvh, 20px);
+        width: 34px;
+        height: 34px;
+      }
+    }
+    @media (max-width: 195px), (max-height: 195px) {
+      html.app-embedded,
+      html.mac-widget {
+        --radio-lift: 11px;
+      }
+      html.app-embedded .radio-playback,
+      html.mac-widget .radio-playback {
+        bottom: 5px;
+        width: 26px;
+        height: 26px;
+      }
+      html.app-embedded .radio-playback::before,
+      html.mac-widget .radio-playback::before {
+        width: 9px;
+        height: 11px;
+      }
+      html.app-embedded .radio-playback[data-playing]::before,
+      html.mac-widget .radio-playback[data-playing]::before {
+        width: 8px;
+        background: linear-gradient(to right, currentColor 0 2.5px, transparent 2.5px 5.5px, currentColor 5.5px);
+      }
+    }
   </style>
   <script>
     (() => {
