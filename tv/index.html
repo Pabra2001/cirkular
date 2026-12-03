@@ -795,7 +795,8 @@
     let loaderStopTimer = 0;
     let bufferShowTimer = 0;
     const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const isAppEmbeddedTv = document.documentElement.classList.contains("app-embedded");
+    const isAppEmbeddedTv = document.documentElement.classList.contains("app-embedded")
+      || document.documentElement.classList.contains("mac-widget");
     const tvLoaderEngine = window.Cirkular3DEngine && tvLoaderCanvas
       ? window.Cirkular3DEngine.create(tvLoaderCanvas, {
           mode: "loader",

@@ -24,8 +24,9 @@ html:not([data-vt])::view-transition-old(root) {
   opacity: 0;
 }
 
-/* Never run slide-in animations inside embedded app iframes */
+/* Never run slide-in animations inside embedded app iframes or Mac widget */
 html.app-embedded body:is(.ck-enter-up, .ck-enter-down, .ck-enter-left, .ck-enter-right),
+html.mac-widget body:is(.ck-enter-up, .ck-enter-down, .ck-enter-left, .ck-enter-right),
 html.radio-embedded body:is(.ck-enter-up, .ck-enter-down, .ck-enter-left, .ck-enter-right) {
   animation: none !important;
 }
