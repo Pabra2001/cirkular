@@ -120,16 +120,52 @@ async function ditherMuseumImage(url) {
   });
 }
 
+const SEEN_STORAGE_KEY = 'ck_archive_seen';
+const MAX_SEEN_IDS = 400;
+
+function readSeenIds() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SEEN_STORAGE_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((id) => typeof id === 'string' && id) : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordSeenIds(newIds) {
+  try {
+    const prev = readSeenIds();
+    const merged = [...prev, ...newIds.filter(Boolean)];
+    const unique = [];
+    const seen = new Set();
+    for (let i = merged.length - 1; i >= 0; i--) {
+      const id = merged[i];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      unique.push(id);
+      if (unique.length >= MAX_SEEN_IDS) break;
+    }
+    localStorage.setItem(SEEN_STORAGE_KEY, JSON.stringify(unique.reverse()));
+  } catch {}
+}
+
 (async function loadFreshMuseumHistory() {
   try {
-    const res = await fetch(`/api/history?t=${Date.now()}`, { cache: 'no-store' });
+    const seenIds = readSeenIds();
+    const excludeParam = seenIds.slice(-120).join(',');
+    const query = excludeParam
+      ? `/api/history?exclude=${encodeURIComponent(excludeParam)}&t=${Date.now()}`
+      : `/api/history?t=${Date.now()}`;
+    const res = await fetch(query, { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
     const items = Array.isArray(data?.items) ? data.items.slice(0, 20) : [];
+    const loadedIds = [];
     const results = await Promise.all(
       items.map(async (item) => {
         const pair = await ditherMuseumImage(item.src);
         if (!pair) return null;
+        if (item.id) loadedIds.push(String(item.id));
         localArt.add(pair.limeUrl);
         localColor.set(pair.limeUrl, pair.colorUrl);
         if (item.url) localSourceUrl.set(pair.limeUrl, item.url);
@@ -137,11 +173,14 @@ async function ditherMuseumImage(url) {
           title: (item.title || '').trim(),
           artist: (item.artist || '').trim(),
           date: (item.date || '').trim(),
+          medium: (item.medium || '').trim(),
+          source: (item.source || '').trim(),
           url: item.url || '',
         });
         return pair.limeUrl;
       })
     );
+    if (loadedIds.length) recordSeenIds(loadedIds);
     const dithered = results.filter(Boolean);
     if (dithered.length) {
       collections.history = dithered;
@@ -353,7 +392,23 @@ function inspect(itemIndex) {
   const captionSpan = dialog.querySelector('.art-caption span');
   if (captionSpan) {
     const sourceUrl = meta?.url || localSourceUrl.get(src);
-    captionSpan.textContent = sourceUrl ? `${captionLabel} ↗` : captionLabel;
+    captionSpan.replaceChildren(document.createTextNode(captionLabel));
+    if (sourceUrl) {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const arrow = document.createElementNS(svgNS, 'svg');
+      arrow.setAttribute('class', 'art-caption-arrow');
+      arrow.setAttribute('viewBox', '0 0 12 12');
+      arrow.setAttribute('fill', 'none');
+      arrow.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS(svgNS, 'path');
+      path.setAttribute('d', 'M3 9L9 3M4.25 3H9v4.75');
+      path.setAttribute('stroke', 'currentColor');
+      path.setAttribute('stroke-width', '1.55');
+      path.setAttribute('stroke-linecap', 'square');
+      path.setAttribute('stroke-linejoin', 'miter');
+      arrow.append(path);
+      captionSpan.append(arrow);
+    }
     captionSpan.dataset.clickable = sourceUrl ? 'true' : 'false';
     captionSpan.style.cursor = sourceUrl ? 'pointer' : '';
     captionSpan.title = sourceUrl ? `View "${cleanTitle || 'artwork'}" source` : '';
