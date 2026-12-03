@@ -1622,7 +1622,7 @@
       const resFactor = minDim >= 1500
         ? 1.28
         : minDim < 820
-          ? Math.max(0.68, minDim / 860)
+          ? Math.max(0.46, minDim / 860)
           : 1.0;
       runGaussianPair(fboScene.tex, fboM1A, fboM1B, 1.15 * resFactor, passes);
       runGaussianPair(fboM1B.tex,   fboM2A, fboM2B, 1.25 * resFactor, passes);
@@ -2002,6 +2002,12 @@
         state.phase = ((p % 1) + 1) % 1;
         renderFrame(performance.now() * 0.001, 1 / 60);
       },
+      setZoom(z) {
+        if (!Number.isFinite(z) || z <= 0) return;
+        cfg.zoom = z;
+        state.zoom = z;
+        state.targetZoom = z;
+      },
       setAudioFeatures(f) {
         if (!f) return;
         audio.bass = f.bass || 0;
@@ -2118,6 +2124,7 @@
         if (rafId) cancelAnimationFrame(rafId);
       },
       setPhase(p) { phase = ((p % 1) + 1) % 1; },
+      setZoom(z) { if (Number.isFinite(z) && z > 0) cfg.zoom = z; },
       setAudioFeatures() {},
       shootBud() {},
       pulseRipple() {},

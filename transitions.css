@@ -29,6 +29,7 @@ html.app-embedded body:is(.ck-enter-up, .ck-enter-down, .ck-enter-left, .ck-ente
 html.mac-widget body:is(.ck-enter-up, .ck-enter-down, .ck-enter-left, .ck-enter-right),
 html.radio-embedded body:is(.ck-enter-up, .ck-enter-down, .ck-enter-left, .ck-enter-right) {
   animation: none !important;
+  will-change: auto !important;
 }
 
 html[data-vt="exit-left"]::view-transition-old(root) {

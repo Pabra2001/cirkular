@@ -686,7 +686,7 @@ body[data-scene="catalog"] .cirkular-back.back-arrow svg {
   position: fixed;
   inset: 0;
   display: none;
-  background: #000;
+  background: #050604;
   z-index: 99999;
   cursor: pointer;
   opacity: 1;
@@ -1004,6 +1004,16 @@ html.app-embedded .catalog-strip {
 }
 html:not(.app-embedded) .catalog-stage {
   gap: clamp(1.4rem, 2.8svh, 2rem) !important;
+}
+@media (min-width: 641px) {
+  html:not(.app-embedded) .catalog-stage {
+    padding-top: clamp(28px, 4.8svh, 56px) !important;
+    padding-bottom: clamp(8px, 1.6svh, 18px) !important;
+  }
+  html:not(.app-embedded) .catalog .catalog-strip {
+    --slide-width: min(23.5%, 44.5svh) !important;
+    gap: 1.35vw !important;
+  }
 }
 @media (max-width: 640px) {
   html:not(.app-embedded) .catalog {
