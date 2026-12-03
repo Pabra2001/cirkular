@@ -57,20 +57,15 @@
       will-change: opacity;
     }
     .launch-intro.is-running {
-      animation: launch-reveal 1.85s ease-in-out both;
+      animation: launch-reveal 1.75s cubic-bezier(.22, 1, .36, 1) both;
     }
     .launch-stack {
       position: relative;
       display: grid;
       place-items: center;
-      transform: translateZ(0);
-      will-change: transform;
     }
-    .launch-intro.is-running .launch-stack {
-      animation: launch-drift 1.85s ease-in-out both;
-    }
-    /* 3 static pre-rasterized #launch-vivid-lime layers (deep 14px -> mid 5px -> clear focus 1.8px):
-       continuous non-stop optical rack-focus wave at 60-120fps with zero dead pauses and zero CPU chopping */
+    /* 3 static pre-rasterized #launch-vivid-lime layers (deep 14px -> mid 5px -> clear 1.8px):
+       clean ONE-WAY optical pull from blown-out to clear readable focus, no scaling/expanding, no second re-blur */
     .launch-layer {
       grid-area: 1 / 1;
       filter: url(#launch-vivid-lime);
@@ -92,43 +87,30 @@
     .launch-layer--focus .launch-phrase { filter: blur(var(--launch-focus-blur)); }
 
     .launch-intro.is-running .launch-layer--deep {
-      animation: launch-deep-flow 1.85s ease-in-out both;
+      animation: launch-deep-flow 1.75s cubic-bezier(.22, 1, .36, 1) both;
     }
     .launch-intro.is-running .launch-layer--mid {
-      animation: launch-mid-flow 1.85s ease-in-out both;
+      animation: launch-mid-flow 1.75s cubic-bezier(.22, 1, .36, 1) both;
     }
     .launch-intro.is-running .launch-layer--focus {
-      animation: launch-focus-flow 1.85s ease-in-out both;
-    }
-    @keyframes launch-drift {
-      0%   { transform: scale3d(.965, .965, 1); }
-      100% { transform: scale3d(1.045, 1.045, 1); }
+      animation: launch-focus-flow 1.75s cubic-bezier(.22, 1, .36, 1) both;
     }
     @keyframes launch-deep-flow {
-      0%   { opacity: .75; }
-      18%  { opacity: .92; }
-      44%  { opacity: 0; }
-      56%  { opacity: 0; }
-      82%  { opacity: .82; }
-      100% { opacity: 0; }
+      0%   { opacity: .88; }
+      24%  { opacity: .55; }
+      52%, 100% { opacity: 0; }
     }
     @keyframes launch-mid-flow {
       0%   { opacity: 0; }
-      24%  { opacity: .90; }
-      48%  { opacity: .14; }
-      74%  { opacity: .85; }
-      100% { opacity: 0; }
+      32%  { opacity: .92; }
+      62%, 100% { opacity: 0; }
     }
     @keyframes launch-focus-flow {
-      0%   { opacity: 0; }
-      22%  { opacity: .16; }
-      50%  { opacity: 1; }
-      76%  { opacity: .12; }
-      100% { opacity: 0; }
+      0%, 24% { opacity: 0; }
+      62%, 100% { opacity: 1; }
     }
     @keyframes launch-reveal {
-      0%   { opacity: 1; }
-      72%  { opacity: 1; }
+      0%, 66% { opacity: 1; }
       100% { opacity: 0; visibility: hidden; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -443,7 +425,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="/tv/?embed=app&rev=3d-loader" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="/tv/?embed=app&rev=3d-loader-clean" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
@@ -535,7 +517,7 @@
       window.addEventListener("pagehide", () => syncStationAudio(false));
       window.addEventListener("focus", retryVisibleTv);
       // Have the Radio document ready so its play call can run inside the tab tap.
-      frameRadio.src = "/radio/?embed=app&rev=radio-v3";
+      frameRadio.src = "/radio/?embed=app&rev=radio-v5";
       radioLoaded = true;
     }
 
@@ -557,7 +539,7 @@
       syncStationAudio(!document.hidden, retuneRadio, fromTap && mode === "tv");
       if (retuneRadio && !mobileAudio) frameRadio.contentWindow.cirkularRetune?.();
       if (isRadio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=radio-v3";
+        frameRadio.src = "/radio/?embed=app&rev=radio-v5";
         radioLoaded = true;
       }
       if (isShop && !shopLoaded) {

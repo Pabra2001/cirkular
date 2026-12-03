@@ -755,18 +755,100 @@
       detachPeak: false,
     }));
 
-    // Macro organic growth/retraction spring & cross-lobe web envelopes
+    // Generative Improvisation Choreography Engine:
+    // Invents unique, non-repeating 3D dance genomes every musical phrase — never locked to fixed moves!
+    const SYMMETRY_MODES = ['mirror', 'counter', 'diagonal', 'waveLR', 'waveTB', 'torsion', 'soloist', 'orbit'];
+    const HARMONIC_RATIOS = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+
+    function pickRand(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function inventDanceDNA(prevSym = '', musicalBias = null) {
+      const symPool = SYMMETRY_MODES.filter(m => m !== prevSym);
+      const symmetry = pickRand(symPool);
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      const bHeavy = musicalBias ? musicalBias.bass > musicalBias.high * 1.15 : Math.random() < 0.5;
+      const hiHeavy = musicalBias ? musicalBias.high > musicalBias.bass * 1.15 : Math.random() < 0.5;
+
+      const fx = pickRand(HARMONIC_RATIOS);
+      const fy = pickRand(HARMONIC_RATIOS);
+      const fz = pickRand(HARMONIC_RATIOS);
+
+      // Unique per-lobe phase offsets & weights shaped by the improvised symmetry topology
+      const phase = { core: Math.random() * Math.PI * 2, tl: 0, tr: 0, bl: 0, br: 0 };
+      const amp = { core: 0.45 + Math.random() * 0.35, tl: 1, tr: 1, bl: 1, br: 1 };
+      const soloKey = pickRand(OUTER_KEYS);
+
+      if (symmetry === 'mirror') {
+        phase.tl = 0; phase.tr = 0; phase.bl = Math.PI * 0.65; phase.br = Math.PI * 0.65;
+      } else if (symmetry === 'counter') {
+        phase.tl = 0; phase.tr = Math.PI; phase.bl = Math.PI * 0.5; phase.br = Math.PI * 1.5;
+      } else if (symmetry === 'diagonal') {
+        phase.tl = 0; phase.br = 0.25; phase.tr = Math.PI; phase.bl = Math.PI + 0.25;
+      } else if (symmetry === 'waveLR') {
+        const step = (0.55 + Math.random() * 0.45) * dir;
+        phase.tl = 0; phase.bl = step * 0.45; phase.core = step; phase.tr = step * 1.65; phase.br = step * 2.1;
+      } else if (symmetry === 'waveTB') {
+        const step = (0.75 + Math.random() * 0.55) * dir;
+        phase.tl = 0; phase.tr = 0.35 * dir; phase.core = step; phase.bl = step * 1.85; phase.br = step * 2.15;
+      } else if (symmetry === 'torsion') {
+        phase.tl = 0; phase.tr = Math.PI; phase.bl = Math.PI; phase.br = 0;
+      } else if (symmetry === 'soloist') {
+        for (const k of OUTER_KEYS) {
+          phase[k] = Math.random() * Math.PI * 2;
+          amp[k] = k === soloKey ? (1.45 + Math.random() * 0.35) : (0.48 + Math.random() * 0.25);
+        }
+      } else {
+        // 'orbit' — continuous circular / helical 3D swirl
+        phase.tl = 0; phase.tr = Math.PI * 0.5; phase.br = Math.PI; phase.bl = Math.PI * 1.5;
+      }
+
+      return {
+        symmetry,
+        dir,
+        soloKey,
+        fx,
+        fy,
+        fz,
+        phase,
+        amp,
+        // Expressive organic blend weights (continuously varied, never two identical dances)
+        swayX: 0.032 + Math.random() * 0.068,
+        liftY: 0.042 + Math.random() * 0.072 + (bHeavy ? 0.02 : 0),
+        depthZ: 0.10 + Math.random() * 0.16,
+        twistAmt: (symmetry === 'torsion' ? 0.42 : 0.06) + Math.random() * 0.26,
+        orbitSpin: (symmetry === 'orbit' ? 0.22 : 0.03) + Math.random() * 0.12,
+        bounceAmt: 0.022 + Math.random() * 0.042 + (bHeavy ? 0.018 : 0),
+        sparkleAmt: 0.014 + Math.random() * 0.030 + (hiHeavy ? 0.018 : 0),
+        yawSwing: (0.12 + Math.random() * 0.24) * dir,
+        pitchSwing: (0.06 + Math.random() * 0.13) * (Math.random() < 0.5 ? 1 : -1),
+        yawBias: (Math.random() - 0.5) * 0.26,
+        pitchBias: (Math.random() - 0.5) * 0.16,
+        mirrorX: symmetry === 'mirror' || symmetry === 'torsion' ? -1 : 1,
+        mirrorY: symmetry === 'diagonal' || symmetry === 'counter' ? -1 : 1,
+      };
+    }
+
+    const firstDNA = inventDanceDNA();
     const radioMotion = {
       spread: 1.0,
       spreadVel: 0,
-      retractPhase: 0,
+      retractPhase: Math.random() * Math.PI * 2,
+      subPhase: Math.random() * Math.PI * 2,
+      curlPhase: Math.random() * 100.0,
       prevKick: 0,
       prevHigh: 0,
       kickCooldown: 0,
       highCooldown: 0,
       budTimer: 0.25,
-      lobeCursor: 0,
-      crossWebs: [0, 0, 0, 0], // top(TL-TR), bot(BL-BR), left(TL-BL), right(TR-BR)
+      lobeCursor: Math.floor(Math.random() * 4),
+      crossWebs: [0, 0, 0, 0],
+      prevDNA: firstDNA,
+      currDNA: inventDanceDNA(firstDNA.symmetry),
+      moveBlend: 1.0,
+      moveTimer: 4.0 + Math.random() * 3.0,
+      seedOffset: Math.random() * 100.0,
     };
 
     function pickSatelliteDirection(parentKey) {
@@ -1095,8 +1177,70 @@
       };
     }
 
-    // Cool, vibey, fluid-dancing 3D Cirkular sculpture for 'radio' mode:
-    // grooves smoothly with the beat & lets you freely drag, sculpt, toss, and spin it
+    // Evaluates any procedurally improvised DanceDNA genome + organic non-repeating curl field
+    function sampleDanceDNA(dna, g, sub, curl, sec, vibe, bass, mid, high, kick, zAmp) {
+      const a = g * dna.dir;
+      const b = sub * dna.dir;
+      const v = 0.16 + 0.84 * vibe;
+      const bounce = (Math.sin(a * 2.0) * dna.bounceAmt + kick * 0.045) * vibe;
+      const tw = Math.sin(a * 0.85 + dna.phase.core) * dna.twistAmt * v;
+
+      // Smooth incommensurate multi-octave organic curl so no single beat ever traces an identical path
+      const curlAt = (idx) => [
+        Math.sin(curl * 0.73 + idx * 2.1) * 0.022 * v,
+        Math.cos(curl * 0.59 + idx * 1.7) * 0.020 * v,
+        Math.sin(curl * 0.47 + idx * 2.9) * 0.045 * v * zAmp,
+      ];
+
+      const evalLobe = (key, idx, signX, signY) => {
+        const ph = dna.phase[key] || 0;
+        const kAmp = dna.amp[key] || 1;
+        const mX = signX < 0 ? 1 : dna.mirrorX;
+        const mY = signY < 0 ? dna.mirrorY : 1;
+
+        let dx = Math.sin(a * dna.fx + ph) * dna.swayX * v * kAmp * mX;
+        let dy = Math.sin(a * dna.fy + ph + 0.45) * dna.liftY * v * kAmp * mY + bounce * (signY > 0 ? 1.0 : 0.45);
+        let dz = Math.cos(a * dna.fz + ph) * dna.depthZ * v * kAmp * zAmp;
+
+        // Subtle helical 3D orbital sway & counter-torsion
+        const ang = Math.sin(b + ph * 0.5) * dna.orbitSpin * v;
+        const cA = Math.cos(ang), sA = Math.sin(ang);
+        const rx = dx * cA - dy * sA;
+        const ry = dx * sA + dy * cA;
+        dx = rx;
+        dy = ry;
+
+        // 3D upper/lower twist component
+        const twSign = signY > 0 ? 1 : -1;
+        dz += Math.sin(tw * twSign) * 0.24 * signX * zAmp;
+        dx += (Math.cos(tw) - 1.0) * 0.22 * signX;
+
+        // High-frequency airy sparkle
+        dy += Math.sin(sec * 2.9 + idx * 1.9 + b) * dna.sparkleAmt * (0.2 + high);
+
+        const c = curlAt(idx);
+        return [dx + c[0], dy + c[1], dz + c[2]];
+      };
+
+      const cCurl = curlAt(0);
+      const dCore = [
+        Math.sin(a * dna.fx + dna.phase.core) * dna.swayX * 0.48 * v * dna.amp.core + cCurl[0] * 0.6,
+        bounce * 0.62 + Math.cos(b * 1.15 + dna.phase.core) * dna.liftY * 0.36 * v + cCurl[1] * 0.6,
+        -kick * 0.048 * vibe * zAmp + Math.sin(b + dna.phase.core) * 0.04 * v * zAmp,
+      ];
+
+      const dTL = evalLobe('tl', 1, -1, 1);
+      const dTR = evalLobe('tr', 2, 1, 1);
+      const dBL = evalLobe('bl', 3, -1, -1);
+      const dBR = evalLobe('br', 4, 1, -1);
+
+      const yaw = (dna.yawBias * v + Math.sin(a * 0.9 + dna.phase.core * 0.4) * dna.yawSwing * v + Math.sin(b * 0.7) * 0.08 * v) * zAmp;
+      const pitch = (dna.pitchBias * v + Math.cos(a * 1.15) * dna.pitchSwing * v - kick * 0.095 * vibe) * zAmp;
+
+      return { dCore, dTL, dTR, dBL, dBR, yaw, pitch };
+    }
+
+    // Generative, ever-evolving 3D Cirkular dance choreography for 'radio' mode
     function evaluateRadioChoreography(sec) {
       const zAmp = cfg.zdepth;
       const kick = Math.min(1.2, audio.kick);
@@ -1107,26 +1251,27 @@
       const drop = Math.min(1.0, audio.drop);
       const musicAlive = audio.playing && (energy > 0.02 || bass > 0.02 || mid > 0.02 || high > 0.02 || kick > 0.02);
 
-      // Smooth dance intensity: serene weightless float when chill, lively rhythmic groove when dancing
-      const vibe = musicAlive ? clamp01(energy * 0.95 + bass * 0.35 + mid * 0.25) : 0;
-      const g = radioMotion.retractPhase; // continuous smooth groove clock
+      const vibe = musicAlive ? clamp01(energy * 0.95 + bass * 0.35 + mid * 0.28) : 0;
+      const g = radioMotion.retractPhase;
+      const sub = radioMotion.subPhase;
+      const curl = radioMotion.curlPhase;
+      const idleFloat = Math.sin(sec * 1.08 + radioMotion.seedOffset) * 0.024;
 
-      // Rhythmic head-nod & buoyant body bounce
-      const idleFloat = Math.sin(sec * 1.15) * 0.026;
-      const beatBounce = (Math.sin(g * 2.0) * 0.032 + kick * 0.044) * (0.25 + 0.75 * vibe);
-      const swayX = Math.sin(g) * (0.018 + 0.052 * vibe);
-      const shoulderWave = Math.sin(g) * (0.022 + 0.072 * vibe + mid * 0.036);
-      const hipWave = Math.sin(g - 0.85) * (0.018 + 0.056 * vibe + bass * 0.032);
-      const depthDance = Math.cos(g * 1.0) * (0.055 + 0.16 * vibe + mid * 0.08) * zAmp;
-      const sparkle = Math.sin(sec * 2.4 + g * 1.5) * high * 0.024;
+      // Smoothly crossfade between previous improvised DanceDNA & newly invented DanceDNA
+      const mA = sampleDanceDNA(radioMotion.prevDNA, g, sub, curl, sec, vibe, bass, mid, high, kick, zAmp);
+      const mB = sampleDanceDNA(radioMotion.currDNA, g, sub, curl, sec, vibe, bass, mid, high, kick, zAmp);
+      const w = easeInOutCubic(clamp01(radioMotion.moveBlend));
+      const mix3 = (a, b) => [lerp(a[0], b[0], w), lerp(a[1], b[1], w), lerp(a[2], b[2], w)];
 
-      // Gentle buoyant expansion on beats/drops (stays sleek & iconic: ~0.95..1.10, never pinched)
+      const dCore = mix3(mA.dCore, mB.dCore);
+      const dTL = mix3(mA.dTL, mB.dTL);
+      const dTR = mix3(mA.dTR, mB.dTR);
+      const dBL = mix3(mA.dBL, mB.dBL);
+      const dBR = mix3(mA.dBR, mB.dBR);
+      const yawAmt = lerp(mA.yaw, mB.yaw, w) + Math.sin(sec * 0.39 + radioMotion.seedOffset) * 0.055 * zAmp;
+      const pitchAmt = lerp(mA.pitch, mB.pitch, w) + Math.cos(sec * 0.47 + radioMotion.seedOffset) * 0.038 * zAmp;
+
       const expandScale = radioMotion.spread;
-
-      // Fluid figure-8 groove sway & gentle beat nod (plus natural 3D tilt when user drags)
-      const yawAmt = (Math.sin(g) * (0.09 + 0.22 * vibe) + Math.sin(sec * 0.45) * 0.06) * zAmp;
-      const pitchAmt = (Math.cos(g * 2.0) * (0.04 + 0.09 * vibe) - kick * 0.085 * vibe + Math.cos(sec * 0.52) * 0.04) * zAmp;
-
       const sCore = springs.core;
       const sTL = springs.tl;
       const sTR = springs.tr;
@@ -1134,58 +1279,51 @@
       const sBR = springs.br;
 
       const corePos = [
-        swayX * 0.55 + sCore.x,
-        HERO.core[1] + idleFloat + beatBounce * 0.65 + sCore.y,
-        -kick * 0.045 * vibe * zAmp + sCore.z,
+        dCore[0] + sCore.x,
+        HERO.core[1] + idleFloat + dCore[1] + sCore.y,
+        dCore[2] + sCore.z,
       ];
       const coreR = HERO.coreR * (1.0 + Math.sin(sec * 1.15) * 0.018 + bass * 0.085 * vibe + kick * 0.07 * vibe);
       const saddleW = HERO.saddleW * (0.96 + expandScale * 0.06 + bass * 0.08 * vibe);
 
-      // Graceful alternating shoulder & hip dance (upper & lower lobes groove in smooth liquid counterpoint)
-      const topSpread = expandScale * (1.0 + mid * 0.035 + high * 0.025);
-      const botSpread = expandScale * (1.0 + bass * 0.042 + kick * 0.032);
+      const topSpread = expandScale * (1.0 + mid * 0.038 + high * 0.026);
+      const botSpread = expandScale * (1.0 + bass * 0.044 + kick * 0.032);
 
       const tl = [
-        HERO.tl[0] * topSpread + swayX * 0.85 - sparkle + sTL.x,
-        HERO.tl[1] * topSpread + idleFloat + beatBounce + shoulderWave + sTL.y,
-        depthDance + Math.sin(g * 2.0) * 0.05 * vibe * zAmp + sTL.z,
+        HERO.tl[0] * topSpread + dTL[0] + sTL.x,
+        HERO.tl[1] * topSpread + idleFloat + dTL[1] + sTL.y,
+        dTL[2] + sTL.z,
       ];
       const tr = [
-        HERO.tr[0] * topSpread + swayX * 0.85 + sparkle + sTR.x,
-        HERO.tr[1] * topSpread + idleFloat + beatBounce - shoulderWave + sTR.y,
-        -depthDance + Math.sin(g * 2.0) * 0.05 * vibe * zAmp + sTR.z,
+        HERO.tr[0] * topSpread + dTR[0] + sTR.x,
+        HERO.tr[1] * topSpread + idleFloat + dTR[1] + sTR.y,
+        dTR[2] + sTR.z,
       ];
       const bl = [
-        HERO.bl[0] * botSpread - swayX * 0.55 + sBL.x,
-        HERO.bl[1] * botSpread + idleFloat + beatBounce * 0.45 - hipWave + sBL.y,
-        -depthDance * 0.85 + sBL.z,
+        HERO.bl[0] * botSpread + dBL[0] + sBL.x,
+        HERO.bl[1] * botSpread + idleFloat + dBL[1] + sBL.y,
+        dBL[2] + sBL.z,
       ];
       const br = [
-        HERO.br[0] * botSpread - swayX * 0.55 + sBR.x,
-        HERO.br[1] * botSpread + idleFloat + beatBounce * 0.45 + hipWave + sBR.y,
-        depthDance * 0.85 + sBR.z,
+        HERO.br[0] * botSpread + dBR[0] + sBR.x,
+        HERO.br[1] * botSpread + idleFloat + dBR[1] + sBR.y,
+        dBR[2] + sBR.z,
       ];
 
-      // Lush, warm, rounded lobe volumes breathing with the music
       const topR = HERO.topR * (1.0 + high * 0.055 * vibe + mid * 0.045 * vibe + kick * 0.045 * vibe);
       const botR = HERO.botR * (1.0 + bass * 0.070 * vibe + kick * 0.055 * vibe);
-
-      // Smooth viscous iconic bridges (clean & cohesive, never stringy)
       const bridgeTop = HERO.bridgeTop * (1.02 + bass * 0.08 * vibe);
       const bridgeBot = HERO.bridgeBot * (1.02 + bass * 0.08 * vibe);
 
-      // Keep dreamy Frosted Plasma optical blur breathing gently with the beat
       const rackFocusSharpness = clamp01(kick * 0.32 + high * 0.16 + pull.strength * 0.14);
       const rackBlurFactor = 1.0 - rackFocusSharpness;
       const globalBlur = clamp01(
         lerp(cfg.blur, cfg.blur * (0.58 + 0.58 * rackBlurFactor), cfg.rack) - state.dynamicBlurShift
       );
 
-      // Warm luminous bloom & delicate chromatic shimmer on grooves (zero aggressive strobe)
       state.dynamicBloomBoost = energy * 0.22 + kick * 0.18 + drop * 0.14 + pull.strength * 0.10;
       state.dynamicChromaBoost = high * 0.16 + kick * 0.10;
 
-      // Natural 3D banking tilt toward wherever the user is pulling/moving the sculpture
       const dragTiltYaw = (pull.tip[0] - pull.origin[0]) * pull.strength * 0.24;
       const dragTiltPitch = -(pull.tip[1] - pull.origin[1]) * pull.strength * 0.20;
 
@@ -1209,11 +1347,63 @@
       const drop = Math.min(1.0, audio.drop);
       const musicAlive = audio.playing && (energy > 0.02 || bass > 0.025 || mid > 0.025 || high > 0.025 || kick > 0.025);
 
-      // 1) Smooth continuous groove phase (flows naturally with musical energy, never jittery)
-      const grooveSpeed = musicAlive ? (1.35 + energy * 1.55 + bass * 0.65) : 0.72;
+      // 1) Incommensurate groove & organic curl clocks — never traces the same path twice
+      const grooveSpeed = musicAlive ? (1.20 + energy * 1.65 + bass * 0.65) : 0.72;
       radioMotion.retractPhase += dt * grooveSpeed;
+      radioMotion.subPhase += dt * grooveSpeed * 0.6180339;
+      radioMotion.curlPhase += dt * (0.48 + energy * 0.85);
 
-      // Subtle buoyant spread spring (stays sleek 0.94..1.09 — no creepy shrinking or harsh explosions)
+      // Continuously invent a brand-new DanceDNA genome every musical phrase (or strong drop)
+      if (radioMotion.moveBlend < 1.0) {
+        radioMotion.moveBlend = Math.min(1.0, radioMotion.moveBlend + dt / 1.45);
+      }
+      radioMotion.moveTimer -= dt * (musicAlive ? (0.85 + energy * 0.65) : 0.38);
+      const bigDropSwitch = musicAlive && drop > 0.60 && kick > 0.62 && radioMotion.moveTimer < 2.2 && radioMotion.moveBlend >= 0.98;
+      if ((radioMotion.moveTimer <= 0 || bigDropSwitch) && radioMotion.moveBlend >= 0.98) {
+        radioMotion.prevDNA = radioMotion.currDNA;
+        radioMotion.currDNA = inventDanceDNA(radioMotion.currDNA.symmetry, { bass, mid, high, energy });
+        radioMotion.moveBlend = 0.0;
+        radioMotion.moveTimer = 3.6 + Math.random() * 3.4;
+      }
+
+      // Playful call-and-response lobe accents on crisp beats/highs (single lobe or opposing diagonal pair)
+      radioMotion.kickCooldown = Math.max(0, radioMotion.kickCooldown - dt);
+      radioMotion.highCooldown = Math.max(0, radioMotion.highCooldown - dt);
+      if (musicAlive && !pull.active) {
+        if (radioMotion.kickCooldown <= 0 && kick > 0.40 && (kick - radioMotion.prevKick) > 0.075) {
+          radioMotion.kickCooldown = 0.28 + Math.random() * 0.14;
+          const k = pickRand(OUTER_KEYS);
+          const sp = springs[k];
+          if (sp) {
+            const ang = Math.random() * Math.PI * 2;
+            sp.vx += Math.cos(ang) * 0.24 * kick;
+            sp.vy += (k.startsWith('t') ? 0.34 : -0.28) * kick;
+            sp.vz += Math.sin(ang) * 0.34 * kick;
+          }
+          // Occasionally pass a playful counter-accent to the opposite diagonal lobe
+          if (kick > 0.64 && Math.random() < 0.45) {
+            const opp = { tl: 'br', tr: 'bl', bl: 'tr', br: 'tl' }[k];
+            const sp2 = springs[opp];
+            if (sp2) {
+              sp2.vy += (opp.startsWith('t') ? 0.26 : -0.24) * kick;
+              sp2.vz -= 0.26 * kick;
+            }
+          }
+        }
+        if (radioMotion.highCooldown <= 0 && high > 0.44 && (high - radioMotion.prevHigh) > 0.085) {
+          radioMotion.highCooldown = 0.34 + Math.random() * 0.18;
+          const k = pickRand(OUTER_KEYS);
+          const sp = springs[k];
+          if (sp) {
+            sp.vx += (k.endsWith('l') ? -0.28 : 0.28) * high;
+            sp.vy += (Math.random() - 0.3) * 0.32 * high;
+          }
+        }
+      }
+      radioMotion.prevKick = kick;
+      radioMotion.prevHigh = high;
+
+      // Subtle buoyant spread spring (stays sleek 0.94..1.10)
       let targetSpread = 0.98;
       if (musicAlive) {
         targetSpread = 0.96 + energy * 0.065 + bass * 0.04 + kick * 0.05 + drop * 0.03;

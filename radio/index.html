@@ -180,9 +180,11 @@
     .mac-widget .radio-playback,
     .portfolio-embedded .radio-playback {
       display: grid;
-      left: 12px;
-      bottom: max(12px, env(safe-area-inset-bottom));
-      transform: none;
+      left: 50%;
+      bottom: max(56px, calc(env(safe-area-inset-bottom) + 52px));
+      transform: translateX(-50%);
+      width: 36px;
+      height: 36px;
     }
 
     html:not(.radio-embedded, .mac-widget) .radio-playback {
@@ -294,12 +296,12 @@
     .mac-widget .station-hud,
     .portfolio-embedded .station-hud {
       bottom: max(14px, env(safe-area-inset-bottom));
-      max-width: calc(100vw - 112px);
+      max-width: calc(100vw - 24px);
     }
     .app-embedded .station-show,
     .mac-widget .station-show,
     .portfolio-embedded .station-show {
-      max-width: calc(100vw - 116px);
+      max-width: calc(100vw - 28px);
       font-size: 9px;
     }
     @media (max-width: 640px) {
@@ -391,7 +393,7 @@
   </nav>
   <a class="radio-get-app" id="btn-radio-app" href="../cirkular-mac.zip" download style="display:inline-flex;align-items:center;gap:5px;"><span id="btn-radio-app-label">WIDGET</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
 
-  <script src="../cirkular-3d-engine.js?v=7"></script>
+  <script src="../cirkular-3d-engine.js?v=9"></script>
   <script>
     (() => {
       let isPlaying = false;
