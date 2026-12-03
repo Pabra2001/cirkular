@@ -57,15 +57,15 @@
       will-change: opacity;
     }
     .launch-intro.is-running {
-      animation: launch-reveal 1.75s cubic-bezier(.22, 1, .36, 1) both;
+      animation: launch-reveal 1.35s cubic-bezier(.22, 1, .36, 1) both;
     }
     .launch-stack {
       position: relative;
       display: grid;
       place-items: center;
     }
-    /* 3 static pre-rasterized #launch-vivid-lime layers (deep 14px -> mid 5px -> clear 1.8px):
-       clean ONE-WAY optical pull from blown-out to clear readable focus, no scaling/expanding, no second re-blur */
+    /* 3 static pre-rasterized #launch-vivid-lime layers (deep 14px -> mid 7.5px -> sweet-spot 3.8px):
+       starts from pure black, emerges swiftly into dreamy melted-lime focus once, dissolves cleanly into app */
     .launch-layer {
       grid-area: 1 / 1;
       filter: url(#launch-vivid-lime);
@@ -87,27 +87,27 @@
     .launch-layer--focus .launch-phrase { filter: blur(var(--launch-focus-blur)); }
 
     .launch-intro.is-running .launch-layer--deep {
-      animation: launch-deep-flow 1.75s cubic-bezier(.22, 1, .36, 1) both;
+      animation: launch-deep-flow 1.35s cubic-bezier(.22, 1, .36, 1) both;
     }
     .launch-intro.is-running .launch-layer--mid {
-      animation: launch-mid-flow 1.75s cubic-bezier(.22, 1, .36, 1) both;
+      animation: launch-mid-flow 1.35s cubic-bezier(.22, 1, .36, 1) both;
     }
     .launch-intro.is-running .launch-layer--focus {
-      animation: launch-focus-flow 1.75s cubic-bezier(.22, 1, .36, 1) both;
+      animation: launch-focus-flow 1.35s cubic-bezier(.22, 1, .36, 1) both;
     }
     @keyframes launch-deep-flow {
-      0%   { opacity: .88; }
-      24%  { opacity: .55; }
-      52%, 100% { opacity: 0; }
+      0%   { opacity: 0; }
+      18%  { opacity: .90; }
+      44%, 100% { opacity: 0; }
     }
     @keyframes launch-mid-flow {
-      0%   { opacity: 0; }
-      32%  { opacity: .92; }
-      62%, 100% { opacity: 0; }
+      0%, 10% { opacity: 0; }
+      34%  { opacity: .92; }
+      58%, 100% { opacity: 0; }
     }
     @keyframes launch-focus-flow {
-      0%, 24% { opacity: 0; }
-      62%, 100% { opacity: 1; }
+      0%, 26% { opacity: 0; }
+      56%, 100% { opacity: 1; }
     }
     @keyframes launch-reveal {
       0%, 66% { opacity: 1; }
