@@ -9,7 +9,7 @@
   "theme_color": "#060705",
   "icons": [
     {
-      "src": "/app/icon-512.png?rev=brand-green",
+      "src": "/app/icon-512.png?rev=manifesto-icon",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
