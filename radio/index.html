@@ -152,9 +152,17 @@
       touch-action: none;
     }
 
+    html.app-embedded,
+    html.mac-widget,
+    html.portfolio-embedded {
+      --radio-lift: 18px;
+    }
+
     .app-embedded #waves,
-    .mac-widget #waves {
+    .mac-widget #waves,
+    .portfolio-embedded #waves {
       touch-action: none;
+      transform: translateY(calc(-1 * var(--radio-lift)));
     }
 
     .radio-playback {
@@ -181,7 +189,7 @@
     .portfolio-embedded .radio-playback {
       display: grid;
       left: 50%;
-      bottom: max(56px, calc(env(safe-area-inset-bottom) + 52px));
+      bottom: calc(max(56px, calc(env(safe-area-inset-bottom) + 52px)) + var(--radio-lift));
       transform: translateX(-50%);
       width: 36px;
       height: 36px;
@@ -295,7 +303,7 @@
     .app-embedded .station-hud,
     .mac-widget .station-hud,
     .portfolio-embedded .station-hud {
-      bottom: max(14px, env(safe-area-inset-bottom));
+      bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--radio-lift));
       max-width: calc(100vw - 24px);
     }
     .app-embedded .station-show,
@@ -595,34 +603,24 @@
 
       const mobileAppAudio = appEmbedded && matchMedia("(pointer: coarse)").matches;
       let pausedByUser = false;
-      if (mobileAppAudio) {
-        window.cirkularSetActive = (active, retune) => {
+      if (appEmbedded) {
+        window.cirkularRetune = tuneNextVisit;
+        window.cirkularSetActive = (active, retune = false, visualActive = active) => {
           muted = !active;
-          syncEngineActive(active);
+          syncEngineActive(visualActive);
           if (active && retune) {
             tuneNextVisit();
             return;
           }
           updateOutput();
-          if (!active) return;
+          if (!active) {
+            stopStreamForTabSwitch();
+            return;
+          }
           if (pausedByUser) return;
           unlockAudioContext();
-          if (!isPlaying && !pendingStart) startStream();
+          if (visualActive && !isPlaying && !pendingStart) startStream();
         };
-      } else if (appEmbedded) {
-        window.cirkularRetune = tuneNextVisit;
-        let visible = false;
-        const syncVisibility = () => {
-          muted = !visible || document.hidden;
-          updateOutput();
-          syncEngineActive(visible && !document.hidden);
-        };
-        const observer = new IntersectionObserver(([entry]) => {
-          visible = entry.intersectionRatio >= 0.5;
-          syncVisibility();
-        }, { threshold: 0.5 });
-        observer.observe(document.documentElement);
-        document.addEventListener("visibilitychange", syncVisibility);
       } else if (embedded) {
         const forceMute = () => {
           if (!muted) {
@@ -1105,12 +1103,16 @@
         pauseStream();
       }
 
-      function pauseStream() {
-        pausedByUser = true;
+      function stopStreamForTabSwitch() {
         pendingStart = null;
         stopWebAudioStream();
         setPlaying(false);
         audioEl?.pause();
+      }
+
+      function pauseStream() {
+        pausedByUser = true;
+        stopStreamForTabSwitch();
       }
 
       const canvas = document.getElementById("waves");
@@ -1145,7 +1147,7 @@
           bgColor: [5 / 255, 6 / 255, 4 / 255],
           maxDpr: compact ? 1.75 : 1.5,
           interactive: true,
-          autoStart: !homePlayer && !mobileAppAudio,
+          autoStart: !homePlayer && !appEmbedded,
           onInteract: (kind) => {
             if (kind === "down") {
               unlockAudioContext();
@@ -1184,7 +1186,7 @@
           });
         }
         document.getElementById("btn-radio-app").target = "_top";
-      } else if (!mobileAppAudio && !portfolioEmbedded) {
+      } else if (!appEmbedded && !portfolioEmbedded) {
         // On desktop, attempt immediate autoplay; on mobile Safari, first tap unlocks seamlessly
         if (!isIOS) startStream();
       }
