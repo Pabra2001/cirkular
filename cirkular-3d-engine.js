@@ -228,15 +228,17 @@
         }
       }
 
-      // Bounded elastic gooey pull tendril when dragging the sculpture
+      // Lush, smooth elastic gel stretch anchored at the grabbed point (rounded liquid taffy, never thin webs)
       if (uPullStrength > 0.002) {
         float pullLen = length(uPullTip - uPullOrigin);
         float s = clamp(uPullStrength, 0.0, 1.0);
-        float rootR = mix(0.064, 0.042, clamp(pullLen * 1.8, 0.0, 1.0)) * s;
-        float midR  = mix(0.034, 0.016, clamp(pullLen * 2.1, 0.0, 1.0)) * s;
-        float dPull = sdLiquidWeb(p, uPullOrigin, uPullTip, rootR, midR);
-        float dTip = sdSphere(p, uPullTip, rootR * 1.12);
-        d = smin(d, smin(dPull, dTip, 0.10), 0.16 + uGoo * 0.11);
+        float lenFactor = clamp(pullLen * 1.15, 0.0, 1.0);
+        float rootR = mix(0.095, 0.068, lenFactor) * s;
+        float midR  = mix(0.062, 0.036, lenFactor) * s;
+        float tipR  = mix(0.098, 0.118, lenFactor) * s;
+        float dNeck = sdLiquidWeb(p, uPullOrigin, uPullTip, rootR, midR);
+        float dTip  = sdSphere(p, uPullTip, tipR);
+        d = smin(d, smin(dNeck, dTip, 0.14), 0.19 + uGoo * 0.13);
       }
 
       return d;
@@ -682,6 +684,8 @@
       camPitch: 0,
       targetYaw: 0,
       targetPitch: 0,
+      yawVel: 0,
+      pitchVel: 0,
       hoverYaw: 0,
       hoverPitch: 0,
       zoom: cfg.zoom,
@@ -1091,305 +1095,161 @@
       };
     }
 
-    // Blurred, music-reactive & tactile-spring Cirkular sculpture for 'radio' mode:
-    // organically grows, retracts, shoots out extra satellite metaballs & liquid webs
+    // Cool, vibey, fluid-dancing 3D Cirkular sculpture for 'radio' mode:
+    // grooves smoothly with the beat & lets you freely drag, sculpt, toss, and spin it
     function evaluateRadioChoreography(sec) {
       const zAmp = cfg.zdepth;
-      const kick = Math.min(1.35, audio.kick);
-      const bass = Math.min(1.35, audio.bass);
-      const mid = Math.min(1.35, audio.mid);
-      const high = Math.min(1.35, audio.high);
-      const energy = Math.min(1.35, audio.energy);
-      const drop = Math.min(1.2, audio.drop);
+      const kick = Math.min(1.2, audio.kick);
+      const bass = Math.min(1.2, audio.bass);
+      const mid = Math.min(1.2, audio.mid);
+      const high = Math.min(1.2, audio.high);
+      const energy = Math.min(1.2, audio.energy);
+      const drop = Math.min(1.0, audio.drop);
       const musicAlive = audio.playing && (energy > 0.02 || bass > 0.02 || mid > 0.02 || high > 0.02 || kick > 0.02);
 
-      // Gentle ambient breath when paused; dramatic organic expansion & retraction when music plays
-      const idleBreath = Math.sin(sec * 1.1) * 0.022;
-      const beatSway = Math.sin(audio.beatCount * Math.PI * 0.5 + sec * 0.68);
-      const waveA = Math.sin(sec * 1.85 + audio.beatCount * 0.52) * (0.016 + mid * 0.068 + energy * 0.022);
-      const waveB = Math.cos(sec * 1.48 - audio.beatCount * 0.44) * (0.014 + high * 0.056 + bass * 0.020);
+      // Smooth dance intensity: serene weightless float when chill, lively rhythmic groove when dancing
+      const vibe = musicAlive ? clamp01(energy * 0.95 + bass * 0.35 + mid * 0.25) : 0;
+      const g = radioMotion.retractPhase; // continuous smooth groove clock
 
-      // Spring-driven macro spread: retracts tightly (~0.66) on quiet dips, blooms wide (~1.26) on beats/drops
-      const expandScale = radioMotion.spread + idleBreath;
-      // Conservation of liquid volume: core swells softly as outer lobes retract inward, plus pumps on bass/kick
-      const retractMass = Math.max(0, 1.0 - expandScale) * 0.34;
+      // Rhythmic head-nod & buoyant body bounce
+      const idleFloat = Math.sin(sec * 1.15) * 0.026;
+      const beatBounce = (Math.sin(g * 2.0) * 0.032 + kick * 0.044) * (0.25 + 0.75 * vibe);
+      const swayX = Math.sin(g) * (0.018 + 0.052 * vibe);
+      const shoulderWave = Math.sin(g) * (0.022 + 0.072 * vibe + mid * 0.036);
+      const hipWave = Math.sin(g - 0.85) * (0.018 + 0.056 * vibe + bass * 0.032);
+      const depthDance = Math.cos(g * 1.0) * (0.055 + 0.16 * vibe + mid * 0.08) * zAmp;
+      const sparkle = Math.sin(sec * 2.4 + g * 1.5) * high * 0.024;
 
-      const yawAmt = (beatSway * (0.06 + 0.17 * Math.min(1, mid + kick * 0.8)) + Math.sin(sec * 0.58) * 0.095) * zAmp;
-      const pitchAmt = (Math.cos(sec * 0.48) * 0.065 - kick * 0.095 + (expandScale - 1.0) * 0.14) * zAmp;
-      const zWave = (0.065 + kick * 0.25 + mid * 0.17 + drop * 0.10) * zAmp;
+      // Gentle buoyant expansion on beats/drops (stays sleek & iconic: ~0.95..1.10, never pinched)
+      const expandScale = radioMotion.spread;
 
-      // Apply elastic 3D spring offsets from user grab/stretch & satellite launch recoil
+      // Fluid figure-8 groove sway & gentle beat nod (plus natural 3D tilt when user drags)
+      const yawAmt = (Math.sin(g) * (0.09 + 0.22 * vibe) + Math.sin(sec * 0.45) * 0.06) * zAmp;
+      const pitchAmt = (Math.cos(g * 2.0) * (0.04 + 0.09 * vibe) - kick * 0.085 * vibe + Math.cos(sec * 0.52) * 0.04) * zAmp;
+
       const sCore = springs.core;
       const sTL = springs.tl;
       const sTR = springs.tr;
       const sBL = springs.bl;
       const sBR = springs.br;
 
-      const coreLift = Math.max(0, 1.0 - expandScale) * 0.12;
       const corePos = [
-        sCore.x,
-        HERO.core[1] + coreLift + Math.sin(sec * 1.15) * 0.016 + sCore.y,
-        -kick * 0.075 * zAmp + sCore.z,
+        swayX * 0.55 + sCore.x,
+        HERO.core[1] + idleFloat + beatBounce * 0.65 + sCore.y,
+        -kick * 0.045 * vibe * zAmp + sCore.z,
       ];
-      const coreR = HERO.coreR * (1.0 + retractMass + idleBreath * 0.5 + kick * 0.15 + bass * 0.09);
-      const saddleW = HERO.saddleW * (0.85 + expandScale * 0.20 + bass * 0.16 + pull.strength * 0.08);
+      const coreR = HERO.coreR * (1.0 + Math.sin(sec * 1.15) * 0.018 + bass * 0.085 * vibe + kick * 0.07 * vibe);
+      const saddleW = HERO.saddleW * (0.96 + expandScale * 0.06 + bass * 0.08 * vibe);
 
-      // Asymmetric lobe expansion & retraction so upper & lower pairs dance independently
-      const topSpread = expandScale * (1.0 + mid * 0.065 + high * 0.045);
-      const botSpread = expandScale * (1.0 + bass * 0.075 + kick * 0.055);
+      // Graceful alternating shoulder & hip dance (upper & lower lobes groove in smooth liquid counterpoint)
+      const topSpread = expandScale * (1.0 + mid * 0.035 + high * 0.025);
+      const botSpread = expandScale * (1.0 + bass * 0.042 + kick * 0.032);
 
       const tl = [
-        HERO.tl[0] * topSpread - waveB * 0.48 + sTL.x,
-        HERO.tl[1] * topSpread + waveA + kick * 0.042 + sTL.y,
-        zWave * (0.65 + 0.38 * beatSway) + waveA * 2.2 * zAmp + sTL.z,
+        HERO.tl[0] * topSpread + swayX * 0.85 - sparkle + sTL.x,
+        HERO.tl[1] * topSpread + idleFloat + beatBounce + shoulderWave + sTL.y,
+        depthDance + Math.sin(g * 2.0) * 0.05 * vibe * zAmp + sTL.z,
       ];
       const tr = [
-        HERO.tr[0] * topSpread + waveB * 0.48 + sTR.x,
-        HERO.tr[1] * topSpread - waveA + kick * 0.042 + sTR.y,
-        zWave * (0.65 - 0.38 * beatSway) - waveA * 2.2 * zAmp + sTR.z,
+        HERO.tr[0] * topSpread + swayX * 0.85 + sparkle + sTR.x,
+        HERO.tr[1] * topSpread + idleFloat + beatBounce - shoulderWave + sTR.y,
+        -depthDance + Math.sin(g * 2.0) * 0.05 * vibe * zAmp + sTR.z,
       ];
       const bl = [
-        HERO.bl[0] * botSpread - waveA * 0.46 + sBL.x,
-        HERO.bl[1] * botSpread - waveB - kick * 0.032 + sBL.y,
-        -zWave * (0.60 - 0.38 * beatSway) - waveB * 2.0 * zAmp + sBL.z,
+        HERO.bl[0] * botSpread - swayX * 0.55 + sBL.x,
+        HERO.bl[1] * botSpread + idleFloat + beatBounce * 0.45 - hipWave + sBL.y,
+        -depthDance * 0.85 + sBL.z,
       ];
       const br = [
-        HERO.br[0] * botSpread + waveA * 0.46 + sBR.x,
-        HERO.br[1] * botSpread + waveB - kick * 0.032 + sBR.y,
-        -zWave * (0.60 + 0.38 * beatSway) + waveB * 2.0 * zAmp + sBR.z,
+        HERO.br[0] * botSpread - swayX * 0.55 + sBR.x,
+        HERO.br[1] * botSpread + idleFloat + beatBounce * 0.45 + hipWave + sBR.y,
+        depthDance * 0.85 + sBR.z,
       ];
 
-      // Lobe radii swell on kicks/bass and slim slightly when retracted tightly
-      const lobeRetractFactor = lerp(0.84, 1.0, clamp01((expandScale - 0.58) / 0.42));
-      const topR = HERO.topR * lobeRetractFactor * (1.0 + kick * 0.12 + high * 0.075 + mid * 0.045);
-      const botR = HERO.botR * lobeRetractFactor * (1.0 + bass * 0.12 + mid * 0.06 + kick * 0.06);
+      // Lush, warm, rounded lobe volumes breathing with the music
+      const topR = HERO.topR * (1.0 + high * 0.055 * vibe + mid * 0.045 * vibe + kick * 0.045 * vibe);
+      const botR = HERO.botR * (1.0 + bass * 0.070 * vibe + kick * 0.055 * vibe);
 
-      // Viscous bridges stretch taut as lobes expand and thicken richly when retracting
-      const stretchThin = lerp(1.26, 0.72, clamp01((expandScale - 0.68) / 0.58));
-      const bridgePulse = stretchThin * (1.0 + bass * 0.14 + pull.strength * 0.16);
-      const bridgeTop = HERO.bridgeTop * bridgePulse;
-      const bridgeBot = HERO.bridgeBot * bridgePulse;
+      // Smooth viscous iconic bridges (clean & cohesive, never stringy)
+      const bridgeTop = HERO.bridgeTop * (1.02 + bass * 0.08 * vibe);
+      const bridgeBot = HERO.bridgeBot * (1.02 + bass * 0.08 * vibe);
 
-      // Update live satellite ball positions & liquid web strands attached to the moving lobes
-      const nodeMap = { core: corePos, tl, tr, bl, br };
-      let satEnergy = 0;
-      for (let i = 0; i < MAX_SATELLITES; i++) {
-        const sat = satellites[i];
-        if (!sat.active) {
-          sat.curRadius = 0;
-          sat.curWeb = 0;
-          continue;
-        }
-        const anchor = nodeMap[sat.parentKey] || corePos;
-        const u = clamp01(sat.life / Math.max(0.1, sat.duration));
-
-        // 0..0.24: elastic bud & shoot out | 0.24..0.68: float/orbit/pulse | 0.68..1.0: smooth retract
-        let ext = 0;
-        let radEnv = 0;
-        if (u < 0.24) {
-          const p = u / 0.24;
-          ext = easeOutBack(p, 0.75);
-          radEnv = smoothstep(0.0, 0.55, p);
-        } else if (u < 0.68) {
-          const p = (u - 0.24) / 0.44;
-          ext = 1.0 + Math.sin(p * Math.PI) * 0.09 + kick * 0.12;
-          radEnv = 1.0 + kick * 0.16 + high * 0.08;
-        } else {
-          const p = (u - 0.68) / 0.32;
-          const r = 1.0 - easeInOutCubic(p);
-          ext = r;
-          radEnv = smoothstep(0.0, 0.45, r);
-        }
-
-        // Organic lateral orbital drift perpendicular to shoot direction
-        const sway = Math.sin(sat.life * sat.swayFreq + sat.swayPhase) * sat.swayAmp * clamp01(ext);
-        const swayZ = Math.cos(sat.life * sat.swayFreq * 0.82 + sat.swayPhase) * sat.swayAmp * 0.9 * clamp01(ext);
-        const dist = sat.maxDist * Math.max(0, ext);
-
-        // Tangential vector perpendicular to dir in XY
-        const tx = -sat.dir[1];
-        const ty = sat.dir[0];
-        const tLen = Math.hypot(tx, ty) || 1;
-
-        sat.curAnchor[0] = anchor[0];
-        sat.curAnchor[1] = anchor[1];
-        sat.curAnchor[2] = anchor[2];
-
-        sat.curPos[0] = anchor[0] + sat.dir[0] * dist + (tx / tLen) * sway;
-        sat.curPos[1] = anchor[1] + sat.dir[1] * dist + (ty / tLen) * sway;
-        sat.curPos[2] = anchor[2] + sat.dir[2] * dist * zAmp + swayZ * zAmp;
-
-        sat.curRadius = sat.baseRadius * radEnv * (0.88 + 0.18 * energy);
-        // Viscous web thins gracefully as the satellite stretches farther out; can briefly kiss zero at peak burst
-        const extNorm = clamp01(ext);
-        let webScale = lerp(1.15, 0.46, extNorm) * smoothstep(0.05, 0.22, extNorm);
-        if (sat.detachPeak && u > 0.34 && u < 0.56) {
-          const detachBell = Math.sin(((u - 0.34) / 0.22) * Math.PI);
-          webScale *= (1.0 - detachBell * 0.85);
-        }
-        sat.curWeb = sat.webBase * webScale * (0.9 + bass * 0.22);
-        satEnergy += radEnv * 0.18;
-      }
-
-      // Keep unmistakably in the dreamy Cirkular blur while subtly breathing with musical motion
-      const rackFocusSharpness = clamp01(kick * 0.58 + high * 0.22 + (musicAlive ? 0.10 : 0) + pull.strength * 0.22);
+      // Keep dreamy Frosted Plasma optical blur breathing gently with the beat
+      const rackFocusSharpness = clamp01(kick * 0.32 + high * 0.16 + pull.strength * 0.14);
       const rackBlurFactor = 1.0 - rackFocusSharpness;
       const globalBlur = clamp01(
-        lerp(cfg.blur, cfg.blur * (0.40 + 0.80 * rackBlurFactor), cfg.rack) - state.dynamicBlurShift
+        lerp(cfg.blur, cfg.blur * (0.58 + 0.58 * rackBlurFactor), cfg.rack) - state.dynamicBlurShift
       );
 
-      // Dynamic halo & chromatic shimmer on beats + blooming webs (no ripples)
-      state.dynamicBloomBoost = high * 0.26 + kick * 0.28 + Math.min(0.32, satEnergy * 0.35) + pull.strength * 0.14;
-      state.dynamicChromaBoost = high * 0.22 + kick * 0.16 + Math.min(0.22, satEnergy * 0.24);
+      // Warm luminous bloom & delicate chromatic shimmer on grooves (zero aggressive strobe)
+      state.dynamicBloomBoost = energy * 0.22 + kick * 0.18 + drop * 0.14 + pull.strength * 0.10;
+      state.dynamicChromaBoost = high * 0.16 + kick * 0.10;
 
-      // Subtle tilt torque toward pulled lobe so stretching feels physical in 3D
-      const stretchTorqueYaw = (pull.tip[0] - pull.origin[0]) * pull.strength * 0.22;
-      const stretchTorquePitch = -(pull.tip[1] - pull.origin[1]) * pull.strength * 0.18;
+      // Natural 3D banking tilt toward wherever the user is pulling/moving the sculpture
+      const dragTiltYaw = (pull.tip[0] - pull.origin[0]) * pull.strength * 0.24;
+      const dragTiltPitch = -(pull.tip[1] - pull.origin[1]) * pull.strength * 0.20;
 
       return {
         corePos, coreR, saddleW, tl, tr, bl, br,
         topR, botR, bridgeTop, bridgeBot,
-        rigYaw: yawAmt + stretchTorqueYaw,
-        rigPitch: pitchAmt + stretchTorquePitch,
+        rigYaw: yawAmt + dragTiltYaw,
+        rigPitch: pitchAmt + dragTiltPitch,
         globalBlur,
       };
     }
 
     function stepPhysics(dt) {
-      // Smoothly decay transient blur shift
-      state.dynamicBlurShift *= Math.exp(-dt * 4.5);
+      state.dynamicBlurShift *= Math.exp(-dt * 4.0);
 
-      const kick = Math.min(1.35, audio.kick);
-      const bass = Math.min(1.35, audio.bass);
-      const mid = Math.min(1.35, audio.mid);
-      const high = Math.min(1.35, audio.high);
-      const energy = Math.min(1.35, audio.energy);
-      const drop = Math.min(1.2, audio.drop);
-      const musicAlive = audio.playing && (energy > 0.025 || bass > 0.03 || mid > 0.03 || high > 0.03 || kick > 0.03);
+      const kick = Math.min(1.2, audio.kick);
+      const bass = Math.min(1.2, audio.bass);
+      const mid = Math.min(1.2, audio.mid);
+      const high = Math.min(1.2, audio.high);
+      const energy = Math.min(1.2, audio.energy);
+      const drop = Math.min(1.0, audio.drop);
+      const musicAlive = audio.playing && (energy > 0.02 || bass > 0.025 || mid > 0.025 || high > 0.025 || kick > 0.025);
 
-      // 1) Macro organic growth & retraction spring
-      radioMotion.retractPhase += dt * (0.45 + energy * 0.85 + mid * 0.45);
-      const phraseWave = Math.sin(radioMotion.retractPhase) * 0.11 + Math.sin(radioMotion.retractPhase * 0.47 + 1.3) * 0.07;
+      // 1) Smooth continuous groove phase (flows naturally with musical energy, never jittery)
+      const grooveSpeed = musicAlive ? (1.35 + energy * 1.55 + bass * 0.65) : 0.72;
+      radioMotion.retractPhase += dt * grooveSpeed;
 
+      // Subtle buoyant spread spring (stays sleek 0.94..1.09 — no creepy shrinking or harsh explosions)
       let targetSpread = 0.98;
       if (musicAlive) {
-        // Quiet sections retract tightly (~0.66-0.78); energetic drops & kicks bloom wide (~1.12-1.20)
-        const energySpread = lerp(0.66, 1.09, clamp01(energy * 1.12 + bass * 0.32));
-        targetSpread = energySpread + phraseWave * (0.50 + mid * 0.55) + kick * 0.16 + drop * 0.06;
-        targetSpread = Math.max(0.58, Math.min(1.20, targetSpread));
+        targetSpread = 0.96 + energy * 0.065 + bass * 0.04 + kick * 0.05 + drop * 0.03;
+        targetSpread = Math.max(0.92, Math.min(1.12, targetSpread));
       } else {
-        targetSpread = 0.96 + Math.sin(state.elapsed * 0.85) * 0.03;
+        targetSpread = 0.98 + Math.sin(state.elapsed * 0.9) * 0.02;
       }
-
-      const spreadStiff = 46.0;
-      const spreadDamp = 8.4;
-      const spreadAcc = (targetSpread - radioMotion.spread) * spreadStiff - radioMotion.spreadVel * spreadDamp;
+      const spreadAcc = (targetSpread - radioMotion.spread) * 32.0 - radioMotion.spreadVel * 7.2;
       radioMotion.spreadVel += spreadAcc * dt;
       radioMotion.spread += radioMotion.spreadVel * dt;
 
-      // 2) Cross-lobe liquid webs (smoothly weave in & out with mids, bass, highs, and drops)
-      const cw = radioMotion.crossWebs;
-      const sway = Math.sin(audio.beatCount * Math.PI * 0.5 + state.elapsed * 0.9);
-      const targetTopWeb = musicAlive ? clamp01((mid * 0.85 + high * 0.45 + drop * 0.35 - 0.16) * 1.35) * 0.026 : 0;
-      const targetBotWeb = musicAlive ? clamp01((bass * 0.85 + kick * 0.55 + drop * 0.25 - 0.18) * 1.35) * 0.024 : 0;
-      const targetLeftWeb = musicAlive ? clamp01((energy * 0.75 + mid * 0.55 + Math.max(0, sway) * 0.32 - 0.24) * 1.35) * 0.022 : 0;
-      const targetRightWeb = musicAlive ? clamp01((energy * 0.75 + high * 0.55 + Math.max(0, -sway) * 0.32 - 0.24) * 1.35) * 0.022 : 0;
-      const webLerp = 1 - Math.exp(-dt * 6.5);
-      cw[0] += (targetTopWeb - cw[0]) * webLerp;
-      cw[1] += (targetBotWeb - cw[1]) * webLerp;
-      cw[2] += (targetLeftWeb - cw[2]) * webLerp;
-      cw[3] += (targetRightWeb - cw[3]) * webLerp;
-
-      // 3) Advance active satellite metaballs & spawn new ones from live music dynamics
-      let activeCount = 0;
+      // 2) Keep all symbiote cross-webs & shooting satellites permanently disabled
+      radioMotion.crossWebs[0] = 0;
+      radioMotion.crossWebs[1] = 0;
+      radioMotion.crossWebs[2] = 0;
+      radioMotion.crossWebs[3] = 0;
       for (let i = 0; i < MAX_SATELLITES; i++) {
-        const sat = satellites[i];
-        if (!sat.active) continue;
-        // Retract faster if music was paused so sculpture settles cleanly
-        const speedMult = audio.playing ? 1.0 : 1.85;
-        sat.life += dt * speedMult;
-        if (sat.life >= sat.duration) {
-          sat.active = false;
-          sat.curRadius = 0;
-          sat.curWeb = 0;
-        } else {
-          activeCount++;
-        }
+        satellites[i].active = false;
+        satellites[i].curRadius = 0;
+        satellites[i].curWeb = 0;
       }
 
-      radioMotion.kickCooldown = Math.max(0, radioMotion.kickCooldown - dt);
-      radioMotion.highCooldown = Math.max(0, radioMotion.highCooldown - dt);
-      radioMotion.budTimer -= dt;
-
-      if (musicAlive) {
-        // Bold satellite launch on kick/beat hits
-        const kickRise = kick - radioMotion.prevKick;
-        if (radioMotion.kickCooldown <= 0 && kick > 0.34 && (kickRise > 0.10 || kick > 0.68)) {
-          radioMotion.kickCooldown = 0.24;
-          const k1 = OUTER_KEYS[radioMotion.lobeCursor++ % OUTER_KEYS.length];
-          spawnSatellite(k1, {
-            maxDist: 0.30 + kick * 0.14,
-            radius: 0.078 + kick * 0.030,
-            webBase: 0.026 + bass * 0.009,
-            duration: 1.15 + (1 - Math.min(1, energy)) * 0.55,
-            detachPeak: kick > 0.78,
-            impulse: 0.44 * kick,
-          });
-          // Heavy kick/drop launches an opposing second ball + web simultaneously!
-          if (kick > 0.66 || drop > 0.52) {
-            const oppMap = { tl: 'br', tr: 'bl', bl: 'tr', br: 'tl' };
-            spawnSatellite(oppMap[k1], {
-              maxDist: 0.28 + drop * 0.13,
-              radius: 0.070 + bass * 0.026,
-              webBase: 0.024 + mid * 0.008,
-              duration: 1.05 + Math.random() * 0.45,
-              detachPeak: drop > 0.65,
-              impulse: 0.34 * kick,
-            });
-          }
-          // Outward elastic bloom punch on the macro spread spring
-          radioMotion.spreadVel += 0.52 * kick;
-        }
-
-        // Crisp fast peripheral droplet + fine web on hi-hat / snare / high-freq sparkle
-        const highRise = high - radioMotion.prevHigh;
-        if (radioMotion.highCooldown <= 0 && high > 0.38 && highRise > 0.08) {
-          radioMotion.highCooldown = 0.28;
-          const hk = OUTER_KEYS[radioMotion.lobeCursor++ % OUTER_KEYS.length];
-          spawnSatellite(hk, {
-            maxDist: 0.26 + high * 0.16,
-            radius: 0.052 + high * 0.024,
-            webBase: 0.017 + high * 0.006,
-            duration: 0.78 + Math.random() * 0.38,
-            detachPeak: high > 0.72,
-            impulse: 0.24 * high,
-          });
-        }
-
-        // Continuous organic budding on sustained swells (keeps drone, jazz, ambient & grooves richly alive!)
-        const desiredActive = Math.min(
-          MAX_SATELLITES,
-          Math.max(1, Math.round(1.0 + energy * 3.0 + drop * 1.8 + mid * 1.2))
-        );
-        if (radioMotion.budTimer <= 0 && activeCount < desiredActive) {
-          radioMotion.budTimer = lerp(0.95, 0.28, clamp01(energy * 0.85 + mid * 0.35));
-          const key = Math.random() < 0.16 ? 'core' : OUTER_KEYS[radioMotion.lobeCursor++ % OUTER_KEYS.length];
-          spawnSatellite(key, {
-            maxDist: 0.25 + energy * 0.18 + Math.random() * 0.08,
-            radius: 0.066 + bass * 0.028 + Math.random() * 0.016,
-            webBase: 0.023 + mid * 0.009,
-            duration: lerp(2.25, 1.15, clamp01(energy)),
-            detachPeak: false,
-            impulse: 0.20 + energy * 0.20,
-          });
-        }
+      // 3) Free 3D orbit spin inertia coasting (when user flicks to spin)
+      if (dragMode !== 'orbit' && dragMode !== 'pinch') {
+        state.targetYaw += state.yawVel * dt;
+        state.targetPitch = Math.max(-1.25, Math.min(1.25, state.targetPitch + state.pitchVel * dt));
+        const spinDecay = Math.exp(-dt * 2.8);
+        state.yawVel *= spinDecay;
+        state.pitchVel *= spinDecay;
+        if (Math.abs(state.yawVel) < 0.002) state.yawVel = 0;
+        if (Math.abs(state.pitchVel) < 0.002) state.pitchVel = 0;
       }
-      radioMotion.prevKick = kick;
-      radioMotion.prevHigh = high;
 
-      // 4) Spring-damper integration on all 5 nodes (firm, responsive elastic gel recoil)
-      const stiffness = 152.0;
-      const damping = 10.2;
+      // 4) Silky, buoyant gel spring-damper on all 5 nodes (easy to pull, juicy bounce back!)
+      const stiffness = pull.active ? 72.0 : 58.0;
+      const damping = pull.active ? 8.2 : 5.8;
 
       for (const key of NODE_KEYS) {
         const s = springs[key];
@@ -1411,17 +1271,17 @@
         s.z += s.vz * dt;
       }
 
-      // Smooth pull tendril tip & strength
+      // Smooth lush gel stretch following the grabbed point
       const targetStr = pull.active ? 1.0 : 0.0;
-      pull.strength += (targetStr - pull.strength) * (1 - Math.exp(-dt * (pull.active ? 18 : 13)));
+      pull.strength += (targetStr - pull.strength) * (1 - Math.exp(-dt * (pull.active ? 16 : 11)));
       if (pull.active) {
-        pull.tip[0] += (pull.targetTip[0] - pull.tip[0]) * (1 - Math.exp(-dt * 24));
-        pull.tip[1] += (pull.targetTip[1] - pull.tip[1]) * (1 - Math.exp(-dt * 24));
-        pull.tip[2] += (pull.targetTip[2] - pull.tip[2]) * (1 - Math.exp(-dt * 24));
+        pull.tip[0] += (pull.targetTip[0] - pull.tip[0]) * (1 - Math.exp(-dt * 22));
+        pull.tip[1] += (pull.targetTip[1] - pull.tip[1]) * (1 - Math.exp(-dt * 22));
+        pull.tip[2] += (pull.targetTip[2] - pull.tip[2]) * (1 - Math.exp(-dt * 22));
       } else {
-        pull.tip[0] += (pull.origin[0] - pull.tip[0]) * (1 - Math.exp(-dt * 16));
-        pull.tip[1] += (pull.origin[1] - pull.tip[1]) * (1 - Math.exp(-dt * 16));
-        pull.tip[2] += (pull.origin[2] - pull.tip[2]) * (1 - Math.exp(-dt * 16));
+        pull.tip[0] += (pull.origin[0] - pull.tip[0]) * (1 - Math.exp(-dt * 12));
+        pull.tip[1] += (pull.origin[1] - pull.tip[1]) * (1 - Math.exp(-dt * 12));
+        pull.tip[2] += (pull.origin[2] - pull.tip[2]) * (1 - Math.exp(-dt * 12));
       }
     }
 
@@ -1618,18 +1478,20 @@
 
     function computeStretchWeights(hitKey) {
       if (hitKey === 'core') {
-        return { core: 0.54, tl: 0.24, tr: 0.24, bl: 0.26, br: 0.26 };
+        // Keep the sculpture firmly anchored in the center while stretching elastically out from the center
+        return { core: 0.12, tl: 0.06, tr: 0.06, bl: 0.06, br: 0.06 };
       }
-      const w = { core: 0.22, tl: 0.08, tr: 0.08, bl: 0.08, br: 0.08 };
-      w[hitKey] = 0.56;
-      if (hitKey === 'tl') w.bl = 0.18;
-      if (hitKey === 'bl') w.tl = 0.18;
-      if (hitKey === 'tr') w.br = 0.18;
-      if (hitKey === 'br') w.tr = 0.18;
+      // Keep core & opposite lobes anchored at center while the grabbed lobe stretches freely toward your pointer
+      const w = { core: 0.05, tl: 0.02, tr: 0.02, bl: 0.02, br: 0.02 };
+      w[hitKey] = 0.92;
+      if (hitKey === 'tl') w.bl = 0.07;
+      if (hitKey === 'bl') w.tl = 0.07;
+      if (hitKey === 'tr') w.br = 0.07;
+      if (hitKey === 'br') w.tr = 0.07;
       return w;
     }
 
-    function softClampVec(vx, vy, vz, maxMag = 0.30) {
+    function softClampVec(vx, vy, vz, maxMag = 0.85) {
       const mag = Math.hypot(vx, vy, vz);
       if (mag < 1e-5) return [0, 0, 0];
       const clamped = Math.tanh(mag / maxMag) * maxMag;
@@ -1639,17 +1501,22 @@
 
     function getZoomBounds() {
       const narrow = cssW < 640 || (cssW / Math.max(1, cssH)) < 0.72;
-      return narrow ? [0.84, 1.16] : [0.76, 1.32];
+      return narrow ? [0.74, 1.32] : [0.68, 1.48];
     }
 
     function resetView() {
       state.targetYaw = 0;
       state.targetPitch = 0;
+      state.yawVel = 0;
+      state.pitchVel = 0;
       state.targetZoom = cfg.zoom;
-      radioMotion.spreadVel += 0.45;
-      state.dynamicBlurShift = 0.07;
+      radioMotion.spreadVel += 0.28;
+      state.dynamicBlurShift = 0.06;
       triggerHaptic();
     }
+
+    let lastPointerMoveTime = 0;
+    let lastDragVelRig = [0, 0, 0];
 
     function onPointerDown(e) {
       if (!cfg.interactive) return;
@@ -1659,11 +1526,13 @@
 
       if (cfg.onInteract) cfg.onInteract('down', e);
 
-      // Two-finger touch: smooth 3D orbit + tightly bounded pinch zoom
+      // Two-finger touch: smooth 3D orbit + zoom
       if (activePointers.size === 2) {
         if (pull.active) endPull(false);
         const pts = Array.from(activePointers.values());
         dragMode = 'pinch';
+        state.yawVel = 0;
+        state.pitchVel = 0;
         lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
         lastPinchMidX = (pts[0].x + pts[1].x) * 0.5;
         lastPinchMidY = (pts[0].y + pts[1].y) * 0.5;
@@ -1685,14 +1554,17 @@
 
       const forceOrbit = e.button === 2 || e.shiftKey || e.altKey;
       dragPointerId = e.pointerId;
+      lastPointerMoveTime = now;
+      lastDragVelRig = [0, 0, 0];
 
       if (hit && !forceOrbit) {
         const isTouch = e.pointerType === 'touch' || cssW < 640;
         dragMode = 'stretch';
         pull.active = true;
         pull.isTouch = isTouch;
-        pull.maxStretch = isTouch ? 0.25 : 0.34;
-        pull.dragGain = isTouch ? 0.62 : 0.78;
+        // Generous, smooth elastic stretch anchored at center — NEVER snaps out of your hand!
+        pull.maxStretch = isTouch ? 0.78 : 0.96;
+        pull.dragGain = 1.08;
         pull.nodeKey = hit.key;
         pull.weights = computeStretchWeights(hit.key);
         pull.origin = [...hit.pt];
@@ -1705,14 +1577,16 @@
         pull.dragDist = 0;
         pullRefDepth = hit.proj.depth;
 
-        // Tactile organic press response: subtle bloom shift + gentle spring squish (zero ripples!)
+        // Soft buoyant squish on touch
         const sp = springs[hit.key];
-        if (sp) sp.vz -= 0.45;
-        state.dynamicBlurShift = 0.06;
+        if (sp) sp.vz -= 0.35;
+        state.dynamicBlurShift = 0.05;
         canvas.style.cursor = 'grabbing';
         triggerHaptic();
       } else {
         dragMode = 'orbit';
+        state.yawVel = 0;
+        state.pitchVel = 0;
         lastOrbitX = e.clientX;
         lastOrbitY = e.clientY;
         canvas.style.cursor = 'grabbing';
@@ -1725,7 +1599,7 @@
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
       }
 
-      // Two-finger pinch zoom (strictly bounded) + 3D orbit
+      // Two-finger pinch zoom + 3D orbit
       if (dragMode === 'pinch' && activePointers.size === 2) {
         const pts = Array.from(activePointers.values());
         const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
@@ -1736,8 +1610,8 @@
           const scaleRatio = dist / lastPinchDist;
           state.targetZoom = Math.max(minZ, Math.min(maxZ, state.targetZoom * scaleRatio));
         }
-        state.targetYaw += (midX - lastPinchMidX) * 0.008;
-        state.targetPitch = Math.max(-1.15, Math.min(1.15, state.targetPitch + (midY - lastPinchMidY) * 0.008));
+        state.targetYaw += (midX - lastPinchMidX) * 0.0095;
+        state.targetPitch = Math.max(-1.25, Math.min(1.25, state.targetPitch + (midY - lastPinchMidY) * 0.0095));
         lastPinchDist = dist;
         lastPinchMidX = midX;
         lastPinchMidY = midY;
@@ -1745,25 +1619,26 @@
       }
 
       if (dragMode === 'stretch' && e.pointerId === dragPointerId && pull.active) {
+        const now = performance.now();
+        const stepDt = Math.max(0.008, (now - lastPointerMoveTime) / 1000);
+        const stepDx = e.clientX - pull.lastMoveX;
+        const stepDy = e.clientY - pull.lastMoveY;
+        lastPointerMoveTime = now;
+
         const dxTotal = e.clientX - pull.startClientX;
         const dyTotal = e.clientY - pull.startClientY;
         pull.lastMoveX = e.clientX;
         pull.lastMoveY = e.clientY;
         pull.dragDist = Math.hypot(dxTotal, dyTotal);
 
+        const stepRig = clientDeltaToRigVec(stepDx, stepDy, pullRefDepth);
+        lastDragVelRig = [
+          Math.max(-4.5, Math.min(4.5, stepRig[0] / stepDt)),
+          Math.max(-4.5, Math.min(4.5, stepRig[1] / stepDt)),
+          Math.max(-2.5, Math.min(2.5, stepRig[2] / stepDt)),
+        ];
+
         const rigDelta = clientDeltaToRigVec(dxTotal, dyTotal, pullRefDepth);
-        const rawMag = Math.hypot(rigDelta[0], rigDelta[1], rigDelta[2]);
-
-        // Snap free cleanly if user over-pulls way past the elastic tension limit (prevents infinite mobile stretch!)
-        const snapThreshold = pull.maxStretch * (pull.isTouch ? 2.05 : 2.55);
-        if (rawMag > snapThreshold) {
-          endPull(true, true);
-          dragMode = null;
-          dragPointerId = null;
-          canvas.style.cursor = 'grab';
-          return;
-        }
-
         const clamped = softClampVec(
           rigDelta[0] * pull.dragGain,
           rigDelta[1] * pull.dragGain,
@@ -1771,42 +1646,50 @@
           pull.maxStretch
         );
 
-        // Viewport-safe clamp so stretched lobes never distort off the edges of narrow mobile screens
+        // Generous viewport-safe cushion so you can drag & swirl freely across the whole frame
         const camDist = getCamDist();
         const aspect = cssW / Math.max(1, cssH);
         const halfVisX = camDist * (0.5 * 1.18 / 1.65) * Math.max(1.0, aspect);
         const halfVisY = camDist * (0.5 * 1.18 / 1.65) * Math.max(1.0, 1 / Math.max(0.35, aspect));
-        const tx = Math.max(-halfVisX * 0.78, Math.min(halfVisX * 0.78, pull.origin[0] + clamped[0]));
-        const ty = Math.max(-halfVisY * 0.76, Math.min(halfVisY * 0.76, pull.origin[1] + clamped[1]));
-        const tz = Math.max(-0.55, Math.min(0.55, pull.origin[2] + clamped[2]));
+        const tx = Math.max(-halfVisX * 0.94, Math.min(halfVisX * 0.94, pull.origin[0] + clamped[0]));
+        const ty = Math.max(-halfVisY * 0.92, Math.min(halfVisY * 0.92, pull.origin[1] + clamped[1]));
+        const tz = Math.max(-0.80, Math.min(0.80, pull.origin[2] + clamped[2]));
         pull.targetTip = [tx, ty, tz];
         return;
       }
 
       if (dragMode === 'orbit' && e.pointerId === dragPointerId) {
+        const now = performance.now();
+        const stepDt = Math.max(0.008, (now - lastPointerMoveTime) / 1000);
+        lastPointerMoveTime = now;
         const dx = e.clientX - lastOrbitX;
         const dy = e.clientY - lastOrbitY;
         lastOrbitX = e.clientX;
         lastOrbitY = e.clientY;
-        state.targetYaw += dx * 0.0085;
-        state.targetPitch = Math.max(-1.15, Math.min(1.15, state.targetPitch + dy * 0.0085));
+        const dYaw = dx * 0.0105;
+        const dPitch = dy * 0.0105;
+        state.targetYaw += dYaw;
+        state.targetPitch = Math.max(-1.25, Math.min(1.25, state.targetPitch + dPitch));
+        // Store flick velocity for silky free-spinning inertia on release
+        state.yawVel = Math.max(-6.0, Math.min(6.0, dYaw / stepDt));
+        state.pitchVel = Math.max(-4.5, Math.min(4.5, dPitch / stepDt));
         return;
       }
 
-      // Passive hover feedback on mouse: subtle 3D parallax follow only (no ripples!)
+      // Passive hover feedback on mouse: subtle 3D parallax follow
       if (e.pointerType === 'mouse' && activePointers.size === 0) {
         const rect = canvas.getBoundingClientRect();
         const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
         const ny = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
-        state.hoverYaw += (nx * 0.14 - state.hoverYaw) * 0.12;
-        state.hoverPitch += (ny * 0.10 - state.hoverPitch) * 0.12;
+        state.hoverYaw += (nx * 0.16 - state.hoverYaw) * 0.12;
+        state.hoverPitch += (ny * 0.12 - state.hoverPitch) * 0.12;
 
         const hit = hitTestShape(e.clientX, e.clientY);
         canvas.style.cursor = hit ? 'grab' : 'move';
       }
     }
 
-    function endPull(withFeedback = true, snapped = false) {
+    function endPull(withFeedback = true) {
       if (!pull.active) return;
       const dx = pull.tip[0] - pull.origin[0];
       const dy = pull.tip[1] - pull.origin[1];
@@ -1815,29 +1698,26 @@
 
       if (withFeedback) {
         if (stretchMag < 0.045 && pull.dragDist < 14) {
-          // Crisp tap on a lobe: bud an organic satellite ball & web outward (zero ripples!)
-          spawnSatellite(pull.nodeKey, {
-            maxDist: 0.30,
-            radius: 0.072,
-            webBase: 0.022,
-            duration: 1.05,
-            impulse: 0.38,
-          });
-        } else if (snapped && stretchMag > 0.05) {
-          // Over-pull snap: release a quick detached plasma droplet along the pull direction that zips back in
-          const dir = [dx / stretchMag, dy / stretchMag, dz / stretchMag];
-          spawnSatellite(pull.nodeKey, {
-            dir,
-            maxDist: Math.min(0.32, stretchMag * 1.1),
-            radius: 0.062,
-            webBase: 0.018,
-            duration: 0.78,
-            detachPeak: true,
-            impulse: -0.45,
-          });
+          // Playful tap bounce/wobble on the tapped lobe (zero evil tentacles!)
+          const sp = springs[pull.nodeKey];
+          if (sp) {
+            sp.vy += 0.95;
+            sp.vz += 0.75;
+          }
+          radioMotion.spreadVel += 0.42;
+          state.dynamicBlurShift = 0.07;
           triggerHaptic();
-        } else if (stretchMag > 0.04) {
-          state.dynamicBlurShift = Math.min(0.10, 0.04 + stretchMag * 0.12);
+        } else {
+          // Transfer release throw momentum into the elastic gel springs for a juicy playful boing!
+          for (const key of NODE_KEYS) {
+            const w = pull.weights[key] || 0;
+            if (w > 0) {
+              springs[key].vx += lastDragVelRig[0] * w * 0.28;
+              springs[key].vy += lastDragVelRig[1] * w * 0.28;
+              springs[key].vz += lastDragVelRig[2] * w * 0.22;
+            }
+          }
+          state.dynamicBlurShift = Math.min(0.08, 0.03 + stretchMag * 0.08);
           triggerHaptic();
         }
       }
