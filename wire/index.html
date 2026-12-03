@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>CIRKULAR.wire</title>
+  <link rel="stylesheet" href="/cirkular-brand.css">
+  <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../transitions.css?rev=no-flash">
+  <link rel="stylesheet" href="../cirkular-gestures.css?rev=1">
+  <script defer src="../cirkular-gestures.js?rev=1"></script>
+  <style>
+    @font-face {
+      font-family: "Cirkular Inter";
+      src: url("../assets/inter.woff2") format("woff2");
+      font-weight: 100 900;
+      font-display: block;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --black: #000000;
+      --white: #FFFFFF;
+      --lime: var(--cirkular-green);
+      --rule: rgb(var(--cirkular-green-rgb) / .32);
+      --rule-soft: rgb(var(--cirkular-green-rgb) / .16);
+      --rule-strong: rgb(var(--cirkular-green-rgb) / .50);
+      --lime-55: rgb(var(--cirkular-green-rgb) / .55);
+      --lime-84: rgb(var(--cirkular-green-rgb) / .84);
+      --white-78: rgba(255, 255, 255, 0.78);
+      --white-44: rgba(255, 255, 255, 0.44);
+      --sans: "Cirkular Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --axis-w: 256px;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100vw;
+      min-height: 100dvh;
+      background: var(--black);
+      color: var(--lime);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+
+    [hidden] { display: none !important; }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+    }
+
+    a { color: inherit; }
+
+    :focus-visible {
+      outline: 1px solid var(--lime);
+      outline-offset: 3px;
+    }
+
+    .mono {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .shell {
+      width: 100%;
+      min-height: 100dvh;
+      display: grid;
+      grid-template-rows: 52px 1fr 40px;
+      background: var(--black);
+    }
+
+    /* TOP BAR — CIRKULAR.wire DEAD CENTER */
+    .top {
+      display: grid;
+      grid-template-columns: 1fr var(--axis-w) 1fr;
+      align-items: center;
+      border-bottom: 1px solid var(--rule-strong);
+    }
+
+    .top-left {
+      padding-left: 26px;
+      display: flex;
+      align-items: center;
+    }
+
+    .top-center {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .top-right {
+      padding-right: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .back-bare {
+      color: var(--lime);
+      display: inline-grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      text-decoration: none;
+      transition: transform .15s ease;
+    }
+    .back-bare:hover { transform: translateX(-2px); }
+
+    .brand-lockup {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 1px;
+      color: var(--lime);
+      text-decoration: none;
+    }
+
+    .wordmark-mask {
+      display: block;
+      height: 16px;
+      aspect-ratio: 1283 / 110;
+      background: var(--lime);
+      -webkit-mask: url("../media/wordmark.svg") left center / contain no-repeat;
+      mask: url("../media/wordmark.svg") left center / contain no-repeat;
+    }
+
+    .dot-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: baseline;
+    }
+
+    .dot-suffix {
+      font: 700 14px/1 var(--sans);
+      letter-spacing: -.01em;
+      text-transform: lowercase;
+      color: var(--lime);
+    }
+
+    .live-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      background: var(--lime);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--lime);
+      margin-left: 3px;
+      transform: translateY(-9px);
+      animation: wire-pulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes wire-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .18; }
+    }
+
+    .refresh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--lime);
+      padding: 6px 0;
+      transition: opacity .15s ease;
+    }
+    .refresh-btn:hover { text-decoration: underline; text-underline-offset: 4px; }
+    .refresh-btn[disabled] { opacity: .45; pointer-events: none; }
+    .refresh-icon { display: inline-block; }
+    .refresh-btn.is-loading .refresh-icon {
+      animation: wire-spin 700ms linear infinite;
+    }
+    @keyframes wire-spin { to { transform: rotate(360deg); } }
+
+    /* MAIN STAGE — 1fr | 256px | 1fr AXIS, ZERO CROPPING */
+    .main {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: 0;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1fr var(--axis-w) 1fr;
+      border-bottom: 1px solid var(--rule-strong);
+      transition: opacity .18s ease;
+    }
+    .hero.is-loading { opacity: .42; }
+
+    .hero-now {
+      padding: 36px 46px 32px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+      gap: 26px;
+    }
+
+    .kicker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+    }
+    .kicker span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hero-now h1 {
+      font: 700 clamp(28px, 2.75vw, 40px)/1.02 var(--sans);
+      letter-spacing: -.045em;
+      color: var(--white);
+      margin-top: 18px;
+    }
+
+    .hero-now .copy {
+      margin-top: 20px;
+      font: 400 clamp(14.5px, 1.06vw, 16px)/1.65 var(--sans);
+      color: var(--white-78);
+      max-width: 58ch;
+      white-space: pre-line;
+    }
+
+    .hero-axis {
+      border-left: 1px solid var(--rule);
+      border-right: 1px solid var(--rule);
+      padding: 28px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 0;
+      gap: 14px;
+    }
+
+    .axis-top {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      color: var(--lime);
+      font-weight: 600;
+      line-height: 1.35;
+    }
+
+    .axis-plate {
+      width: 214px;
+      height: min(286px, 100%);
+      flex: 1 1 auto;
+      max-height: 286px;
+      border: 1px solid var(--rule);
+      background: var(--black);
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+
+    .axis-plate canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      image-rendering: pixelated;
+    }
+
+    .axis-bottom {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      color: var(--lime-55);
+    }
+
+    .hero-then {
+      padding: 36px 26px 32px 46px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+      gap: 26px;
+    }
+
+    .hero-then h2 {
+      font: 700 clamp(24px, 2.35vw, 34px)/1.05 var(--sans);
+      letter-spacing: -.04em;
+      color: var(--lime);
+      margin-top: 18px;
+    }
+
+    .hero-then .archive-copy {
+      margin-top: 20px;
+      font: 400 clamp(12.5px, 0.96vw, 13.8px)/1.7 var(--mono);
+      color: var(--lime-84);
+      max-width: 58ch;
+      white-space: pre-line;
+    }
+
+    .action-row {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .text-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font: 600 10.5px/1 var(--mono);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--lime);
+      text-decoration: none;
+      white-space: nowrap;
+      transition: color .15s ease;
+    }
+    .text-cta:hover,
+    .text-cta:focus-visible {
+      text-decoration: underline;
+      text-underline-offset: 5px;
+      text-decoration-thickness: 1px;
+    }
+
+    /* WIRE INDEX ROWS — FLUSH LEFT HEADLINES, TIMELINE ON RIGHT EDGE OF HEADLINE */
+    .wire-rows {
+      display: grid;
+      grid-template-rows: repeat(4, minmax(0, 1fr));
+      min-height: 0;
+    }
+
+    .wire-row {
+      appearance: none;
+      width: 100%;
+      min-height: 62px;
+      text-align: left;
+      display: grid;
+      grid-template-columns: 1fr var(--axis-w) 1fr;
+      border-bottom: 1px solid var(--rule-soft);
+      transition: background .12s ease;
+    }
+    .wire-row:last-child { border-bottom: 0; }
+    .wire-row:hover {
+      background: rgb(var(--cirkular-green-rgb) / .08);
+    }
+
+    .row-now {
+      padding: 0 24px 0 26px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .row-title {
+      font: 600 15px/1.25 var(--sans);
+      letter-spacing: -.022em;
+      color: var(--white);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-timeline {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font: 600 10.5px/1 var(--mono);
+      letter-spacing: .12em;
+      color: var(--white-44);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .row-timeline .yr-old { color: var(--lime); }
+
+    .row-delta {
+      border-left: 1px solid var(--rule-soft);
+      border-right: 1px solid var(--rule-soft);
+      padding: 0 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      text-align: center;
+      min-width: 0;
+    }
+
+    .row-themes {
+      font: 600 10px/1.2 var(--mono);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--lime);
+      max-width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-years-apart {
+      font: 500 9px/1 var(--mono);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--lime-55);
+      white-space: nowrap;
+    }
+
+    .row-then {
+      padding: 0 26px 0 34px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      min-width: 0;
+    }
+
+    .row-echo {
+      font: 400 12.5px/1.25 var(--mono);
+      color: rgb(var(--cirkular-green-rgb) / .82);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-arrow {
+      font: 600 13px/1 var(--mono);
+      color: var(--lime);
+      opacity: .72;
+      flex-shrink: 0;
+      transition: transform .15s ease, opacity .15s ease;
+    }
+    .wire-row:hover .row-arrow {
+      opacity: 1;
+      transform: translateX(3px);
+    }
+
+    /* FOOTER — MINIMAL STATUS LINE */
+    .foot {
+      border-top: 1px solid var(--rule-strong);
+      display: grid;
+      grid-template-columns: 1fr var(--axis-w) 1fr;
+      align-items: center;
+      color: var(--lime-55);
+    }
+
+    .foot-l { padding-left: 26px; }
+
+    .foot-c {
+      height: 100%;
+    }
+
+    .foot-r {
+      padding-right: 26px;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    /* MEDIUM DESKTOP */
+    @media (max-width: 1060px) {
+      :root { --axis-w: 188px; }
+      .hero-now { padding: 28px 26px 26px 20px; }
+      .hero-then { padding: 28px 20px 26px 26px; }
+      .axis-plate { width: 152px; }
+      .row-now { padding: 0 18px 0 20px; }
+      .row-then { padding: 0 20px 0 22px; }
+    }
+
+    /* MOBILE & SPLIT-PANE VIEWPORTS */
+    @media (max-width: 860px) {
+      .shell {
+        height: auto;
+        min-height: 100dvh;
+        width: 100%;
+        max-width: 100vw;
+        overflow-x: clip;
+        grid-template-rows: 50px auto auto;
+      }
+      .top, .main, .hero, .hero-now, .hero-axis, .hero-then, .wire-rows, .wire-row, .foot {
+        min-width: 0;
+        max-width: 100%;
+      }
+      .top {
+        grid-template-columns: 44px minmax(0, 1fr) 44px;
+        padding: 0 14px;
+      }
+      .top-left, .top-right { padding: 0; }
+      .top-center { border: 0; }
+      .refresh-label { display: none; }
+      .refresh-btn { padding: 6px; font-size: 15px; }
+
+      .main {
+        grid-template-rows: auto auto;
+      }
+      .hero {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .hero-now {
+        padding: 26px 18px 24px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .hero-now h1 { font-size: clamp(26px, 6vw, 34px); }
+      .hero-now .copy { font-size: 15px; max-width: 100%; }
+
+      /* Centered sculptural archival bridge on mobile — zero awkward side gap */
+      .hero-axis {
+        border-left: 0;
+        border-right: 0;
+        border-bottom: 1px solid var(--rule);
+        padding: 26px 18px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+      }
+      .axis-plate {
+        width: min(214px, 62vw);
+        height: auto;
+        aspect-ratio: 214 / 256;
+        max-height: none;
+        flex: 0 0 auto;
+      }
+      .axis-top, .axis-bottom {
+        width: 100%;
+        justify-content: center;
+        text-align: center;
+      }
+
+      .hero-then {
+        padding: 26px 18px 26px;
+      }
+      .hero-then h2 { font-size: clamp(24px, 5.4vw, 30px); }
+      .hero-then .archive-copy { max-width: 100%; }
+
+      /* Flush-left rows with timeline pinned cleanly on the right edge */
+      .wire-rows { grid-template-rows: none; }
+      .wire-row {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 16px 18px;
+        gap: 6px;
+      }
+      .row-delta { display: none; }
+      .row-now {
+        padding: 0;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: baseline;
+        gap: 14px;
+      }
+      .row-title {
+        white-space: normal;
+        line-height: 1.3;
+      }
+      .row-then {
+        padding: 0;
+      }
+      .row-arrow { display: none; }
+
+      .foot {
+        grid-template-columns: 1fr auto;
+        padding: 12px 18px;
+      }
+      .foot-l, .foot-r { padding: 0; }
+      .foot-c { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .live-dot, .refresh-btn.is-loading .refresh-icon { animation: none; }
+    }
+  </style>
+</head>
+<body class="ck-enter-up">
+  <div class="shell">
+    <header class="top">
+      <div class="top-left">
+        <a class="back-bare" href="../" aria-label="Back to CIRKULAR">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M21 12H4M11 5L4 12l7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/>
+          </svg>
+        </a>
+      </div>
+      <div class="top-center">
+        <a class="brand-lockup" href="../" aria-label="CIRKULAR.wire">
+          <span class="wordmark-mask" role="img" aria-label="CIRKULAR"></span>
+          <span class="dot-wrap"><span class="dot-suffix">.wire</span><span class="live-dot" aria-hidden="true"></span></span>
+        </a>
+      </div>
+      <div class="top-right"></div>
+    </header>
+
+    <main class="main">
+      <section class="hero is-loading" id="hero" aria-live="polite">
+        <div class="hero-now">
+          <div>
+            <div class="kicker">
+              <span class="mono" id="now-kicker" style="color:var(--white);">—</span>
+              <span class="mono" id="now-pub" style="color:var(--white-44);">—</span>
+            </div>
+            <h1 id="now-title">Pulling live works and historical echoes…</h1>
+            <p class="copy" id="now-copy">
+              Reading contemporary essays and columns alongside public-domain texts from past centuries.
+            </p>
+          </div>
+          <div class="action-row">
+            <a class="text-cta" id="now-cta" href="#" target="_blank" rel="noopener noreferrer">READ &amp; SUPPORT ON SUBSTACK ↗</a>
+          </div>
+        </div>
+
+        <aside class="hero-axis">
+          <div class="axis-top mono" id="axis-themes">—</div>
+          <div class="axis-plate">
+            <canvas id="plate-canvas" width="214" height="286" aria-label="Dithered archival plate"></canvas>
+          </div>
+          <div class="axis-bottom mono" id="axis-delta">—</div>
+        </aside>
+
+        <div class="hero-then">
+          <div>
+            <div class="kicker">
+              <span class="mono" id="then-year">—</span>
+              <span class="mono" id="then-source" style="opacity:.55;">ARCHIVE</span>
+            </div>
+            <h2 id="then-title">Matching archival work…</h2>
+            <p class="archive-copy" id="then-copy"></p>
+          </div>
+          <div class="action-row">
+            <a class="text-cta" id="then-cta" href="#" target="_blank" rel="noopener noreferrer">OPEN TEXT ↗</a>
+          </div>
+        </div>
+      </section>
+
+      <div class="wire-rows" id="wire-rows" role="list" aria-label="Paired works"></div>
+    </main>
+
+    <footer class="foot">
+      <div class="foot-l mono">ZERO DATA COLLECTED</div>
+      <div class="foot-c" aria-hidden="true"></div>
+      <div class="foot-r mono">FRESH ON LOAD</div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const rgbStr = getComputedStyle(document.documentElement)
+        .getPropertyValue("--cirkular-green-rgb").trim() || "172 255 7";
+      const [GR, GG, GB] = rgbStr.split(/\s+/).map(Number);
+
+      const heroEl = document.getElementById("hero");
+      const nowKicker = document.getElementById("now-kicker");
+      const nowPub = document.getElementById("now-pub");
+      const nowTitle = document.getElementById("now-title");
+      const nowCopy = document.getElementById("now-copy");
+      const nowCta = document.getElementById("now-cta");
+
+      const axisThemes = document.getElementById("axis-themes");
+      const axisDelta = document.getElementById("axis-delta");
+      const plateCanvas = document.getElementById("plate-canvas");
+
+      const thenYear = document.getElementById("then-year");
+      const thenSource = document.getElementById("then-source");
+      const thenTitle = document.getElementById("then-title");
+      const thenCopy = document.getElementById("then-copy");
+      const thenCta = document.getElementById("then-cta");
+
+      const rowsEl = document.getElementById("wire-rows");
+
+      let pairs = [];
+      let activeIdx = 0;
+      let renderTicket = 0;
+
+      function applyFloydSteinberg(srcData, w, h) {
+        const out = new ImageData(w, h);
+        const luma = new Float32Array(w * h);
+        for (let i = 0, p = 0; i < luma.length; i++, p += 4) {
+          luma[i] = 0.299 * srcData.data[p] + 0.587 * srcData.data[p + 1] + 0.114 * srcData.data[p + 2];
+        }
+        let minL = 255, maxL = 0;
+        for (let i = 0; i < luma.length; i++) {
+          if (luma[i] < minL) minL = luma[i];
+          if (luma[i] > maxL) maxL = luma[i];
+        }
+        const span = Math.max(24, maxL - minL);
+        for (let i = 0; i < luma.length; i++) {
+          luma[i] = ((luma[i] - minL) / span) * 255;
+        }
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = y * w + x;
+            const old = luma[idx];
+            const val = old >= 126 ? 255 : 0;
+            const err = old - val;
+            if (x + 1 < w) luma[idx + 1] += err * 7 / 16;
+            if (y + 1 < h) {
+              if (x > 0) luma[idx + w - 1] += err * 3 / 16;
+              luma[idx + w] += err * 5 / 16;
+              if (x + 1 < w) luma[idx + w + 1] += err * 1 / 16;
+            }
+            const p = idx * 4;
+            if (val > 0) {
+              out.data[p] = GR; out.data[p + 1] = GG; out.data[p + 2] = GB; out.data[p + 3] = 255;
+            } else {
+              out.data[p] = 0; out.data[p + 1] = 0; out.data[p + 2] = 0; out.data[p + 3] = 255;
+            }
+          }
+        }
+        return out;
+      }
+
+      function drawFallbackPlate(seedText) {
+        const w = 214, h = 286;
+        plateCanvas.width = w;
+        plateCanvas.height = h;
+        const ctx = plateCanvas.getContext("2d");
+        const off = document.createElement("canvas");
+        off.width = w; off.height = h;
+        const g = off.getContext("2d");
+
+        let hash = 7;
+        for (const ch of String(seedText || "CIRKULAR")) hash = (hash * 31 + ch.charCodeAt(0)) & 0xffff;
+        const ox = 0.34 + (hash % 32) / 100;
+        const oy = 0.34 + ((hash >> 4) % 32) / 100;
+
+        const bg = g.createRadialGradient(w * ox, h * oy, 6, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+        bg.addColorStop(0, "#f2f2f2");
+        bg.addColorStop(0.4, "#767676");
+        bg.addColorStop(0.78, "#181818");
+        bg.addColorStop(1, "#000000");
+        g.fillStyle = bg;
+        g.fillRect(0, 0, w, h);
+
+        g.fillStyle = "rgba(0,0,0,0.86)";
+        g.beginPath();
+        g.arc(w * (1 - ox * 0.68), h * 0.52, Math.min(w, h) * 0.29, 0, Math.PI * 2);
+        g.fill();
+
+        const orb = g.createRadialGradient(w * (1 - ox * 0.78), h * 0.44, 2, w * (1 - ox * 0.68), h * 0.52, Math.min(w, h) * 0.29);
+        orb.addColorStop(0, "#ffffff");
+        orb.addColorStop(0.46, "#545454");
+        orb.addColorStop(1, "#000000");
+        g.fillStyle = orb;
+        g.beginPath();
+        g.arc(w * (1 - ox * 0.68), h * 0.52, Math.min(w, h) * 0.27, 0, Math.PI * 2);
+        g.fill();
+
+        g.fillStyle = "rgba(255,255,255,0.56)";
+        g.fillRect(w * 0.2, 0, w * 0.035, h);
+        g.fillStyle = "rgba(0,0,0,0.78)";
+        g.fillRect(w * 0.235, 0, w * 0.055, h);
+
+        const src = g.getImageData(0, 0, w, h);
+        ctx.putImageData(applyFloydSteinberg(src, w, h), 0, 0);
+      }
+
+      function renderPlate(plateUrl, seedText, ticket) {
+        drawFallbackPlate(seedText);
+        if (!plateUrl) return;
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          if (ticket !== renderTicket) return;
+          try {
+            const w = 214, h = 286;
+            const off = document.createElement("canvas");
+            off.width = w; off.height = h;
+            const g = off.getContext("2d", { willReadFrequently: true });
+            const scale = Math.max(w / (img.naturalWidth || w), h / (img.naturalHeight || h));
+            const dw = (img.naturalWidth || w) * scale;
+            const dh = (img.naturalHeight || h) * scale;
+            g.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+            const src = g.getImageData(0, 0, w, h);
+            plateCanvas.width = w;
+            plateCanvas.height = h;
+            plateCanvas.getContext("2d").putImageData(applyFloydSteinberg(src, w, h), 0, 0);
+          } catch {
+            // Keep procedural fallback plate
+          }
+        };
+        img.src = plateUrl;
+      }
+
+      function renderActive() {
+        if (!pairs.length) return;
+        const pair = pairs[activeIdx] || pairs[0];
+        const ticket = ++renderTicket;
+
+        heroEl.classList.remove("is-loading");
+        nowKicker.textContent = pair.now.dateLabel;
+        nowPub.textContent = pair.now.publication.toUpperCase();
+        nowTitle.textContent = pair.now.title;
+        nowCopy.textContent = pair.now.excerpt;
+
+        nowCta.href = pair.now.url;
+        nowCta.textContent = pair.now.isSubstack
+          ? "READ & SUPPORT ON SUBSTACK ↗"
+          : `READ & SUPPORT ON ${pair.now.publication.toUpperCase()} ↗`;
+
+        axisDelta.textContent = `${pair.deltaYears} YEARS APART`;
+        axisThemes.textContent = (pair.themes || []).slice(0, 2).join(" · ");
+        renderPlate(pair.plate, `${pair.now.title}-${pair.then.title}`, ticket);
+
+        thenYear.textContent = String(pair.then.year);
+        thenSource.textContent = (pair.then.publication || "PUBLIC DOMAIN").toUpperCase();
+        thenTitle.textContent = pair.then.title;
+        thenCopy.textContent = `“${pair.then.excerpt.replace(/^["“]|["”]$/g, "")}”`;
+        thenCta.href = pair.then.url;
+        thenCta.textContent = `OPEN ${pair.then.year} TEXT ↗`;
+
+        rowsEl.innerHTML = "";
+        pairs.forEach((item, idx) => {
+          if (idx === activeIdx) return;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "wire-row";
+          btn.setAttribute("role", "listitem");
+          btn.innerHTML = `
+            <span class="row-now">
+              <span class="row-title"></span>
+              <span class="row-timeline"><span></span><span>↔</span><span class="yr-old"></span></span>
+            </span>
+            <span class="row-delta">
+              <span class="row-themes"></span>
+              <span class="row-years-apart"></span>
+            </span>
+            <span class="row-then">
+              <span class="row-echo"></span>
+              <span class="row-arrow" aria-hidden="true">→</span>
+            </span>
+          `;
+          btn.querySelector(".row-title").textContent = item.now.title;
+          const tlSpans = btn.querySelectorAll(".row-timeline span");
+          tlSpans[0].textContent = String(item.now.year);
+          tlSpans[2].textContent = String(item.then.year);
+          btn.querySelector(".row-themes").textContent = (item.themes || []).slice(0, 2).join(" · ");
+          btn.querySelector(".row-years-apart").textContent = `${item.deltaYears} YEARS APART`;
+          btn.querySelector(".row-echo").textContent = item.then.title;
+          btn.addEventListener("click", () => {
+            activeIdx = idx;
+            renderActive();
+            if (window.innerWidth <= 860) {
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+          });
+          rowsEl.appendChild(btn);
+        });
+      }
+
+      async function loadWire() {
+        heroEl.classList.add("is-loading");
+
+        try {
+          const res = await fetch(`/api/wire?t=${Date.now()}`, { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (Array.isArray(data.pairs) && data.pairs.length > 0) {
+            pairs = data.pairs;
+            activeIdx = 0;
+            renderActive();
+          } else {
+            throw new Error("No pairs returned");
+          }
+        } catch {
+          heroEl.classList.remove("is-loading");
+          nowTitle.textContent = "Signal interrupted — reload to reconnect.";
+          nowCopy.textContent = "Could not reach the open feeds right now.";
+          drawFallbackPlate("RETRY");
+        }
+      }
+
+      drawFallbackPlate("CIRKULAR-WIRE");
+      loadWire();
+    })();
+  </script>
+</body>
+</html>

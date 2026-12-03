@@ -285,6 +285,7 @@
           <a href="./radio/" id="home-radio"><span>radio</span><span class="n">06</span></a>
         </div>
         <a href="./app/"><span>app</span><span class="n">07</span></a>
+        <a href="./wire/"><span>wire</span><span class="n">08</span></a>
       </nav>
     </div>
     <div class="oval">
@@ -337,7 +338,7 @@
     (() => {
       const el = document.getElementById("rotating-live");
       if (!el) return;
-      const labels = ["KORE · Live", "RADIO · Live", "TV · Live", "ARCHIVE · Live", "LOCAL · Zero Tracking"];
+      const labels = ["KORE · Live", "RADIO · Live", "TV · Live", "ARCHIVE · Live", "WIRE · Live", "LOCAL · Zero Tracking"];
       const prev = parseInt(localStorage.getItem("ck_visit_label_idx") || "-1", 10);
       const next = (Number.isFinite(prev) ? prev + 1 : 0) % labels.length;
       localStorage.setItem("ck_visit_label_idx", String(next));
