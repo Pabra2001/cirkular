@@ -1076,8 +1076,28 @@ html.app-embedded .art-dialog .art-controls > * {
   grid-row: auto !important;
   margin: 0 !important;
 }
-html.app-embedded .art-dialog .art-controls [data-art="mute"] {
+html:not(.app-embedded) .art-dialog .art-controls [data-art="fullview"] {
   display: none !important;
+}
+html.app-embedded .art-dialog .art-controls [data-art="mute"],
+html.app-embedded .art-dialog .art-controls [data-art="upload"] {
+  display: none !important;
+}
+html.app-embedded .art-dialog .art-controls [data-art="invert"] { order: 1; }
+html.app-embedded .art-dialog .art-controls [data-art="download"] { order: 2; }
+html.app-embedded .art-dialog .art-controls [data-art="fullview"] { order: 3; }
+html.app-embedded .art-dialog[data-fullview="true"] .art-image,
+html.app-embedded .art-dialog[data-fullview="true"] .art-video {
+  max-height: calc(100dvh - 120px) !important;
+  max-width: 92vw !important;
+}
+html.mac-widget .art-dialog[data-fullview="true"] .art-image,
+html.mac-widget .art-dialog[data-fullview="true"] .art-video {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100vw !important;
+  max-height: calc(100dvh - 96px) !important;
+  object-fit: contain !important;
 }
 html.app-embedded .art-dialog .art-close {
   position: fixed !important;

@@ -427,12 +427,19 @@ function inspect(itemIndex) {
   const wasOpen = dialog.open;
   const keepInvert = wasOpen && dialog.querySelector('button[data-art="invert"]')?.getAttribute('aria-pressed') === 'true';
   const keepMag = wasOpen && collection === 'history' && magActive;
+  const keepFullView = wasOpen && fullViewActive;
 
   const muteBtn = dialog.querySelector('button[data-art="mute"]');
   if (muteBtn) {
     muteBtn.textContent = collection === 'history' ? (keepMag ? 'unmagnify' : 'magnify') : 'unmute';
     muteBtn.setAttribute('aria-pressed', String(keepMag));
   }
+  const fullViewBtn = dialog.querySelector('button[data-art="fullview"]');
+  if (fullViewBtn) {
+    fullViewBtn.textContent = 'fullscreen';
+    fullViewBtn.setAttribute('aria-pressed', String(keepFullView));
+  }
+  dialog.dataset.fullview = String(keepFullView);
   if (keepMag) {
     panX = 0;
     panY = 0;
@@ -444,6 +451,7 @@ function inspect(itemIndex) {
 
   for (const control of dialog.querySelectorAll('[aria-pressed]')) {
     if (control.dataset.art === 'mute' && keepMag) continue;
+    if (control.dataset.art === 'fullview') continue;
     if (control.dataset.art === 'invert' && keepInvert) {
       control.setAttribute('aria-pressed', 'true');
       dialog.dataset.invert = 'false';
@@ -867,6 +875,31 @@ const endDrag = () => {
 artwork.addEventListener('pointerup', endDrag);
 artwork.addEventListener('pointercancel', endDrag);
 
+// Full view toggle for embedded desktop web app & Mac widget
+let fullViewActive = false;
+
+function setFullView(on, notifyParent = true) {
+  fullViewActive = Boolean(on);
+  dialog.dataset.fullview = String(fullViewActive);
+  const btn = dialog.querySelector('button[data-art="fullview"]');
+  if (btn) {
+    btn.setAttribute('aria-pressed', String(fullViewActive));
+    btn.textContent = 'fullscreen';
+  }
+  if (notifyParent && window.self !== window.top) {
+    try {
+      window.parent.postMessage({ ckArchiveFullscreen: fullViewActive }, location.origin);
+    } catch {}
+  }
+}
+
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin) return;
+  if (e.data?.ckExitArchiveFullscreen && fullViewActive) {
+    setFullView(false, false);
+  }
+});
+
 dialog.querySelectorAll('button[data-art]').forEach(button => button.addEventListener('click', () => {
   if (button.dataset.art === 'close') {
     if (magActive) {
@@ -878,7 +911,12 @@ dialog.querySelectorAll('button[data-art]').forEach(button => button.addEventLis
       }
       return;
     }
+    if (fullViewActive) setFullView(false);
     dialog.close();
+    return;
+  }
+  if (button.dataset.art === 'fullview') {
+    setFullView(!fullViewActive);
     return;
   }
   if (button.dataset.art === 'mute' && collection === 'history') {
@@ -914,12 +952,15 @@ dialog.querySelectorAll('button[data-art]').forEach(button => button.addEventLis
   if (button.dataset.art === 'invert' && artwork.dataset.source) {
     artwork.src = enabled ? artwork.dataset.source : artwork.dataset.treated;
     download.href = artwork.src;
-    download.download = new URL(artwork.src).pathname.split('/').pop();
+    download.download = artwork.src.startsWith('data:')
+      ? `cirkular-archive${enabled ? '-color' : ''}.webp`
+      : new URL(artwork.src).pathname.split('/').pop();
     return;
   }
   dialog.dataset[button.dataset.art] = String(enabled);
 }));
 dialog.addEventListener('close', () => {
+  if (fullViewActive) setFullView(false);
   artVideo.pause();
   if (document.body.dataset.scene !== 'catalog' || strip.closest('.catalog').hidden) return;
   const index = viewerReturnIndex;
