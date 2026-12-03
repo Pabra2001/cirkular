@@ -647,13 +647,28 @@
     }
 
     let cssW = 300, cssH = 300;
+    function getCompactBoost() {
+      const minCss = Math.min(cssW, cssH);
+      return clamp01((260 - minCss) / 140);
+    }
+
     function resize() {
       const rect = canvas.getBoundingClientRect();
       cssW = Math.max(4, rect.width || canvas.clientWidth || window.innerWidth);
       cssH = Math.max(4, rect.height || canvas.clientHeight || window.innerHeight);
+      const minCss = Math.max(4, Math.min(cssW, cssH));
+      const maxCss = Math.max(cssW, cssH);
       const area = cssW * cssH;
       const autoCap = area > 900000 ? Math.min(cfg.maxDpr, 1.5) : cfg.maxDpr;
-      const dpr = Math.min(window.devicePixelRatio || 1, autoCap);
+      const baseDpr = Math.min(window.devicePixelRatio || 1, autoCap);
+      // Keep full optical pyramid resolution & vivid #ACFF07 lime vibrancy even at mini square-pill widget sizes
+      const targetMinDim = 680;
+      let dpr = baseDpr;
+      if (minCss * baseDpr < targetMinDim) {
+        const needed = targetMinDim / minCss;
+        const maxSafe = 1400 / maxCss;
+        dpr = Math.max(baseDpr, Math.min(6.2, needed, maxSafe));
+      }
       const w = Math.max(8, Math.floor(cssW * dpr));
       const h = Math.max(8, Math.floor(cssH * dpr));
       if (canvas.width === w && canvas.height === h && fboScene) return;
@@ -948,7 +963,8 @@
       const aspect = cssW / Math.max(1, cssH);
       // Slightly pull camera back on ultra-narrow viewports so 4 lobes never clip
       const narrowPad = aspect < 0.72 ? lerp(1.16, 1.0, clamp01((aspect - 0.45) / 0.27)) : 1.0;
-      return (3.05 * narrowPad) / Math.max(0.55, state.zoom);
+      const compactZoom = mode === 'radio' ? (1.0 + 0.10 * getCompactBoost()) : 1.0;
+      return (3.05 * narrowPad) / Math.max(0.55, state.zoom * compactZoom);
     }
 
     function projectRigPointToClient(rigPt) {
@@ -1261,15 +1277,21 @@
       const mA = sampleDanceDNA(radioMotion.prevDNA, g, sub, curl, sec, vibe, bass, mid, high, kick, zAmp);
       const mB = sampleDanceDNA(radioMotion.currDNA, g, sub, curl, sec, vibe, bass, mid, high, kick, zAmp);
       const w = easeInOutCubic(clamp01(radioMotion.moveBlend));
-      const mix3 = (a, b) => [lerp(a[0], b[0], w), lerp(a[1], b[1], w), lerp(a[2], b[2], w)];
+      const compactBoost = getCompactBoost();
+      const motionScale = musicAlive ? (1.0 + 0.14 * compactBoost) : 1.0;
+      const mix3 = (a, b) => [
+        lerp(a[0], b[0], w) * motionScale,
+        lerp(a[1], b[1], w) * motionScale,
+        lerp(a[2], b[2], w) * motionScale,
+      ];
 
       const dCore = mix3(mA.dCore, mB.dCore);
       const dTL = mix3(mA.dTL, mB.dTL);
       const dTR = mix3(mA.dTR, mB.dTR);
       const dBL = mix3(mA.dBL, mB.dBL);
       const dBR = mix3(mA.dBR, mB.dBR);
-      const yawAmt = lerp(mA.yaw, mB.yaw, w) + Math.sin(sec * 0.39 + radioMotion.seedOffset) * 0.055 * zAmp;
-      const pitchAmt = lerp(mA.pitch, mB.pitch, w) + Math.cos(sec * 0.47 + radioMotion.seedOffset) * 0.038 * zAmp;
+      const yawAmt = (lerp(mA.yaw, mB.yaw, w) + Math.sin(sec * 0.39 + radioMotion.seedOffset) * 0.055 * zAmp) * motionScale;
+      const pitchAmt = (lerp(mA.pitch, mB.pitch, w) + Math.cos(sec * 0.47 + radioMotion.seedOffset) * 0.038 * zAmp) * motionScale;
 
       const expandScale = radioMotion.spread;
       const sCore = springs.core;
@@ -1318,10 +1340,12 @@
       const rackFocusSharpness = clamp01(kick * 0.32 + high * 0.16 + pull.strength * 0.14);
       const rackBlurFactor = 1.0 - rackFocusSharpness;
       const globalBlur = clamp01(
-        lerp(cfg.blur, cfg.blur * (0.58 + 0.58 * rackBlurFactor), cfg.rack) - state.dynamicBlurShift
+        lerp(cfg.blur, cfg.blur * (0.58 + 0.58 * rackBlurFactor), cfg.rack)
+          - state.dynamicBlurShift
+          - compactBoost * 0.08
       );
 
-      state.dynamicBloomBoost = energy * 0.22 + kick * 0.18 + drop * 0.14 + pull.strength * 0.10;
+      state.dynamicBloomBoost = energy * 0.22 + kick * 0.18 + drop * 0.14 + pull.strength * 0.10 + compactBoost * 0.10;
       state.dynamicChromaBoost = high * 0.16 + kick * 0.10;
 
       const dragTiltYaw = (pull.tip[0] - pull.origin[0]) * pull.strength * 0.24;
@@ -1856,8 +1880,9 @@
         const dy = e.clientY - lastOrbitY;
         lastOrbitX = e.clientX;
         lastOrbitY = e.clientY;
-        const dYaw = dx * 0.0105;
-        const dPitch = dy * 0.0105;
+        const orbitGain = 0.0105 * Math.max(1.0, 300 / Math.max(80, Math.min(cssW, cssH)));
+        const dYaw = dx * orbitGain;
+        const dPitch = dy * orbitGain;
         state.targetYaw += dYaw;
         state.targetPitch = Math.max(-1.25, Math.min(1.25, state.targetPitch + dPitch));
         // Store flick velocity for silky free-spinning inertia on release
@@ -1958,6 +1983,8 @@
 
     const onWindowResize = () => resize();
     window.addEventListener('resize', onWindowResize);
+    const resizeObs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => resize()) : null;
+    resizeObs?.observe(canvas);
 
     // Main loop
     function tick(now) {
@@ -2030,6 +2057,7 @@
         api.stop();
         state.destroyed = true;
         window.removeEventListener('resize', onWindowResize);
+        resizeObs?.disconnect();
         if (cfg.interactive) {
           canvas.removeEventListener('pointerdown', onPointerDown);
           canvas.removeEventListener('pointermove', onPointerMove);
