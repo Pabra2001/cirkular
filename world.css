@@ -1198,8 +1198,37 @@ html.app-embedded .art-dialog .art-controls > * {
   grid-row: auto !important;
   margin: 0 !important;
 }
-html:not(.app-embedded) .art-dialog .art-controls [data-art="fullview"] {
+html:not(.app-embedded) .art-dialog .art-controls [data-art="fullview"],
+html.is-touch-device .art-dialog .art-controls [data-art="fullview"] {
   display: none !important;
+}
+@media (pointer: coarse), (display-mode: standalone), (min-width: 520px) {
+  html.app-embedded:not(.mac-widget) .art-dialog .art-controls [data-art="fullview"] {
+    display: none !important;
+  }
+}
+@media (min-width: 520px) {
+  html.app-embedded:not(.mac-widget) .art-dialog .art-image,
+  html.app-embedded:not(.mac-widget) .art-dialog .art-video {
+    max-width: 92vw !important;
+    max-height: calc(100dvh - 132px) !important;
+  }
+}
+/* Touch pinch-to-zoom & pan inside Archive artwork inspector (zero layout jump) */
+.art-dialog[data-touch-zoomed="true"] :is(.art-image, .art-video):not([hidden]) {
+  position: relative;
+  z-index: 4;
+}
+.art-dialog[data-touch-zoomed="true"] .art-caption {
+  opacity: 0.14;
+  pointer-events: none;
+  transition: opacity .18s ease;
+}
+.art-dialog .art-controls {
+  z-index: 8;
+}
+.art-dialog .art-close {
+  z-index: 12 !important;
 }
 html.app-embedded .art-dialog .art-controls [data-art="mute"],
 html.app-embedded .art-dialog .art-controls [data-art="upload"] {

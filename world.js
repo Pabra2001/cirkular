@@ -535,6 +535,7 @@ function inspect(itemIndex) {
   }
   fullViewActive = keepFullView;
   dialog.dataset.fullview = String(keepFullView);
+  artTouchZoom?.reset(false);
   if (keepMag) {
     panX = 0;
     panY = 0;
@@ -920,11 +921,23 @@ window.addEventListener('keydown', event => {
   stepArtwork(dir);
 });
 
+// Universal touch pinch-to-zoom, pan & double-tap inside Archive artwork dialog
+const artTouchZoom = window.CirkularTouchZoom?.attach(
+  dialog,
+  () => (!artVideo.hidden ? artVideo : artwork),
+  { minScale: 1, maxScale: 5, doubleTapScale: 2.6, pixelated: true }
+) || null;
+
 // Swipe left/right inside fullscreen dialog to cycle artworks without scrolling or rubber-banding the page
 let fsTouchX = null;
 let fsTouchY = null;
 let fsSwiping = false;
 dialog.addEventListener('touchstart', (e) => {
+  if (magActive || artTouchZoom?.isZoomed()) {
+    fsTouchX = null;
+    fsTouchY = null;
+    return;
+  }
   if (e.touches.length === 1) {
     fsTouchX = e.touches[0].clientX;
     fsTouchY = e.touches[0].clientY;
@@ -935,7 +948,7 @@ dialog.addEventListener('touchstart', (e) => {
   }
 }, {passive: true});
 dialog.addEventListener('touchmove', (e) => {
-  if (fsTouchX === null || e.touches.length !== 1) return;
+  if (fsTouchX === null || e.touches.length !== 1 || magActive || artTouchZoom?.isZoomed()) return;
   const dx = e.touches[0].clientX - fsTouchX;
   const dy = e.touches[0].clientY - fsTouchY;
   if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
@@ -949,7 +962,7 @@ dialog.addEventListener('touchend', (e) => {
   const dy = e.changedTouches[0].clientY - fsTouchY;
   fsTouchX = null;
   fsTouchY = null;
-  if (magActive) return;
+  if (magActive || artTouchZoom?.isZoomed() || artTouchZoom?.recentlyInteracted()) return;
   if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.1) {
     lastTouchSwipe = performance.now();
     const len = collections[collection].length;
@@ -1138,6 +1151,7 @@ dialog.querySelectorAll('button[data-art]').forEach(button => button.addEventLis
   dialog.dataset[button.dataset.art] = String(enabled);
 }));
 dialog.addEventListener('close', () => {
+  artTouchZoom?.reset(false);
   const wasMiniArt = dialog.dataset.miniArt === 'true';
   dialog.dataset.miniArt = 'false';
   if (wasMiniArt) reportMiniArchiveArt(false);

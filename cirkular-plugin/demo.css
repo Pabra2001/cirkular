@@ -241,6 +241,27 @@
   display: block;
   object-fit: contain;
 }
+.ck-lightbox,
+.ck-lightbox .lb-main,
+.ck-lightbox .lb-img-wrap,
+.ck-lightbox .lb-img-wrap img {
+  touch-action: none !important;
+}
+.ck-lightbox[data-touch-zoomed="true"] .lb-img-wrap {
+  overflow: visible;
+  box-shadow: none;
+  z-index: 4;
+}
+.ck-lightbox[data-touch-zoomed="true"] .lb-bottom,
+.ck-lightbox[data-touch-zoomed="true"] .lb-nav {
+  opacity: 0.14;
+  pointer-events: none;
+  transition: opacity .18s ease;
+}
+.ck-lightbox .lb-close {
+  position: relative;
+  z-index: 12;
+}
 
 .lb-bottom {
   display: flex;

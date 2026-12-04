@@ -8,7 +8,7 @@
   <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./media/wordmark.svg" as="image">
 <link rel="stylesheet" href="./cirkular-back-arrow.css?rev=brand-green">
-<link rel="stylesheet" href="world.css?rev=ipad-portrait-1">
+<link rel="stylesheet" href="world.css?rev=touch-zoom-1">
 <link rel="stylesheet" href="./cirkular-pagination.css?rev=apple-bare">
 <script>
 (() => {
@@ -17,11 +17,15 @@
   const isApp = q.get('embed') === 'app' || isMacWidget;
   if (isApp) document.documentElement.classList.add('app-embedded');
   if (isMacWidget) document.documentElement.classList.add('mac-widget');
+  if (!isMacWidget && (matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0)) {
+    document.documentElement.classList.add('is-touch-device');
+  }
 })();
 </script>
 <link rel="stylesheet" href="./transitions.css?rev=canvas-10">
 <script src="./cirkular-nav.js?rev=9"></script>
-<script type="module" src="world.js?rev=fast-stream-15"></script>
+<script src="./cirkular-touch-zoom.js?rev=1"></script>
+<script type="module" src="world.js?rev=touch-zoom-1"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
   <link rel="stylesheet" href="./cirkular-gestures.css?rev=1">

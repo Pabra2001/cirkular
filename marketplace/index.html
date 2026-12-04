@@ -18,6 +18,7 @@
 <script type="module" src="https://prnce.pages.dev/cirkular-search.js?rev=rotating-examples"></script>
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-gestures.css?rev=1">
   <script defer src="https://prnce.pages.dev/cirkular-gestures.js?rev=1"></script>
+  <script src="../cirkular-touch-zoom.js?rev=1"></script>
   <style>
     :root { --green: var(--cirkular-green); background: var(--cirkular-green); }
     /* Hold Marketplace's arrow-separate & search-stretch animation until the canvas slide completes so it never splits in two */
@@ -179,7 +180,7 @@
 
       const RELOAD_SVG = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 8A5.2 5.2 0 1 1 11.7 4.3L13.5 6"/><path d="M13.5 2.5V6H10"/></svg>';
 
-      const narrowMarket = matchMedia("(max-width: 680px)");
+      const narrowMarket = matchMedia("(max-width: 680px), (orientation: portrait) and (max-width: 1120px)");
 
       function rerunSearch(form, results) {
         if (results.getAttribute("aria-busy") === "true") return;
@@ -455,6 +456,14 @@
         grid-template-columns: minmax(0, 1fr);
       }
 
+      .market-search {
+        gap: 7px;
+      }
+
+      .search-brand {
+        display: none !important;
+      }
+
       .mp-embedded .market-header .market-search {
         width: 100%;
         padding: 0;
@@ -503,6 +512,32 @@
       }
       .mp-embedded .market-landing-mark { height: 18px; }
       .mp-embedded .market-landing-title { font-size: 16px; margin-bottom: 18px; }
+    }
+
+    /* Touch pinch-to-zoom & pan inside Marketplace product photo lightbox */
+    html:has(.photo-dialog[open]),
+    html:has(.photo-dialog[open]) body {
+      overflow: hidden !important;
+      overscroll-behavior: none !important;
+      touch-action: none !important;
+    }
+    .photo-dialog,
+    .photo-dialog > img {
+      overflow: hidden;
+      touch-action: none !important;
+    }
+    .photo-dialog[data-touch-zoomed="true"] > img {
+      position: relative;
+      z-index: 4;
+      border-radius: 0;
+    }
+    .photo-dialog[data-touch-zoomed="true"] .result-thumbs {
+      opacity: 0.14;
+      pointer-events: none;
+      transition: opacity .18s ease;
+    }
+    .photo-dialog .photo-expand {
+      z-index: 10;
     }
   </style>
   <script>
@@ -584,6 +619,46 @@ document.addEventListener('click', (e) => {
   window.__ckArmNav?.('../');
   location.href = '../';
 }, true);
+
+// Attach universal touch pinch-zoom & pan to Marketplace's dynamically created .photo-dialog
+(() => {
+  if (!window.CirkularTouchZoom) return;
+  const bound = new WeakMap();
+
+  function wireDialog(dlg) {
+    if (!dlg || bound.has(dlg)) return;
+    const ctrl = window.CirkularTouchZoom.attach(
+      dlg,
+      () => dlg.querySelector(':scope > img') || dlg.querySelector('img'),
+      { maxScale: 5, doubleTapScale: 2.5 }
+    );
+    bound.set(dlg, ctrl);
+
+    dlg.addEventListener('close', () => ctrl.reset(false));
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg && (ctrl.isZoomed() || ctrl.recentlyInteracted())) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      }
+    }, true);
+
+    const imgObserver = new MutationObserver(() => {
+      ctrl.reset(false);
+    });
+    imgObserver.observe(dlg, { subtree: true, attributes: true, attributeFilter: ['src'] });
+  }
+
+  document.querySelectorAll('.photo-dialog').forEach(wireDialog);
+  new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      for (const node of m.addedNodes) {
+        if (!(node instanceof Element)) continue;
+        if (node.matches('.photo-dialog')) wireDialog(node);
+        else node.querySelectorAll?.('.photo-dialog').forEach(wireDialog);
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+})();
 </script>
 </body>
 </html>

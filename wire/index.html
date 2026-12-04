@@ -11,6 +11,7 @@
   <script src="../cirkular-nav.js?rev=9"></script>
   <link rel="stylesheet" href="../cirkular-gestures.css?rev=1">
   <script defer src="../cirkular-gestures.js?rev=1"></script>
+  <script src="../cirkular-touch-zoom.js?rev=1"></script>
   <script>
     (() => {
       const q = new URLSearchParams(location.search);
@@ -401,6 +402,7 @@
       position: fixed;
       inset: 0;
       z-index: 100020;
+      touch-action: none;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -425,6 +427,7 @@
       position: fixed;
       top: 20px;
       right: 24px;
+      z-index: 12;
       width: 34px;
       height: 34px;
       display: grid;
@@ -453,8 +456,37 @@
       transform: scale(0.96);
       transition: transform .26s cubic-bezier(.22, 1, .36, 1);
     }
+    .plate-lightbox,
+    .plate-lightbox-frame,
+    .plate-lightbox-canvas {
+      touch-action: none !important;
+    }
+    html:has(.plate-lightbox.is-open),
+    html:has(.plate-lightbox.is-open) body {
+      overflow: hidden !important;
+      overscroll-behavior: none !important;
+      touch-action: none !important;
+    }
     .plate-lightbox.is-open .plate-lightbox-frame {
       transform: scale(1);
+    }
+    .plate-lightbox[data-touch-zoomed="true"] {
+      touch-action: none;
+    }
+    .plate-lightbox[data-touch-zoomed="true"] .plate-lightbox-frame {
+      overflow: visible;
+      border-color: transparent;
+      background: transparent;
+      box-shadow: none;
+    }
+    .plate-lightbox[data-touch-zoomed="true"] .plate-lightbox-canvas {
+      position: relative;
+      z-index: 4;
+    }
+    .plate-lightbox[data-touch-zoomed="true"] .plate-lightbox-caption {
+      opacity: 0.14;
+      pointer-events: none;
+      transition: opacity .18s ease;
     }
     .plate-lightbox-canvas {
       display: block;
@@ -1646,21 +1678,29 @@
       const lightboxCanvasEl = document.getElementById("plate-lightbox-canvas");
       const lightboxCaptionEl = document.getElementById("plate-lightbox-caption");
 
+      const plateTouchZoom = window.CirkularTouchZoom?.attach(
+        lightboxEl,
+        () => lightboxCanvasEl,
+        { minScale: 1, maxScale: 5, doubleTapScale: 2.6, pixelated: true }
+      ) || null;
+
       function closePlateLightbox() {
         if (!lightboxEl?.classList.contains("is-open")) return;
+        plateTouchZoom?.reset(false);
         lightboxEl.classList.remove("is-open");
         lightboxEl.setAttribute("aria-hidden", "true");
       }
 
       function openPlateLightbox(plateData, fallbackCanvas, fullCredit) {
         if (!lightboxEl || !lightboxCanvasEl) return;
+        plateTouchZoom?.reset(false);
         const plateSrc = typeof plateData === "object" && plateData ? (plateData.src || "") : "";
         const plateUrl = typeof plateData === "object" && plateData ? (plateData.url || "") : "";
         const plateTitle = typeof plateData === "object" && plateData ? (plateData.title || "") : "";
         const loadedImg = plateSrc ? loadedPlateImages.get(plateSrc) : null;
 
         if (loadedImg) {
-          renderColorDitherImageToCanvas(lightboxCanvasEl, loadedImg, 520, 560, { cover: false });
+          renderColorDitherImageToCanvas(lightboxCanvasEl, loadedImg, 640, 700, { cover: false });
         } else if (fallbackCanvas) {
           lightboxCanvasEl.width = fallbackCanvas.width;
           lightboxCanvasEl.height = fallbackCanvas.height;
@@ -1682,7 +1722,9 @@
       }
 
       lightboxEl?.addEventListener("click", (e) => {
-        if (e.target === lightboxEl) closePlateLightbox();
+        if (e.target === lightboxEl && !plateTouchZoom?.isZoomed() && !plateTouchZoom?.recentlyInteracted()) {
+          closePlateLightbox();
+        }
       });
       lightboxCloseEl?.addEventListener("click", (e) => {
         e.stopPropagation();
