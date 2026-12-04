@@ -6,12 +6,12 @@
   <title>CIRKULAR.plugin</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
-  <link rel="stylesheet" href="./plugin.css?rev=brand-green">
+  <link rel="stylesheet" href="./plugin.css?rev=sub-images-1">
   <link rel="stylesheet" href="../cirkular-gestures.css">
   <link rel="stylesheet" href="../transitions.css?rev=canvas-9">
   <script src="../cirkular-nav.js?rev=9"></script>
   <script defer src="../cirkular-gestures.js"></script>
-  <script type="module" src="./plugin.js?rev=shipping-footer"></script>
+  <script type="module" src="./plugin.js?rev=sub-images-1"></script>
 </head>
 <body>
   <header class="mast">
@@ -28,15 +28,37 @@
       <div class="plugin-preview">
         <template>
           <link rel="stylesheet" href="../cirkular-case-study/plugin/plugin.css?rev=brand-green">
-          <link rel="stylesheet" href="./demo.css?rev=shipping-footer">
+          <link rel="stylesheet" href="./demo.css?rev=sub-images-1">
           <div class="stage rail" role="group" aria-label="Cirkular plugin demo">
             <div class="shell">
               <div class="arrangement">
                 <button class="mark" type="button" aria-label="Secondhand recommendations" aria-expanded="false" aria-controls="recommendations detail"><img src="../cirkular-world/media/mark.svg" alt="" style="width:32px;height:auto;display:block"></button>
                 <div id="recommendations" role="group" aria-label="Secondhand finds" hidden></div>
               </div>
+              <div class="photo-tiles" id="photo-tiles" aria-label="Listing photos" hidden></div>
               <section class="detail" id="detail" aria-label="Listing details" hidden></section>
             </div>
+            <dialog class="ck-lightbox" id="ck-lightbox" aria-label="Listing photo gallery">
+              <div class="lb-top">
+                <div class="lb-meta">
+                  <strong id="lb-title"></strong>
+                  <span id="lb-price"></span>
+                  <span id="lb-count"></span>
+                </div>
+                <button class="lb-close" id="lb-close" type="button" aria-label="Close gallery">×</button>
+              </div>
+              <div class="lb-main">
+                <button class="lb-nav" id="lb-prev" type="button" aria-label="Previous photo">‹</button>
+                <div class="lb-img-wrap" id="lb-img-wrap">
+                  <img id="lb-img" alt="">
+                </div>
+                <button class="lb-nav" id="lb-next" type="button" aria-label="Next photo">›</button>
+              </div>
+              <div class="lb-bottom">
+                <div class="lb-strip" id="lb-strip"></div>
+                <div class="lb-recs" id="lb-recs"></div>
+              </div>
+            </dialog>
           </div>
         </template>
       </div>

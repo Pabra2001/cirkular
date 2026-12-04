@@ -59,11 +59,13 @@ h1 { font-size: clamp(2.55rem, 6.2vw, 5.5rem); line-height: .94; letter-spacing:
 .plugin-preview {
   min-width: 0;
   display: grid;
-  place-items: center;
+  align-items: center;
+  justify-items: end;
   min-height: 430px;
-  padding: 14px;
+  padding: 14px 10px 14px 14px;
   border-radius: 20px;
   background: var(--paper);
+  overflow: visible;
 }
 body { overflow-x: clip; }
 dialog { max-width: min(90vw, 420px); border: 1px solid; border-radius: 20px; padding: 24px; background: var(--paper); }
@@ -71,10 +73,10 @@ dialog p { margin-block: 8px 18px; }
 dialog::backdrop { background: #0b0d0880; }
 @media (max-width: 800px) {
   .preview { grid-template-columns: 1fr; }
-  .plugin-preview { width: 100%; }
+  .plugin-preview { width: 100%; justify-items: center; }
 }
 @media (max-width: 460px) {
-  .plugin-preview { min-height: 340px; }
+  .plugin-preview { min-height: 340px; padding: 10px; }
 }
 
 dialog.install-dialog {
