@@ -1,10 +1,10 @@
-// CIRKULAR — Seamless Feathered Radial Canvas Navigation Controller
-// Home sits at (0, 0); all 8 pages occupy distinct diagonal/oblique radial nodes around it
-// with surface-aware tone blending (lime, dark, lime-to-dark, dark-to-lime):
-//   01 Manifesto   (lime): WNW (-1.00, -0.42)  |  05 TV          (dark): NE  (+1.00, -1.00)
-//   02 Archive     (dark): NNE (+0.42, -1.00)  |  06 Radio       (dark): SW  (-1.00, +1.00)
-//   03 Marketplace (lime): ESE (+1.00, +0.42)  |  07 App         (lime): NW  (-1.00, -1.00)
-//   04 Plugin      (lime): SSW (-0.42, +1.00)  |  08 Wire        (dark): SE  (+1.00, +1.00)
+// CIRKULAR — Pure-Color Radial 2D Canvas Navigation Controller
+// Home sits at (0, 0); all 8 pages sit at distinct diagonal/oblique radial nodes
+// around it, with exact surface colors (lime #ACFF07, obsidian #050604, black #000000):
+//   01 Manifesto   (lime):     WNW (-1.21, -0.50)  |  05 TV          (obsidian): NE  (+1.00, -1.00)
+//   02 Archive     (black):    NNE (+0.50, -1.21)  |  06 Radio       (obsidian): SW  (-1.00, +1.00)
+//   03 Marketplace (lime):     ESE (+1.21, +0.50)  |  07 App         (lime):     NW  (-1.00, -1.00)
+//   04 Plugin      (lime):     SSW (-0.50, +1.21)  |  08 Wire        (black):    SE  (+1.00, +1.00)
 (() => {
   const root = document.documentElement;
   const isEmbedded = () =>
@@ -28,45 +28,75 @@
     resolveCanvasReady = resolve;
   });
 
+  // Ensure the GPU-composited diagonal plane carrier exists inside <html>
+  // (display: none when idle; only hoisted to view-transition-name: ck-plane on cross-color glides)
+  function ensurePlaneEl() {
+    if (isEmbedded()) return null;
+    let el = document.getElementById("ck-vt-plane");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "ck-vt-plane";
+      el.setAttribute("aria-hidden", "true");
+      root.appendChild(el);
+    }
+    return el;
+  }
+
   let activeViewTransition = null;
   let vtSeq = 0;
 
-  function applyVt(dir, tone) {
+  function applyVt(dir, fromSurface, toSurface) {
     vtSeq++;
     root.dataset.vt = dir;
-    if (tone) root.dataset.vtTone = tone;
-    else delete root.dataset.vtTone;
+    if (fromSurface) root.dataset.vtFrom = fromSurface;
+    else delete root.dataset.vtFrom;
+    if (toSurface) root.dataset.vtTo = toSurface;
+    else delete root.dataset.vtTo;
+    const isSplit = Boolean(fromSurface && toSurface && fromSurface !== toSurface);
+    if (isSplit) {
+      ensurePlaneEl();
+      root.dataset.vtSplit = "1";
+    } else {
+      delete root.dataset.vtSplit;
+    }
     return vtSeq;
   }
 
   function clearVt(expectedSeq) {
     if (expectedSeq !== undefined && vtSeq !== expectedSeq) return;
     delete root.dataset.vt;
-    delete root.dataset.vtTone;
+    delete root.dataset.vtFrom;
+    delete root.dataset.vtTo;
+    delete root.dataset.vtSplit;
   }
 
   function readPendingVt() {
     if (isEmbedded()) return null;
     try {
       const vt = sessionStorage.getItem("ck-vt");
-      const tone = sessionStorage.getItem("ck-vt-tone") || "";
+      const fromSurface = sessionStorage.getItem("ck-vt-from") || "";
+      const toSurface = sessionStorage.getItem("ck-vt-to") || "";
       if (vt) {
         sessionStorage.removeItem("ck-vt");
-        sessionStorage.removeItem("ck-vt-tone");
-        return { vt, tone };
+        sessionStorage.removeItem("ck-vt-from");
+        sessionStorage.removeItem("ck-vt-to");
+        return { vt, fromSurface, toSurface };
       }
     } catch {}
     return null;
   }
 
-  // 1. Arm incoming canvas direction & tone BEFORE first paint
+  // Keep carrier ready (display: none) so BFCache restores have it instantly available
+  ensurePlaneEl();
+
+  // 1. Arm incoming canvas direction & exact surface pair BEFORE first paint
   const initialPending = readPendingVt();
   if (initialPending) {
-    const seq = applyVt(initialPending.vt, initialPending.tone);
+    const seq = applyVt(initialPending.vt, initialPending.fromSurface, initialPending.toSurface);
     setTimeout(() => {
       clearVt(seq);
       markCanvasReady();
-    }, 820);
+    }, 800);
   } else {
     markCanvasReady();
   }
@@ -75,7 +105,7 @@
   window.addEventListener("pagereveal", (e) => {
     if (!isEmbedded()) {
       const bf = readPendingVt();
-      if (bf) applyVt(bf.vt, bf.tone);
+      if (bf) applyVt(bf.vt, bf.fromSurface, bf.toSurface);
     }
 
     if (e.viewTransition && root.dataset.vt) {
@@ -101,27 +131,27 @@
     }
   });
 
-  // Radial 2D coordinates & surface tones around Home (0, 0)
+  // Radial 2D coordinates & exact background surfaces around Home (0, 0)
   const NODES = {
-    home:        { x:  0.00, y:  0.00, tone: "lime" },
-    manifesto:   { x: -1.00, y: -0.42, tone: "lime", open: "go-wnw", back: "go-ese" },
-    archive:     { x:  0.42, y: -1.00, tone: "dark", open: "go-nne", back: "go-ssw" },
-    marketplace: { x:  1.00, y:  0.42, tone: "lime", open: "go-ese", back: "go-wnw" },
-    plugin:      { x: -0.42, y:  1.00, tone: "lime", open: "go-ssw", back: "go-nne" },
-    tv:          { x:  1.00, y: -1.00, tone: "dark", open: "go-ne",  back: "go-sw"  },
-    radio:       { x: -1.00, y:  1.00, tone: "dark", open: "go-sw",  back: "go-ne"  },
-    app:         { x: -1.00, y: -1.00, tone: "lime", open: "go-nw",  back: "go-se"  },
-    wire:        { x:  1.00, y:  1.00, tone: "dark", open: "go-se",  back: "go-nw"  },
+    home:        { x:  0.00, y:  0.00, surface: "lime" },
+    manifesto:   { x: -1.21, y: -0.50, surface: "lime",     open: "go-wnw", back: "go-ese" },
+    archive:     { x:  0.50, y: -1.21, surface: "black",    open: "go-nne", back: "go-ssw" },
+    marketplace: { x:  1.21, y:  0.50, surface: "lime",     open: "go-ese", back: "go-wnw" },
+    plugin:      { x: -0.50, y:  1.21, surface: "lime",     open: "go-ssw", back: "go-nne" },
+    tv:          { x:  1.00, y: -1.00, surface: "obsidian", open: "go-ne",  back: "go-sw"  },
+    radio:       { x: -1.00, y:  1.00, surface: "obsidian", open: "go-sw",  back: "go-ne"  },
+    app:         { x: -1.00, y: -1.00, surface: "lime",     open: "go-nw",  back: "go-se"  },
+    wire:        { x:  1.00, y:  1.00, surface: "black",    open: "go-se",  back: "go-nw"  },
   };
 
   const RADIAL_DIRS = [
-    { token: "go-ese", x:  1.00, y:  0.42 },
+    { token: "go-ese", x:  1.21, y:  0.50 },
     { token: "go-se",  x:  1.00, y:  1.00 },
-    { token: "go-ssw", x: -0.42, y:  1.00 },
+    { token: "go-ssw", x: -0.50, y:  1.21 },
     { token: "go-sw",  x: -1.00, y:  1.00 },
-    { token: "go-wnw", x: -1.00, y: -0.42 },
+    { token: "go-wnw", x: -1.21, y: -0.50 },
     { token: "go-nw",  x: -1.00, y: -1.00 },
-    { token: "go-nne", x:  0.42, y: -1.00 },
+    { token: "go-nne", x:  0.50, y: -1.21 },
     { token: "go-ne",  x:  1.00, y: -1.00 },
   ].map((d) => {
     const len = Math.hypot(d.x, d.y);
@@ -150,10 +180,11 @@
 
     const fromNode = NODES[fromId];
     const toNode = NODES[toId];
-    const tone = fromNode.tone === toNode.tone ? fromNode.tone : `${fromNode.tone}-to-${toNode.tone}`;
+    const fromSurface = fromNode.surface;
+    const toSurface = toNode.surface;
 
-    if (fromId === "home" && toNode.open) return { dir: toNode.open, tone };
-    if (toId === "home" && fromNode.back) return { dir: fromNode.back, tone };
+    if (fromId === "home" && toNode.open) return { dir: toNode.open, fromSurface, toSurface };
+    if (toId === "home" && fromNode.back) return { dir: fromNode.back, fromSurface, toSurface };
 
     const dx = toNode.x - fromNode.x;
     const dy = toNode.y - fromNode.y;
@@ -170,7 +201,7 @@
         best = d.token;
       }
     }
-    return { dir: best, tone };
+    return { dir: best, fromSurface, toSurface };
   }
 
   function directionForNavigation(fromUrl, toUrl) {
@@ -196,10 +227,17 @@
       activeViewTransition = null;
     }
 
-    applyVt(nav.dir, nav.tone);
+    // Outgoing page does NOT need ck-vt-plane active (only the incoming page creates ::view-transition-new(ck-plane))
+    vtSeq++;
+    root.dataset.vt = nav.dir;
+    root.dataset.vtFrom = nav.fromSurface;
+    root.dataset.vtTo = nav.toSurface;
+    delete root.dataset.vtSplit;
+
     try {
       sessionStorage.setItem("ck-vt", nav.dir);
-      sessionStorage.setItem("ck-vt-tone", nav.tone);
+      sessionStorage.setItem("ck-vt-from", nav.fromSurface);
+      sessionStorage.setItem("ck-vt-to", nav.toSurface);
     } catch {}
     return nav.dir;
   }
@@ -208,7 +246,7 @@
   window.__ckDirectionFor = directionForNavigation;
   window.__ckTransitionFor = transitionForNavigation;
 
-  // 3. Arm direction & surface tone synchronously on same-origin link clicks
+  // 3. Arm direction & surface pair synchronously on same-origin link clicks
   document.addEventListener(
     "click",
     (e) => {
@@ -223,7 +261,7 @@
     true
   );
 
-  // 4. Arm direction & surface tone on browser Back/Forward gestures too
+  // 4. Arm direction & surface pair on browser Back/Forward gestures too
   window.addEventListener("pageswap", (e) => {
     if (isEmbedded() || !e.activation?.entry?.url) return;
     if (root.dataset.vt) return;
@@ -233,9 +271,14 @@
       if (fromUrl.origin !== toUrl.origin) return;
       const nav = transitionForNavigation(fromUrl, toUrl);
       if (nav) {
-        applyVt(nav.dir, nav.tone);
+        vtSeq++;
+        root.dataset.vt = nav.dir;
+        root.dataset.vtFrom = nav.fromSurface;
+        root.dataset.vtTo = nav.toSurface;
+        delete root.dataset.vtSplit;
         sessionStorage.setItem("ck-vt", nav.dir);
-        sessionStorage.setItem("ck-vt-tone", nav.tone);
+        sessionStorage.setItem("ck-vt-from", nav.fromSurface);
+        sessionStorage.setItem("ck-vt-to", nav.toSurface);
       }
     } catch {}
   });
