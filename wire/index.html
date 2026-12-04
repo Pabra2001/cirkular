@@ -1160,8 +1160,8 @@
       }
     }
 
-    /* Stage 3: Smallest mini square widget (<= 225px wide or <= 255px tall, down to 140x140)
-       Pure key buzzwords typographic view — tap to cycle live pairs */
+    /* Stage 3: Smallest mini square pill widget (<= 225px wide or <= 255px tall, down to 140x110)
+       Editorial micro-card: color-dithered art atmosphere + NOW headline + THEN author/title + ‹ 1/5 › */
     @media (max-width: 225px), (max-height: 255px) {
       html.app-embedded,
       html.app-embedded body {
@@ -1169,6 +1169,7 @@
         overflow: hidden;
         background: var(--black);
       }
+      html.app-embedded .top,
       html.app-embedded .shell {
         display: none !important;
       }
@@ -1176,48 +1177,128 @@
         top: 0;
       }
       html.app-embedded .mini-buzz {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
+        position: relative;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
         width: 100%;
         height: 100dvh;
-        padding: 12px 10px;
-        gap: 8px;
+        padding: 10px 11px 9px;
+        gap: 6px;
         background: var(--black);
-        color: var(--lime);
-        text-align: center;
-        text-decoration: none;
-        cursor: pointer;
+        color: var(--white);
+        text-align: left;
+        overflow: hidden;
         user-select: none;
         -webkit-user-select: none;
       }
-      html.app-embedded .mini-buzz-words {
+      html.app-embedded .mini-buzz-bg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        image-rendering: pixelated;
+        opacity: .24;
+        pointer-events: none;
+        z-index: 0;
+      }
+      html.app-embedded .mini-buzz::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, rgba(5, 6, 4, .82) 0%, rgba(5, 6, 4, .66) 44%, rgba(5, 6, 4, .92) 100%);
+        pointer-events: none;
+        z-index: 1;
+      }
+      html.app-embedded .mini-buzz-top,
+      html.app-embedded .mini-buzz-now,
+      html.app-embedded .mini-buzz-then {
+        position: relative;
+        z-index: 2;
+        min-width: 0;
+      }
+      html.app-embedded .mini-buzz-top {
         display: flex;
-        flex-direction: column;
         align-items: center;
-        gap: 3px;
-        max-width: 100%;
-      }
-      html.app-embedded .mini-buzz-word {
-        font: 700 clamp(13px, 11.2vw, 22px)/1.02 var(--sans);
-        letter-spacing: -.04em;
-        text-transform: uppercase;
-        color: var(--lime);
-        max-width: 100%;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      html.app-embedded .mini-buzz-word:nth-child(2) {
-        color: var(--white);
+        justify-content: space-between;
+        gap: 6px;
       }
       html.app-embedded .mini-buzz-meta {
-        font: 500 clamp(8px, 4.5vw, 9.5px)/1 var(--mono);
-        letter-spacing: .14em;
+        font: 600 8.5px/1 var(--mono);
+        letter-spacing: .11em;
+        text-transform: uppercase;
+        color: var(--lime);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      html.app-embedded .mini-buzz-nav {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      html.app-embedded .mini-nav-btn {
+        background: transparent;
+        border: 0;
+        padding: 1px 3px;
+        font: 600 11px/1 var(--mono);
+        color: rgba(255, 255, 255, .62);
+        cursor: pointer;
+        transition: color .12s ease;
+      }
+      html.app-embedded .mini-nav-btn:hover { color: var(--lime); }
+      html.app-embedded .mini-nav-count {
+        font: 500 8px/1 var(--mono);
+        letter-spacing: .08em;
+        color: rgba(255, 255, 255, .48);
+      }
+      html.app-embedded .mini-buzz-now {
+        display: flex;
+        align-items: center;
+        text-decoration: none;
+        color: var(--white);
+      }
+      html.app-embedded .mini-buzz-headline {
+        font: 700 clamp(11px, 6.8vw, 13.5px)/1.18 var(--sans);
+        letter-spacing: -.028em;
+        color: var(--white);
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      html.app-embedded .mini-buzz-now:hover .mini-buzz-headline {
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      html.app-embedded .mini-buzz-then {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding-top: 6px;
+        border-top: 1px solid var(--rule-soft);
+        text-decoration: none;
+      }
+      html.app-embedded .mini-buzz-author {
+        font: 500 8px/1.1 var(--mono);
+        letter-spacing: .1em;
         text-transform: uppercase;
         color: var(--lime-55);
         white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      html.app-embedded .mini-buzz-echo {
+        font: 500 9.5px/1.2 var(--mono);
+        color: var(--lime);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      html.app-embedded .mini-buzz-then:hover .mini-buzz-echo {
+        text-decoration: underline;
+        text-underline-offset: 2px;
       }
     }
   </style>
@@ -1271,12 +1352,24 @@
     <a class="plate-lightbox-caption" id="plate-lightbox-caption" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
   </div>
 
-  <a class="mini-buzz" id="mini-buzz" href="#" target="_blank" rel="noopener noreferrer" aria-label="Open featured CIRKULAR.wire story">
-    <span class="mini-buzz-words" id="mini-buzz-words">
-      <span class="mini-buzz-word">WIRE</span>
-    </span>
-    <span class="mini-buzz-meta" id="mini-buzz-meta">LOADING</span>
-  </a>
+  <div class="mini-buzz" id="mini-buzz" aria-label="CIRKULAR.wire live pairing">
+    <canvas class="mini-buzz-bg" id="mini-buzz-bg" width="160" height="140" aria-hidden="true"></canvas>
+    <div class="mini-buzz-top">
+      <span class="mini-buzz-meta" id="mini-buzz-meta">WIRE</span>
+      <div class="mini-buzz-nav">
+        <button class="mini-nav-btn" id="mini-prev" type="button" aria-label="Previous pairing">‹</button>
+        <span class="mini-nav-count" id="mini-count">1/5</span>
+        <button class="mini-nav-btn" id="mini-next" type="button" aria-label="Next pairing">›</button>
+      </div>
+    </div>
+    <a class="mini-buzz-now" id="mini-buzz-now" href="#" target="_blank" rel="noopener noreferrer">
+      <span class="mini-buzz-headline" id="mini-buzz-headline">Loading…</span>
+    </a>
+    <a class="mini-buzz-then" id="mini-buzz-then" href="#" target="_blank" rel="noopener noreferrer">
+      <span class="mini-buzz-author" id="mini-buzz-author"></span>
+      <span class="mini-buzz-echo" id="mini-buzz-echo"></span>
+    </a>
+  </div>
 
   <script src="../cirkular-3d-engine.js?v=13"></script>
   <script>
@@ -1298,9 +1391,16 @@
       const wireLoaderCanvas = document.getElementById("wire-loader-canvas");
       const stackEl = document.getElementById("wire-stack");
 
-      const miniBuzzBtn = document.getElementById("mini-buzz");
-      const miniBuzzWords = document.getElementById("mini-buzz-words");
+      const miniBuzzBg = document.getElementById("mini-buzz-bg");
       const miniBuzzMeta = document.getElementById("mini-buzz-meta");
+      const miniBuzzNow = document.getElementById("mini-buzz-now");
+      const miniBuzzHeadline = document.getElementById("mini-buzz-headline");
+      const miniBuzzThen = document.getElementById("mini-buzz-then");
+      const miniBuzzAuthor = document.getElementById("mini-buzz-author");
+      const miniBuzzEcho = document.getElementById("mini-buzz-echo");
+      const miniPrev = document.getElementById("mini-prev");
+      const miniNext = document.getElementById("mini-next");
+      const miniCount = document.getElementById("mini-count");
       const pagerCount = document.getElementById("pager-count");
       const pagerPrev = document.getElementById("pager-prev");
       const pagerNext = document.getElementById("pager-next");
@@ -1498,6 +1598,7 @@
               loadedPlateImages.set(plateSrc, img);
               renderColorDitherImageToCanvas(canvas, img, 214, 268, { cover: true });
               renderedPlateCanvases.add(canvas);
+              syncMiniArtwork();
             } catch {
               // Keep fallback plate
             }
@@ -1585,23 +1686,44 @@
         return out || clean;
       }
 
+      function syncMiniArtwork() {
+        const pair = pairs[activeIdx] || pairs[0];
+        if (!pair || !miniBuzzBg) return;
+        const plateSrc = typeof pair.plate === "object" && pair.plate ? (pair.plate.src || "") : "";
+        const img = plateSrc ? loadedPlateImages.get(plateSrc) : null;
+        if (img && img.complete && img.naturalWidth > 0) {
+          try {
+            renderColorDitherImageToCanvas(miniBuzzBg, img, 160, 140, { cover: true });
+          } catch {}
+        } else {
+          const activeCanvas = itemEls[activeIdx]?.querySelector(".plate-canvas");
+          if (activeCanvas) {
+            miniBuzzBg.width = 160;
+            miniBuzzBg.height = 140;
+            miniBuzzBg.getContext("2d").drawImage(activeCanvas, 0, 0, 160, 140);
+          }
+        }
+      }
+
       function syncWidgetChrome() {
         const pair = pairs[activeIdx] || pairs[0];
         if (!pair) return;
-        const topThemes = (pair.themes || []).slice(0, 2);
-        if (miniBuzzBtn) miniBuzzBtn.href = pair.now.url;
-        if (miniBuzzWords) {
-          miniBuzzWords.innerHTML = "";
-          for (const word of topThemes) {
-            const span = document.createElement("span");
-            span.className = "mini-buzz-word";
-            span.textContent = word;
-            miniBuzzWords.appendChild(span);
-          }
-        }
+        const primaryTheme = (pair.themes && pair.themes[0]) || "WIRE";
         if (miniBuzzMeta) {
-          miniBuzzMeta.textContent = `${pair.now.year} ↔ ${pair.then.year} · ${pair.deltaYears}Y`;
+          miniBuzzMeta.textContent = `${primaryTheme} · ${pair.deltaYears}Y`;
         }
+        if (miniCount) {
+          miniCount.textContent = `${activeIdx + 1}/${pairs.length}`;
+        }
+        if (miniBuzzNow) miniBuzzNow.href = pair.now.url;
+        if (miniBuzzHeadline) miniBuzzHeadline.textContent = pair.now.title;
+        if (miniBuzzThen) miniBuzzThen.href = pair.then.url;
+        if (miniBuzzAuthor) {
+          const who = String(pair.then.author || pair.then.publication || "ARCHIVE").trim();
+          miniBuzzAuthor.textContent = `${pair.then.year} · ${who}`;
+        }
+        if (miniBuzzEcho) miniBuzzEcho.textContent = pair.then.title;
+        syncMiniArtwork();
         if (pagerCount) {
           const cur = String(activeIdx + 1).padStart(2, "0");
           const tot = String(pairs.length).padStart(2, "0");
@@ -1901,6 +2023,16 @@
           setActivePair((activeIdx + 1) % pairs.length);
         });
       }
+      miniPrev?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!pairs.length) return;
+        setActivePair((activeIdx - 1 + pairs.length) % pairs.length);
+      });
+      miniNext?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!pairs.length) return;
+        setActivePair((activeIdx + 1) % pairs.length);
+      });
 
       loadWire();
     })();
