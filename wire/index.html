@@ -10,6 +10,13 @@
   <link rel="stylesheet" href="../transitions.css?rev=no-flash">
   <link rel="stylesheet" href="../cirkular-gestures.css?rev=1">
   <script defer src="../cirkular-gestures.js?rev=1"></script>
+  <script>
+    (() => {
+      const q = new URLSearchParams(location.search);
+      const isMacWidget = Boolean(window.webkit?.messageHandlers?.haptic);
+      if (q.get("embed") === "app" || isMacWidget) document.documentElement.classList.add("app-embedded");
+    })();
+  </script>
   <style>
     @font-face {
       font-family: "Cirkular Inter";
@@ -579,6 +586,9 @@
     @media (prefers-reduced-motion: reduce) {
       .live-dot, .refresh-btn.is-loading .refresh-icon { animation: none; }
     }
+
+    /* Embedded inside CIRKULAR.app / Mac widget: the host owns navigation */
+    html.app-embedded .back-bare { visibility: hidden; }
   </style>
 </head>
 <body class="ck-enter-up">

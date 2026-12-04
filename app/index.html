@@ -242,11 +242,14 @@
     }
     .track.is-radio { transform: translateX(-100%); }
     .track.is-archive { transform: translateX(-200%); }
+    .track.is-wire { transform: translateX(-300%); }
     @media (pointer: coarse) {
+      .mode-btn { width: 40px; }
       .mode-shop { display: grid; }
       #frame-shop { display: block; border-radius: 18px 18px 0 0; }
       .track.is-shop { transform: translateX(-200%); }
       .track.is-archive { transform: translateX(-300%); }
+      .track.is-wire { transform: translateX(-400%); }
       .widget-shell:has(.track.is-shop) .app-bar { border-bottom-color: transparent; }
     }
     .pane {
@@ -414,6 +417,12 @@
               <rect x="14" y="14" width="7" height="7" rx="1.2"/>
             </svg>
           </button>
+          <button class="mode-btn" id="btn-wire" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Wire">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="3" width="16" height="18" rx="1.5"/>
+              <path d="M8 8h8M8 12h8M8 16h5"/>
+            </svg>
+          </button>
         </div>
         <div class="win-controls" id="win-controls">
           <button class="win-btn" id="btn-pin" type="button" aria-label="Pin on top" disabled>
@@ -429,6 +438,7 @@
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
+          <iframe class="pane" id="frame-wire" src="about:blank" title="CIRKULAR Wire"></iframe>
         </div>
       </div>
     </div>
@@ -436,7 +446,7 @@
 
   <footer class="caption">
     <span class="cap-desktop">
-      <a href="../cirkular-mac.zip?rev=1.8.4" download>Download Mac widget <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
+      <a href="../cirkular-mac.zip?rev=1.8.5" download>Download Mac widget <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
       &nbsp;·&nbsp; On phone, tap Share → Add to Home Screen
     </span>
     <span class="cap-mobile">Tap Share → Add to Home Screen to install as an app</span>
@@ -457,6 +467,9 @@
     const frameShop = document.getElementById("frame-shop");
     const btnArchive = document.getElementById("btn-archive");
     const frameArchive = document.getElementById("frame-archive");
+    const btnWire = document.getElementById("btn-wire");
+    const frameWire = document.getElementById("frame-wire");
+    let wireLoaded = false;
     function syncShopSafeArea() {
       const root = frameShop.contentDocument?.documentElement;
       if (!root) return;
@@ -501,7 +514,7 @@
       const tvActive = visible && activeMode === "tv";
       const radioVisual = visible && activeMode === "radio";
       const radioAudio = visible && (activeMode === "radio"
-        || (radioKeepAlive && (activeMode === "shop" || activeMode === "archive")));
+        || (radioKeepAlive && (activeMode === "shop" || activeMode === "archive" || activeMode === "wire")));
       if (!tvActive) frameTv.contentWindow.cirkularSetActive?.(false);
       if (!radioAudio) frameRadio.contentWindow.cirkularSetActive?.(false, false, false);
       if (tvActive) frameTv.contentWindow.cirkularSetActive?.(true, activateTvAudio);
@@ -533,7 +546,8 @@
       const isRadio = mode === "radio";
       const isShop = mode === "shop";
       const isArchive = mode === "archive";
-      const isTv = !isRadio && !isShop && !isArchive;
+      const isWire = mode === "wire";
+      const isTv = !isRadio && !isShop && !isArchive && !isWire;
       const retuneRadio = isRadio && radioVisited && !radioKeepAlive && activeMode !== "radio";
       if (isRadio) {
         radioVisited = true;
@@ -554,18 +568,25 @@
         frameArchive.src = "/world?embed=app&rev=radio-persist-v12#history";
         archiveLoaded = true;
       }
+      if (isWire && !wireLoaded) {
+        frameWire.src = "/wire/?embed=app";
+        wireLoaded = true;
+      }
       syncStationAudio(!document.hidden, retuneRadio, fromTap && isTv);
       track.classList.toggle("is-radio", isRadio);
       track.classList.toggle("is-shop", isShop);
       track.classList.toggle("is-archive", isArchive);
+      track.classList.toggle("is-wire", isWire);
       btnTv.setAttribute("aria-pressed", String(isTv));
       btnRadio.setAttribute("aria-pressed", String(isRadio));
       btnShop.setAttribute("aria-pressed", String(isShop));
       btnArchive.setAttribute("aria-pressed", String(isArchive));
+      btnWire.setAttribute("aria-pressed", String(isWire));
       localStorage.setItem("ck_mobile_mode", mode);
     }
     btnShop.addEventListener("click", () => setMode("shop"));
     btnArchive.addEventListener("click", () => setMode("archive"));
+    btnWire.addEventListener("click", () => setMode("wire"));
 
     btnTv.addEventListener("click", event => setMode("tv", event.isTrusted));
     btnRadio.addEventListener("click", () => setMode("radio"));
@@ -631,7 +652,7 @@
 
     {
       const saved = localStorage.getItem("ck_mobile_mode");
-      if (saved === "radio" || saved === "archive" || (saved === "shop" && mobileAudio)) setMode(saved);
+      if (saved === "radio" || saved === "archive" || saved === "wire" || (saved === "shop" && mobileAudio)) setMode(saved);
     }
 
     // Lock outer /app/ page against vertical touch scroll & iOS rubber-band bounce while preserving horizontal swipes
