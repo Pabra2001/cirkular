@@ -641,20 +641,9 @@
         display: flex;
         flex-direction: column;
       }
-      /* Place dithered art strip cleanly at top of widget so art is always visible */
+      /* Hide dithered art in small embedded widget so typography & reading lead cleanly */
       html.app-embedded .hero-axis {
-        order: -1;
-        padding: 12px 15px 0;
-        border: 0;
-        gap: 0;
-      }
-      html.app-embedded .axis-top,
-      html.app-embedded .axis-bottom { display: none; }
-      html.app-embedded .axis-plate {
-        width: 100%;
-        height: 96px;
-        aspect-ratio: auto;
-        max-height: 96px;
+        display: none;
       }
       html.app-embedded .kicker {
         gap: 8px;
@@ -739,6 +728,7 @@
         gap: 4px;
       }
       html.app-embedded .hero-axis {
+        display: flex;
         order: -1;
         flex-direction: row;
         justify-content: space-between;
@@ -1003,15 +993,8 @@
         return out;
       }
 
-      function getPlateSize() {
-        if (document.documentElement.classList.contains("app-embedded") && window.innerWidth <= 520) {
-          return { w: 340, h: 96 };
-        }
-        return { w: 214, h: 286 };
-      }
-
       function drawFallbackPlate(seedText) {
-        const { w, h } = getPlateSize();
+        const w = 214, h = 286;
         plateCanvas.width = w;
         plateCanvas.height = h;
         const ctx = plateCanvas.getContext("2d");
@@ -1063,7 +1046,7 @@
         img.onload = () => {
           if (ticket !== renderTicket) return;
           try {
-            const { w, h } = getPlateSize();
+            const w = 214, h = 286;
             const off = document.createElement("canvas");
             off.width = w; off.height = h;
             const g = off.getContext("2d", { willReadFrequently: true });
