@@ -109,11 +109,12 @@ const EDITORIAL_DOMAINS = [
       "housing", "rent", "rents", "landlord", "landlords", "tenant", "tenants", "tenement", "tenements",
       "eviction", "zoning", "mortgage", "mortgages", "homelessness", "homeless", "apartment", "apartments",
       "dwelling", "dwellings", "slum", "slums", "lodging", "affordability", "suburb", "suburbs", "homeownership",
-      "real estate", "shelter", "condominium",
+      "real estate", "shelter", "condominium", "building code", "building codes", "housing cost", "housing costs",
+      "price of housing", "home prices", "construction cost", "tenement law",
     ],
-    wikiQueries: ["industrial housing tenement", "housing problem rent landlord", "workingmen dwellings tenements"],
-    artQueries: ["tenement housing", "apartment street", "city dwellings"],
-    artKeywords: ["tenement", "house", "houses", "housing", "street", "apartment", "slum", "alley", "building", "dwelling", "roof", "city"],
+    wikiQueries: ["industrial housing tenement", "tenement house law building", "housing problem rent landlord", "workingmen dwellings tenements"],
+    artQueries: ["tenement street", "houses street", "city dwellings"],
+    artKeywords: ["tenement", "house", "houses", "housing", "street", "apartment", "slum", "alley", "dwelling", "roof", "city"],
   },
   {
     id: "METRICS",
@@ -192,12 +193,12 @@ const EDITORIAL_DOMAINS = [
     secondary: "PRESS",
     terms: [
       "propaganda", "disinformation", "misinformation", "publicity", "persuasion", "narrative", "spin",
-      "rhetoric", "demagogue", "demagoguery", "manipulation", "manufactured", "consent", "headline", "headlines",
+      "rhetoric", "demagogue", "demagoguery", "manipulation", "manufactured consent", "headline", "headlines",
       "tabloid", "yellow journalism", "rumor", "rumors", "hoax", "conspiracy", "viral", "outrage", "crowd",
-      "crowds", "masses", "opinion", "advertisement", "advertising", "billboard",
+      "crowds", "masses", "public opinion", "advertisement", "advertising", "billboard",
     ],
     wikiQueries: ["propaganda public opinion press", "manipulation opinion masses", "newspapers crowd rumor"],
-    artQueries: ["newspaper reader press", "orator speaker crowd", "street poster broadside"],
+    artQueries: ["newspaper reader", "orator crowd", "street poster"],
     artKeywords: ["newspaper", "press", "orator", "crowd", "speaker", "poster", "reader", "street", "pamphlet", "harangue", "news"],
   },
   {
@@ -307,8 +308,8 @@ const EDITORIAL_DOMAINS = [
       "climate", "data center", "data centers", "fossil", "warming", "greenhouse",
     ],
     wikiQueries: ["coal question energy exhaustion", "dynamo electricity power", "steam engine fuel industry"],
-    artQueries: ["coal mine power", "windmill factory smoke", "furnace steam engine"],
-    artKeywords: ["windmill", "coal", "mine", "smoke", "smokestack", "chimney", "steam", "furnace", "electric", "power", "dam", "turbine", "factory"],
+    artQueries: ["coal mine", "windmill landscape", "steam locomotive factory"],
+    artKeywords: ["windmill", "coal", "mine", "smokestack", "chimney", "steam", "furnace", "electric", "power", "dam", "turbine", "factory", "industrial"],
   },
   {
     id: "FORESTRY",
@@ -411,13 +412,13 @@ const EDITORIAL_DOMAINS = [
     label: "ARCHITECTURE",
     secondary: "MONUMENTS",
     terms: [
-      "architecture", "architect", "architects", "architectural", "building", "buildings", "cathedral",
+      "architecture", "architect", "architects", "architectural", "cathedral",
       "ornament", "facade", "concrete", "brutalist", "masonry", "monument", "monuments", "interior",
-      "interiors", "furniture", "design", "designer", "industrial design", "craft", "blueprint", "dome",
-      "column", "arch", "tower", "towers",
+      "interiors", "furniture", "industrial design", "blueprint", "dome",
+      "column", "arch", "tower", "towers", "skyscraper", "skyscrapers",
     ],
-    wikiQueries: ["seven lamps of architecture", "architecture ornament building", "tall office building artistic"],
-    artQueries: ["cathedral interior arch", "architectural facade tower", "bridge dome colonnade"],
+    wikiQueries: ["seven lamps of architecture", "architecture ornament design", "tall office building artistic"],
+    artQueries: ["cathedral interior", "architectural facade", "dome colonnade"],
     artKeywords: ["cathedral", "arch", "facade", "architecture", "tower", "dome", "column", "interior", "palace", "church", "temple", "hall"],
   },
   {
@@ -957,7 +958,7 @@ function splitSentences(text) {
 }
 
 // Score text against all concrete editorial domains; returns ranked domain matches
-function classifyDomains(title, body = "") {
+function classifyDomains(title, body = "", { relaxed = false } = {}) {
   const titleLower = ` ${String(title || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ")} `;
   const bodyLower = ` ${String(body || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ")} `;
   const results = [];
@@ -989,7 +990,15 @@ function classifyDomains(title, body = "") {
     const distinctHits = new Set([...matchedTitleTerms, ...matchedBodyTerms]).size;
     // Prevent metaphorical "dark forest" internet essays from triggering botanical FORESTRY without tree/ecology terms
     if (domain.id === "FORESTRY" && titleLower.includes(" dark forest ") && distinctHits <= 2) continue;
-    if (score >= 7.2 && (matchedTitleTerms.length >= 1 || distinctHits >= 3)) {
+    // Keep housing cost / building-code regulation essays anchored in HOUSING rather than aesthetic ARCHITECTURE
+    if (domain.id === "ARCHITECTURE" && /\b(housing|rent|landlord|tenant|building codes?|affordability|eviction)\b/.test(titleLower)) continue;
+    // Keep parental consent / youth social-media policy essays out of wartime PROPAGANDA
+    if (domain.id === "PROPAGANDA" && /\b(parental|parents|children|teenagers|adolescents|families|consent)\b/.test(titleLower) && !/\b(propaganda|disinformation|misinformation|demagogue)\b/.test(titleLower)) continue;
+    // Keep health-data / opt-out / privacy investigations anchored in SURVEILLANCE rather than medical FATIGUE
+    if (domain.id === "MEDICINE" && /\b(opt out|data broker|health data|personal data|privacy|tracking|surveillance)\b/.test(titleLower)) continue;
+    const minScore = relaxed ? 4.8 : 7.2;
+    const minDistinct = relaxed ? 2 : 3;
+    if (score >= minScore && (matchedTitleTerms.length >= 1 || distinctHits >= minDistinct)) {
       results.push({
         domain,
         score: score + distinctHits * 2.2,
@@ -1137,7 +1146,7 @@ function parseFeedXml(xml, feedMeta) {
     ? (xml.match(/<entry\b[\s\S]*?<\/entry>/gi) || [])
     : (xml.match(/<item\b[\s\S]*?<\/item>/gi) || []);
 
-  const SKIP_TITLE_RE = /(^(premium|podcast|big news|links|open thread|thread|notes|the watchlist)\s*:|\b(watchlist|open thread|weekly roundup|link roundup|friday links|sunday links|discussion thread|giveaway|podcast episode|housekeeping|announcement|job board|classifieds|fundraiser|subscription|subscribe|%\s*off|discount|black friday|cyber monday|end-of-year|year-end|membership drive|reader meetup|mailbag|still subscribed|gift guide|moving to patreon|large update|personal update|newsletter update|programming note|part \d{2,}|what i’m reading|things i read|every book i reviewed|books i read|year in review|best of 202\d|ft\.|feat\.)\b|\+\s*[a-z0-9]+\s*\+)/i;
+  const SKIP_TITLE_RE = /(^(premium|podcast|big news|links|open thread|thread|notes|the watchlist)\s*:|\b(watchlist|open thread|weekly roundup|link roundup|friday links|sunday links|discussion thread|giveaway|podcast episode|housekeeping|announcement|job board|classifieds|fundraiser|subscription|subscribe|%\s*off|discount|black friday|cyber monday|end-of-year|year-end|membership drive|reader meetup|mailbag|still subscribed|gift guide|moving to patreon|large update|personal update|newsletter update|programming note|part \d{2,}|what i’m reading|things i read|every book i reviewed|books i read|year in review|best of 202\d|ft\.|feat\.|is a memoir about|is a novel about|book review|reads from|excerpt from)\b|\+\s*[a-z0-9]+\s*\+)/i;
 
   for (const block of blocks.slice(0, 8)) {
     const rawTitle = extractTag(block, "title");
@@ -1236,13 +1245,16 @@ function cleanWikisourceTitle(raw) {
 }
 
 // Compute strict intellectual resonance between a contemporary essay and a historical candidate
+// Both pieces must genuinely investigate the SAME underlying question — not merely touch a broad umbrella topic.
 function computePairResonance(nowItem, thenItem, primaryDomain) {
   const domainTerms = new Set(primaryDomain.domain.terms.flatMap((t) => t.split(/\s+/)));
+  const nowTitleLower = ` ${String(nowItem.title || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ")} `;
+  const nowBodyLower = ` ${String(nowItem.excerpt || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ")} `;
   const nowTitleWords = new Set(
-    (nowItem.title.toLowerCase().match(/[a-z]{4,}/g) || []).filter((w) => !STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w))
+    (nowTitleLower.match(/[a-z]{4,}/g) || []).filter((w) => !STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w))
   );
   const nowBodyWords = new Set(
-    (nowItem.excerpt.toLowerCase().match(/[a-z]{4,}/g) || []).filter((w) => !STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w))
+    (nowBodyLower.match(/[a-z]{4,}/g) || []).filter((w) => !STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w))
   );
 
   const thenTitleLower = ` ${String(thenItem.title || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ")} `;
@@ -1254,69 +1266,117 @@ function computePairResonance(nowItem, thenItem, primaryDomain) {
     (thenBodyLower.match(/[a-z]{4,}/g) || []).filter((w) => !STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w))
   );
 
-  // 1. Check that THEN genuinely lives in the exact same concrete domain
-  const thenDomains = classifyDomains(thenItem.title, thenItem.excerpt);
-  const sharedDomainMatch = thenDomains.find((d) => d.domain.id === primaryDomain.domain.id);
-  const domainBonus = sharedDomainMatch ? Math.min(34, sharedDomainMatch.score * 1.45) : 0;
-
-  // 2. Direct concrete term overlap between NOW and THEN titles (makes the connection immediately obvious!)
-  let titleOverlap = 0;
-  for (const w of nowTitleWords) {
-    if (thenTitleWords.has(w)) titleOverlap += 14;
-    else if (thenBodyWords.has(w)) titleOverlap += 4.5;
+  // Sub-angle mismatch guards: prevent tangential pairings that share a surface noun but ask different questions
+  if (/\b(education of women|coeducation|womanliness|higher education of women)\b/.test(thenTitleLower + thenBodyLower) &&
+      !/\b(women|woman|female|coeducation|girls)\b/.test(nowTitleLower)) {
+    return 0;
+  }
+  if (/\b(housing|rent|building codes?|affordability|landlord|tenement)\b/.test(nowTitleLower) &&
+      /\b(tall office building|artistically considered|ornament|cathedral)\b/.test(thenTitleLower)) {
+    return 0;
+  }
+  if (/\b(cartoon|soundtrack|streaming|spotify|vinyl|album|jazz)\b/.test(nowTitleLower) &&
+      /\b(origin and function of music)\b/.test(thenTitleLower)) {
+    return 0;
   }
 
-  // 3. Domain terms appearing directly in THEN title (e.g. "Industrial Housing", "Competitive Examinations")
+  // 1. Check that THEN genuinely lives in the exact same concrete domain
+  const thenDomains = classifyDomains(thenItem.title, thenItem.excerpt, { relaxed: true });
+  const sharedDomainMatch = thenDomains.find((d) => d.domain.id === primaryDomain.domain.id);
+  const isPrimaryCanon = !thenItem.isLive && Array.isArray(thenItem.domains) && thenItem.domains[0] === primaryDomain.domain.id;
+  const isSecondaryCanon = !thenItem.isLive && Array.isArray(thenItem.domains) && thenItem.domains.includes(primaryDomain.domain.id);
+  const domainBonus = sharedDomainMatch
+    ? Math.min(34, sharedDomainMatch.score * 1.45)
+    : (isPrimaryCanon ? 24 : (isSecondaryCanon ? 16 : 0));
+
+  // 2. Direct concrete term overlap between NOW title and THEN title/body (same shared inquiry!)
+  let titleOverlap = 0;
+  let sharedInquiryTerms = 0;
+  for (const w of nowTitleWords) {
+    const stem = w.slice(0, Math.max(4, w.length - 2));
+    const inThenTitle = thenTitleWords.has(w) || [...thenTitleWords].some((tw) => tw.startsWith(stem) && stem.length >= 5);
+    const inThenBody = thenBodyWords.has(w) || [...thenBodyWords].some((tw) => tw.startsWith(stem) && stem.length >= 5);
+    if (inThenTitle) {
+      titleOverlap += 16;
+      sharedInquiryTerms += 2;
+    } else if (inThenBody) {
+      titleOverlap += 5.5;
+      sharedInquiryTerms += 1;
+    }
+  }
+
+  // 3. Domain terms appearing directly in BOTH NOW and THEN (proves both examine the same mechanism)
+  let sharedDomainTerms = 0;
   let thenTitleDomainHits = 0;
+  const nowCombined = nowTitleLower + nowBodyLower;
+  const thenCombined = thenTitleLower + thenBodyLower;
   for (const term of primaryDomain.domain.terms) {
-    if (thenTitleLower.includes(` ${term} `)) thenTitleDomainHits++;
+    const needle = ` ${term} `;
+    const inThenTitle = thenTitleLower.includes(needle);
+    if (inThenTitle) thenTitleDomainHits++;
+    if (nowCombined.includes(needle) && thenCombined.includes(needle)) {
+      sharedDomainTerms++;
+    }
   }
 
   // 4. Shared concrete non-generic vocabulary across both excerpts
   let sharedConcrete = 0;
   for (const w of nowBodyWords) {
     if (thenBodyWords.has(w)) {
-      sharedConcrete += domainTerms.has(w) ? 3.5 : 1.1;
+      sharedConcrete += domainTerms.has(w) ? 4.0 : 1.1;
     }
   }
 
-  // Require real shared domain presence in THEN (never allow an unrelated article to sneak through)
-  if (!sharedDomainMatch || (thenTitleDomainHits === 0 && sharedDomainMatch.distinctHits < 2 && titleOverlap < 14)) {
-    return 0;
+  // Strict "same investigation" gate: live Wikisource requires strong domain + shared inquiry anchors;
+  // curated primary-domain canon requires verified domain alignment + non-mismatched sub-angle.
+  if (thenItem.isLive) {
+    if (!sharedDomainMatch) return 0;
+    if (thenTitleDomainHits === 0 && sharedDomainMatch.distinctHits < 2 && titleOverlap < 14) return 0;
+    if (sharedDomainTerms < 1 && sharedInquiryTerms < 1) return 0;
+  } else {
+    if (!sharedDomainMatch && !isPrimaryCanon && !isSecondaryCanon) return 0;
   }
 
   const total =
     domainBonus +
-    Math.min(28, titleOverlap) +
+    Math.min(30, titleOverlap) +
     Math.min(24, thenTitleDomainHits * 11) +
+    Math.min(18, sharedDomainTerms * 5) +
     Math.min(20, sharedConcrete) +
-    Math.min(14, (thenItem.cogencyScore || 18) * 0.35);
+    Math.min(12, (thenItem.cogencyScore || 18) * 0.3);
 
   return Math.round(total * 10) / 10;
 }
 
-// Build crisp, specific 2-word connecting themes (NEVER broad umbrella filler like FUTURE · ENVIRONMENTS)
+const REDUNDANT_SECONDARY = new Set([
+  "college", "colleges", "school", "schools", "building", "buildings", "music", "musical",
+  "book", "books", "city", "cities", "work", "working", "works", "worker", "workers",
+  "art", "arts", "image", "images", "story", "stories", "people", "human", "life",
+  "write", "writing", "read", "reading", "play", "game", "games", "film", "films", "movie", "movies",
+]);
+
+// Build crisp, nuanced 2-word connecting themes (NEVER flat redundant labels like EDUCATION · COLLEGE)
 function extractConnectingThemes(nowItem, thenItem, primaryDomain) {
   const domain = primaryDomain.domain;
   const first = domain.label;
 
-  // Check if a second distinct concrete domain is ALSO genuinely shared by both pieces
+  // Check if a second distinct concrete domain is ALSO genuinely shared by both pieces (strongest tension!)
   const nowDomainIds = new Set(nowItem.domainMatches.slice(0, 3).map((m) => m.domain.id));
   const thenDomains = classifyDomains(thenItem.title, thenItem.excerpt);
   for (const td of thenDomains) {
-    if (td.domain.id !== domain.id && nowDomainIds.has(td.domain.id) && td.score >= 6) {
+    if (td.domain.id !== domain.id && nowDomainIds.has(td.domain.id) && td.score >= 7.5) {
       return [first, td.domain.label];
     }
   }
 
-  // Otherwise find a concrete shared domain term present in BOTH NOW & THEN (that differs from first label)
+  // Otherwise find a concrete, non-redundant shared domain term present in BOTH NOW & THEN
   const combinedNow = ` ${nowItem.title} ${nowItem.excerpt} `.toLowerCase();
   const combinedThen = ` ${thenItem.title} ${thenItem.excerpt} `.toLowerCase();
   const stemA = first.slice(0, 5);
   for (const term of domain.terms) {
-    if (term.includes(" ") || term.length < 4) continue;
+    if (term.length < 4 || REDUNDANT_SECONDARY.has(term) || BANNED_GENERIC_THEMES.has(term)) continue;
     const upper = term.toUpperCase();
-    if (upper === first || upper.startsWith(stemA) || first.startsWith(upper.slice(0, 5)) || BANNED_GENERIC_THEMES.has(term)) continue;
+    if (upper === first || upper.startsWith(stemA) || first.startsWith(upper.slice(0, 5))) continue;
     if (combinedNow.includes(` ${term} `) && combinedThen.includes(` ${term} `)) {
       return [first, upper];
     }
@@ -1324,7 +1384,7 @@ function extractConnectingThemes(nowItem, thenItem, primaryDomain) {
 
   // If the canon item specifies a crisp curated pair of themes for this domain, use its secondary
   if (Array.isArray(thenItem.themes) && thenItem.themes.length >= 2) {
-    const sec = thenItem.themes.find((t) => t !== first);
+    const sec = thenItem.themes.find((t) => t !== first && !REDUNDANT_SECONDARY.has(t.toLowerCase()));
     if (sec) return [first, sec];
   }
 
@@ -1452,7 +1512,7 @@ async function fetchResonantArchivalEcho(nowItem, usedArchiveTitles) {
         })
       );
 
-      const validLive = parsed.filter((c) => c && c.resonance >= 26).sort((a, b) => b.resonance - a.resonance);
+      const validLive = parsed.filter((c) => c && c.resonance >= 30).sort((a, b) => b.resonance - a.resonance);
       if (validLive.length) bestLive = validLive[0];
     }
   } catch {
@@ -1472,7 +1532,7 @@ async function fetchResonantArchivalEcho(nowItem, usedArchiveTitles) {
       rawTitle: c.title,
       cogencyScore: 28,
       isLive: false,
-      resonance: computePairResonance(nowItem, { ...c, cogencyScore: 28 }, primaryDomain) + 6,
+      resonance: computePairResonance(nowItem, { ...c, cogencyScore: 28, isLive: false }, primaryDomain) + 4,
     }))
     .sort((a, b) => b.resonance - a.resonance);
 
@@ -1486,7 +1546,15 @@ async function fetchResonantArchivalEcho(nowItem, usedArchiveTitles) {
 
 function cleanArtworkTitle(t) {
   if (!t || typeof t !== "string") return "";
-  return t.replace(/\s+/g, " ").trim();
+  return t
+    .replace(/^File:/i, "")
+    .replace(/\.[a-z0-9]{2,5}$/i, "")
+    .replace(/_/g, " ")
+    .replace(/,\s*from\s+C2RMF\b.*$/i, "")
+    .replace(/[\s,_-]+\b(retouched|restored|cropped|edited|high\s*res|full\s*resolution|wikimedia|commons|detail|clean|scan)\b.*$/i, "")
+    .replace(/\s*\(\s*\d{3,4}px\s*\)\s*/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function scoreArtworkRelevance(title, subjectsText, domain, concreteWords) {
@@ -1514,7 +1582,7 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds) {
   const queries = shuffle(domain.artQueries);
 
   // 1. Primary source: Art Institute of Chicago CC0 Fine Art (Paintings=1, Photographs=2, Drawings=14, Prints=18)
-  for (const query of queries.slice(0, 2)) {
+  for (const query of queries.slice(0, 3)) {
     try {
       const aicUrl =
         `https://api.artic.edu/api/v1/artworks/search` +
@@ -1529,7 +1597,7 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds) {
 
       const res = await fetch(aicUrl, {
         headers: { "User-Agent": UA, Accept: "application/json" },
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.timeout(3200),
       });
 
       if (res.ok) {
@@ -1543,7 +1611,7 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds) {
           if (usedPlateIds.has(pid)) continue;
           const subjectsText = Array.isArray(a.subject_titles) ? a.subject_titles.join(" ") : "";
           const rel = scoreArtworkRelevance(title, subjectsText, domain, concreteWords);
-          if (rel < 6) continue;
+          if (rel < 8) continue;
           scored.push({
             id: pid,
             rel,
@@ -1552,12 +1620,12 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds) {
             date: (a.date_display || "").trim(),
             source: "Art Institute of Chicago",
             url: `https://www.artic.edu/artworks/${a.id}`,
-            rawImg: `https://www.artic.edu/iiif/2/${a.image_id}/full/600,/0/default.jpg`,
+            rawImg: `https://www.artic.edu/iiif/2/${a.image_id}/full/800,/0/default.jpg`,
           });
         }
         scored.sort((a, b) => b.rel - a.rel);
         if (scored.length) {
-          const topPool = scored.filter((s) => s.rel >= Math.max(6, scored[0].rel - 4)).slice(0, 2);
+          const topPool = scored.filter((s) => s.rel >= Math.max(8, scored[0].rel - 4)).slice(0, 2);
           const winner = topPool[Math.floor(Math.random() * topPool.length)] || scored[0];
           usedPlateIds.add(winner.id);
           return {
@@ -1577,9 +1645,9 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds) {
 
   const query = queries[0];
 
-  // 2. Secondary source: Cleveland Museum of Art CC0 Open Access
+  // 2. Secondary source: Cleveland Museum of Art CC0 Open Access (strictly subject-scored)
   try {
-    const cleUrl = `https://openaccess-api.clevelandart.org/api/artworks/?has_image=1&cc0=1&q=${encodeURIComponent(query)}&limit=10`;
+    const cleUrl = `https://openaccess-api.clevelandart.org/api/artworks/?has_image=1&cc0=1&q=${encodeURIComponent(query)}&limit=12`;
     const res = await fetch(cleUrl, {
       headers: { "User-Agent": UA, Accept: "application/json" },
       signal: AbortSignal.timeout(3000),
@@ -1592,9 +1660,11 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds) {
         const rawImg = a?.images?.web?.url;
         const type = String(a?.type || "");
         if (!rawImg || !title || SKIP_ART_RE.test(title) || !/(painting|print|drawing|photograph)/i.test(type)) continue;
+        if (domain.id !== "RELIGION" && RELIGIOUS_ART_RE.test(title)) continue;
         const pid = `cle:${a.id}`;
         if (usedPlateIds.has(pid)) continue;
         const rel = scoreArtworkRelevance(title, type, domain, concreteWords);
+        if (rel < 8) continue;
         scored.push({
           id: pid,
           rel,
@@ -1624,10 +1694,10 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds) {
     // Fallback below
   }
 
-  // 3. Final fallback: Wikimedia Commons subject-matched historical print/engraving
+  // 3. Final fallback: Wikimedia Commons strictly subject-matched bitmap (NO generic "OR painting" that triggers Mona Lisa)
   try {
-    const wmQuery = `${query} engraving OR etching OR painting filetype:bitmap`;
-    const wmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(wmQuery)}&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url|descriptionurl&iiurlwidth=520&format=json`;
+    const wmQuery = `${query} filetype:bitmap`;
+    const wmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(wmQuery)}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url|descriptionurl&iiurlwidth=800&format=json`;
     const res = await fetch(wmUrl, {
       headers: { "User-Agent": UA },
       signal: AbortSignal.timeout(2800),
@@ -1635,27 +1705,38 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds) {
     if (res.ok) {
       const data = await res.json();
       const pages = Object.values(data?.query?.pages || []);
+      const scored = [];
       for (const p of pages) {
         const info = p?.imageinfo?.[0];
         const rawImg = info?.thumburl || info?.url;
         if (!rawImg || !/^https:\/\/(upload|thumb)\.wikimedia\.org\//i.test(rawImg)) continue;
         if (!/\.(jpe?g|png|webp)(\?|$)/i.test(rawImg)) continue;
-        const cleanName = String(p.title || "")
-          .replace(/^File:/i, "")
-          .replace(/\.[a-z0-9]+$/i, "")
-          .replace(/_/g, " ")
-          .trim();
+        const cleanName = cleanArtworkTitle(p.title || "");
         if (!cleanName || SKIP_ART_RE.test(cleanName)) continue;
+        if (domain.id !== "RELIGION" && RELIGIOUS_ART_RE.test(cleanName)) continue;
         const pid = `wm:${p.pageid}`;
         if (usedPlateIds.has(pid)) continue;
-        usedPlateIds.add(pid);
-        return {
-          src: `/api/wire?img=${encodeURIComponent(rawImg)}`,
+        const rel = scoreArtworkRelevance(cleanName, "", domain, concreteWords);
+        if (rel < 8) continue;
+        scored.push({
+          id: pid,
+          rel,
           title: cleanName.slice(0, 90),
+          url: info?.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(p.title || "")}`,
+          rawImg,
+        });
+      }
+      scored.sort((a, b) => b.rel - a.rel);
+      if (scored.length) {
+        const winner = scored[0];
+        usedPlateIds.add(winner.id);
+        return {
+          src: `/api/wire?img=${encodeURIComponent(winner.rawImg)}`,
+          title: winner.title,
           artist: "",
           date: "",
           source: "Wikimedia Commons",
-          url: info?.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(p.title || "")}`,
+          url: winner.url,
         };
       }
     }

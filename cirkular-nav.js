@@ -1,8 +1,9 @@
-// CIRKULAR — Seamless 8-Direction 2D Spatial Canvas Navigation Controller
-// Every page occupies its own unique compass tile around Home (0, 0):
-//   NW (-1, -1): App         |  N (0, -1): Archive       |  NE (+1, -1): TV
-//   W  (-1,  0): Manifesto   |  ● (0,  0): Home          |  E  (+1,  0): Marketplace
-//   SW (-1, +1): Radio       |  S (0, +1): Plugin        |  SE (+1, +1): Wire
+// CIRKULAR — Seamless Radial Expanding-Canvas Navigation Controller
+// Home sits at (0, 0); all 8 pages occupy distinct diagonal/oblique radial nodes around it:
+//   01 Manifesto   : WNW (-1.00, -0.42)  |  05 TV          : NE  (+1.00, -1.00)
+//   02 Archive     : NNE (+0.42, -1.00)  |  06 Radio       : SW  (-1.00, +1.00)
+//   03 Marketplace : ESE (+1.00, +0.42)  |  07 App         : NW  (-1.00, -1.00)
+//   04 Plugin      : SSW (-0.42, +1.00)  |  08 Wire        : SE  (+1.00, +1.00)
 (() => {
   const root = document.documentElement;
   const isEmbedded = () =>
@@ -46,7 +47,6 @@
   if (initialVt) {
     const seq = ++vtSeq;
     root.dataset.vt = initialVt;
-    // Safety fallback if pagereveal isn't supported (e.g. Firefox)
     setTimeout(() => {
       if (vtSeq === seq) delete root.dataset.vt;
       markCanvasReady();
@@ -81,7 +81,6 @@
     }
   });
 
-  // Clean up any stale outgoing attribute if page is restored from BFCache without a transition
   window.addEventListener("pageshow", (e) => {
     if (e.persisted && !activeViewTransition) {
       delete root.dataset.vt;
@@ -89,17 +88,33 @@
     }
   });
 
-  const COORDS = {
-    home:        [ 0,  0],
-    manifesto:   [-1,  0],
-    archive:     [ 0, -1],
-    marketplace: [ 1,  0],
-    plugin:      [ 0,  1],
-    tv:          [ 1, -1],
-    radio:       [-1,  1],
-    app:         [-1, -1],
-    wire:        [ 1,  1],
+  // Radial 2D coordinates around Home (0, 0)
+  const NODES = {
+    home:        { x:  0.00, y:  0.00 },
+    manifesto:   { x: -1.00, y: -0.42, open: "go-wnw", back: "go-ese" },
+    archive:     { x:  0.42, y: -1.00, open: "go-nne", back: "go-ssw" },
+    marketplace: { x:  1.00, y:  0.42, open: "go-ese", back: "go-wnw" },
+    plugin:      { x: -0.42, y:  1.00, open: "go-ssw", back: "go-nne" },
+    tv:          { x:  1.00, y: -1.00, open: "go-ne",  back: "go-sw"  },
+    radio:       { x: -1.00, y:  1.00, open: "go-sw",  back: "go-ne"  },
+    app:         { x: -1.00, y: -1.00, open: "go-nw",  back: "go-se"  },
+    wire:        { x:  1.00, y:  1.00, open: "go-se",  back: "go-nw"  },
   };
+
+  // All 8 oblique/diagonal unit directions for arbitrary node-to-node canvas jumps
+  const RADIAL_DIRS = [
+    { token: "go-ese", x:  1.00, y:  0.42 },
+    { token: "go-se",  x:  1.00, y:  1.00 },
+    { token: "go-ssw", x: -0.42, y:  1.00 },
+    { token: "go-sw",  x: -1.00, y:  1.00 },
+    { token: "go-wnw", x: -1.00, y: -0.42 },
+    { token: "go-nw",  x: -1.00, y: -1.00 },
+    { token: "go-nne", x:  0.42, y: -1.00 },
+    { token: "go-ne",  x:  1.00, y: -1.00 },
+  ].map((d) => {
+    const len = Math.hypot(d.x, d.y);
+    return { token: d.token, ux: d.x / len, uy: d.y / len };
+  });
 
   function pageIdForUrl(url) {
     const p = url.pathname.replace(/\/index\.html$/, "/");
@@ -121,15 +136,26 @@
     const toId = pageIdForUrl(toUrl);
     if (!fromId || !toId || fromId === toId) return null;
 
-    const [fx, fy] = COORDS[fromId];
-    const [tx, ty] = COORDS[toId];
-    const dx = Math.sign(tx - fx);
-    const dy = Math.sign(ty - fy);
+    if (fromId === "home" && NODES[toId]?.open) return NODES[toId].open;
+    if (toId === "home" && NODES[fromId]?.back) return NODES[fromId].back;
 
-    const ns = dy < 0 ? "n" : dy > 0 ? "s" : "";
-    const ew = dx > 0 ? "e" : dx < 0 ? "w" : "";
-    const compass = ns + ew;
-    return compass ? `go-${compass}` : null;
+    // Arbitrary node-to-node jump: pick closest oblique/diagonal travel vector on the canvas
+    const dx = NODES[toId].x - NODES[fromId].x;
+    const dy = NODES[toId].y - NODES[fromId].y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+
+    let best = RADIAL_DIRS[0].token;
+    let bestDot = -Infinity;
+    for (const d of RADIAL_DIRS) {
+      const dot = ux * d.ux + uy * d.uy;
+      if (dot > bestDot) {
+        bestDot = dot;
+        best = d.token;
+      }
+    }
+    return best;
   }
 
   function armNavigation(destUrl) {
@@ -146,7 +172,6 @@
     const dir = directionForNavigation(new URL(location.href), dest);
     if (!dir) return null;
 
-    // Immediately release any settling arrival transition so a fast single click never stalls
     if (activeViewTransition) {
       try { activeViewTransition.skipTransition(); } catch {}
       activeViewTransition = null;
