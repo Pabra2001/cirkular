@@ -604,17 +604,21 @@
       .live-dot, .refresh-btn.is-loading .refresh-icon { animation: none; }
     }
 
-    /* Dedicated mini-widget key buzzwords stage (hidden outside smallest widget size) */
-    .mini-buzz {
+    /* Dedicated mini-widget key buzzwords stage & widget pager (hidden outside embedded widget) */
+    .mini-buzz,
+    .widget-pager {
       display: none;
     }
 
     /* =========================================================
        EMBEDDED WIDGET MODES (CIRKULAR.app + Mac Desktop Widget)
-       Progressive zoom: Standard Widget -> Compact Card -> Mini Buzzwords
+       Swiss-grid editorial card: fits frame cleanly with zero cutoffs
+       Progressive zoom: Standard Card -> Compact Pair -> Mini Buzzwords
     ========================================================= */
     html.app-embedded,
     html.app-embedded body {
+      height: 100dvh;
+      overflow: hidden;
       scrollbar-width: none;
     }
     html.app-embedded::-webkit-scrollbar,
@@ -624,7 +628,7 @@
     html.app-embedded .back-bare { display: none; }
     html.app-embedded .top {
       grid-template-columns: 1fr;
-      padding: 0 12px;
+      padding: 0 16px;
     }
     html.app-embedded .top-left,
     html.app-embedded .top-right { display: none; }
@@ -632,88 +636,212 @@
     /* Stage 1: Standard desktop/web widget (~301px–520px) */
     @media (max-width: 520px) {
       html.app-embedded .shell {
-        grid-template-rows: 36px auto auto;
+        height: 100dvh;
+        min-height: 0;
+        grid-template-rows: 36px minmax(0, 1fr) 36px;
+        overflow: hidden;
       }
-      html.app-embedded .wordmark-mask { height: 12.5px; }
-      html.app-embedded .dot-suffix { font-size: 11.5px; }
-      html.app-embedded .live-dot { width: 5px; height: 5px; transform: translateY(-7px); }
-      html.app-embedded .hero {
-        display: flex;
-        flex-direction: column;
+      html.app-embedded .wordmark-mask { height: 12px; }
+      html.app-embedded .dot-suffix { font-size: 11px; }
+      html.app-embedded .live-dot { width: 4.5px; height: 4.5px; transform: translateY(-7px); }
+      html.app-embedded .main {
+        height: 100%;
+        min-height: 0;
+        grid-template-rows: minmax(0, 1fr);
+        overflow: hidden;
       }
-      /* Hide dithered art in small embedded widget so typography & reading lead cleanly */
-      html.app-embedded .hero-axis {
+      html.app-embedded .wire-rows,
+      html.app-embedded .foot {
         display: none;
       }
-      html.app-embedded .kicker {
-        gap: 8px;
+
+      /* Composed 3-band card: Concept Strip -> NOW (White) -> THEN (Green) */
+      html.app-embedded .hero {
+        height: 100%;
+        min-height: 0;
+        border-bottom: 0;
+        display: grid;
+        grid-template-columns: 1fr;
+        grid-template-rows: 34px minmax(0, 1.28fr) minmax(0, 1fr);
+        overflow: hidden;
       }
-      html.app-embedded .kicker-pub { display: none; }
-      html.app-embedded .kicker-themes { display: inline; }
-      html.app-embedded .hero-now {
-        padding: 12px 15px 15px;
+
+      /* Band 1: Dedicated Concept Strip (connecting themes <-> years apart) */
+      html.app-embedded .hero-axis {
+        order: -1;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 18px;
+        border: 0;
+        border-bottom: 1px solid var(--rule-soft);
         gap: 12px;
       }
-      html.app-embedded .mono { font-size: 9.5px; letter-spacing: .12em; }
+      html.app-embedded .axis-plate { display: none; }
+      html.app-embedded .axis-top,
+      html.app-embedded .axis-bottom {
+        display: flex;
+        width: auto;
+        font-size: 9.5px;
+        letter-spacing: .15em;
+        line-height: 1;
+      }
+      html.app-embedded .axis-top {
+        justify-content: flex-start;
+        text-align: left;
+        color: var(--lime);
+      }
+      html.app-embedded .axis-bottom {
+        justify-content: flex-end;
+        text-align: right;
+        color: var(--lime-55);
+      }
+
+      /* Shared calm spacing for NOW & THEN bands */
+      html.app-embedded .kicker {
+        gap: 10px;
+      }
+      html.app-embedded .kicker-themes { display: none; }
+      html.app-embedded .kicker-pub { display: inline; }
+      html.app-embedded .mono { font-size: 9.5px; letter-spacing: .13em; }
+
+      /* Band 2: NOW — strictly monochromatic white hierarchy */
+      html.app-embedded .hero-now {
+        min-height: 0;
+        padding: 16px 18px 14px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+        overflow: hidden;
+      }
+      html.app-embedded .hero-now .kicker #now-kicker {
+        color: var(--white-44) !important;
+      }
       html.app-embedded .hero-now h1 {
-        font-size: 20px;
-        line-height: 1.08;
-        letter-spacing: -.035em;
-        margin-top: 8px;
+        font-size: 18px;
+        line-height: 1.16;
+        letter-spacing: -.03em;
+        margin-top: 7px;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
       }
       html.app-embedded .hero-now .copy {
-        font-size: 12.8px;
+        font-size: 12.2px;
         line-height: 1.54;
-        margin-top: 10px;
+        color: rgba(255, 255, 255, 0.72);
+        margin-top: 9px;
+        display: -webkit-box;
+        -webkit-line-clamp: 5;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
       }
+      html.app-embedded .hero-now .text-cta {
+        font-size: 9.5px;
+        letter-spacing: .14em;
+        color: rgba(255, 255, 255, 0.56);
+      }
+      html.app-embedded .hero-now .text-cta:hover,
+      html.app-embedded .hero-now .text-cta:focus-visible {
+        color: var(--white);
+      }
+
+      /* Band 3: THEN — strictly monochromatic green hierarchy */
       html.app-embedded .hero-then {
-        padding: 15px 15px 16px;
-        gap: 12px;
+        min-height: 0;
+        padding: 14px 18px 14px;
+        border-top: 1px solid var(--rule-soft);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 8px;
+        overflow: hidden;
+      }
+      html.app-embedded .hero-then .kicker #then-year {
+        color: var(--lime-55);
       }
       html.app-embedded .hero-then h2 {
-        font-size: 18px;
-        line-height: 1.1;
-        margin-top: 8px;
+        font-size: 15px;
+        line-height: 1.2;
+        letter-spacing: -.025em;
+        margin-top: 6px;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
       }
       html.app-embedded .hero-then .archive-copy {
-        font-size: 11.5px;
-        line-height: 1.6;
-        margin-top: 10px;
+        font-size: 11px;
+        line-height: 1.55;
+        color: rgba(var(--cirkular-green-rgb), 0.74);
+        margin-top: 7px;
+        display: -webkit-box;
+        -webkit-line-clamp: 4;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
       }
-      html.app-embedded .wire-row {
-        padding: 12px 15px;
-        gap: 4px;
+      html.app-embedded .hero-then .text-cta {
+        font-size: 9.5px;
+        letter-spacing: .14em;
+        color: var(--lime-55);
       }
-      html.app-embedded .row-title { font-size: 13px; }
-      html.app-embedded .row-echo { font-size: 11px; }
-      html.app-embedded .row-timeline { font-size: 9.5px; }
-      html.app-embedded .foot { padding: 10px 15px; }
+      html.app-embedded .hero-then .text-cta:hover,
+      html.app-embedded .hero-then .text-cta:focus-visible {
+        color: var(--lime);
+      }
+
+      /* Band 4: Clean Swiss Pager Footer */
+      html.app-embedded .widget-pager {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 18px;
+        border-top: 1px solid var(--rule-soft);
+        background: var(--black);
+      }
+      html.app-embedded .pager-count {
+        font: 500 9.5px/1 var(--mono);
+        letter-spacing: .15em;
+        color: var(--lime-55);
+      }
+      html.app-embedded .pager-actions {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      html.app-embedded .pager-btn {
+        background: transparent;
+        border: 0;
+        padding: 4px 0;
+        color: rgba(255, 255, 255, 0.58);
+        font: 500 9.5px/1 var(--mono);
+        letter-spacing: .15em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: color .14s ease;
+      }
+      html.app-embedded .pager-btn:hover,
+      html.app-embedded .pager-btn:focus-visible {
+        color: var(--lime);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+        outline: none;
+      }
     }
 
     /* Stage 2: Compact widget (226px–300px wide or 256px–360px tall) */
     @media (max-width: 300px), (max-height: 360px) {
-      html.app-embedded,
-      html.app-embedded body {
-        height: 100dvh;
-        overflow: hidden;
-      }
       html.app-embedded .shell {
-        height: 100dvh;
-        min-height: 0;
         grid-template-rows: 30px minmax(0, 1fr);
-        overflow: hidden;
       }
+      html.app-embedded .widget-pager { display: none; }
       html.app-embedded .wordmark-mask { height: 11px; }
       html.app-embedded .dot-suffix { font-size: 10.5px; }
       html.app-embedded .live-dot { width: 4px; height: 4px; transform: translateY(-6px); }
-      html.app-embedded .main {
-        height: 100%;
-        grid-template-rows: minmax(0, 1fr);
-        overflow: hidden;
-      }
       html.app-embedded .hero {
-        height: 100%;
-        border-bottom: 0;
         display: flex;
         flex-direction: column;
         justify-content: center;
@@ -728,47 +856,24 @@
         gap: 4px;
       }
       html.app-embedded .hero-axis {
-        display: flex;
-        order: -1;
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: center;
         padding-bottom: 8px;
         border-bottom: 1px solid var(--rule-soft);
       }
-      html.app-embedded .axis-plate { display: none; }
-      html.app-embedded .axis-top,
-      html.app-embedded .axis-bottom { display: flex; }
-      html.app-embedded .axis-top {
-        width: auto;
-        justify-content: flex-start;
-        text-align: left;
-        font-size: 9.5px;
-      }
-      html.app-embedded .axis-bottom {
-        width: auto;
-        justify-content: flex-end;
-        text-align: right;
-        font-size: 9px;
-      }
+      html.app-embedded .axis-top { font-size: 9.5px; }
+      html.app-embedded .axis-bottom { font-size: 9px; }
       html.app-embedded .hero-now .kicker,
       html.app-embedded .hero-now .copy,
       html.app-embedded .hero-now .action-row,
       html.app-embedded .hero-then .kicker,
       html.app-embedded .hero-then .archive-copy,
-      html.app-embedded .hero-then .action-row,
-      html.app-embedded .wire-rows,
-      html.app-embedded .foot {
+      html.app-embedded .hero-then .action-row {
         display: none;
       }
       html.app-embedded .hero-now h1 {
         margin-top: 0;
         font-size: clamp(14px, 6.2vw, 18px);
         line-height: 1.14;
-        display: -webkit-box;
         -webkit-line-clamp: 3;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
       }
       html.app-embedded .hero-then {
         padding-top: 10px;
@@ -778,10 +883,7 @@
         margin-top: 0;
         font-size: clamp(12px, 5.2vw, 15px);
         line-height: 1.18;
-        display: -webkit-box;
         -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
       }
     }
 
@@ -913,6 +1015,14 @@
       <div class="foot-c" aria-hidden="true"></div>
       <div class="foot-r mono">FRESH ON LOAD</div>
     </footer>
+
+    <nav class="widget-pager" aria-label="Switch live pairing">
+      <span class="pager-count" id="pager-count">01 / 05</span>
+      <div class="pager-actions">
+        <button class="pager-btn" id="pager-prev" type="button">← PREV</button>
+        <button class="pager-btn" id="pager-next" type="button">NEXT →</button>
+      </div>
+    </nav>
   </div>
 
   <a class="mini-buzz" id="mini-buzz" href="#" target="_blank" rel="noopener noreferrer" aria-label="Open featured CIRKULAR.wire story">
@@ -950,6 +1060,9 @@
       const miniBuzzBtn = document.getElementById("mini-buzz");
       const miniBuzzWords = document.getElementById("mini-buzz-words");
       const miniBuzzMeta = document.getElementById("mini-buzz-meta");
+      const pagerCount = document.getElementById("pager-count");
+      const pagerPrev = document.getElementById("pager-prev");
+      const pagerNext = document.getElementById("pager-next");
 
       let pairs = [];
       let activeIdx = 0;
@@ -1065,17 +1178,38 @@
         img.src = plateUrl;
       }
 
+      function completeSentenceSnippet(text, maxChars) {
+        const clean = String(text || "").replace(/\s+/g, " ").trim();
+        if (!clean || clean.length <= maxChars) return clean;
+        const sentences = clean.match(/[^.!?]+[.!?]+(?:["”’)\]]+)?/g) || [];
+        let out = "";
+        for (const s of sentences) {
+          const piece = s.trim();
+          if (!piece) continue;
+          if (!out) {
+            out = piece;
+            if (out.length >= maxChars * 0.72) break;
+          } else if ((out.length + 1 + piece.length) <= maxChars) {
+            out += " " + piece;
+          } else {
+            break;
+          }
+        }
+        return out || clean;
+      }
+
       function renderActive() {
         if (!pairs.length) return;
         const pair = pairs[activeIdx] || pairs[0];
         const ticket = ++renderTicket;
+        const isEmbedded = document.documentElement.classList.contains("app-embedded");
 
         heroEl.classList.remove("is-loading");
         nowKicker.textContent = pair.now.dateLabel;
         nowPub.textContent = pair.now.publication.toUpperCase();
         nowTitle.textContent = pair.now.title;
         nowTitle.href = pair.now.url;
-        nowCopy.textContent = pair.now.excerpt;
+        nowCopy.textContent = isEmbedded ? completeSentenceSnippet(pair.now.excerpt, 240) : pair.now.excerpt;
 
         nowCta.href = pair.now.url;
         nowCta.textContent = pair.now.isSubstack
@@ -1100,13 +1234,19 @@
         if (miniBuzzMeta) {
           miniBuzzMeta.textContent = `${pair.now.year} ↔ ${pair.then.year} · ${pair.deltaYears}Y`;
         }
+        if (pagerCount) {
+          const cur = String(activeIdx + 1).padStart(2, "0");
+          const tot = String(pairs.length).padStart(2, "0");
+          pagerCount.textContent = `${cur} / ${tot}`;
+        }
         renderPlate(pair.plate, `${pair.now.title}-${pair.then.title}`, ticket);
 
         thenYear.textContent = String(pair.then.year);
         thenSource.textContent = (pair.then.publication || "PUBLIC DOMAIN").toUpperCase();
         thenTitle.textContent = pair.then.title;
         thenTitle.href = pair.then.url;
-        thenCopy.textContent = `“${pair.then.excerpt.replace(/^["“]|["”]$/g, "")}”`;
+        const thenRaw = pair.then.excerpt.replace(/^["“]|["”]$/g, "");
+        thenCopy.textContent = `“${isEmbedded ? completeSentenceSnippet(thenRaw, 185) : thenRaw}”`;
         thenCta.href = pair.then.url;
         thenCta.textContent = `OPEN ${pair.then.year} TEXT ↗`;
 
@@ -1169,6 +1309,21 @@
           nowCopy.textContent = "Could not reach the open feeds right now.";
           drawFallbackPlate("RETRY");
         }
+      }
+
+      if (pagerPrev) {
+        pagerPrev.addEventListener("click", () => {
+          if (!pairs.length) return;
+          activeIdx = (activeIdx - 1 + pairs.length) % pairs.length;
+          renderActive();
+        });
+      }
+      if (pagerNext) {
+        pagerNext.addEventListener("click", () => {
+          if (!pairs.length) return;
+          activeIdx = (activeIdx + 1) % pairs.length;
+          renderActive();
+        });
       }
 
       // Clicking non-link space on the compact card cycles to the next pair; clicking any headline or mini buzzwords opens the story directly
