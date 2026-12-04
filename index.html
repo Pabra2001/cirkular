@@ -26,6 +26,10 @@
   </script>
   <script>
     (() => {
+      const portfolioPortal = window.self !== window.top &&
+        new URLSearchParams(location.search).get("embed") === "portfolio";
+      if (portfolioPortal) return;
+
       const vt = document.documentElement.dataset.vt;
       const navEntry = performance.getEntriesByType?.("navigation")?.[0];
       const navType = navEntry?.type || "";
