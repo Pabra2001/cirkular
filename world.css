@@ -1294,8 +1294,8 @@ html.app-embedded .art-dialog .art-caption {
   vertical-align: -0.12em;
   flex-shrink: 0;
 }
-/* In mobile app & desktop/Mac widget, keep the 36px CIRKULAR.archive header visible above the centered 3D stage loader */
-html.app-embedded .catalog-intro-seq {
+/* In the mobile app, center the loader below the masthead. The Mac widget centers it in the full pane. */
+html.app-embedded:not(.mac-widget) .catalog-intro-seq {
   top: 36px;
 }
 html.app-embedded .catalog-head {
@@ -1410,9 +1410,6 @@ html.mac-widget .art-dialog[data-mini-art="true"] .art-close:hover {
   }
   html.mac-widget .catalog-head {
     display: none !important;
-  }
-  html.mac-widget .catalog-intro-seq {
-    top: 0 !important;
   }
   html.mac-widget .catalog-stage {
     align-content: center !important;

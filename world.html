@@ -8,7 +8,7 @@
   <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./media/wordmark.svg" as="image">
 <link rel="stylesheet" href="./cirkular-back-arrow.css?rev=brand-green">
-<link rel="stylesheet" href="world.css?rev=spatial-color-1">
+<link rel="stylesheet" href="world.css?rev=widget-loader-center">
 <link rel="stylesheet" href="./cirkular-pagination.css?rev=apple-bare">
 <script>
 (() => {
@@ -157,7 +157,7 @@
     document.body.style.background = '#000';
   }
 
-  // Play smooth 3D Cirkular Logo Loading Screen below the CIRKULAR.archive header until first artworks are ready
+  // Keep the loading animation visible until the first artworks are ready.
   const isOverviewWorld = new URLSearchParams(location.search).get('embed') === 'overview';
   const seq = document.getElementById('catalog-intro-seq');
   const canvas = document.getElementById('catalog-intro-canvas');

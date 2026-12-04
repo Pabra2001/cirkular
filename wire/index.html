@@ -17,6 +17,7 @@
       const q = new URLSearchParams(location.search);
       const isMacWidget = Boolean(window.webkit?.messageHandlers?.haptic);
       if (q.get("embed") === "app" || isMacWidget) document.documentElement.classList.add("app-embedded");
+      if (isMacWidget) document.documentElement.classList.add("mac-widget");
     })();
   </script>
   <style>
@@ -885,6 +886,9 @@
     html.app-embedded .wire-loader {
       top: 36px;
     }
+    html.app-embedded.mac-widget .wire-loader {
+      top: 0;
+    }
     html.app-embedded .shell {
       height: 100dvh;
       min-height: 0;
@@ -924,6 +928,7 @@
       flex: 1 0 auto;
     }
     html.app-embedded .wire-item.is-open .wire-panel {
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: 1fr;
       transition: none;
     }
@@ -942,6 +947,7 @@
       display: flex;
       flex-direction: column;
       overflow: visible;
+      overflow-wrap: anywhere;
       width: 100%;
     }
 
@@ -1021,6 +1027,12 @@
     }
     html.app-embedded .kicker-themes { display: none; }
     html.app-embedded .kicker-pub { display: inline; }
+    html.app-embedded .kicker :is(.kicker-pub, .kicker-source) {
+      white-space: normal;
+      text-align: right;
+    }
+    html.app-embedded .kicker :is(.kicker-date, .kicker-year) { flex-shrink: 0; }
+    html.app-embedded .hero .text-cta { white-space: normal; }
     html.app-embedded .mono { font-size: 9.5px; letter-spacing: .13em; }
 
     /* Band 2: NOW — full white critical voice */
