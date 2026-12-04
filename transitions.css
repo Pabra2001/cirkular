@@ -2,24 +2,41 @@
   navigation: auto;
 }
 
-/* Always enable root snapshot during cross-document canvas navigation (even on pages that disable it for internal transitions) */
+/* Keep root snapshot active during cross-document canvas glides */
 html[data-vt] {
   view-transition-name: root !important;
 }
 
-::view-transition-group(root) {
-  animation: none;
+::view-transition {
+  background: #050604;
 }
 
+::view-transition-group(root) {
+  animation: none;
+  overflow: clip;
+}
+
+::view-transition-image-pair(root) {
+  isolation: isolate;
+}
+
+/* Lock both sheets to exact viewport bounds so tall pages never stretch or squish during canvas pan */
 ::view-transition-old(root),
 ::view-transition-new(root) {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  overflow: clip;
   mix-blend-mode: normal;
   animation: none;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
 
-/* When no directional canvas transition is armed (e.g. reload or direct entry), skip default crossfade flash */
+/* Skip default crossfade flash when reloading or entering directly */
 html:not([data-vt])::view-transition-group(root),
 html:not([data-vt])::view-transition-old(root),
 html:not([data-vt])::view-transition-new(root) {
@@ -27,75 +44,81 @@ html:not([data-vt])::view-transition-new(root) {
 }
 
 /* =========================================================================
-   CONTINUOUS 2D SPATIAL CANVAS TRANSITIONS
-   Both outgoing & incoming pages glide together as ONE connected plane:
-     go-left  : old exits RIGHT (+100vw), new enters from LEFT  (-100vw -> 0)
-     go-right : old exits LEFT  (-100vw), new enters from RIGHT (+100vw -> 0)
-     go-up    : old exits DOWN  (+100vh), new enters from TOP   (-100vh -> 0)
-     go-down  : old exits UP    (-100vh), new enters from BOTTOM(+100vh -> 0)
+   SEAMLESS FIGMA-STYLE 2D CANVAS PAN
+   Weightless ease-in-out glide (starts softly from rest, no aggressive yank,
+   pixel-flush 100% edge-to-edge sheets moving in lockstep across one plane):
+     go-left  : old pans RIGHT (+100%), new pans in from LEFT  (-100% -> 0)
+     go-right : old pans LEFT  (-100%), new pans in from RIGHT (+100% -> 0)
+     go-up    : old pans DOWN  (+100%), new pans in from TOP   (-100% -> 0)
+     go-down  : old pans UP    (-100%), new pans in from BOTTOM(+100% -> 0)
    ========================================================================= */
 
+:root {
+  --ck-canvas-dur: 560ms;
+  --ck-canvas-ease: cubic-bezier(0.55, 0.04, 0.18, 1);
+}
+
 html[data-vt="go-left"]::view-transition-old(root) {
-  animation: ck-canvas-out-right 420ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: ck-canvas-out-right var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 html[data-vt="go-left"]::view-transition-new(root) {
-  animation: ck-canvas-in-left 420ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: ck-canvas-in-left var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 
 html[data-vt="go-right"]::view-transition-old(root) {
-  animation: ck-canvas-out-left 420ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: ck-canvas-out-left var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 html[data-vt="go-right"]::view-transition-new(root) {
-  animation: ck-canvas-in-right 420ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: ck-canvas-in-right var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 
 html[data-vt="go-up"]::view-transition-old(root) {
-  animation: ck-canvas-out-down 420ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: ck-canvas-out-down var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 html[data-vt="go-up"]::view-transition-new(root) {
-  animation: ck-canvas-in-top 420ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: ck-canvas-in-top var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 
 html[data-vt="go-down"]::view-transition-old(root) {
-  animation: ck-canvas-out-up 420ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: ck-canvas-out-up var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 html[data-vt="go-down"]::view-transition-new(root) {
-  animation: ck-canvas-in-bottom 420ms cubic-bezier(.22, 1, .36, 1) both;
+  animation: ck-canvas-in-bottom var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 
 @keyframes ck-canvas-out-left {
   from { transform: translate3d(0, 0, 0); }
-  to   { transform: translate3d(-100vw, 0, 0); }
+  to   { transform: translate3d(-100%, 0, 0); }
 }
 @keyframes ck-canvas-in-right {
-  from { transform: translate3d(100vw, 0, 0); }
+  from { transform: translate3d(100%, 0, 0); }
   to   { transform: translate3d(0, 0, 0); }
 }
 
 @keyframes ck-canvas-out-right {
   from { transform: translate3d(0, 0, 0); }
-  to   { transform: translate3d(100vw, 0, 0); }
+  to   { transform: translate3d(100%, 0, 0); }
 }
 @keyframes ck-canvas-in-left {
-  from { transform: translate3d(-100vw, 0, 0); }
+  from { transform: translate3d(-100%, 0, 0); }
   to   { transform: translate3d(0, 0, 0); }
 }
 
 @keyframes ck-canvas-out-up {
   from { transform: translate3d(0, 0, 0); }
-  to   { transform: translate3d(0, -100vh, 0); }
+  to   { transform: translate3d(0, -100%, 0); }
 }
 @keyframes ck-canvas-in-bottom {
-  from { transform: translate3d(0, 100vh, 0); }
+  from { transform: translate3d(0, 100%, 0); }
   to   { transform: translate3d(0, 0, 0); }
 }
 
 @keyframes ck-canvas-out-down {
   from { transform: translate3d(0, 0, 0); }
-  to   { transform: translate3d(0, 100vh, 0); }
+  to   { transform: translate3d(0, 100%, 0); }
 }
 @keyframes ck-canvas-in-top {
-  from { transform: translate3d(0, -100vh, 0); }
+  from { transform: translate3d(0, -100%, 0); }
   to   { transform: translate3d(0, 0, 0); }
 }
 

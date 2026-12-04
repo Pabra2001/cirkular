@@ -19,8 +19,8 @@
   if (isMacWidget) document.documentElement.classList.add('mac-widget');
 })();
 </script>
-<link rel="stylesheet" href="./transitions.css?rev=canvas-3">
-<script src="./cirkular-nav.js?rev=1"></script>
+<link rel="stylesheet" href="./transitions.css?rev=canvas-4">
+<script src="./cirkular-nav.js?rev=2"></script>
 <script type="module" src="world.js?rev=fast-stream-14"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
@@ -187,7 +187,8 @@
         finishCatalogIntro();
       } else {
         window.addEventListener('ck-archive-ready', finishCatalogIntro, { once: true });
-        if (window.Cirkular3DEngine) {
+        const bootEngine = () => {
+          if (finished || engine || !window.Cirkular3DEngine) return;
           engine = window.Cirkular3DEngine.create(canvas, {
             mode: 'loader',
             startPhase: reduce ? 0.48 : 0.0,
@@ -198,7 +199,8 @@
             autoStart: !reduce,
           });
           if (reduce) engine.setPhase(0.48);
-        }
+        };
+        (window.__ckCanvasReady || Promise.resolve()).then(bootEngine);
         safetyTimer = setTimeout(finishCatalogIntro, reduce ? 750 : 8500);
       }
     }

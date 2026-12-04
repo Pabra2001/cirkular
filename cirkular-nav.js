@@ -1,5 +1,5 @@
-// CIRKULAR — Unified Continuous 2D Canvas Navigation & View Transition Controller
-// Maps the entire site onto one continuous spatial plane around Home (0, 0):
+// CIRKULAR — Seamless 2D Spatial Canvas Navigation Controller
+// Moves outgoing and incoming pages edge-to-edge as one continuous canvas around Home (0, 0):
 //   LEFT  (-X): Manifesto     |  RIGHT (+X): Marketplace
 //   UP    (-Y): Archive       |  DOWN  (+Y): Plugin · TV · Radio · App · Wire
 (() => {
@@ -13,30 +13,59 @@
     root.classList.contains("portfolio-embedded") ||
     window.self !== window.top;
 
-  // 1. Apply pending canvas direction BEFORE first paint so @view-transition animates both sheets in lockstep
-  if (!isEmbedded()) {
+  let resolveCanvasReady;
+  let canvasReadyResolved = false;
+  const markCanvasReady = () => {
+    if (canvasReadyResolved) return;
+    canvasReadyResolved = true;
+    resolveCanvasReady?.();
+  };
+
+  window.__ckCanvasReady = new Promise((resolve) => {
+    resolveCanvasReady = resolve;
+  });
+
+  function readPendingVt() {
+    if (isEmbedded()) return null;
     try {
       const vt = sessionStorage.getItem("ck-vt");
       if (vt) {
-        root.dataset.vt = vt;
         sessionStorage.removeItem("ck-vt");
+        return vt;
       }
     } catch {}
+    return null;
   }
 
-  // Clear data-vt once the cross-document view transition finishes so page-internal transitions stay clean
-  const clearVt = () => {
-    delete root.dataset.vt;
-  };
+  // 1. Arm canvas direction BEFORE first paint
+  const initialVt = readPendingVt();
+  if (initialVt) {
+    root.dataset.vt = initialVt;
+    // Safety fallback if pagereveal isn't supported (e.g. Firefox)
+    setTimeout(() => {
+      delete root.dataset.vt;
+      markCanvasReady();
+    }, 820);
+  } else {
+    markCanvasReady();
+  }
+
+  // 2. Coordinate with browser Cross-Document View Transition lifecycle (including BFCache restores)
   window.addEventListener("pagereveal", (e) => {
-    if (e.viewTransition?.finished) {
-      e.viewTransition.finished.finally(clearVt);
-    } else {
-      clearVt();
+    if (!isEmbedded()) {
+      const bfVt = readPendingVt();
+      if (bfVt) root.dataset.vt = bfVt;
     }
-  });
-  window.addEventListener("pageshow", () => {
-    setTimeout(clearVt, 460);
+
+    if (e.viewTransition && root.dataset.vt) {
+      e.viewTransition.finished.finally(() => {
+        delete root.dataset.vt;
+        markCanvasReady();
+      });
+    } else {
+      delete root.dataset.vt;
+      markCanvasReady();
+    }
   });
 
   function isHomePath(pathname) {
@@ -53,19 +82,10 @@
         return toUrl.hash === "#manifesto" ? "go-left" : "go-up";
       }
       if (toUrl.pathname.startsWith("/marketplace")) return "go-right";
-      if (
-        toUrl.pathname.startsWith("/cirkular-plugin") ||
-        toUrl.pathname.startsWith("/tv") ||
-        toUrl.pathname.startsWith("/radio") ||
-        toUrl.pathname.startsWith("/app") ||
-        toUrl.pathname.startsWith("/wire")
-      ) {
-        return "go-down";
-      }
       return "go-down";
     }
 
-    // Returning from Subpage -> Home (pulling Home back into view from the opposite edge!)
+    // Returning from Subpage -> Home (glides seamlessly back across the canvas to Home)
     if (!fromHome && toHome) {
       if (fromUrl.pathname.startsWith("/world")) {
         return fromUrl.hash === "#manifesto" ? "go-right" : "go-down";
@@ -77,7 +97,7 @@
     return null;
   }
 
-  // 2. Capture clicks on same-origin links and arm the canvas transition direction on BOTH outgoing & incoming docs
+  // 3. Arm direction synchronously on same-origin link clicks
   document.addEventListener(
     "click",
     (e) => {
@@ -107,7 +127,7 @@
     true
   );
 
-  // Also arm transition if browser Back/Forward fires pageswap
+  // 4. Arm direction on browser Back/Forward gestures too
   window.addEventListener("pageswap", (e) => {
     if (isEmbedded() || root.dataset.vt || !e.activation?.entry?.url) return;
     try {

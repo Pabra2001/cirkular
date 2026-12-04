@@ -9,13 +9,13 @@ const root = preview.attachShadow({mode: 'open'});
 root.append(preview.querySelector('template').content.cloneNode(true));
 const openRecommendations = initRecommendations(root, {listings: demoListings, comparePrice: false});
 let syncDemo = () => {};
-// Start interactive preview loop right after page entrance transition settles so slide-in stays 60fps
-setTimeout(() => {
+// Start interactive preview loop cleanly after the 2D canvas glide settles
+(window.__ckCanvasReady || Promise.resolve()).then(() => {
   syncDemo = loopRecommendations(preview, root, openRecommendations, {
     blocked: () => downloadDialog.open,
     showReducedPreview: true,
   });
-}, 260);
+});
 downloadDialog.addEventListener('close', () => syncDemo());
 
 document.querySelector('.download').addEventListener('click', () => {

@@ -7,8 +7,8 @@
   <title>CIRKULAR.wire</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../transitions.css?rev=canvas-3">
-  <script src="../cirkular-nav.js?rev=1"></script>
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-4">
+  <script src="../cirkular-nav.js?rev=2"></script>
   <link rel="stylesheet" href="../cirkular-gestures.css?rev=1">
   <script defer src="../cirkular-gestures.js?rev=1"></script>
   <script>
@@ -1195,7 +1195,17 @@
       let loaderStopTimer = 0;
       let loaderVisible = true;
 
-      if (window.Cirkular3DEngine && wireLoaderCanvas) {
+      function syncWireLoaderZoom() {
+        if (!wireLoaderEngine?.setZoom || !wireLoaderCanvas) return;
+        const r = wireLoaderCanvas.getBoundingClientRect();
+        const aspect = r.width > 0 && r.height > 0 ? r.width / r.height : 1;
+        const baseZoom = isEmbedded ? 0.94 : 0.96;
+        const compensated = aspect > 1.08 ? Math.min(1.24, baseZoom * Math.sqrt(aspect)) : baseZoom;
+        wireLoaderEngine.setZoom(compensated);
+      }
+
+      function initWireLoaderEngine() {
+        if (wireLoaderEngine || !loaderVisible || !window.Cirkular3DEngine || !wireLoaderCanvas) return;
         wireLoaderEngine = window.Cirkular3DEngine.create(wireLoaderCanvas, {
           mode: "loader",
           startPhase: reduceMotion ? 0.48 : 0.0,
@@ -1206,17 +1216,9 @@
           autoStart: !reduceMotion,
         });
         if (reduceMotion) wireLoaderEngine.setPhase(0.48);
+        syncWireLoaderZoom();
       }
-
-      function syncWireLoaderZoom() {
-        if (!wireLoaderEngine?.setZoom || !wireLoaderCanvas) return;
-        const r = wireLoaderCanvas.getBoundingClientRect();
-        const aspect = r.width > 0 && r.height > 0 ? r.width / r.height : 1;
-        const baseZoom = isEmbedded ? 0.94 : 0.96;
-        const compensated = aspect > 1.08 ? Math.min(1.24, baseZoom * Math.sqrt(aspect)) : baseZoom;
-        wireLoaderEngine.setZoom(compensated);
-      }
-      syncWireLoaderZoom();
+      (window.__ckCanvasReady || Promise.resolve()).then(initWireLoaderEngine);
       window.addEventListener("resize", () => {
         if (loaderVisible) {
           syncWireLoaderZoom();

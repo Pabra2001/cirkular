@@ -8,8 +8,8 @@
   <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./media/mark.svg" as="image">
   <link rel="preload" href="./media/wordmark.svg" as="image">
-  <link rel="stylesheet" href="./transitions.css?rev=canvas-3">
-  <script src="./cirkular-nav.js?rev=1"></script>
+  <link rel="stylesheet" href="./transitions.css?rev=canvas-4">
+  <script src="./cirkular-nav.js?rev=2"></script>
   <script>
     (() => {
       const vt = document.documentElement.dataset.vt;
@@ -410,6 +410,32 @@
       }
 
       let halftoneStarted = false;
+      function drawFrameOnce() {
+        resize();
+        // Paint static first frame immediately so incoming canvas snapshot is 100% complete
+        const prevReduce = reduce.matches;
+        ctx.fillStyle = "#060705";
+        ctx.fillRect(0, 0, w, h);
+        const cx = w * 0.5, cy = h * 0.484;
+        for (let i = 1; i <= 15; i++) {
+          const p = i / 15;
+          const baseRx = w * (0.08 + p * 0.44), baseRy = h * (0.08 + p * 0.44);
+          ctx.beginPath();
+          for (let s = 0; s <= 160; s++) {
+            const a = (s / 160) * Math.PI * 2;
+            const wobble = Math.sin(a * 3 + 2.4 * 1.4 + i * 0.45) * (10 + p * 16) + Math.cos(a * 2 - 2.4 * 0.9 + i * 0.3) * (6 + p * 10);
+            const x = cx + Math.cos(a) * (baseRx + wobble);
+            const y = cy + Math.sin(a) * (baseRy + wobble * 0.72);
+            if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.closePath();
+          ctx.strokeStyle = `rgb(${brandGreen} / ${(0.14 + (1 - p) * 0.62).toFixed(3)})`;
+          ctx.lineWidth = i === 1 || i === 5 || i === 10 ? 1.8 : 1;
+          ctx.stroke();
+        }
+        ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fillStyle = `rgb(${brandGreen})`; ctx.fill();
+        void prevReduce;
+      }
       function startHalftone() {
         if (halftoneStarted) return;
         halftoneStarted = true;
@@ -419,10 +445,10 @@
 
       const introEl = document.getElementById("cirkular-intro");
       if (introEl && !document.documentElement.classList.contains("skip-home-intro")) {
-        // Wait until 3D intro finishes so nothing competes with WebGL2 during the opening animation
         window.addEventListener("ck-intro-done", startHalftone, { once: true });
       } else {
-        startHalftone();
+        drawFrameOnce();
+        (window.__ckCanvasReady || Promise.resolve()).then(startHalftone);
       }
     })();
   </script>
