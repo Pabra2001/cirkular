@@ -1995,11 +1995,14 @@
 
     // Main loop — skips advancing clock during initial GPU pipeline warmup so animation begins silky-smooth
     function tick(now) {
-      if (!state.running || state.destroyed) return;
+      if (!state.running || state.destroyed || document.hidden) {
+        state.rafId = 0;
+        return;
+      }
       if (warmupFrames > 0) {
         warmupFrames--;
         state.lastNow = now;
-        if (!document.hidden) renderFrame(now * 0.001, 1 / 60);
+        renderFrame(now * 0.001, 1 / 60);
         state.rafId = requestAnimationFrame(tick);
         return;
       }
@@ -2017,11 +2020,23 @@
         }
       }
 
-      if (!document.hidden) {
-        renderFrame(now * 0.001, dt);
-      }
+      renderFrame(now * 0.001, dt);
       state.rafId = requestAnimationFrame(tick);
     }
+
+    function onVisibilityChange() {
+      if (state.destroyed) return;
+      if (document.hidden) {
+        if (state.rafId) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = 0;
+        }
+      } else if (state.running && !state.rafId) {
+        state.lastNow = 0;
+        state.rafId = requestAnimationFrame(tick);
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     const api = {
       start() {
@@ -2030,8 +2045,10 @@
         state.lastNow = 0;
         warmupFrames = 2;
         resize();
-        renderFrame(performance.now() * 0.001, 1 / 60);
-        state.rafId = requestAnimationFrame(tick);
+        if (!document.hidden) {
+          renderFrame(performance.now() * 0.001, 1 / 60);
+          state.rafId = requestAnimationFrame(tick);
+        }
       },
       stop() {
         state.running = false;
@@ -2071,6 +2088,7 @@
       destroy() {
         api.stop();
         state.destroyed = true;
+        document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('resize', onWindowResize);
         resizeObs?.disconnect();
         if (cfg.interactive) {

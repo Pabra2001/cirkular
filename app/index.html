@@ -564,6 +564,10 @@
     window.addEventListener("message", (e) => {
       if (e.origin !== location.origin || e.data?.type !== "ck-shell-state") return;
       shellVisible = Boolean(e.data.visible);
+      if (e.data.stopAudio) {
+        radioKeepAlive = false;
+        frameRadio.contentWindow.cirkularSetActive?.(false, false, false);
+      }
       if (shellVisible) bootAppFramesIfAwake();
       syncStationAudio(!document.hidden);
     });

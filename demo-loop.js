@@ -2,6 +2,7 @@ export function loopRecommendations(preview, root, openRecommendations, {blocked
   const mark = root.querySelector('.mark');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let visible = false;
+  let shellVisible = new URLSearchParams(location.search).get('embed') !== 'overview';
   let elapsed = 0;
   let lastFrame;
   let frame;
@@ -44,7 +45,7 @@ export function loopRecommendations(preview, root, openRecommendations, {blocked
 
   function tick(now) {
     frame = undefined;
-    if (!running || !visible || document.hidden || blocked()) return;
+    if (!running || !visible || !shellVisible || document.hidden || blocked()) return;
     if (lastFrame !== undefined) elapsed += Math.min(now - lastFrame, 100);
     lastFrame = now;
     while (step < beats.length && elapsed >= beats[step][0]) {
@@ -54,15 +55,21 @@ export function loopRecommendations(preview, root, openRecommendations, {blocked
         // Never allow a single beat error to stall the animation loop
       }
     }
-    if (running) frame = requestAnimationFrame(tick);
+    if (running && visible && shellVisible && !document.hidden) frame = requestAnimationFrame(tick);
   }
 
   function sync() {
     cancelAnimationFrame(frame);
     frame = undefined;
     lastFrame = undefined;
-    if (running && visible && !document.hidden && !blocked()) frame = requestAnimationFrame(tick);
+    if (running && visible && shellVisible && !document.hidden && !blocked()) frame = requestAnimationFrame(tick);
   }
+
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.data?.type !== 'ck-shell-state') return;
+    shellVisible = Boolean(e.data.visible);
+    sync();
+  });
 
   function start() {
     if (reduced.matches) {

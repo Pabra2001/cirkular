@@ -154,7 +154,8 @@
   }
 
   // Play smooth 3D Cirkular Logo Loading Screen below the CIRKULAR.archive header until first artworks are ready
-  const shouldShowArchiveLoader = isAppEmbedded || (!isManifesto && (location.hash === '#history' || location.hash === '#catalog-intro'));
+  const isOverviewWorld = new URLSearchParams(location.search).get('embed') === 'overview';
+  const shouldShowArchiveLoader = !isOverviewWorld && (isAppEmbedded || (!isManifesto && (location.hash === '#history' || location.hash === '#catalog-intro')));
   if (shouldShowArchiveLoader) {
     const seq = document.getElementById('catalog-intro-seq');
     const canvas = document.getElementById('catalog-intro-canvas');

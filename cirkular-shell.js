@@ -164,10 +164,13 @@
         const isCurrent = id === nodeId;
         entry.el.classList.toggle("is-active", isCurrent);
         if (!isCurrent) {
-          // Off-screen GPU sleep! Keep Radio audio playing unless user explicitly opened TV.
+          // Off-screen GPU sleep! Keep Radio audio playing across non-audio pages,
+          // but prevent overlapping streams when switching between Radio, TV, and App.
           sendState(id, {
             visible: false,
-            stopAudio: id === "radio" && nodeId === "tv",
+            stopAudio:
+              (id === "radio" && (nodeId === "tv" || nodeId === "app")) ||
+              (id === "app" && (nodeId === "tv" || nodeId === "radio")),
           });
         }
       }
