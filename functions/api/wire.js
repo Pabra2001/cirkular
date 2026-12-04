@@ -16,18 +16,11 @@ const ALLOWED_IMG_HOSTS = [
 ];
 
 const NOW_FEEDS = [
-  // Independent Literary, Philosophy, Art, Design & Ideas Publications across the Open Web
+  // Verified Full-Text Critical Essays, Philosophy, Science & Investigative Reporting across the Open Web
   { name: "Noema", author: "Noema Magazine", url: "https://www.noemamag.com/feed/", site: "https://www.noemamag.com", isSubstack: false },
-  { name: "The Paris Review", author: "The Paris Review", url: "https://www.theparisreview.org/blog/feed/", site: "https://www.theparisreview.org", isSubstack: false },
-  { name: "The Creative Independent", author: "Creative Independent", url: "https://thecreativeindependent.com/feed.xml", site: "https://thecreativeindependent.com", isSubstack: false },
-  { name: "Low-Tech Magazine", author: "Kris De Decker", url: "https://solar.lowtechmagazine.com/posts/index.xml", site: "https://solar.lowtechmagazine.com", isSubstack: false },
   { name: "Asimov Press", author: "Asimov Press", url: "https://www.asimov.press/feed", site: "https://www.asimov.press", isSubstack: false },
   { name: "The New Inquiry", author: "The New Inquiry", url: "https://thenewinquiry.com/feed/", site: "https://thenewinquiry.com", isSubstack: false },
   { name: "Cleveland Review of Books", author: "Cleveland Review of Books", url: "https://www.clereviewofbooks.com/feed", site: "https://www.clereviewofbooks.com", isSubstack: false },
-  { name: "Words Without Borders", author: "Words Without Borders", url: "https://wordswithoutborders.org/feed/", site: "https://wordswithoutborders.org", isSubstack: false },
-  { name: "LitHub", author: "Literary Hub", url: "https://lithub.com/feed/", site: "https://lithub.com", isSubstack: false },
-  { name: "Electric Literature", author: "Electric Literature", url: "https://electricliterature.com/feed/", site: "https://electricliterature.com", isSubstack: false },
-  { name: "Longreads", author: "Longreads", url: "https://longreads.com/feed/", site: "https://longreads.com", isSubstack: false },
   { name: "3 Quarks Daily", author: "3 Quarks Daily", url: "https://3quarksdaily.com/feed", site: "https://3quarksdaily.com", isSubstack: false },
   { name: "The Markup", author: "The Markup", url: "https://themarkup.org/feeds/rss.xml", site: "https://themarkup.org", isSubstack: false },
   { name: "ProPublica", author: "ProPublica", url: "https://feeds.propublica.org/propublica/main", site: "https://www.propublica.org", isSubstack: false },
@@ -37,17 +30,14 @@ const NOW_FEEDS = [
   { name: "Melting Asphalt", author: "Kevin Simler", url: "https://meltingasphalt.com/feed/", site: "https://meltingasphalt.com", isSubstack: false },
   { name: "LessWrong Curated", author: "LessWrong", url: "https://www.lesswrong.com/feed.xml?view=curated-rss", site: "https://www.lesswrong.com", isSubstack: false },
 
-  // Independent Substack Essayists & Cultural Critics
+  // Verified Full-Text Independent Essayists & Cultural Critics
   { name: "The Convivial Society", author: "L.M. Sacasas", url: "https://theconvivialsociety.substack.com/feed", site: "https://theconvivialsociety.substack.com", isSubstack: true },
   { name: "Numb at the Lodge", author: "Sam Kriss", url: "https://samkriss.substack.com/feed", site: "https://samkriss.substack.com", isSubstack: true },
   { name: "Blood in the Machine", author: "Brian Merchant", url: "https://www.bloodinthemachine.com/feed", site: "https://www.bloodinthemachine.com", isSubstack: true },
   { name: "The Honest Broker", author: "Ted Gioia", url: "https://www.honest-broker.com/feed", site: "https://www.honest-broker.com", isSubstack: true },
-  { name: "Blackbird Spyplane", author: "Blackbird Spyplane", url: "https://www.blackbirdspyplane.com/feed", site: "https://www.blackbirdspyplane.com", isSubstack: true },
   { name: "Escaping Flatland", author: "Henrik Karlsson", url: "https://www.henrikkarlsson.xyz/feed", site: "https://www.henrikkarlsson.xyz", isSubstack: true },
   { name: "The Intrinsic Perspective", author: "Erik Hoel", url: "https://www.theintrinsicperspective.com/feed", site: "https://www.theintrinsicperspective.com", isSubstack: true },
   { name: "Read Max", author: "Max Read", url: "https://maxread.substack.com/feed", site: "https://maxread.substack.com", isSubstack: true },
-  { name: "The Ruffian", author: "Ian Leslie", url: "https://www.ian-leslie.com/feed", site: "https://www.ian-leslie.com", isSubstack: true },
-  { name: "Culture Study", author: "Anne Helen Petersen", url: "https://annehelen.substack.com/feed", site: "https://annehelen.substack.com", isSubstack: true },
   { name: "Experimental History", author: "Adam Mastroianni", url: "https://www.experimental-history.com/feed", site: "https://www.experimental-history.com", isSubstack: true },
   { name: "Scope of Work", author: "Scope of Work", url: "https://www.scopeofwork.net/feed", site: "https://www.scopeofwork.net", isSubstack: true },
   { name: "Construction Physics", author: "Brian Potter", url: "https://www.construction-physics.com/feed", site: "https://www.construction-physics.com", isSubstack: true },
@@ -1047,6 +1037,10 @@ function classifyDomains(title, body = "", { relaxed = false } = {}) {
   return results.sort((a, b) => b.score - a.score);
 }
 
+const PROMO_RECAP_RE = /\b(covers the (early|mid|late)?\s*\d{4}s|sequels written by|debut novel|best-?selling|in theaters|streaming on|directed by|starring|was born in \d{4}|graduated from|here[’']s what|what you need to know|we spoke with|in an interview|according to a press release|won a pulitzer|new york times bestseller|this week[’']s episode)\b/i;
+
+const CRITICAL_CLAIM_RE = /\b(paradox|illusion|irony|trap|myth|ideology|incentive|incentives|structural|systemic|erodes?|destroys?|replaces?|hollows? out|reduces? \w+ to|mistakes? \w+ for|turns? \w+ into|at the expense of|at stake|the real|in reality|underneath|symptom|consequence|inevitably|precisely because|far from|not merely|rather than|instead of|the danger|the trouble|the cost|the price|the failure|the promise|what is lost|what disappears|why we|we tend to|we mistake|we forget|we assume|we pretend|we treat)\b/gi;
+
 function selectMostCogentPassage(paragraphs, targetTerms = new Set(), { isHistorical = false } = {}) {
   const minLen = isHistorical ? 380 : 440;
   const maxLen = isHistorical ? 820 : 900;
@@ -1054,9 +1048,9 @@ function selectMostCogentPassage(paragraphs, targetTerms = new Set(), { isHistor
   const idealMax = isHistorical ? 760 : 840;
 
   const cleanParas = [];
-  paragraphs.slice(0, 34).forEach(({ text, isQuote }, pIdx) => {
+  paragraphs.slice(0, 48).forEach(({ text, isQuote }, pIdx) => {
     if (BOILERPLATE_PARA_RE.test(text)) return;
-    if (!isHistorical && DIARY_CHATTER_RE.test(text)) return;
+    if (!isHistorical && (DIARY_CHATTER_RE.test(text) || PROMO_RECAP_RE.test(text))) return;
     if (isHistorical && /\b(said he|said she|replied he|cried he|exclaimed|mr\.\s+[a-z]+ said)\b/i.test(text)) return;
     const upperRatio = (text.match(/[A-Z]/g) || []).length / Math.max(1, text.length);
     if (upperRatio > 0.17) return;
@@ -1104,7 +1098,7 @@ function selectMostCogentPassage(paragraphs, targetTerms = new Set(), { isHistor
 
   for (const { text: candidate, pIdx, isQuote, paraCount } of candidates) {
     if (WEAK_SENTENCE_START_RE.test(candidate)) continue;
-    if (/^(And |But |Or |So |Yet |Still,|However,|Therefore,|Thus,|For example,|In addition,|Meanwhile,|That said,|As a result,|This is why |That’s why |These are |Those are |This scene |There’s so much in it|You might find that|Such is |Here again )/i.test(candidate)) {
+    if (/^(And|But|Or|So|Yet|Still|However|Therefore|Thus|Meanwhile)\b|^(For example,|In addition,|That said,|As a result,|This is why |That’s why |These are |Those are |This scene |There’s so much in it|You might find that|Such is |Here again )/i.test(candidate)) {
       continue;
     }
 
@@ -1116,11 +1110,18 @@ function selectMostCogentPassage(paragraphs, targetTerms = new Set(), { isHistor
     const markerHits = candidate.match(THESIS_MARKERS_RE) || [];
     score += Math.min(22, markerHits.length * 2.4);
 
+    const claimHits = candidate.match(CRITICAL_CLAIM_RE) || [];
+    score += Math.min(20, claimHits.length * 4.5);
+
     const hasTurn = /\b(but|yet|however|instead|rather than|not because|not merely|on the other hand|in fact|actually|whereas|precisely because)\b/i.test(candidate);
     const hasSynthesis = /\b(becomes|means that|which is why|that is|in short|in other words|the result is|the problem is|the point is|what matters|consequence|ultimately|inevitably)\b/i.test(candidate);
     if (hasTurn) score += 8;
     if (hasSynthesis) score += 8;
-    if (hasTurn && hasSynthesis) score += 5;
+    if (hasTurn && hasSynthesis) score += 6;
+
+    // Contemporary essays MUST engage critically with a real thesis/claim — never flat summary or ad blurb
+    if (!isHistorical && !hasTurn && !hasSynthesis && claimHits.length === 0) continue;
+    if (!isHistorical && markerHits.length < 2 && claimHits.length < 1) continue;
 
     let targetHits = 0;
     const matchedTarget = new Set();
@@ -1142,15 +1143,21 @@ function selectMostCogentPassage(paragraphs, targetTerms = new Set(), { isHistor
     }
     score += isHistorical
       ? Math.min(42, targetHits * 4.5 + matchedTarget.size * 5.0)
-      : Math.min(20, targetHits * 3.0);
+      : Math.min(26, targetHits * 3.2 + matchedTarget.size * 2.0);
 
     if (candidate.length >= idealMin && candidate.length <= idealMax) score += 7;
     if (paraCount === 2) score += 3;
-    if (!isHistorical && pIdx >= 1 && pIdx <= 8) score += 2.5;
-    if (isQuote && !isHistorical) score += 2;
+    // Prefer developed thesis paragraphs inside the essay over opening ledes/teasers
+    if (!isHistorical && pIdx >= 2 && pIdx <= 28) score += 4;
+    if (!isHistorical && pIdx === 0) score -= 5;
+    if (isQuote && !isHistorical) score -= 4;
+
+    // Penalize newsroom quote chains ("he said", "she told") in favor of the author's own critical voice
+    const reportingQuotes = (candidate.match(/\b(he said|she said|they said|told me|told the|according to)\b/gi) || []).length;
+    if (!isHistorical && reportingQuotes >= 2) score -= reportingQuotes * 5;
 
     const firstPersonSingular = (candidate.match(/\b(i|me|my|mine|i’m|i’ve|i’d)\b/gi) || []).length;
-    if (firstPersonSingular >= 3) score -= firstPersonSingular * 3;
+    if (firstPersonSingular >= 3) score -= firstPersonSingular * 3.5;
 
     if (score > bestScore) {
       bestScore = score;
@@ -1191,7 +1198,7 @@ function parseFeedXml(xml, feedMeta) {
     ? (xml.match(/<entry\b[\s\S]*?<\/entry>/gi) || [])
     : (xml.match(/<item\b[\s\S]*?<\/item>/gi) || []);
 
-  const SKIP_TITLE_RE = /(^(premium|podcast|big news|links|open thread|thread|notes|the watchlist)\s*:|\b(watchlist|open thread|weekly roundup|link roundup|friday links|sunday links|discussion thread|giveaway|podcast episode|housekeeping|announcement|job board|classifieds|fundraiser|subscription|subscribe|%\s*off|discount|black friday|cyber monday|end-of-year|year-end|membership drive|reader meetup|mailbag|still subscribed|gift guide|moving to patreon|large update|personal update|newsletter update|programming note|part \d{2,}|what i’m reading|things i read|every book i reviewed|books i read|year in review|best of 202\d|ft\.|feat\.|is a memoir about|is a novel about|book review|reads from|excerpt from)\b|\+\s*[a-z0-9]+\s*\+)/i;
+  const SKIP_TITLE_RE = /(^(premium|podcast|big news|links|open thread|thread|notes|the watchlist|watch|listen|q&a)\s*:|\b(watchlist|open thread|weekly roundup|link roundup|friday links|sunday links|discussion thread|giveaway|podcast episode|housekeeping|announcement|job board|classifieds|fundraiser|subscription|subscribe|%\s*off|discount|black friday|cyber monday|end-of-year|year-end|membership drive|reader meetup|mailbag|still subscribed|gift guide|moving to patreon|large update|personal update|newsletter update|programming note|part \d{2,}|what i’m reading|things i read|every book i reviewed|books i read|year in review|best of 202\d|ft\.|feat\.|is a memoir about|is a novel about|book review|reads from|excerpt from|here[’']s what to know|what to know|interview with)\b|\+\s*[a-z0-9]+\s*\+)/i;
 
   for (const block of blocks.slice(0, 8)) {
     const rawTitle = extractTag(block, "title");
@@ -1222,10 +1229,12 @@ function parseFeedXml(xml, feedMeta) {
     );
 
     const paragraphs = extractParagraphsFromHtml(fullHtml);
+    // Require genuine full-text essays (never 2-4 paragraph promotional teasers or paywall stubs)
+    if (paragraphs.length < 6) continue;
     const { text: cogentExcerpt, score: cogencyScore } = selectMostCogentPassage(paragraphs, titleTerms, { isHistorical: false });
-    if (!cogentExcerpt || cogencyScore < 10) continue;
+    if (!cogentExcerpt || cogencyScore < 22) continue;
 
-    // Require concrete editorial domain signal so we only pair essays with clear intellectual subject matter
+    // Require concrete editorial domain signal across the essay so we only pair real intellectual inquiries
     const domainMatches = classifyDomains(title, cogentExcerpt);
     if (!domainMatches.length) continue;
 
@@ -1263,6 +1272,7 @@ function parseFeedXml(xml, feedMeta) {
       isSubstack: feedMeta.isSubstack,
       url: link,
       excerpt: cogentExcerpt,
+      paragraphs,
       cogencyScore,
       domainMatches,
       primaryDomain: domainMatches[0],
@@ -1963,13 +1973,28 @@ export async function onRequestGet({ request }) {
   rawPairs.sort((a, b) => b.resonance - a.resonance);
   const topPairs = rawPairs.slice(0, 5);
 
-  // Fetch a subject-matched museum artwork plate for each of the final 5 pairs (5 subrequests)
+  // Fetch a subject-matched museum artwork plate & sharpen NOW excerpt to converse directly with THEN
   const usedPlateIds = new Set();
   const pairs = await Promise.all(
     topPairs.map(async (entry, idx) => {
       const plate = await fetchSubjectMatchedPlate(entry, usedPlateIds);
       const deltaYears = Math.max(10, (entry.now.year || 2026) - (entry.then.year || 1900));
       const themes = extractConnectingThemes(entry.now, entry.then, entry.primaryDomain);
+
+      // Re-select the sharpest thesis paragraph in NOW that speaks directly to THEN's argument
+      let finalNowExcerpt = entry.now.excerpt;
+      if (Array.isArray(entry.now.paragraphs) && entry.now.paragraphs.length >= 6) {
+        const dialogueTerms = new Set([
+          ...entry.primaryDomain.domain.terms.flatMap((t) => t.split(/\s+/)),
+          ...(entry.now.title.toLowerCase().match(/[a-z]{4,}/g) || []),
+          ...(entry.then.title.toLowerCase().match(/[a-z]{4,}/g) || []),
+          ...(entry.then.excerpt.toLowerCase().match(/[a-z]{4,}/g) || []).slice(0, 40),
+        ].filter((w) => w.length >= 4 && !STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w)));
+        const refined = selectMostCogentPassage(entry.now.paragraphs, dialogueTerms, { isHistorical: false });
+        if (refined.text && refined.score >= 22) {
+          finalNowExcerpt = refined.text;
+        }
+      }
 
       return {
         index: String(idx + 1).padStart(2, "0"),
@@ -1983,7 +2008,7 @@ export async function onRequestGet({ request }) {
           isSubstack: Boolean(entry.now.isSubstack),
           dateLabel: entry.now.dateLabel,
           year: entry.now.year,
-          excerpt: entry.now.excerpt,
+          excerpt: finalNowExcerpt,
           url: entry.now.url,
         },
         then: {
