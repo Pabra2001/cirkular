@@ -533,104 +533,273 @@
       let isPlaying = false;
       let pendingStart = null;
       const STATION_LIST = [
+        // === AFRICA ===
         {
-          id: "nts1", name: "NTS 1", city: "LONDON", url: "https://www.nts.live/",
+          id: "oroko", name: "OROKO RADIO", city: "ACCRA, GHANA", country: "GH", region: "africa", url: "https://oroko.live/",
+          tags: [
+            { label: "Highlife", url: "https://en.wikipedia.org/wiki/Highlife" },
+            { label: "Afrobeat", url: "https://en.wikipedia.org/wiki/Afrobeat" },
+            { label: "Community Radio", url: "https://en.wikipedia.org/wiki/Community_radio" },
+          ],
+        },
+        {
+          id: "thiossane", name: "RADIO THIOSSANE", city: "DAKAR, SENEGAL", country: "SN", region: "africa", url: "https://radiothiossane.net/",
+          tags: [
+            { label: "Mbalax", url: "https://en.wikipedia.org/wiki/Mbalax" },
+            { label: "West African", url: "https://en.wikipedia.org/wiki/Music_of_Senegal" },
+            { label: "Griot", url: "https://en.wikipedia.org/wiki/Griot" },
+          ],
+        },
+        {
+          id: "amapiano", name: "AMAPIANO FM", city: "JOHANNESBURG, SOUTH AFRICA", country: "ZA", region: "africa", url: "https://radiosa.org/amapiano/",
+          tags: [
+            { label: "Amapiano", url: "https://en.wikipedia.org/wiki/Amapiano" },
+            { label: "Kwaito", url: "https://en.wikipedia.org/wiki/Kwaito" },
+            { label: "Deep House", url: "https://en.wikipedia.org/wiki/Deep_house" },
+          ],
+        },
+        {
+          id: "ubuntu", name: "UBUNTUFM", city: "CAPE TOWN, SOUTH AFRICA", country: "ZA", region: "africa", url: "https://www.ubuntu.fm/radio",
+          tags: [
+            { label: "Afrosoul", url: "https://en.wikipedia.org/wiki/Music_of_South_Africa" },
+            { label: "South African Jazz", url: "https://en.wikipedia.org/wiki/South_African_jazz" },
+            { label: "Afropop", url: "https://en.wikipedia.org/wiki/African_popular_music" },
+          ],
+        },
+        {
+          id: "gangan", name: "GANGAN RADIO", city: "LAGOS, NIGERIA", country: "NG", region: "africa", url: "https://liveonlineradio.net/gangan-radio",
+          tags: [
+            { label: "Jùjú", url: "https://en.wikipedia.org/wiki/J%C3%B9j%C3%BA_music" },
+            { label: "Afrobeat", url: "https://en.wikipedia.org/wiki/Afrobeat" },
+            { label: "Talking Drum", url: "https://en.wikipedia.org/wiki/Talking_drum" },
+          ],
+        },
+        {
+          id: "nairobi", name: "EASY FM 101.5", city: "NAIROBI, KENYA", country: "KE", region: "africa", url: "https://zeno.fm/",
+          tags: [
+            { label: "East African Soul", url: "https://en.wikipedia.org/wiki/Music_of_Kenya" },
+            { label: "Benga", url: "https://en.wikipedia.org/wiki/Benga_music" },
+            { label: "Afropop", url: "https://en.wikipedia.org/wiki/African_popular_music" },
+          ],
+        },
+        {
+          id: "mars", name: "RADIO MARS", city: "CASABLANCA, MOROCCO", country: "MA", region: "africa", url: "https://www.radiomars.ma/",
+          tags: [
+            { label: "Maghreb", url: "https://en.wikipedia.org/wiki/Music_of_Morocco" },
+            { label: "Gnawa", url: "https://en.wikipedia.org/wiki/Gnawa_music" },
+            { label: "Chaabi", url: "https://en.wikipedia.org/wiki/Moroccan_chaabi" },
+          ],
+        },
+
+        // === SWANA / MIDDLE EAST & NORTH AFRICA ===
+        {
+          id: "alhara", name: "RADIO ALHARA", city: "BETHLEHEM, PALESTINE", country: "PS", region: "swana", url: "https://radioalhara.net/",
+          tags: [
+            { label: "Levantine", url: "https://en.wikipedia.org/wiki/Palestinian_music" },
+            { label: "Underground", url: "https://en.wikipedia.org/wiki/Underground_music" },
+            { label: "Community Radio", url: "https://en.wikipedia.org/wiki/Community_radio" },
+          ],
+        },
+        {
+          id: "mosaique", name: "MOSAIQUE TARAB", city: "TUNIS, TUNISIA", country: "TN", region: "swana", url: "https://www.mosaiquefm.net/",
+          tags: [
+            { label: "Tarab", url: "https://en.wikipedia.org/wiki/Arabic_music" },
+            { label: "Oud", url: "https://en.wikipedia.org/wiki/Oud" },
+            { label: "Malouf", url: "https://en.wikipedia.org/wiki/Malouf" },
+          ],
+        },
+        {
+          id: "nogoum", name: "NOGOUM FM", city: "CAIRO, EGYPT", country: "EG", region: "swana", url: "https://www.nogoumfm.net/",
+          tags: [
+            { label: "Egyptian Pop", url: "https://en.wikipedia.org/wiki/Music_of_Egypt" },
+            { label: "Shaabi", url: "https://en.wikipedia.org/wiki/Shaabi" },
+            { label: "Arabic", url: "https://en.wikipedia.org/wiki/Arabic_pop_music" },
+          ],
+        },
+        {
+          id: "siran", name: "RADYO ŞİRAN", city: "ISTANBUL, TURKEY", country: "TR", region: "swana", url: "https://live.radyositesihazir.com/8078/stream",
+          tags: [
+            { label: "Anatolian Folk", url: "https://en.wikipedia.org/wiki/Turkish_folk_music" },
+            { label: "Bağlama", url: "https://en.wikipedia.org/wiki/Ba%C4%9Flama" },
+            { label: "Türkü", url: "https://en.wikipedia.org/wiki/T%C3%BCrk%C3%BC" },
+          ],
+        },
+
+        // === EAST, SOUTHEAST & SOUTH ASIA ===
+        {
+          id: "citypop", name: "JAPAN CITY POP", city: "TOKYO, JAPAN", country: "JP", region: "asia", url: "https://boxradio.net/",
+          tags: [
+            { label: "City Pop", url: "https://en.wikipedia.org/wiki/City_pop" },
+            { label: "Shibuya-kei", url: "https://en.wikipedia.org/wiki/Shibuya-kei" },
+            { label: "Japanese Boogie", url: "https://en.wikipedia.org/wiki/Music_of_Japan" },
+          ],
+        },
+        {
+          id: "moonmission", name: "MOON MISSION", city: "TOKYO, JAPAN", country: "JP", region: "asia", url: "https://www.moonmission.jp/",
+          tags: [
+            { label: "Deep Electronic", url: "https://en.wikipedia.org/wiki/Electronic_music" },
+            { label: "Tokyo Underground", url: "https://en.wikipedia.org/wiki/Music_of_Japan" },
+            { label: "Ambient", url: "https://en.wikipedia.org/wiki/Ambient_music" },
+          ],
+        },
+        {
+          id: "seoul", name: "BIG B SEOUL", city: "SEOUL, SOUTH KOREA", country: "KR", region: "asia", url: "https://www.bigbradio.net/",
+          tags: [
+            { label: "K-Pop", url: "https://en.wikipedia.org/wiki/K-pop" },
+            { label: "Korean R&B", url: "https://en.wikipedia.org/wiki/Korean_R%26B" },
+            { label: "Seoul", url: "https://en.wikipedia.org/wiki/Music_of_South_Korea" },
+          ],
+        },
+        {
+          id: "taipei", name: "VOS TAIPEI", city: "TAIPEI, TAIWAN", country: "TW", region: "asia", url: "https://www.vos.com.cn/",
+          tags: [
+            { label: "Mandopop", url: "https://en.wikipedia.org/wiki/Mandopop" },
+            { label: "Taiwanese Music", url: "https://en.wikipedia.org/wiki/Music_of_Taiwan" },
+            { label: "Culture", url: "https://en.wikipedia.org/wiki/Taipei" },
+          ],
+        },
+        {
+          id: "bangkok", name: "COOL FAHRENHEIT", city: "BANGKOK, THAILAND", country: "TH", region: "asia", url: "https://www.coolism.net/",
+          tags: [
+            { label: "Thai Pop", url: "https://en.wikipedia.org/wiki/Thai_pop_music" },
+            { label: "Bangkok", url: "https://en.wikipedia.org/wiki/Music_of_Thailand" },
+            { label: "City Grooves", url: "https://en.wikipedia.org/wiki/Easy_listening" },
+          ],
+        },
+        {
+          id: "jakarta", name: "I-RADIO 101.4", city: "JAKARTA, INDONESIA", country: "ID", region: "asia", url: "https://iradiofm.com/",
+          tags: [
+            { label: "Indonesian Indie", url: "https://en.wikipedia.org/wiki/Music_of_Indonesia" },
+            { label: "Nusantara", url: "https://en.wikipedia.org/wiki/Pop_Indonesia" },
+            { label: "Jakarta", url: "https://en.wikipedia.org/wiki/Jakarta" },
+          ],
+        },
+        {
+          id: "mumbai", name: "HINDI GOLD", city: "MUMBAI, INDIA", country: "IN", region: "asia", url: "https://vibesounds.in/",
+          tags: [
+            { label: "Filmi", url: "https://en.wikipedia.org/wiki/Filmi" },
+            { label: "Hindustani", url: "https://en.wikipedia.org/wiki/Music_of_India" },
+            { label: "Classic Bollywood", url: "https://en.wikipedia.org/wiki/Hindi_film_music" },
+          ],
+        },
+
+        // === LATIN AMERICA & CARIBBEAN ===
+        {
+          id: "mpb", name: "RÁDIO JOLI MPB", city: "SÃO PAULO, BRAZIL", country: "BR", region: "latam", url: "https://zeno.fm/jolimpb",
+          tags: [
+            { label: "MPB", url: "https://en.wikipedia.org/wiki/M%C3%BAsica_popular_brasileira" },
+            { label: "Bossa Nova", url: "https://en.wikipedia.org/wiki/Bossa_nova" },
+            { label: "Tropicália", url: "https://en.wikipedia.org/wiki/Tropic%C3%A1lia" },
+          ],
+        },
+        {
+          id: "ibero", name: "IBERO 90.9", city: "MEXICO CITY, MEXICO", country: "MX", region: "latam", url: "https://ibero909.fm/",
+          tags: [
+            { label: "Latin Alternative", url: "https://en.wikipedia.org/wiki/Latin_alternative" },
+            { label: "Indie", url: "https://en.wikipedia.org/wiki/Music_of_Mexico" },
+            { label: "CDMX", url: "https://en.wikipedia.org/wiki/Ibero_90.9" },
+          ],
+        },
+        {
+          id: "fonografo", name: "EL FONÓGRAFO", city: "MEXICO CITY, MEXICO", country: "MX", region: "latam", url: "https://www.elfonografo.mx/",
+          tags: [
+            { label: "Bolero", url: "https://en.wikipedia.org/wiki/Bolero" },
+            { label: "Ranchera", url: "https://en.wikipedia.org/wiki/Ranchera" },
+            { label: "Golden Era", url: "https://en.wikipedia.org/wiki/Music_of_Mexico" },
+          ],
+        },
+        {
+          id: "salsa", name: "LA SALSA MAESTRA", city: "LIMA, PERU", country: "PE", region: "latam", url: "https://www.facebook.com/lasalsamaestra/",
+          tags: [
+            { label: "Salsa Dura", url: "https://en.wikipedia.org/wiki/Salsa_dura" },
+            { label: "Afro-Latin", url: "https://en.wikipedia.org/wiki/Afro-Latin_music" },
+            { label: "Guaguancó", url: "https://en.wikipedia.org/wiki/Guaguanc%C3%B3" },
+          ],
+        },
+        {
+          id: "cumbia", name: "RADIO CUMBIA", city: "LA PAZ, BOLIVIA", country: "BO", region: "latam", url: "https://cumbia90.emisora.info/",
+          tags: [
+            { label: "Cumbia", url: "https://en.wikipedia.org/wiki/Cumbia" },
+            { label: "Chicha", url: "https://en.wikipedia.org/wiki/Peruvian_cumbia" },
+            { label: "Andean", url: "https://en.wikipedia.org/wiki/Music_of_Bolivia" },
+          ],
+        },
+        {
+          id: "fyah", name: "FYAH 105", city: "KINGSTON, JAMAICA", country: "JM", region: "latam", url: "https://fyah105.com/",
+          tags: [
+            { label: "Dancehall", url: "https://en.wikipedia.org/wiki/Dancehall" },
+            { label: "Roots Reggae", url: "https://en.wikipedia.org/wiki/Roots_reggae" },
+            { label: "Dub", url: "https://en.wikipedia.org/wiki/Dub_music" },
+          ],
+        },
+        {
+          id: "la100", name: "LA 100", city: "BUENOS AIRES, ARGENTINA", country: "AR", region: "latam", url: "https://la100.cienradios.com/",
+          tags: [
+            { label: "Rock Nacional", url: "https://en.wikipedia.org/wiki/Argentine_rock" },
+            { label: "Rioplatense", url: "https://en.wikipedia.org/wiki/Music_of_Argentina" },
+            { label: "Buenos Aires", url: "https://en.wikipedia.org/wiki/Buenos_Aires" },
+          ],
+        },
+        {
+          id: "medellin", name: "BRUTAL 91.9", city: "MEDELLÍN, COLOMBIA", country: "CO", region: "latam", url: "https://www.brutalfm.com.co/",
+          tags: [
+            { label: "Urbano", url: "https://en.wikipedia.org/wiki/Music_of_Colombia" },
+            { label: "Reggaeton", url: "https://en.wikipedia.org/wiki/Reggaeton" },
+            { label: "Medellín", url: "https://en.wikipedia.org/wiki/Medell%C3%ADn" },
+          ],
+        },
+
+        // === EUROPE (PAN-EUROPEAN) ===
+        {
+          id: "batida", name: "BATIDA FM", city: "LISBON, PORTUGAL", country: "PT", region: "europe", url: "https://batida.fm/",
+          tags: [
+            { label: "Kuduro", url: "https://en.wikipedia.org/wiki/Kuduro" },
+            { label: "Batida", url: "https://en.wikipedia.org/wiki/Music_of_Portugal" },
+            { label: "Afro-House", url: "https://en.wikipedia.org/wiki/Afro_house" },
+          ],
+        },
+        {
+          id: "quantica", name: "RÁDIO QUÂNTICA", city: "LISBON, PORTUGAL", country: "PT", region: "europe", url: "https://www.radioquantica.com/",
           tags: [
             { label: "Underground", url: "https://en.wikipedia.org/wiki/Underground_music" },
-            { label: "Dub", url: "https://en.wikipedia.org/wiki/Dub_music" },
-            { label: "Electronica", url: "https://en.wikipedia.org/wiki/Electronica" },
+            { label: "Electronic", url: "https://en.wikipedia.org/wiki/Electronic_music" },
+            { label: "Lisbon", url: "https://en.wikipedia.org/wiki/Lisbon" },
           ],
         },
         {
-          id: "nts2", name: "NTS 2", city: "LONDON", url: "https://www.nts.live/",
+          id: "fado", name: "FADO DE COIMBRA", city: "COIMBRA, PORTUGAL", country: "PT", region: "europe", url: "https://www.radiofadodecoimbra.pt/",
           tags: [
-            { label: "Dub", url: "https://en.wikipedia.org/wiki/Dub_music" },
-            { label: "Post-Punk", url: "https://en.wikipedia.org/wiki/Post-punk" },
-            { label: "Experimental", url: "https://en.wikipedia.org/wiki/Experimental_music" },
+            { label: "Fado", url: "https://en.wikipedia.org/wiki/Fado" },
+            { label: "Portuguese Guitar", url: "https://en.wikipedia.org/wiki/Portuguese_guitar" },
+            { label: "Coimbra", url: "https://en.wikipedia.org/wiki/Fado_de_Coimbra" },
           ],
         },
         {
-          id: "fipgroove", name: "FIP GROOVE", city: "PARIS", url: "https://www.radiofrance.fr/fip/radio-groove",
+          id: "raheem", name: "RADIO RAHEEM", city: "MILAN, ITALY", country: "IT", region: "europe", url: "https://www.radioraheem.it/",
           tags: [
-            { label: "Rare Groove", url: "https://en.wikipedia.org/wiki/Rare_groove" },
-            { label: "Funk", url: "https://en.wikipedia.org/wiki/Funk" },
-            { label: "Neo Soul", url: "https://en.wikipedia.org/wiki/Neo_soul" },
+            { label: "Italo", url: "https://en.wikipedia.org/wiki/Italo_disco" },
+            { label: "Balearic", url: "https://en.wikipedia.org/wiki/Balearic_beat" },
+            { label: "Milan", url: "https://en.wikipedia.org/wiki/Music_of_Italy" },
           ],
         },
         {
-          id: "fipelectro", name: "FIP ELECTRO", city: "PARIS", url: "https://www.radiofrance.fr/fip/radio-electro",
+          id: "kosmos", name: "ERT KOSMOS 93.6", city: "ATHENS, GREECE", country: "GR", region: "europe", url: "https://www.ertecho.gr/radio/kosmos/",
           tags: [
-            { label: "House", url: "https://en.wikipedia.org/wiki/House_music" },
-            { label: "Breakbeat", url: "https://en.wikipedia.org/wiki/Breakbeat" },
-            { label: "Downtempo", url: "https://en.wikipedia.org/wiki/Downtempo" },
+            { label: "Mediterranean", url: "https://en.wikipedia.org/wiki/Music_of_Greece" },
+            { label: "World Grooves", url: "https://en.wikipedia.org/wiki/World_music" },
+            { label: "Jazz", url: "https://en.wikipedia.org/wiki/Jazz" },
           ],
         },
         {
-          id: "dublab", name: "DUBLAB", city: "LOS ANGELES", url: "https://www.dublab.com/",
+          id: "srp3", name: "SVERIGES RADIO P3", city: "STOCKHOLM, SWEDEN", country: "SE", region: "europe", url: "https://sverigesradio.se/p3",
           tags: [
-            { label: "Instrumental Hip Hop", url: "https://en.wikipedia.org/wiki/Instrumental_hip_hop" },
-            { label: "Ambient", url: "https://en.wikipedia.org/wiki/Ambient_music" },
-            { label: "Experimental", url: "https://en.wikipedia.org/wiki/Experimental_electronic_music" },
+            { label: "Nordic Indie", url: "https://en.wikipedia.org/wiki/Music_of_Sweden" },
+            { label: "Scandinavian", url: "https://en.wikipedia.org/wiki/Sveriges_Radio_P3" },
+            { label: "Pop", url: "https://en.wikipedia.org/wiki/Swedish_pop_music" },
           ],
         },
         {
-          id: "cashmere", name: "CASHMERE", city: "BERLIN", url: "https://cashmereradio.com/",
-          tags: [
-            { label: "Krautrock", url: "https://en.wikipedia.org/wiki/Krautrock" },
-            { label: "Dub Techno", url: "https://en.wikipedia.org/wiki/Dub_techno" },
-            { label: "Experimental", url: "https://en.wikipedia.org/wiki/Experimental_music" },
-          ],
-        },
-        {
-          id: "rap", name: "NTS RAP HOUSE", city: "LONDON", url: "https://www.nts.live/infinite-mixtapes/rap-house",
-          tags: [
-            { label: "Grime", url: "https://en.wikipedia.org/wiki/Grime_music" },
-            { label: "UK Drill", url: "https://en.wikipedia.org/wiki/UK_drill" },
-            { label: "Underground Hip Hop", url: "https://en.wikipedia.org/wiki/Underground_hip_hop" },
-          ],
-        },
-        {
-          id: "club", name: "NTS 4 TO THE FLOOR", city: "LONDON", url: "https://www.nts.live/infinite-mixtapes/four-to-the-floor",
-          tags: [
-            { label: "Chicago House", url: "https://en.wikipedia.org/wiki/Chicago_house" },
-            { label: "Detroit Techno", url: "https://en.wikipedia.org/wiki/Detroit_techno" },
-            { label: "Acid House", url: "https://en.wikipedia.org/wiki/Acid_house" },
-          ],
-        },
-        {
-          id: "expansions", name: "NTS EXPANSIONS", city: "LONDON", url: "https://www.nts.live/infinite-mixtapes/expansions",
-          tags: [
-            { label: "Spiritual Jazz", url: "https://en.wikipedia.org/wiki/Spiritual_jazz" },
-            { label: "Broken Beat", url: "https://en.wikipedia.org/wiki/Broken_beat" },
-            { label: "Jazz Fusion", url: "https://en.wikipedia.org/wiki/Jazz_fusion" },
-          ],
-        },
-        {
-          id: "lowkey", name: "NTS LOW KEY", city: "LONDON", url: "https://www.nts.live/infinite-mixtapes/low-key",
-          tags: [
-            { label: "Lo-Fi Hip Hop", url: "https://en.wikipedia.org/wiki/Lofi_hip_hop" },
-            { label: "Trip Hop", url: "https://en.wikipedia.org/wiki/Trip_hop" },
-            { label: "Alt R&B", url: "https://en.wikipedia.org/wiki/Alternative_R%26B" },
-          ],
-        },
-        {
-          id: "poolside", name: "NTS POOLSIDE", city: "LONDON", url: "https://www.nts.live/infinite-mixtapes/poolside",
-          tags: [
-            { label: "Balearic Beat", url: "https://en.wikipedia.org/wiki/Balearic_beat" },
-            { label: "Boogie", url: "https://en.wikipedia.org/wiki/Boogie_(genre)" },
-            { label: "Italo Disco", url: "https://en.wikipedia.org/wiki/Italo_disco" },
-          ],
-        },
-        {
-          id: "wfmu", name: "WFMU", city: "NYC", net: "wfmu", url: "https://wfmu.org/",
-          tags: [
-            { label: "Freeform Radio", url: "https://en.wikipedia.org/wiki/Freeform_(radio_format)" },
-            { label: "No Wave", url: "https://en.wikipedia.org/wiki/No_wave" },
-            { label: "Avant-Garde", url: "https://en.wikipedia.org/wiki/Avant-garde_music" },
-          ],
-        },
-        {
-          id: "refuge", name: "REFUGE WORLDWIDE", city: "BERLIN", net: "refuge", url: "https://refugeworldwide.com/",
+          id: "refuge", name: "REFUGE WORLDWIDE", city: "BERLIN, GERMANY", country: "DE", region: "europe", url: "https://refugeworldwide.com/",
           tags: [
             { label: "Community Radio", url: "https://en.wikipedia.org/wiki/Community_radio" },
             { label: "Club", url: "https://en.wikipedia.org/wiki/Electronic_dance_music" },
@@ -638,23 +807,15 @@
           ],
         },
         {
-          id: "rinsefr", name: "RINSE FRANCE", city: "PARIS", net: "rinse", url: "https://rinse.fr/",
+          id: "cashmere", name: "CASHMERE", city: "BERLIN, GERMANY", country: "DE", region: "europe", url: "https://cashmereradio.com/",
           tags: [
-            { label: "UK Garage", url: "https://en.wikipedia.org/wiki/UK_garage" },
-            { label: "Bass", url: "https://en.wikipedia.org/wiki/Bass_music" },
-            { label: "Electronic", url: "https://en.wikipedia.org/wiki/Electronic_music" },
+            { label: "Krautrock", url: "https://en.wikipedia.org/wiki/Krautrock" },
+            { label: "Dub Techno", url: "https://en.wikipedia.org/wiki/Dub_techno" },
+            { label: "Experimental", url: "https://en.wikipedia.org/wiki/Experimental_music" },
           ],
         },
         {
-          id: "kexp", name: "KEXP", city: "SEATTLE", net: "kexp", url: "https://www.kexp.org/",
-          tags: [
-            { label: "Indie", url: "https://en.wikipedia.org/wiki/Indie_music" },
-            { label: "Post-Punk", url: "https://en.wikipedia.org/wiki/Post-punk" },
-            { label: "Global", url: "https://en.wikipedia.org/wiki/World_music" },
-          ],
-        },
-        {
-          id: "nova", name: "RADIO NOVA", city: "PARIS", net: "nova", url: "https://www.nova.fr/",
+          id: "nova", name: "RADIO NOVA", city: "PARIS, FRANCE", country: "FR", region: "europe", url: "https://www.nova.fr/",
           tags: [
             { label: "Afrobeat", url: "https://en.wikipedia.org/wiki/Afrobeat" },
             { label: "French Touch", url: "https://en.wikipedia.org/wiki/French_house" },
@@ -662,115 +823,79 @@
           ],
         },
         {
-          id: "fipmonde", name: "FIP MONDE", city: "PARIS", net: "fip", url: "https://www.radiofrance.fr/fip/radio-monde",
+          id: "fipmonde", name: "FIP MONDE", city: "PARIS, FRANCE", country: "FR", region: "europe", url: "https://www.radiofrance.fr/fip/radio-monde",
           tags: [
-            { label: "Afrobeat", url: "https://en.wikipedia.org/wiki/Afrobeat" },
+            { label: "Global Grooves", url: "https://en.wikipedia.org/wiki/World_music" },
             { label: "Tropicália", url: "https://en.wikipedia.org/wiki/Tropic%C3%A1lia" },
-            { label: "Cumbia", url: "https://en.wikipedia.org/wiki/Cumbia" },
+            { label: "Ethio-Jazz", url: "https://en.wikipedia.org/wiki/Ethio-jazz" },
           ],
         },
         {
-          id: "fipjazz", name: "FIP JAZZ", city: "PARIS", net: "fip", url: "https://www.radiofrance.fr/fip/radio-jazz",
+          id: "nts1", name: "NTS 1", city: "LONDON, UK", country: "GB", region: "europe", url: "https://www.nts.live/",
           tags: [
-            { label: "Spiritual Jazz", url: "https://en.wikipedia.org/wiki/Spiritual_jazz" },
-            { label: "Modal Jazz", url: "https://en.wikipedia.org/wiki/Modal_jazz" },
-            { label: "Hard Bop", url: "https://en.wikipedia.org/wiki/Hard_bop" },
-          ],
-        },
-        {
-          id: "fipreggae", name: "FIP REGGAE", city: "PARIS", net: "fip", url: "https://www.radiofrance.fr/fip/radio-reggae",
-          tags: [
-            { label: "Roots Reggae", url: "https://en.wikipedia.org/wiki/Roots_reggae" },
+            { label: "Underground", url: "https://en.wikipedia.org/wiki/Underground_music" },
             { label: "Dub", url: "https://en.wikipedia.org/wiki/Dub_music" },
-            { label: "Rocksteady", url: "https://en.wikipedia.org/wiki/Rocksteady" },
+            { label: "Electronica", url: "https://en.wikipedia.org/wiki/Electronica" },
           ],
         },
         {
-          id: "fiphiphop", name: "FIP HIP-HOP", city: "PARIS", net: "fip", url: "https://www.radiofrance.fr/fip/radio-hip-hop",
+          id: "subcity", name: "SUBCITY RADIO", city: "GLASGOW, SCOTLAND", country: "GB", region: "europe", url: "https://www.subcity.org/",
           tags: [
-            { label: "Boom Bap", url: "https://en.wikipedia.org/wiki/Boom_bap" },
-            { label: "Underground Hip Hop", url: "https://en.wikipedia.org/wiki/Underground_hip_hop" },
-            { label: "Beats", url: "https://en.wikipedia.org/wiki/Instrumental_hip_hop" },
+            { label: "Post-Punk", url: "https://en.wikipedia.org/wiki/Post-punk" },
+            { label: "Club", url: "https://en.wikipedia.org/wiki/Subcity_Radio" },
+            { label: "Glasgow", url: "https://en.wikipedia.org/wiki/Music_of_Glasgow" },
+          ],
+        },
+
+        // === OCEANIA ===
+        {
+          id: "fbi", name: "FBI RADIO 94.5", city: "SYDNEY, AUSTRALIA", country: "AU", region: "oceania", url: "https://fbiradio.com/",
+          tags: [
+            { label: "Australian Indie", url: "https://en.wikipedia.org/wiki/Music_of_Australia" },
+            { label: "Community Radio", url: "https://en.wikipedia.org/wiki/FBi_Radio" },
+            { label: "Electronic", url: "https://en.wikipedia.org/wiki/Electronic_music" },
           ],
         },
         {
-          id: "bytefm", name: "BYTEFM", city: "HAMBURG", net: "bytefm", url: "https://www.byte.fm/",
+          id: "badradio", name: "BAD RADIO", city: "AUCKLAND, NEW ZEALAND", country: "NZ", region: "oceania", url: "https://badradio.nz/",
           tags: [
-            { label: "Krautrock", url: "https://en.wikipedia.org/wiki/Krautrock" },
-            { label: "Shoegaze", url: "https://en.wikipedia.org/wiki/Shoegaze" },
-            { label: "Indie", url: "https://en.wikipedia.org/wiki/Indie_rock" },
+            { label: "Phonk", url: "https://en.wikipedia.org/wiki/Phonk" },
+            { label: "Bass", url: "https://en.wikipedia.org/wiki/Bass_music" },
+            { label: "Aotearoa", url: "https://en.wikipedia.org/wiki/Music_of_New_Zealand" },
+          ],
+        },
+
+        // === NORTH AMERICA ===
+        {
+          id: "ckut", name: "CKUT 90.3", city: "MONTREAL, CANADA", country: "CA", region: "namerica", url: "https://ckut.ca/",
+          tags: [
+            { label: "Québécois", url: "https://en.wikipedia.org/wiki/Music_of_Quebec" },
+            { label: "Freeform", url: "https://en.wikipedia.org/wiki/CKUT-FM" },
+            { label: "Underground", url: "https://en.wikipedia.org/wiki/Underground_music" },
           ],
         },
         {
-          id: "tsfjazz", name: "TSF JAZZ", city: "PARIS", net: "tsf", url: "https://www.tsfjazz.com/",
+          id: "dublab", name: "DUBLAB", city: "LOS ANGELES, USA", country: "US", region: "namerica", url: "https://www.dublab.com/",
           tags: [
-            { label: "Jazz", url: "https://en.wikipedia.org/wiki/Jazz" },
-            { label: "Bebop", url: "https://en.wikipedia.org/wiki/Bebop" },
-            { label: "Soul Jazz", url: "https://en.wikipedia.org/wiki/Soul_jazz" },
-          ],
-        },
-        {
-          id: "somagroove", name: "SOMAFM GROOVE SALAD", city: "SAN FRANCISCO", net: "soma", url: "https://somafm.com/groovesalad/",
-          tags: [
-            { label: "Downtempo", url: "https://en.wikipedia.org/wiki/Downtempo" },
+            { label: "Future Roots", url: "https://en.wikipedia.org/wiki/Instrumental_hip_hop" },
             { label: "Ambient", url: "https://en.wikipedia.org/wiki/Ambient_music" },
-            { label: "Trip Hop", url: "https://en.wikipedia.org/wiki/Trip_hop" },
+            { label: "Experimental", url: "https://en.wikipedia.org/wiki/Experimental_electronic_music" },
           ],
         },
         {
-          id: "somalush", name: "SOMAFM LUSH", city: "SAN FRANCISCO", net: "soma", url: "https://somafm.com/lush/",
+          id: "wfmu", name: "WFMU", city: "NEW YORK, USA", country: "US", region: "namerica", url: "https://wfmu.org/",
           tags: [
-            { label: "Dream Pop", url: "https://en.wikipedia.org/wiki/Dream_pop" },
-            { label: "Shoegaze", url: "https://en.wikipedia.org/wiki/Shoegaze" },
-            { label: "Ethereal", url: "https://en.wikipedia.org/wiki/Ethereal_wave" },
+            { label: "Freeform Radio", url: "https://en.wikipedia.org/wiki/Freeform_(radio_format)" },
+            { label: "No Wave", url: "https://en.wikipedia.org/wiki/No_wave" },
+            { label: "Avant-Garde", url: "https://en.wikipedia.org/wiki/Avant-garde_music" },
           ],
         },
         {
-          id: "somagoa", name: "SUBURBS OF GOA", city: "SAN FRANCISCO", net: "soma", url: "https://somafm.com/suburbsofgoa/",
+          id: "kexp", name: "KEXP 90.3", city: "SEATTLE, USA", country: "US", region: "namerica", url: "https://www.kexp.org/",
           tags: [
-            { label: "Asian Underground", url: "https://en.wikipedia.org/wiki/Asian_underground" },
-            { label: "Worldbeat", url: "https://en.wikipedia.org/wiki/Worldbeat" },
-            { label: "Dub", url: "https://en.wikipedia.org/wiki/Dub_music" },
-          ],
-        },
-        {
-          id: "somasonic", name: "SONIC UNIVERSE", city: "SAN FRANCISCO", net: "soma", url: "https://somafm.com/sonicuniverse/",
-          tags: [
-            { label: "Nu Jazz", url: "https://en.wikipedia.org/wiki/Nu_jazz" },
-            { label: "Avant-Garde Jazz", url: "https://en.wikipedia.org/wiki/Avant-garde_jazz" },
-            { label: "Fusion", url: "https://en.wikipedia.org/wiki/Jazz_fusion" },
-          ],
-        },
-        {
-          id: "wfmudrummer", name: "WFMU DRUMMER", city: "NYC", net: "wfmu", url: "https://wfmu.org/drummer",
-          tags: [
-            { label: "Soul", url: "https://en.wikipedia.org/wiki/Soul_music" },
-            { label: "Funk", url: "https://en.wikipedia.org/wiki/Funk" },
-            { label: "Afrobeat", url: "https://en.wikipedia.org/wiki/Afrobeat" },
-          ],
-        },
-        {
-          id: "wfmusheena", name: "WFMU JUNGLE ROOM", city: "NYC", net: "wfmu", url: "https://wfmu.org/sheena",
-          tags: [
-            { label: "Garage Rock", url: "https://en.wikipedia.org/wiki/Garage_rock" },
-            { label: "Psychedelia", url: "https://en.wikipedia.org/wiki/Psychedelic_rock" },
-            { label: "Punk", url: "https://en.wikipedia.org/wiki/Punk_rock" },
-          ],
-        },
-        {
-          id: "slowfocus", name: "NTS SLOW FOCUS", city: "LONDON", net: "nts", url: "https://www.nts.live/infinite-mixtapes/slow-focus",
-          tags: [
-            { label: "Ambient", url: "https://en.wikipedia.org/wiki/Ambient_music" },
-            { label: "Drone", url: "https://en.wikipedia.org/wiki/Drone_music" },
-            { label: "Fourth World", url: "https://en.wikipedia.org/wiki/Fourth_world_music" },
-          ],
-        },
-        {
-          id: "islandtime", name: "NTS ISLAND TIME", city: "LONDON", net: "nts", url: "https://www.nts.live/infinite-mixtapes/island-time",
-          tags: [
-            { label: "Dub", url: "https://en.wikipedia.org/wiki/Dub_music" },
-            { label: "Lovers Rock", url: "https://en.wikipedia.org/wiki/Lovers_rock" },
-            { label: "Reggae", url: "https://en.wikipedia.org/wiki/Reggae" },
+            { label: "Indie", url: "https://en.wikipedia.org/wiki/Indie_music" },
+            { label: "Post-Punk", url: "https://en.wikipedia.org/wiki/Post-punk" },
+            { label: "Global", url: "https://en.wikipedia.org/wiki/World_music" },
           ],
         },
       ];
@@ -1333,40 +1458,69 @@
         updateOutput();
       }
 
-      const RADIO_DECK_KEY = "ck_radio_deck_v2";
+      const RADIO_DECK_KEY = "ck_radio_deck_v3";
+      const visitHistory = [];
+      let visitCursor = -1;
 
-      function stationNetwork(id) {
-        const meta = stationMeta.get(id);
-        if (meta?.net) return meta.net;
-        if (/^(nts|rap|club|expansions|lowkey|poolside|slowfocus|islandtime)/.test(id)) return "nts";
-        if (/^fip/.test(id)) return "fip";
-        if (/^soma/.test(id)) return "soma";
-        if (/^wfmu/.test(id)) return "wfmu";
-        return id;
+      function shuffleArr(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
       }
 
+      function stationCountry(id) {
+        return stationMeta.get(id)?.country || id;
+      }
+
+      function stationRegion(id) {
+        return stationMeta.get(id)?.region || id;
+      }
+
+      // Build a globally balanced round-robin deck across all 7 world regions:
+      // never prioritizes one region and guarantees consecutive stations are from different countries & regions.
       function buildFreshRadioDeck(avoidId) {
-        const ids = stations.slice();
-        for (let i = ids.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [ids[i], ids[j]] = [ids[j], ids[i]];
+        const byRegion = new Map();
+        for (const s of STATION_LIST) {
+          if (!byRegion.has(s.region)) byRegion.set(s.region, []);
+          byRegion.get(s.region).push(s.id);
         }
-        // Spread networks so you never hear back-to-back stations from the same network/city
+        for (const [reg, list] of byRegion) {
+          byRegion.set(reg, shuffleArr(list));
+        }
+
         const deck = [];
-        const rem = ids.slice();
-        let prevNet = avoidId ? stationNetwork(avoidId) : "";
-        while (rem.length) {
-          let pickIdx = rem.findIndex((id) => id !== avoidId && stationNetwork(id) !== prevNet);
-          if (pickIdx < 0) pickIdx = rem.findIndex((id) => id !== avoidId);
-          if (pickIdx < 0) pickIdx = 0;
-          const [picked] = rem.splice(pickIdx, 1);
-          deck.push(picked);
-          prevNet = stationNetwork(picked);
+        let lastCountry = avoidId ? stationCountry(avoidId) : "";
+        let lastRegion = avoidId ? stationRegion(avoidId) : "";
+
+        while (true) {
+          const activeRegions = [...byRegion.keys()].filter((r) => byRegion.get(r).length > 0);
+          if (!activeRegions.length) break;
+          const roundOrder = shuffleArr(activeRegions);
+          // Avoid starting a round with the exact same region that just ended the previous round
+          if (roundOrder.length > 1 && roundOrder[0] === lastRegion) {
+            const swapIdx = 1 + Math.floor(Math.random() * (roundOrder.length - 1));
+            [roundOrder[0], roundOrder[swapIdx]] = [roundOrder[swapIdx], roundOrder[0]];
+          }
+          for (const reg of roundOrder) {
+            const bucket = byRegion.get(reg);
+            if (!bucket.length) continue;
+            let pickIdx = bucket.findIndex((id) => id !== avoidId && stationCountry(id) !== lastCountry);
+            if (pickIdx < 0) pickIdx = 0;
+            const [picked] = bucket.splice(pickIdx, 1);
+            deck.push(picked);
+            lastCountry = stationCountry(picked);
+            lastRegion = reg;
+          }
         }
         return deck;
       }
 
-      function popNextUnseenStation(avoidId) {
+      function popNextGlobalStation(avoidId) {
+        const avoidCountry = avoidId ? stationCountry(avoidId) : "";
+        const avoidRegion = avoidId ? stationRegion(avoidId) : "";
         let deck = [];
         try {
           const raw = JSON.parse(localStorage.getItem(RADIO_DECK_KEY) || "[]");
@@ -1375,11 +1529,20 @@
         if (!deck.length) {
           deck = buildFreshRadioDeck(avoidId);
         }
-        let idx = deck.findIndex((id) => id !== avoidId && stationNetwork(id) !== (avoidId ? stationNetwork(avoidId) : ""));
-        if (idx < 0) idx = deck.findIndex((id) => id !== avoidId);
+        // Strictly prefer a DIFFERENT country AND a DIFFERENT global region every single jump
+        let idx = deck.findIndex(
+          (id) => id !== avoidId && stationCountry(id) !== avoidCountry && stationRegion(id) !== avoidRegion
+        );
+        if (idx < 0) {
+          idx = deck.findIndex((id) => id !== avoidId && stationCountry(id) !== avoidCountry);
+        }
         if (idx < 0) {
           deck = buildFreshRadioDeck(avoidId);
-          idx = 0;
+          idx = deck.findIndex(
+            (id) => id !== avoidId && stationCountry(id) !== avoidCountry && stationRegion(id) !== avoidRegion
+          );
+          if (idx < 0) idx = deck.findIndex((id) => stationCountry(id) !== avoidCountry);
+          if (idx < 0) idx = 0;
         }
         const [picked] = deck.splice(idx, 1);
         try { localStorage.setItem(RADIO_DECK_KEY, JSON.stringify(deck)); } catch {}
@@ -1389,14 +1552,36 @@
       function selectStation(step = 0) {
         try { lastStation = localStorage.getItem("ck_radio_station") || lastStation; } catch {}
         const current = station || lastStation;
-        const currentIdx = stations.indexOf(current);
         let picked;
-        if (step !== 0 && currentIdx >= 0) {
-          picked = stations[(currentIdx + step + stations.length) % stations.length];
+
+        if (step < 0) {
+          // Step backward along the user's travel history if available, otherwise explore a fresh country
+          if (visitCursor > 0) {
+            visitCursor -= 1;
+            picked = visitHistory[visitCursor];
+          } else {
+            picked = popNextGlobalStation(current);
+            visitHistory.unshift(picked);
+            visitCursor = 0;
+          }
+        } else if (step > 0) {
+          // Step forward along travel history if user previously stepped back, otherwise pop next new country & region
+          if (visitCursor >= 0 && visitCursor < visitHistory.length - 1) {
+            visitCursor += 1;
+            picked = visitHistory[visitCursor];
+          } else {
+            picked = popNextGlobalStation(current);
+            visitHistory.push(picked);
+            visitCursor = visitHistory.length - 1;
+          }
         } else {
-          // Non-repeating global shuffle deck: hear every single station before any repeats!
-          picked = popNextUnseenStation(current);
+          // Fresh open / re-entry: start on a brand-new country & global region
+          picked = popNextGlobalStation(current);
+          visitHistory.length = 0;
+          visitHistory.push(picked);
+          visitCursor = 0;
         }
+
         lastStation = picked;
         try { localStorage.setItem("ck_radio_station", lastStation); } catch {}
         return lastStation;
