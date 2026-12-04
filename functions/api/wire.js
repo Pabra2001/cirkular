@@ -1167,6 +1167,16 @@ function extractTag(block, tagName) {
   return m ? m[1] : "";
 }
 
+function extractAllTags(block, tagName) {
+  const re = new RegExp(`<${tagName}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tagName}>`, "gi");
+  const out = [];
+  let m;
+  while ((m = re.exec(block)) !== null) {
+    if (m[1]) out.push(m[1]);
+  }
+  return out;
+}
+
 function extractAtomLink(block) {
   const alt = block.match(/<link[^>]+rel=["']alternate["'][^>]+href=["']([^"']+)["']/i);
   if (alt) return alt[1];
@@ -1223,13 +1233,28 @@ function parseFeedXml(xml, feedMeta) {
       ? parsedDate.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).toUpperCase()
       : "RECENT";
 
-    const rawAuthorBlock = extractTag(block, "dc:creator") || extractTag(block, "author") || feedMeta.author;
-    const nestedName = extractTag(rawAuthorBlock, "name");
-    const author = stripHtml(nestedName || rawAuthorBlock)
-      .replace(/\s*\([^)]*@[^)]*\)/g, "")
-      .replace(/\S+@\S+\.\S+/g, "")
-      .replace(/^by\s+/i, "")
-      .trim() || feedMeta.author;
+    const creatorBlocks = extractAllTags(block, "dc:creator");
+    const authorBlocks = creatorBlocks.length ? creatorBlocks : extractAllTags(block, "author");
+    const pubLower = feedMeta.name.toLowerCase();
+    const cleanAuthorList = authorBlocks
+      .map((raw) => {
+        const nestedName = extractTag(raw, "name");
+        return stripHtml(nestedName || raw)
+          .replace(/\s*\([^)]*@[^)]*\)/g, "")
+          .replace(/\S+@\S+\.\S+/g, "")
+          .replace(/^by\s+/i, "")
+          .trim();
+      })
+      .filter((name) => name && name.length >= 2 && !/^(admin|staff|editors?|editorial|team)$/i.test(name));
+
+    const humanAuthors = cleanAuthorList.filter(
+      (n) => n.toLowerCase() !== pubLower && !pubLower.includes(n.toLowerCase())
+    );
+    const chosenAuthors = humanAuthors.length ? humanAuthors : cleanAuthorList;
+    let author = feedMeta.author;
+    if (chosenAuthors.length === 1) author = chosenAuthors[0];
+    else if (chosenAuthors.length === 2) author = `${chosenAuthors[0]} & ${chosenAuthors[1]}`;
+    else if (chosenAuthors.length >= 3) author = `${chosenAuthors[0]} & ${chosenAuthors[1]}`;
 
     items.push({
       title,
