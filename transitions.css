@@ -16,8 +16,36 @@ html[data-vt] {
   pointer-events: none;
 }
 
+:root {
+  --ck-canvas-dur: 620ms;
+  --ck-canvas-ease: cubic-bezier(0.45, 0.05, 0.2, 1);
+}
+
+/* Surface-aware canvas backdrop: never flashes black blocks on lime-to-lime,
+   and smoothly morphs tone between lime (#ACFF07) and obsidian (#050604) */
 ::view-transition {
   background: #050604;
+}
+html[data-vt-tone="lime"]::view-transition {
+  background: var(--cirkular-green, #acff07);
+}
+html[data-vt-tone="dark"]::view-transition {
+  background: #050604;
+}
+html[data-vt-tone="lime-to-dark"]::view-transition {
+  animation: ck-tone-lime-to-dark var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt-tone="dark-to-lime"]::view-transition {
+  animation: ck-tone-dark-to-lime var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+
+@keyframes ck-tone-lime-to-dark {
+  0%, 16%   { background-color: #acff07; }
+  66%, 100% { background-color: #050604; }
+}
+@keyframes ck-tone-dark-to-lime {
+  0%, 16%   { background-color: #050604; }
+  66%, 100% { background-color: #acff07; }
 }
 
 ::view-transition-group(root) {
@@ -29,7 +57,7 @@ html[data-vt] {
   isolation: isolate;
 }
 
-/* Lock both sheets to exact viewport bounds so tall pages never stretch or squish during canvas pan */
+/* Lock both sheets to exact viewport bounds so tall pages never stretch or squish */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   position: fixed;
@@ -43,6 +71,10 @@ html[data-vt] {
   animation: none;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 300% 300%;
+  mask-size: 300% 300%;
 }
 
 /* Skip default crossfade flash when reloading or entering directly */
@@ -53,81 +85,188 @@ html:not([data-vt])::view-transition-new(root) {
 }
 
 /* =========================================================================
-   SEAMLESS FIGMA-STYLE RADIAL EXPANDING CANVAS
-   Home sits at (0, 0); all 8 pages sit on distinct oblique & diagonal nodes
-   radiating around it — zero flat cardinal left/right/up/down slides:
-     01 Manifesto   : WNW (-100%, -42%)  ↔  ESE (+100%, +42%)
-     02 Archive     : NNE (+42%, -100%)  ↔  SSW (-42%, +100%)
-     03 Marketplace : ESE (+100%, +42%)  ↔  WNW (-100%, -42%)
-     04 Plugin      : SSW (-42%, +100%)  ↔  NNE (+42%, -100%)
-     05 TV          : NE  (+100%, -100%) ↔  SW  (-100%, +100%)
-     06 Radio       : SW  (-100%, +100%) ↔  NE  (+100%, -100%)
-     07 App         : NW  (-100%, -100%) ↔  SE  (+100%, +100%)
-     08 Wire        : SE  (+100%, +100%) ↔  NW  (-100%, -100%)
+   SEAMLESS FEATHERED RADIAL CANVAS TRAVEL
+   Each of the 8 nodes radiates from Home (0, 0) at its own diagonal angle.
+   Complementary wide feathered diagonal masks + gentle ±10–12% drift ensure
+   trailing/leading rectangular borders are 100% transparent whenever exposed,
+   eliminating hard edges and corner blocks while blending colors gradually.
    ========================================================================= */
 
-:root {
-  --ck-canvas-dur: 560ms;
-  --ck-canvas-ease: cubic-bezier(0.55, 0.04, 0.18, 1);
+/* 01 Manifesto (WNW · 293deg) & return (ESE · 113deg) */
+html[data-vt="go-wnw"]::view-transition-old(root) {
+  -webkit-mask-image: linear-gradient(293deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  mask-image: linear-gradient(293deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  animation: ck-glide-out-ese var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-wnw"]::view-transition-new(root) {
+  -webkit-mask-image: linear-gradient(293deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  mask-image: linear-gradient(293deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  animation: ck-glide-in-wnw var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 
-html[data-vt="go-wnw"]::view-transition-old(root) { animation: ck-out-ese var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
-html[data-vt="go-wnw"]::view-transition-new(root) { animation: ck-in-wnw  var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
+html[data-vt="go-ese"]::view-transition-old(root) {
+  -webkit-mask-image: linear-gradient(113deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  mask-image: linear-gradient(113deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  animation: ck-glide-out-wnw var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-ese"]::view-transition-new(root) {
+  -webkit-mask-image: linear-gradient(113deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  mask-image: linear-gradient(113deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  animation: ck-glide-in-ese var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
 
-html[data-vt="go-ese"]::view-transition-old(root) { animation: ck-out-wnw var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
-html[data-vt="go-ese"]::view-transition-new(root) { animation: ck-in-ese  var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
+/* 02 Archive (NNE · 23deg) & return (SSW · 203deg) */
+html[data-vt="go-nne"]::view-transition-old(root) {
+  -webkit-mask-image: linear-gradient(23deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  mask-image: linear-gradient(23deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  animation: ck-glide-out-ssw var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-nne"]::view-transition-new(root) {
+  -webkit-mask-image: linear-gradient(23deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  mask-image: linear-gradient(23deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  animation: ck-glide-in-nne var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
 
-html[data-vt="go-nne"]::view-transition-old(root) { animation: ck-out-ssw var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
-html[data-vt="go-nne"]::view-transition-new(root) { animation: ck-in-nne  var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
+html[data-vt="go-ssw"]::view-transition-old(root) {
+  -webkit-mask-image: linear-gradient(203deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  mask-image: linear-gradient(203deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  animation: ck-glide-out-nne var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-ssw"]::view-transition-new(root) {
+  -webkit-mask-image: linear-gradient(203deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  mask-image: linear-gradient(203deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  animation: ck-glide-in-ssw var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
 
-html[data-vt="go-ssw"]::view-transition-old(root) { animation: ck-out-nne var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
-html[data-vt="go-ssw"]::view-transition-new(root) { animation: ck-in-ssw  var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
+/* 05 TV (NE · 45deg) & 06 Radio (SW · 225deg) */
+html[data-vt="go-ne"]::view-transition-old(root) {
+  -webkit-mask-image: linear-gradient(45deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  mask-image: linear-gradient(45deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  animation: ck-glide-out-sw var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-ne"]::view-transition-new(root) {
+  -webkit-mask-image: linear-gradient(45deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  mask-image: linear-gradient(45deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  animation: ck-glide-in-ne var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
 
-html[data-vt="go-ne"]::view-transition-old(root)  { animation: ck-out-sw  var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
-html[data-vt="go-ne"]::view-transition-new(root)  { animation: ck-in-ne   var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
+html[data-vt="go-sw"]::view-transition-old(root) {
+  -webkit-mask-image: linear-gradient(225deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  mask-image: linear-gradient(225deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  animation: ck-glide-out-ne var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-sw"]::view-transition-new(root) {
+  -webkit-mask-image: linear-gradient(225deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  mask-image: linear-gradient(225deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  animation: ck-glide-in-sw var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
 
-html[data-vt="go-sw"]::view-transition-old(root)  { animation: ck-out-ne  var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
-html[data-vt="go-sw"]::view-transition-new(root)  { animation: ck-in-sw   var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
+/* 07 App (NW · 315deg) & 08 Wire (SE · 135deg) */
+html[data-vt="go-nw"]::view-transition-old(root) {
+  -webkit-mask-image: linear-gradient(315deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  mask-image: linear-gradient(315deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  animation: ck-glide-out-se var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-nw"]::view-transition-new(root) {
+  -webkit-mask-image: linear-gradient(315deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  mask-image: linear-gradient(315deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  animation: ck-glide-in-nw var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
 
-html[data-vt="go-nw"]::view-transition-old(root)  { animation: ck-out-se  var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
-html[data-vt="go-nw"]::view-transition-new(root)  { animation: ck-in-nw   var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
+html[data-vt="go-se"]::view-transition-old(root) {
+  -webkit-mask-image: linear-gradient(135deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  mask-image: linear-gradient(135deg, #000 0%, #000 30%, transparent 70%, transparent 100%);
+  animation: ck-glide-out-nw var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-se"]::view-transition-new(root) {
+  -webkit-mask-image: linear-gradient(135deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  mask-image: linear-gradient(135deg, transparent 0%, transparent 30%, #000 70%, #000 100%);
+  animation: ck-glide-in-se var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
 
-html[data-vt="go-se"]::view-transition-old(root)  { animation: ck-out-nw  var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
-html[data-vt="go-se"]::view-transition-new(root)  { animation: ck-in-se   var(--ck-canvas-dur) var(--ck-canvas-ease) both; }
+/* Paired feathered glide keyframes (silky ±7–9% spatial drift; color morph finishes by 66% so landing edge is 100% invisible) */
+@keyframes ck-glide-out-ese {
+  from { transform: translate3d(0, 0, 0);        -webkit-mask-position: 100% 100%; mask-position: 100% 100%; }
+  to   { transform: translate3d(9%, 4%, 0);      -webkit-mask-position: 0% 0%;     mask-position: 0% 0%; }
+}
+@keyframes ck-glide-in-wnw {
+  from { transform: translate3d(-9%, -4%, 0);    -webkit-mask-position: 100% 100%; mask-position: 100% 100%; }
+  to   { transform: translate3d(0, 0, 0);        -webkit-mask-position: 0% 0%;     mask-position: 0% 0%; }
+}
 
-/* Oblique radial keyframes */
-@keyframes ck-out-ese { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(100%, 42%, 0); } }
-@keyframes ck-in-wnw  { from { transform: translate3d(-100%, -42%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes ck-glide-out-wnw {
+  from { transform: translate3d(0, 0, 0);        -webkit-mask-position: 0% 0%;     mask-position: 0% 0%; }
+  to   { transform: translate3d(-9%, -4%, 0);    -webkit-mask-position: 100% 100%; mask-position: 100% 100%; }
+}
+@keyframes ck-glide-in-ese {
+  from { transform: translate3d(9%, 4%, 0);      -webkit-mask-position: 0% 0%;     mask-position: 0% 0%; }
+  to   { transform: translate3d(0, 0, 0);        -webkit-mask-position: 100% 100%; mask-position: 100% 100%; }
+}
 
-@keyframes ck-out-wnw { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-100%, -42%, 0); } }
-@keyframes ck-in-ese  { from { transform: translate3d(100%, 42%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes ck-glide-out-ssw {
+  from { transform: translate3d(0, 0, 0);        -webkit-mask-position: 0% 100%;   mask-position: 0% 100%; }
+  to   { transform: translate3d(-4%, 9%, 0);     -webkit-mask-position: 100% 0%;   mask-position: 100% 0%; }
+}
+@keyframes ck-glide-in-nne {
+  from { transform: translate3d(4%, -9%, 0);     -webkit-mask-position: 0% 100%;   mask-position: 0% 100%; }
+  to   { transform: translate3d(0, 0, 0);        -webkit-mask-position: 100% 0%;   mask-position: 100% 0%; }
+}
 
-@keyframes ck-out-ssw { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-42%, 100%, 0); } }
-@keyframes ck-in-nne  { from { transform: translate3d(42%, -100%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes ck-glide-out-nne {
+  from { transform: translate3d(0, 0, 0);        -webkit-mask-position: 100% 0%;   mask-position: 100% 0%; }
+  to   { transform: translate3d(4%, -9%, 0);     -webkit-mask-position: 0% 100%;   mask-position: 0% 100%; }
+}
+@keyframes ck-glide-in-ssw {
+  from { transform: translate3d(-4%, 9%, 0);     -webkit-mask-position: 100% 0%;   mask-position: 100% 0%; }
+  to   { transform: translate3d(0, 0, 0);        -webkit-mask-position: 0% 100%;   mask-position: 0% 100%; }
+}
 
-@keyframes ck-out-nne { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(42%, -100%, 0); } }
-@keyframes ck-in-ssw  { from { transform: translate3d(-42%, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes ck-glide-out-sw {
+  from { transform: translate3d(0, 0, 0);        -webkit-mask-position: 0% 100%;   mask-position: 0% 100%; }
+  to   { transform: translate3d(-7%, 7%, 0);     -webkit-mask-position: 100% 0%;   mask-position: 100% 0%; }
+}
+@keyframes ck-glide-in-ne {
+  from { transform: translate3d(7%, -7%, 0);     -webkit-mask-position: 0% 100%;   mask-position: 0% 100%; }
+  to   { transform: translate3d(0, 0, 0);        -webkit-mask-position: 100% 0%;   mask-position: 100% 0%; }
+}
 
-/* Full 45-degree diagonal keyframes */
-@keyframes ck-out-sw  { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-100%, 100%, 0); } }
-@keyframes ck-in-ne   { from { transform: translate3d(100%, -100%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes ck-glide-out-ne {
+  from { transform: translate3d(0, 0, 0);        -webkit-mask-position: 100% 0%;   mask-position: 100% 0%; }
+  to   { transform: translate3d(7%, -7%, 0);     -webkit-mask-position: 0% 100%;   mask-position: 0% 100%; }
+}
+@keyframes ck-glide-in-sw {
+  from { transform: translate3d(-7%, 7%, 0);     -webkit-mask-position: 100% 0%;   mask-position: 100% 0%; }
+  to   { transform: translate3d(0, 0, 0);        -webkit-mask-position: 0% 100%;   mask-position: 0% 100%; }
+}
 
-@keyframes ck-out-ne  { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(100%, -100%, 0); } }
-@keyframes ck-in-sw   { from { transform: translate3d(-100%, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes ck-glide-out-se {
+  from { transform: translate3d(0, 0, 0);        -webkit-mask-position: 100% 100%; mask-position: 100% 100%; }
+  to   { transform: translate3d(7%, 7%, 0);      -webkit-mask-position: 0% 0%;     mask-position: 0% 0%; }
+}
+@keyframes ck-glide-in-nw {
+  from { transform: translate3d(-7%, -7%, 0);    -webkit-mask-position: 100% 100%; mask-position: 100% 100%; }
+  to   { transform: translate3d(0, 0, 0);        -webkit-mask-position: 0% 0%;     mask-position: 0% 0%; }
+}
 
-@keyframes ck-out-se  { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(100%, 100%, 0); } }
-@keyframes ck-in-nw   { from { transform: translate3d(-100%, -100%, 0); } to { transform: translate3d(0, 0, 0); } }
-
-@keyframes ck-out-nw  { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-100%, -100%, 0); } }
-@keyframes ck-in-se   { from { transform: translate3d(100%, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes ck-glide-out-nw {
+  from { transform: translate3d(0, 0, 0);        -webkit-mask-position: 0% 0%;     mask-position: 0% 0%; }
+  to   { transform: translate3d(-7%, -7%, 0);    -webkit-mask-position: 100% 100%; mask-position: 100% 100%; }
+}
+@keyframes ck-glide-in-se {
+  from { transform: translate3d(7%, 7%, 0);      -webkit-mask-position: 0% 0%;     mask-position: 0% 0%; }
+  to   { transform: translate3d(0, 0, 0);        -webkit-mask-position: 100% 100%; mask-position: 100% 100%; }
+}
 
 html {
   overflow-x: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html[data-vt]::view-transition,
   html[data-vt]::view-transition-old(root),
   html[data-vt]::view-transition-new(root) {
     animation: none !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
   }
 }
