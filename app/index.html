@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
     <title>CIRKULAR.app</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
-  <link rel="stylesheet" href="../transitions.css?rev=canvas-9">
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-10">
   <script src="../cirkular-nav.js?rev=9"></script>
   <style>
     @font-face {
@@ -442,7 +442,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=gpu-sleep-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=ipad-portrait-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
@@ -600,15 +600,15 @@
         radioLoaded = true;
       }
       if (isShop && !shopLoaded) {
-        frameShop.src = "/marketplace/?embed=1";
+        frameShop.src = "/marketplace/?embed=1&rev=ipad-portrait-1";
         shopLoaded = true;
       }
       if (isArchive && !archiveLoaded) {
-        frameArchive.src = "/world?embed=app&rev=hdr-36#history";
+        frameArchive.src = "/world?embed=app&rev=ipad-portrait-1#history";
         archiveLoaded = true;
       }
       if (isWire && !wireLoaded) {
-        frameWire.src = "/wire/?embed=app&rev=wire-app-v3";
+        frameWire.src = "/wire/?embed=app&rev=ipad-portrait-1";
         wireLoaded = true;
       }
       syncStationAudio(!document.hidden, retuneRadio, fromTap && isTv);

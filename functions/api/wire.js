@@ -29,6 +29,8 @@ const NOW_FEEDS = [
   { name: "Tedium", author: "Ernie Smith", url: "https://feed.tedium.co/", site: "https://tedium.co", isSubstack: false },
   { name: "Melting Asphalt", author: "Kevin Simler", url: "https://meltingasphalt.com/feed/", site: "https://meltingasphalt.com", isSubstack: false },
   { name: "LessWrong Curated", author: "LessWrong", url: "https://www.lesswrong.com/feed.xml?view=curated-rss", site: "https://www.lesswrong.com", isSubstack: false },
+  { name: "The Conversation", author: "The Conversation", url: "https://theconversation.com/us/articles.atom", site: "https://theconversation.com", isSubstack: false },
+  { name: "Jacobin", author: "Jacobin", url: "https://jacobin.com/feed/", site: "https://jacobin.com", isSubstack: false },
 
   // Verified Full-Text Independent Essayists & Cultural Critics
   { name: "The Convivial Society", author: "L.M. Sacasas", url: "https://theconvivialsociety.substack.com/feed", site: "https://theconvivialsociety.substack.com", isSubstack: true },
@@ -46,6 +48,11 @@ const NOW_FEEDS = [
   { name: "Margins", author: "Ranjan Roy & Can Duruk", url: "https://www.readmargins.com/feed", site: "https://www.readmargins.com", isSubstack: true },
   { name: "Astral Codex Ten", author: "Scott Alexander", url: "https://www.astralcodexten.com/feed", site: "https://www.astralcodexten.com", isSubstack: true },
   { name: "Freddie deBoer", author: "Freddie deBoer", url: "https://freddiedeboer.substack.com/feed", site: "https://freddiedeboer.substack.com", isSubstack: true },
+  { name: "Where’s Your Ed At", author: "Ed Zitron", url: "https://www.wheresyoured.at/rss/", site: "https://www.wheresyoured.at", isSubstack: true },
+  { name: "One Useful Thing", author: "Ethan Mollick", url: "https://www.oneusefulthing.org/feed", site: "https://www.oneusefulthing.org", isSubstack: true },
+  { name: "Noahpinion", author: "Noah Smith", url: "https://www.noahpinion.blog/feed", site: "https://www.noahpinion.blog", isSubstack: true },
+  { name: "Culture Study", author: "Anne Helen Petersen", url: "https://annehelen.substack.com/feed", site: "https://annehelen.substack.com", isSubstack: true },
+  { name: "Garbage Day", author: "Ryan Broderick", url: "https://www.garbageday.email/feed", site: "https://www.garbageday.email", isSubstack: true },
 ];
 
 const STOPWORDS = new Set([
@@ -1641,8 +1648,10 @@ async function fetchResonantArchivalEcho(nowItem, usedArchiveTitles) {
     .sort((a, b) => b.resonance - a.resonance);
 
   if (matchingCanon.length && matchingCanon[0].resonance >= 24) {
-    usedArchiveTitles.add(matchingCanon[0].title);
-    return matchingCanon[0];
+    const topCanon = matchingCanon.filter((c) => c.resonance >= Math.max(24, matchingCanon[0].resonance - 8)).slice(0, 3);
+    const chosenCanon = topCanon[Math.floor(Math.random() * topCanon.length)] || matchingCanon[0];
+    usedArchiveTitles.add(chosenCanon.title);
+    return chosenCanon;
   }
 
   return null;
@@ -1729,7 +1738,7 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds) {
         }
         scored.sort((a, b) => b.rel - a.rel);
         if (scored.length) {
-          const topPool = scored.filter((s) => s.rel >= Math.max(8, scored[0].rel - 4)).slice(0, 2);
+          const topPool = scored.filter((s) => s.rel >= Math.max(8, scored[0].rel - 6)).slice(0, 5);
           const winner = topPool[Math.floor(Math.random() * topPool.length)] || scored[0];
           usedPlateIds.add(winner.id);
           return {
@@ -1883,6 +1892,22 @@ export async function onRequestGet({ request }) {
     }
   }
 
+  // Client-supplied rolling history of recently seen story keys & themes so every refresh feels genuinely fresh
+  const seenKeys = new Set(
+    (url.searchParams.get("seen") || "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+      .slice(0, 40)
+  );
+  const avoidDomains = new Set(
+    (url.searchParams.get("avoid") || "")
+      .split(",")
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean)
+      .slice(0, 12)
+  );
+
   // Sample 10 diverse full-text feeds (5 open-web + 5 independent) -> keeps total subrequests <= ~30 (well under CF's 50 limit)
   const openWebFeeds = shuffle(NOW_FEEDS.filter((f) => !f.isSubstack)).slice(0, 5);
   const substackFeeds = shuffle(NOW_FEEDS.filter((f) => f.isSubstack)).slice(0, 5);
@@ -1903,27 +1928,46 @@ export async function onRequestGet({ request }) {
     })
   );
 
-  // Gather all high-signal domain-classified essays across feeds
+  function storyKey(item) {
+    return (item.url || item.title || "").toLowerCase().replace(/^https?:\/\/(www\.)?/, "").slice(0, 48);
+  }
+
+  // Mine up to 6 full-text essays from each already-fetched feed (0 extra subrequests, 4x–6x richer pool!)
   const candidatePool = [];
   for (const r of feedResults) {
     if (r.status === "fulfilled" && Array.isArray(r.value) && r.value.length > 0) {
-      // Keep top 2 distinct-domain essays per feed so we have a rich pool for high-resonance matching
-      candidatePool.push(r.value[0]);
-      if (r.value[1] && r.value[1].primaryDomain.domain.id !== r.value[0].primaryDomain.domain.id) {
-        candidatePool.push(r.value[1]);
+      const perFeed = shuffle(r.value.slice(0, 6));
+      const feedDomains = new Set();
+      let added = 0;
+      for (const item of perFeed) {
+        const domId = item.primaryDomain.domain.id;
+        if (feedDomains.has(domId) && added >= 2) continue;
+        feedDomains.add(domId);
+        candidatePool.push(item);
+        added++;
+        if (added >= 4) break;
       }
     }
   }
 
-  // Select up to 6 diverse-domain contemporary essays to pair (stays safely under 40 subrequests total)
-  candidatePool.sort((a, b) => (b.primaryDomain.score * 1.5 + b.cogencyScore) - (a.primaryDomain.score * 1.5 + a.cogencyScore));
+  // Freshness-weighted stochastic ranking: penalize recently-seen stories & domains and add jitter
+  // so high-quality fresh stories & new topics rotate on every visit/refresh instead of repeating top winners
+  const scoredPool = candidatePool.map((item) => {
+    const isSeen = seenKeys.has(storyKey(item));
+    const domId = item.primaryDomain.domain.id;
+    const isAvoidDom = avoidDomains.has(domId);
+    const base = item.primaryDomain.score * 1.4 + item.cogencyScore;
+    const freshBonus = (isSeen ? -90 : 28) + (isAvoidDom ? -24 : 14) + Math.random() * 24;
+    return { item, rank: base + freshBonus };
+  });
+  scoredPool.sort((a, b) => b.rank - a.rank);
 
   const chosenNow = [];
   const usedDomains = new Set();
   const usedPubs = new Set();
 
-  // Pass 1: Distinct concrete domains + distinct publications
-  for (const item of candidatePool) {
+  // Pass 1: Fresh unseen stories across distinct concrete domains + distinct publications
+  for (const { item } of scoredPool) {
     const domId = item.primaryDomain.domain.id;
     if (usedDomains.has(domId) || usedPubs.has(item.publication)) continue;
     chosenNow.push(item);
@@ -1934,7 +1978,7 @@ export async function onRequestGet({ request }) {
 
   // Pass 2: Allow duplicate publication if needed to reach 6 distinct-domain candidates
   if (chosenNow.length < 6) {
-    for (const item of candidatePool) {
+    for (const { item } of scoredPool) {
       const domId = item.primaryDomain.domain.id;
       if (chosenNow.includes(item) || usedDomains.has(domId)) continue;
       chosenNow.push(item);
@@ -1945,7 +1989,7 @@ export async function onRequestGet({ request }) {
 
   // Pass 3: Fill remaining slots from strongest remaining classified essays
   if (chosenNow.length < 6) {
-    for (const item of candidatePool) {
+    for (const { item } of scoredPool) {
       if (chosenNow.includes(item)) continue;
       chosenNow.push(item);
       if (chosenNow.length >= 6) break;
@@ -1969,8 +2013,8 @@ export async function onRequestGet({ request }) {
     )
   ).filter(Boolean);
 
-  // Rank by editorial resonance strength so Pair #1 (Featured Hero) is ALWAYS the sharpest connection
-  rawPairs.sort((a, b) => b.resonance - a.resonance);
+  // Rank with freshness jitter so Pair #1 (Featured Hero) rotates cleanly across high-resonance pairings
+  rawPairs.sort((a, b) => (b.resonance + Math.random() * 14) - (a.resonance + Math.random() * 14));
   const topPairs = rawPairs.slice(0, 5);
 
   // Fetch a subject-matched museum artwork plate & sharpen NOW excerpt to converse directly with THEN

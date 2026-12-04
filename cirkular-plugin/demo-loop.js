@@ -14,20 +14,11 @@ export function loopRecommendations(preview, root, openRecommendations, {blocked
 
   function setDemoTilePop(tileIndex) {
     const tiles = root.querySelectorAll('.photo-tile');
-    let anyActive = false;
-    tiles.forEach((t, i) => {
-      const on = i === tileIndex;
-      t.classList.toggle('is-demo-hover', on);
-      if (on) anyActive = true;
-    });
-    preview.classList.toggle('is-expanded', anyActive);
+    tiles.forEach((t, i) => t.classList.toggle('is-demo-hover', i === tileIndex));
   }
 
   function clearDemoTilePop() {
     root.querySelectorAll('.photo-tile.is-demo-hover').forEach(t => t.classList.remove('is-demo-hover'));
-    if (!root.querySelector('.photo-tile:hover, .photo-tile:focus-visible')) {
-      preview.classList.remove('is-expanded');
-    }
   }
 
   const listingCount = Math.max(root.querySelectorAll('.thumb').length, 3);

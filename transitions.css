@@ -85,9 +85,10 @@ html[data-vt][data-vt-split="1"] #ck-vt-plane {
   inset: 0;
   width: 100%;
   height: 100%;
+  border-radius: 50%;
   opacity: 1;
   mix-blend-mode: normal;
-  transform-origin: 0 0;
+  transform-origin: 50% 50%;
   animation: none;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -146,7 +147,6 @@ html[data-vt] .manifesto {
 
 /* --- 05 TV (NE: +100%, -100%) & return / 06 Radio (SW: -100%, +100%) --- */
 html[data-vt="go-ne"]::view-transition-new(ck-plane) {
-  clip-path: polygon(0% 0%, 100% 0%, 100% 100%);
   animation: ck-plane-ne var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 html[data-vt="go-ne"]::view-transition-old(root) {
@@ -157,7 +157,6 @@ html[data-vt="go-ne"]::view-transition-new(root) {
 }
 
 html[data-vt="go-sw"]::view-transition-new(ck-plane) {
-  clip-path: polygon(0% 0%, 0% 100%, 100% 100%);
   animation: ck-plane-sw var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 html[data-vt="go-sw"]::view-transition-old(root) {
@@ -169,7 +168,6 @@ html[data-vt="go-sw"]::view-transition-new(root) {
 
 /* --- 07 App (NW: -100%, -100%) & 08 Wire (SE: +100%, +100%) --- */
 html[data-vt="go-nw"]::view-transition-new(ck-plane) {
-  clip-path: polygon(0% 0%, 100% 0%, 0% 100%);
   animation: ck-plane-nw var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 html[data-vt="go-nw"]::view-transition-old(root) {
@@ -180,7 +178,6 @@ html[data-vt="go-nw"]::view-transition-new(root) {
 }
 
 html[data-vt="go-se"]::view-transition-new(ck-plane) {
-  clip-path: polygon(100% 0%, 100% 100%, 0% 100%);
   animation: ck-plane-se var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 html[data-vt="go-se"]::view-transition-old(root) {
@@ -192,7 +189,6 @@ html[data-vt="go-se"]::view-transition-new(root) {
 
 /* --- 02 Archive (NNE: +50%, -120.71%) & 04 Plugin (SSW: -50%, +120.71%) --- */
 html[data-vt="go-nne"]::view-transition-new(ck-plane) {
-  clip-path: polygon(0% 0%, 100% 0%, 100% 100%);
   animation: ck-plane-nne var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 html[data-vt="go-nne"]::view-transition-old(root) {
@@ -203,7 +199,6 @@ html[data-vt="go-nne"]::view-transition-new(root) {
 }
 
 html[data-vt="go-ssw"]::view-transition-new(ck-plane) {
-  clip-path: polygon(0% 0%, 0% 100%, 100% 100%);
   animation: ck-plane-ssw var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 html[data-vt="go-ssw"]::view-transition-old(root) {
@@ -215,7 +210,6 @@ html[data-vt="go-ssw"]::view-transition-new(root) {
 
 /* --- 01 Manifesto (WNW: -120.71%, -50%) & 03 Marketplace (ESE: +120.71%, +50%) --- */
 html[data-vt="go-wnw"]::view-transition-new(ck-plane) {
-  clip-path: polygon(0% 0%, 100% 0%, 0% 100%);
   animation: ck-plane-wnw var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 html[data-vt="go-wnw"]::view-transition-old(root) {
@@ -226,7 +220,6 @@ html[data-vt="go-wnw"]::view-transition-new(root) {
 }
 
 html[data-vt="go-ese"]::view-transition-new(ck-plane) {
-  clip-path: polygon(100% 0%, 100% 100%, 0% 100%);
   animation: ck-plane-ese var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 html[data-vt="go-ese"]::view-transition-old(root) {
@@ -236,38 +229,38 @@ html[data-vt="go-ese"]::view-transition-new(root) {
   animation: ck-pan-in-ese var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 
-/* --- GPU-composited half-plane sweep keyframes (100% frame-locked with root pan) --- */
+/* --- GPU-composited sweeping curved arc keyframes (dramatic curve right from frame 1) --- */
 @keyframes ck-plane-ne {
-  from { transform: translate3d(100%, 0%, 0) scale(2, 2); }
-  to   { transform: translate3d(-100%, 0%, 0) scale(2, 2); }
+  from { transform: translate3d(50%, -50%, 0) scale(0.001, 0.001); }
+  to   { transform: translate3d(50%, -50%, 0) scale(2.829, 2.829); }
 }
 @keyframes ck-plane-sw {
-  from { transform: translate3d(0%, 100%, 0) scale(2, 2); }
-  to   { transform: translate3d(0%, -100%, 0) scale(2, 2); }
+  from { transform: translate3d(-50%, 50%, 0) scale(0.001, 0.001); }
+  to   { transform: translate3d(-50%, 50%, 0) scale(2.829, 2.829); }
 }
 @keyframes ck-plane-nw {
-  from { transform: translate3d(-200%, 0%, 0) scale(2, 2); }
-  to   { transform: translate3d(0%, 0%, 0) scale(2, 2); }
+  from { transform: translate3d(-50%, -50%, 0) scale(0.001, 0.001); }
+  to   { transform: translate3d(-50%, -50%, 0) scale(2.829, 2.829); }
 }
 @keyframes ck-plane-se {
-  from { transform: translate3d(0%, 0%, 0) scale(2, 2); }
-  to   { transform: translate3d(-100%, -100%, 0) scale(2, 2); }
+  from { transform: translate3d(50%, 50%, 0) scale(0.001, 0.001); }
+  to   { transform: translate3d(50%, 50%, 0) scale(2.829, 2.829); }
 }
 @keyframes ck-plane-nne {
-  from { transform: translate3d(100%, 0%, 0) scale(3.41421, 1.41421); }
-  to   { transform: translate3d(-241.421%, 0%, 0) scale(3.41421, 1.41421); }
+  from { transform: translate3d(60%, -170.71%, 0) scale(3, 2.2); }
+  to   { transform: translate3d(10%, -50%, 0) scale(3, 2.2); }
 }
 @keyframes ck-plane-ssw {
-  from { transform: translate3d(0%, 100%, 0) scale(3.41421, 1.41421); }
-  to   { transform: translate3d(0%, -41.421%, 0) scale(3.41421, 1.41421); }
+  from { transform: translate3d(-60%, 170.71%, 0) scale(3, 2.2); }
+  to   { transform: translate3d(-10%, 50%, 0) scale(3, 2.2); }
 }
 @keyframes ck-plane-wnw {
-  from { transform: translate3d(-141.421%, 0%, 0) scale(1.41421, 3.41421); }
-  to   { transform: translate3d(0%, 0%, 0) scale(1.41421, 3.41421); }
+  from { transform: translate3d(-170.71%, -60%, 0) scale(2.2, 3); }
+  to   { transform: translate3d(-50%, -10%, 0) scale(2.2, 3); }
 }
 @keyframes ck-plane-ese {
-  from { transform: translate3d(0%, 0%, 0) scale(1.41421, 3.41421); }
-  to   { transform: translate3d(-41.421%, -241.421%, 0) scale(1.41421, 3.41421); }
+  from { transform: translate3d(170.71%, 60%, 0) scale(2.2, 3); }
+  to   { transform: translate3d(50%, 10%, 0) scale(2.2, 3); }
 }
 
 /* --- Rigid 2D canvas pan keyframes (pure translate3d, 100% opaque, zero fade) --- */

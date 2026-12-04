@@ -38,7 +38,6 @@ h1 { font-size: clamp(2.55rem, 6.2vw, 5.5rem); line-height: .94; letter-spacing:
 }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .preview {
-  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
@@ -48,7 +47,7 @@ h1 { font-size: clamp(2.55rem, 6.2vw, 5.5rem); line-height: .94; letter-spacing:
   background: var(--ink);
   color: var(--paper);
 }
-.preview .copy { position: relative; z-index: 1; padding: clamp(16px, 3.6vw, 44px); min-width: 0; }
+.preview .copy { padding: clamp(16px, 4vw, 52px); min-width: 0; }
 .preview .download { background: var(--paper); color: var(--ink); font-weight: 800; }
 @media (hover: hover) {
   .preview .download:hover { background: var(--lime); }
@@ -58,8 +57,6 @@ h1 { font-size: clamp(2.55rem, 6.2vw, 5.5rem); line-height: .94; letter-spacing:
 .wordmark img { height: 16px; width: auto; display: block; }
 .wordmark .plugin-dot { font: 700 14px/1 Inter, Arial, sans-serif; letter-spacing: -.01em; text-transform: lowercase; }
 .plugin-preview {
-  position: relative;
-  z-index: 2;
   min-width: 0;
   display: grid;
   align-items: center;
@@ -67,36 +64,16 @@ h1 { font-size: clamp(2.55rem, 6.2vw, 5.5rem); line-height: .94; letter-spacing:
   min-height: 430px;
   padding: 14px 10px 14px 14px;
   border-radius: 20px;
-  background: transparent;
-  overflow: visible;
-}
-/* GPU-composited white card that smoothly expands left on sub-image hover/pop and retracts cleanly */
-.plugin-preview::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: -112px;
-  border-radius: 20px;
   background: var(--paper);
-  z-index: 0;
-  pointer-events: none;
-  clip-path: inset(0 0 0 112px round 20px);
-  transition: clip-path 340ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: clip-path;
-}
-.plugin-preview.is-expanded::before {
-  clip-path: inset(0 0 0 0 round 20px);
+  overflow: visible;
 }
 body { overflow-x: clip; }
 dialog { max-width: min(90vw, 420px); border: 1px solid; border-radius: 20px; padding: 24px; background: var(--paper); }
 dialog p { margin-block: 8px 18px; }
 dialog::backdrop { background: #0b0d0880; }
-@media (max-width: 960px) {
+@media (max-width: 800px) {
   .preview { grid-template-columns: 1fr; }
   .plugin-preview { width: 100%; justify-items: center; }
-  .plugin-preview::before { left: 0; clip-path: none; transition: none; }
 }
 @media (max-width: 460px) {
   .plugin-preview { min-height: 340px; padding: 10px; }

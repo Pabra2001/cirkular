@@ -823,7 +823,7 @@ html.app-embedded .art-dialog .art-controls a {
   box-shadow: none !important;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1120px) {
   html:not(.app-embedded) .art-dialog[open] {
     display: grid !important;
     grid-template-rows: 44px minmax(0, 1fr) auto auto !important;
@@ -1110,14 +1110,14 @@ html.app-embedded .catalog-strip {
     padding: 12px 0 max(14px, env(safe-area-inset-bottom)) !important;
   }
   html.app-embedded .catalog-strip {
-    --slide-width: min(72vw, calc((100dvh - 150px) * 0.6707), 300px);
-    gap: 12px !important;
+    --slide-width: min(74vw, calc((100dvh - 160px) * 0.6707), 560px);
+    gap: clamp(12px, 2vw, 22px) !important;
   }
 }
 html:not(.app-embedded) .catalog-stage {
   gap: clamp(1.4rem, 2.8svh, 2rem) !important;
 }
-@media (min-width: 641px) {
+@media (min-width: 641px) and (orientation: landscape), (min-width: 1121px) {
   html:not(.app-embedded) .catalog-stage {
     padding-top: clamp(28px, 4.8svh, 56px) !important;
     padding-bottom: clamp(8px, 1.6svh, 18px) !important;
@@ -1127,7 +1127,7 @@ html:not(.app-embedded) .catalog-stage {
     gap: 1.35vw !important;
   }
 }
-@media (max-width: 640px) {
+@media (max-width: 640px), (orientation: portrait) and (max-width: 1120px) {
   html:not(.app-embedded) .catalog {
     padding-inline: 0 !important;
   }
@@ -1138,9 +1138,9 @@ html:not(.app-embedded) .catalog-stage {
     width: 100vw !important;
   }
   html:not(.app-embedded) .catalog .catalog-strip {
-    --slide-width: min(72vw, calc((100svh - 190px) * 0.6707), 296px) !important;
+    --slide-width: min(74vw, calc((100svh - 200px) * 0.6707), 540px) !important;
     width: 100vw !important;
-    gap: 12px !important;
+    gap: clamp(12px, 2vw, 22px) !important;
     padding-inline: calc((100% - var(--slide-width)) / 2) !important;
   }
   html:not(.app-embedded) .catalog .catalog-strip > button {

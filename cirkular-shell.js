@@ -18,16 +18,16 @@
     wire:        { x:  1.00, y:  1.00, bg: "#000000", publicHref: "/wire/",              shellSrc: "/wire/?shell=1",               open: "go-se",  back: "go-nw"  },
   };
 
-  // Exact Euclidean geometry for all 8 radial diagonal vectors (100% aspect-ratio exact)
+  // Exact Euclidean geometry for all 8 radial diagonal vectors with early dramatic curved arc boundary
   const DIR_GEOM = {
-    "go-ne":  { outTo: "translate3d(-100%, 100%, 0)",     inFrom: "translate3d(100%, -100%, 0)",     clip: "polygon(0% 0%, 100% 0%, 100% 100%)",  planeFrom: "translate3d(100%, 0%, 0) scale(2, 2)",             planeTo: "translate3d(-100%, 0%, 0) scale(2, 2)" },
-    "go-sw":  { outTo: "translate3d(100%, -100%, 0)",     inFrom: "translate3d(-100%, 100%, 0)",     clip: "polygon(0% 0%, 0% 100%, 100% 100%)",  planeFrom: "translate3d(0%, 100%, 0) scale(2, 2)",             planeTo: "translate3d(0%, -100%, 0) scale(2, 2)" },
-    "go-nw":  { outTo: "translate3d(100%, 100%, 0)",      inFrom: "translate3d(-100%, -100%, 0)",    clip: "polygon(0% 0%, 100% 0%, 0% 100%)",    planeFrom: "translate3d(-200%, 0%, 0) scale(2, 2)",            planeTo: "translate3d(0%, 0%, 0) scale(2, 2)" },
-    "go-se":  { outTo: "translate3d(-100%, -100%, 0)",    inFrom: "translate3d(100%, 100%, 0)",      clip: "polygon(100% 0%, 100% 100%, 0% 100%)",planeFrom: "translate3d(0%, 0%, 0) scale(2, 2)",               planeTo: "translate3d(-100%, -100%, 0) scale(2, 2)" },
-    "go-nne": { outTo: "translate3d(-50%, 120.71%, 0)",   inFrom: "translate3d(50%, -120.71%, 0)",   clip: "polygon(0% 0%, 100% 0%, 100% 100%)",  planeFrom: "translate3d(100%, 0%, 0) scale(3.41421, 1.41421)", planeTo: "translate3d(-241.421%, 0%, 0) scale(3.41421, 1.41421)" },
-    "go-ssw": { outTo: "translate3d(50%, -120.71%, 0)",   inFrom: "translate3d(-50%, 120.71%, 0)",   clip: "polygon(0% 0%, 0% 100%, 100% 100%)",  planeFrom: "translate3d(0%, 100%, 0) scale(3.41421, 1.41421)", planeTo: "translate3d(0%, -41.421%, 0) scale(3.41421, 1.41421)" },
-    "go-wnw": { outTo: "translate3d(120.71%, 50%, 0)",    inFrom: "translate3d(-120.71%, -50%, 0)",  clip: "polygon(0% 0%, 100% 0%, 0% 100%)",    planeFrom: "translate3d(-141.421%, 0%, 0) scale(1.41421, 3.41421)", planeTo: "translate3d(0%, 0%, 0) scale(1.41421, 3.41421)" },
-    "go-ese": { outTo: "translate3d(-120.71%, -50%, 0)",  inFrom: "translate3d(120.71%, 50%, 0)",    clip: "polygon(100% 0%, 100% 100%, 0% 100%)",planeFrom: "translate3d(0%, 0%, 0) scale(1.41421, 3.41421)",   planeTo: "translate3d(-41.421%, -241.421%, 0) scale(1.41421, 3.41421)" },
+    "go-ne":  { outTo: "translate3d(-100%, 100%, 0)",     inFrom: "translate3d(100%, -100%, 0)",     planeFrom: "translate3d(50%, -50%, 0) scale(0.001, 0.001)",    planeTo: "translate3d(50%, -50%, 0) scale(2.829, 2.829)" },
+    "go-sw":  { outTo: "translate3d(100%, -100%, 0)",     inFrom: "translate3d(-100%, 100%, 0)",     planeFrom: "translate3d(-50%, 50%, 0) scale(0.001, 0.001)",    planeTo: "translate3d(-50%, 50%, 0) scale(2.829, 2.829)" },
+    "go-nw":  { outTo: "translate3d(100%, 100%, 0)",      inFrom: "translate3d(-100%, -100%, 0)",    planeFrom: "translate3d(-50%, -50%, 0) scale(0.001, 0.001)",   planeTo: "translate3d(-50%, -50%, 0) scale(2.829, 2.829)" },
+    "go-se":  { outTo: "translate3d(-100%, -100%, 0)",    inFrom: "translate3d(100%, 100%, 0)",      planeFrom: "translate3d(50%, 50%, 0) scale(0.001, 0.001)",     planeTo: "translate3d(50%, 50%, 0) scale(2.829, 2.829)" },
+    "go-nne": { outTo: "translate3d(-50%, 120.71%, 0)",   inFrom: "translate3d(50%, -120.71%, 0)",   planeFrom: "translate3d(60%, -170.71%, 0) scale(3, 2.2)",      planeTo: "translate3d(10%, -50%, 0) scale(3, 2.2)" },
+    "go-ssw": { outTo: "translate3d(50%, -120.71%, 0)",   inFrom: "translate3d(-50%, 120.71%, 0)",   planeFrom: "translate3d(-60%, 170.71%, 0) scale(3, 2.2)",      planeTo: "translate3d(-10%, 50%, 0) scale(3, 2.2)" },
+    "go-wnw": { outTo: "translate3d(120.71%, 50%, 0)",    inFrom: "translate3d(-120.71%, -50%, 0)",  planeFrom: "translate3d(-170.71%, -60%, 0) scale(2.2, 3)",     planeTo: "translate3d(-50%, -10%, 0) scale(2.2, 3)" },
+    "go-ese": { outTo: "translate3d(-120.71%, -50%, 0)",  inFrom: "translate3d(120.71%, 50%, 0)",    planeFrom: "translate3d(170.71%, 60%, 0) scale(2.2, 3)",       planeTo: "translate3d(50%, 10%, 0) scale(2.2, 3)" },
   };
 
   const RADIAL_DIRS = [
@@ -233,7 +233,6 @@
 
       if (crossColor) {
         plane.style.background = toMeta.bg;
-        plane.style.clipPath = geom.clip;
         plane.style.display = "block";
       } else {
         plane.style.display = "none";

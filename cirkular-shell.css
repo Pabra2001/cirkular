@@ -35,13 +35,14 @@ body.ck-shell-on-subpage {
   display: none;
 }
 
-/* GPU-composited razor-sharp diagonal half-plane for cross-color glides */
+/* GPU-composited sweeping curved arc plane for cross-color glides (0% fade, dramatic early curve) */
 .ck-shell-plane {
   position: fixed;
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  transform-origin: 0 0;
+  border-radius: 50%;
+  transform-origin: 50% 50%;
   will-change: transform;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
