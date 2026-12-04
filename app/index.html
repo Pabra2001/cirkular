@@ -57,7 +57,7 @@
       will-change: opacity;
     }
     .launch-intro.is-running {
-      animation: launch-reveal 1.35s cubic-bezier(.22, 1, .36, 1) both;
+      animation: launch-reveal 2.15s cubic-bezier(.22, 1, .36, 1) both;
     }
     .launch-stack {
       position: relative;
@@ -65,7 +65,7 @@
       place-items: center;
     }
     /* 3 static pre-rasterized #launch-vivid-lime layers (deep 14px -> mid 7.5px -> sweet-spot 3.8px):
-       starts from pure black, emerges swiftly into dreamy melted-lime focus once, dissolves cleanly into app */
+       starts from pure black, emerges smoothly into vivid-lime focus, holds a poised beat, then dissolves cleanly */
     .launch-layer {
       grid-area: 1 / 1;
       filter: url(#launch-vivid-lime);
@@ -87,34 +87,34 @@
     .launch-layer--focus .launch-phrase { filter: blur(var(--launch-focus-blur)); }
 
     .launch-intro.is-running .launch-layer--deep {
-      animation: launch-deep-flow 1.35s cubic-bezier(.22, 1, .36, 1) both;
+      animation: launch-deep-flow 2.15s cubic-bezier(.22, 1, .36, 1) both;
     }
     .launch-intro.is-running .launch-layer--mid {
-      animation: launch-mid-flow 1.35s cubic-bezier(.22, 1, .36, 1) both;
+      animation: launch-mid-flow 2.15s cubic-bezier(.22, 1, .36, 1) both;
     }
     .launch-intro.is-running .launch-layer--focus {
-      animation: launch-focus-flow 1.35s cubic-bezier(.22, 1, .36, 1) both;
+      animation: launch-focus-flow 2.15s cubic-bezier(.22, 1, .36, 1) both;
     }
     @keyframes launch-deep-flow {
       0%   { opacity: 0; }
-      18%  { opacity: .90; }
-      44%, 100% { opacity: 0; }
+      14%  { opacity: .90; }
+      34%, 100% { opacity: 0; }
     }
     @keyframes launch-mid-flow {
-      0%, 10% { opacity: 0; }
-      34%  { opacity: .92; }
-      58%, 100% { opacity: 0; }
+      0%, 7% { opacity: 0; }
+      24%  { opacity: .92; }
+      44%, 100% { opacity: 0; }
     }
     @keyframes launch-focus-flow {
-      0%, 26% { opacity: 0; }
-      56%, 100% { opacity: 1; }
+      0%, 19% { opacity: 0; }
+      41%, 100% { opacity: 1; }
     }
     @keyframes launch-reveal {
-      0%, 66% { opacity: 1; }
+      0%, 78% { opacity: 1; }
       100% { opacity: 0; visibility: hidden; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .launch-intro.is-running { animation: launch-reveal .7s step-end both; }
+      .launch-intro.is-running { animation: launch-reveal 1.05s step-end both; }
       .launch-intro.is-running .launch-layer--focus { animation: none; opacity: 1; }
       .launch-intro.is-running .launch-layer--mid,
       .launch-intro.is-running .launch-layer--deep { animation: none; opacity: 0; }

@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <link rel="stylesheet" href="../transitions.css?rev=no-flash">
+  <link rel="preconnect" href="https://prnce.pages.dev" crossorigin>
+  <link rel="stylesheet" href="../transitions.css?rev=smooth-2">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Find secondhand pieces with Cirkular Marketplace.">
@@ -10,14 +11,14 @@
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-product/styles/marketplace.css?rev=card-line-limits">
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-pagination.css?rev=1">
-  <script src="https://prnce.pages.dev/cirkular-product/data/live_index.js"></script>
+  <script defer src="https://prnce.pages.dev/cirkular-product/data/live_index.js"></script>
   <script type="module" src="https://prnce.pages.dev/cirkular-product/js/app.js?rev=readable-condition"></script>
 <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-search.css?rev=matched-caret-inset">
 <script type="module" src="https://prnce.pages.dev/cirkular-search.js?rev=rotating-examples"></script>
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-gestures.css?rev=1">
   <script defer src="https://prnce.pages.dev/cirkular-gestures.js?rev=1"></script>
   <style>
-    :root { --green: var(--cirkular-green); }
+    :root { --green: var(--cirkular-green); background: var(--cirkular-green); }
     .result-card { position: relative; }
     .ck-market-reload {
       position: absolute;
@@ -523,7 +524,7 @@
     }
   </script>
 </head>
-<body>
+<body class="ck-enter-right">
   <main data-search-start>
     <div class="market-frame">
       <h1 class="market-landing-title" aria-label="CIRKULAR.marketplace">
@@ -550,9 +551,11 @@
   </main>
 <!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "09eef96fe7b44e15b57fe6b0170f31a6"}'></script><!-- Cloudflare Pages Analytics --><script>
 window.addEventListener('pageshow', () => document.body.classList.remove('ck-exit-right'));
-document.addEventListener('DOMContentLoaded', () => {
-  document.body.classList.add('ck-enter-right');
-});
+(() => {
+  const clearEnter = () => document.body.classList.remove('ck-enter-right');
+  document.body.addEventListener('animationend', clearEnter, { once: true });
+  setTimeout(clearEnter, 460);
+})();
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.back-arrow, .back, [aria-label*="Back"]');
   if (!b) return;

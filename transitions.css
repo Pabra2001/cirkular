@@ -19,7 +19,12 @@
   z-index: 2;
 }
 
-/* Prevent browser default cross-fade / plus-lighter flash when entering subpages */
+/* Forward navigations use GPU-accelerated body.ck-enter-* directly — never stall with a competing View Transition snapshot */
+html:not([data-vt])::view-transition-group(root),
+html:not([data-vt])::view-transition-old(root),
+html:not([data-vt])::view-transition-new(root) {
+  animation-duration: 0.001ms !important;
+}
 html:not([data-vt])::view-transition-old(root) {
   opacity: 0;
 }
@@ -84,19 +89,21 @@ html {
 
 .ck-enter-up, .ck-enter-down, .ck-enter-left, .ck-enter-right {
   will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
-.ck-enter-up { animation: ck-in-up 440ms cubic-bezier(.22, 1, .36, 1) both; }
-.ck-exit-down { animation: ck-out-down 300ms cubic-bezier(.4, 0, .2, 1) both !important; }
+.ck-enter-up { animation: ck-in-up 380ms cubic-bezier(.22, 1, .36, 1) both; }
+.ck-exit-down { animation: ck-out-down 280ms cubic-bezier(.4, 0, .2, 1) both !important; }
 
-.ck-enter-down { animation: ck-in-down 440ms cubic-bezier(.22, 1, .36, 1) both; }
-.ck-exit-up { animation: ck-out-up 300ms cubic-bezier(.4, 0, .2, 1) both !important; }
+.ck-enter-down { animation: ck-in-down 380ms cubic-bezier(.22, 1, .36, 1) both; }
+.ck-exit-up { animation: ck-out-up 280ms cubic-bezier(.4, 0, .2, 1) both !important; }
 
-.ck-enter-left { animation: ck-in-left 440ms cubic-bezier(.22, 1, .36, 1) both; }
-.ck-exit-left { animation: ck-out-left 300ms cubic-bezier(.4, 0, .2, 1) both !important; }
+.ck-enter-left { animation: ck-in-left 380ms cubic-bezier(.22, 1, .36, 1) both; }
+.ck-exit-left { animation: ck-out-left 280ms cubic-bezier(.4, 0, .2, 1) both !important; }
 
-.ck-enter-right { animation: ck-in-right 440ms cubic-bezier(.22, 1, .36, 1) both; }
-.ck-exit-right { animation: ck-out-right 300ms cubic-bezier(.4, 0, .2, 1) both !important; }
+.ck-enter-right { animation: ck-in-right 380ms cubic-bezier(.22, 1, .36, 1) both; }
+.ck-exit-right { animation: ck-out-right 280ms cubic-bezier(.4, 0, .2, 1) both !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .ck-enter-up, .ck-exit-down, .ck-enter-down, .ck-exit-up, .ck-enter-left, .ck-exit-left, .ck-enter-right, .ck-exit-right {

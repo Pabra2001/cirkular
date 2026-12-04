@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CIRKULAR.archive</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
+  <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./media/wordmark.svg" as="image">
 <link rel="stylesheet" href="./cirkular-back-arrow.css?rev=brand-green">
-<link rel="stylesheet" href="world.css?rev=archive-app-23">
+<link rel="stylesheet" href="world.css?rev=scrim-nofocus-24">
 <link rel="stylesheet" href="./cirkular-pagination.css?rev=apple-bare">
 <script>
 (() => {
@@ -17,11 +19,11 @@
   if (isMacWidget) document.documentElement.classList.add('mac-widget');
 })();
 </script>
-<script type="module" src="world.js?rev=apple-bare-12"></script>
+<script type="module" src="world.js?rev=fast-stream-13"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
   <link rel="stylesheet" href="./cirkular-gestures.css?rev=1">
-  <link rel="stylesheet" href="./transitions.css?rev=no-flash">
+  <link rel="stylesheet" href="./transitions.css?rev=smooth-2">
   <script defer src="./cirkular-gestures.js?rev=1"></script>
 </head>
 <body>
@@ -121,7 +123,7 @@
   </section>
 </main>
 <!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "09eef96fe7b44e15b57fe6b0170f31a6"}'></script><!-- Cloudflare Pages Analytics -->
-<script src="./cirkular-3d-engine.js?v=12"></script>
+<script src="./cirkular-3d-engine.js?v=13"></script>
 <script>
 (() => {
   const isAppEmbedded = document.documentElement.classList.contains('app-embedded');
@@ -133,7 +135,6 @@
     if (!location.hash || location.hash === '#home' || location.hash === '#catalog-intro') {
       history.replaceState(null, '', '#history');
     }
-    // Keep CIRKULAR.archive header + blinking dot visible immediately while centered 3D loader covers stage below
     const c = document.querySelector('section[data-scene="catalog"]');
     if (c) c.hidden = false;
     document.documentElement.style.background = '#000';
@@ -141,17 +142,27 @@
   } else if (isManifesto) {
     const m = document.querySelector('section[data-scene="manifesto"]');
     if (m) m.hidden = false;
-  } else if (location.hash === '#catalog-intro') {
-    const e = document.querySelector('.catalog-entry');
-    if (e) e.hidden = false;
+  } else if (location.hash === '#catalog-intro' || location.hash === '#history') {
+    if (location.hash === '#catalog-intro') {
+      history.replaceState(null, '', '#history');
+    }
+    const c = document.querySelector('section[data-scene="catalog"]');
+    if (c) c.hidden = false;
+    document.documentElement.style.background = '#000';
+    document.body.style.background = '#000';
   }
-  if (!isAppEmbedded) document.body.classList.add(enterCls);
+  if (!isAppEmbedded) {
+    document.body.classList.add(enterCls);
+    const clearEnter = () => document.body.classList.remove(enterCls);
+    document.body.addEventListener('animationend', clearEnter, { once: true });
+    setTimeout(clearEnter, 480);
+  }
 
-  // Play smooth 3D Cirkular Logo Loading Screen on standalone #catalog-intro OR centered below header in app/widget while Archive loads
-  if (location.hash === '#catalog-intro' || isAppEmbedded) {
+  // Play smooth 3D Cirkular Logo Loading Screen below the CIRKULAR.archive header until first artworks are ready
+  const shouldShowArchiveLoader = isAppEmbedded || (!isManifesto && (location.hash === '#history' || location.hash === '#catalog-intro'));
+  if (shouldShowArchiveLoader) {
     const seq = document.getElementById('catalog-intro-seq');
     const canvas = document.getElementById('catalog-intro-canvas');
-    const frame = document.getElementById('catalog-entry-frame');
     if (seq && canvas) {
       const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
       let finished = false;
@@ -164,9 +175,6 @@
         clearTimeout(safetyTimer);
         window.removeEventListener('ck-archive-ready', finishCatalogIntro);
         seq.classList.add('seq-done');
-        if (!isAppEmbedded && location.hash === '#catalog-intro') {
-          location.replace('#history');
-        }
         setTimeout(() => {
           engine?.destroy();
           engine = null;
@@ -174,32 +182,30 @@
         }, 460);
       }
 
-      if (!isAppEmbedded && frame) frame.classList.add('seq-hidden');
       seq.classList.add('seq-active');
       seq.addEventListener('click', (e) => {
         e.preventDefault();
         finishCatalogIntro();
       }, { once: true });
 
-      if (isAppEmbedded) {
+      if (window.__ckArchiveReady) {
+        finishCatalogIntro();
+      } else {
         window.addEventListener('ck-archive-ready', finishCatalogIntro, { once: true });
+        if (window.Cirkular3DEngine) {
+          engine = window.Cirkular3DEngine.create(canvas, {
+            mode: 'loader',
+            startPhase: reduce ? 0.48 : 0.0,
+            zoom: isAppEmbedded ? 0.94 : 0.96,
+            speed: 3.8,
+            bgColor: [5 / 255, 6 / 255, 4 / 255],
+            maxDpr: isAppEmbedded ? 1.5 : 1.25,
+            autoStart: !reduce,
+          });
+          if (reduce) engine.setPhase(0.48);
+        }
+        safetyTimer = setTimeout(finishCatalogIntro, reduce ? 750 : 8500);
       }
-
-      if (window.Cirkular3DEngine) {
-        engine = window.Cirkular3DEngine.create(canvas, {
-          mode: 'loader',
-          startPhase: reduce ? 0.48 : 0.0,
-          zoom: isAppEmbedded ? 0.94 : 0.96,
-          speed: 3.8,
-          bgColor: [5 / 255, 6 / 255, 4 / 255],
-          maxDpr: isAppEmbedded ? 1.75 : 1.5,
-          autoStart: !reduce,
-          onCycleComplete: isAppEmbedded ? null : finishCatalogIntro,
-        });
-        if (reduce) engine.setPhase(0.48);
-      }
-
-      safetyTimer = setTimeout(finishCatalogIntro, reduce ? 750 : (isAppEmbedded ? 5200 : 3800));
     }
   }
 

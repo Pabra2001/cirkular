@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
   <link rel="stylesheet" href="./plugin.css?rev=brand-green">
   <link rel="stylesheet" href="../cirkular-gestures.css">
-  <link rel="stylesheet" href="../transitions.css?rev=no-flash">
+  <link rel="stylesheet" href="../transitions.css?rev=smooth-2">
   <script defer src="../cirkular-gestures.js"></script>
   <script type="module" src="./plugin.js?rev=shipping-footer"></script>
 </head>
@@ -60,6 +60,11 @@
   </dialog>
   <script>
     window.addEventListener('pageshow', () => document.body.classList.remove('ck-exit-down'));
+    (() => {
+      const clearEnter = () => document.body.classList.remove('ck-enter-up');
+      document.body.addEventListener('animationend', clearEnter, { once: true });
+      setTimeout(clearEnter, 460);
+    })();
     document.querySelector('.back-arrow')?.addEventListener('click', () => {
       sessionStorage.setItem('ck-vt', 'exit-down');
     });

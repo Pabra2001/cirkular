@@ -1,6 +1,6 @@
 @font-face {
   font-family: Inter;
-  src: url(../fonts/Inter-Latin.woff2) format("woff2");
+  src: url(../assets/inter.woff2) format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }
@@ -65,10 +65,7 @@ h1 { font-size: clamp(2.55rem, 6.2vw, 5.5rem); line-height: .94; letter-spacing:
   border-radius: 20px;
   background: var(--paper);
 }
-@media (prefers-reduced-motion: no-preference) {
-  body { overflow-x: clip; animation: plugin-pull-in 390ms cubic-bezier(.22,.8,.25,1) both; }
-}
-@keyframes plugin-pull-in { from { transform: translateY(100svh); } }
+body { overflow-x: clip; }
 dialog { max-width: min(90vw, 420px); border: 1px solid; border-radius: 20px; padding: 24px; background: var(--paper); }
 dialog p { margin-block: 8px 18px; }
 dialog::backdrop { background: #0b0d0880; }

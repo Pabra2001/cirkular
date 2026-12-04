@@ -8,7 +8,7 @@
   <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./media/mark.svg" as="image">
   <link rel="preload" href="./media/wordmark.svg" as="image">
-  <link rel="stylesheet" href="./transitions.css?rev=no-flash">
+  <link rel="stylesheet" href="./transitions.css?rev=smooth-2">
   <script>
     (() => {
       const vt = sessionStorage.getItem("ck-vt");
@@ -190,7 +190,7 @@
   <div id="cirkular-intro" class="cirkular-intro" role="button" tabindex="0" aria-label="Enter CIRKULAR">
     <canvas id="cirkular-intro-canvas" aria-hidden="true"></canvas>
   </div>
-  <script src="./cirkular-3d-engine.js?v=12"></script>
+  <script src="./cirkular-3d-engine.js?v=13"></script>
   <script src="./cirkular-organic-gel-sound.js?v=1"></script>
   <script>
     (() => {
@@ -222,6 +222,7 @@
         gelSound?.fadeOutAndDestroy(420);
         gelSound = null;
         intro.classList.add("is-leaving");
+        window.dispatchEvent(new CustomEvent("ck-intro-done"));
         window.removeEventListener("keydown", onKey);
         setTimeout(() => {
           engine?.destroy();
@@ -300,7 +301,7 @@
 
   <script>
     (() => {
-      if (!matchMedia("(pointer: coarse)").matches) return;
+      if (!matchMedia("(pointer: coarse) and (hover: none)").matches) return;
       const link = document.getElementById("home-radio");
       const frame = document.createElement("iframe");
       frame.className = "radio-entry-frame";
@@ -394,8 +395,6 @@
         addImpulse((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height, 1.35);
       });
 
-      resize();
-
       function draw(now) {
         const t = reduce.matches ? 2.4 : now * 0.00042;
         mx += (tx - mx) * 0.05;
@@ -458,7 +457,21 @@
         if (!reduce.matches) requestAnimationFrame(draw);
       }
 
-      requestAnimationFrame(draw);
+      let halftoneStarted = false;
+      function startHalftone() {
+        if (halftoneStarted) return;
+        halftoneStarted = true;
+        resize();
+        requestAnimationFrame(draw);
+      }
+
+      const introEl = document.getElementById("cirkular-intro");
+      if (introEl && !document.documentElement.classList.contains("skip-home-intro")) {
+        // Wait until 3D intro finishes so nothing competes with WebGL2 during the opening animation
+        window.addEventListener("ck-intro-done", startHalftone, { once: true });
+      } else {
+        startHalftone();
+      }
     })();
   </script>
 </body>

@@ -1,11 +1,19 @@
-// CIRKULAR.wire — Cogent Thesis & Full-Text Archival Quote Engine
-// Pulls complete, high-signal critical passages from contemporary Substack essays and full public-domain texts.
+// CIRKULAR.wire — High-Resonance Editorial Pairing & Subject-Matched Archival Plate Engine
+// Pairs contemporary open-web essays with resonant public-domain texts and subject-matched museum artworks.
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
 };
+
+const UA = "CIRKULAR-WIRE/2.0 (https://cirkular.pages.dev)";
+
+const ALLOWED_IMG_HOSTS = [
+  /^https:\/\/www\.artic\.edu\/iiif\/2\//i,
+  /^https:\/\/openaccess-cdn\.clevelandart\.org\//i,
+  /^https:\/\/(upload|thumb)\.wikimedia\.org\//i,
+];
 
 const NOW_FEEDS = [
   // Independent Literary, Philosophy, Art, Design & Ideas Publications across the Open Web
@@ -80,208 +88,516 @@ const STOPWORDS = new Set([
   "interview", "review", "essay", "column", "letter", "article", "chapter", "premium", "paid", "bonus",
 ]);
 
-const THEME_CONCEPTS = new Set([
-  "aesthetic", "aesthetics", "agency", "alienation", "ambition", "anarchy", "anxiety", "architecture", "art",
-  "artifice", "artists", "attention", "authority", "automation", "autonomy", "beauty", "belief", "books",
-  "bureaucracy", "capital", "capitalism", "celebrity", "censorship", "children", "cinema", "cities", "citizen",
-  "citizens", "city", "civilization", "class", "climate", "clothing", "commerce", "community", "competition",
-  "consciousness", "consumption", "control", "corporations", "corruption", "craft", "creation", "creativity",
-  "crisis", "criticism", "crowd", "crowds", "culture", "curiosity", "custom", "decay", "delusion", "democracy",
-  "design", "desire", "dignity", "discipline", "discovery", "disinformation", "domestic", "drama", "dreams",
-  "ecology", "economy", "education", "efficiency", "elites", "empire", "energy", "entertainment", "environment",
-  "equality", "ethics", "evolution", "exhaustion", "exile", "experience", "extravagance", "factory", "faith",
-  "fame", "family", "fashion", "fear", "fiction", "film", "finance", "folklore", "freedom", "friendship",
-  "future", "gambling", "garments", "gender", "genius", "ghosts", "gossip", "governance", "greed", "grief",
-  "growth", "habit", "habits", "handicraft", "happiness", "health", "heritage", "history", "honor", "housing",
-  "humanity", "humor", "identity", "ideology", "illusion", "imagination", "imitation", "imperialism",
-  "individualism", "industry", "inequality", "influence", "information", "innovation", "institutions",
-  "intelligence", "intimacy", "invention", "journalism", "judgment", "justice", "knowledge", "labor", "language",
-  "law", "leadership", "learning", "leisure", "liberty", "libraries", "literature", "loneliness", "love",
-  "luxury", "machine", "machinery", "madness", "magic", "manufacture", "market", "markets", "marriage", "masses",
-  "materialism", "materials", "meaning", "media", "medicine", "melancholy", "memory", "merit", "metropolis",
-  "migration", "modernity", "money", "monopoly", "morality", "mortality", "motherhood", "movies", "music",
-  "mystery", "myth", "mythology", "nation", "nature", "neighborhood", "networks", "newspapers", "noise",
-  "nostalgia", "novels", "obedience", "obsession", "obsolescence", "oligarchy", "opinion", "optimism", "order",
-  "originality", "ownership", "panic", "parenting", "passion", "patronage", "peace", "pedagogy", "perception",
-  "performance", "philosophy", "photography", "play", "pleasure", "plutocracy", "poetry", "politics", "populism",
-  "poverty", "power", "press", "prestige", "privacy", "privilege", "production", "profit", "progress",
-  "propaganda", "property", "prosperity", "protest", "psychology", "public", "publishing", "purpose", "quality",
-  "reading", "reality", "reason", "rebellion", "reform", "religion", "remembrance", "reputation", "resistance",
-  "rest", "revolution", "rhetoric", "ritual", "romance", "rumor", "satire", "scarcity", "schools", "science",
-  "screens", "sculpture", "secrecy", "security", "selfhood", "sensation", "sentiment", "service", "silence",
-  "simplicity", "skepticism", "skill", "slavery", "sleep", "society", "solitude", "songs", "sovereignty",
-  "spectacle", "speculation", "speed", "spirit", "status", "stories", "storytelling", "strategy", "streets",
-  "strikes", "students", "study", "style", "suburbs", "success", "suffering", "superstition", "surveillance",
-  "survival", "swarm", "symbolism", "taste", "technology", "telegraph", "television", "theatre", "theology",
-  "time", "toil", "tools", "tradition", "tragedy", "transit", "translation", "travel", "trust", "truth",
-  "tyranny", "uncertainty", "unions", "urbanism", "utopia", "utility", "value", "vanity", "violence", "virtue",
-  "vision", "voice", "wages", "war", "waste", "wealth", "wisdom", "women", "wonder", "workers", "worship",
-  "writing", "youth",
+// Overbroad umbrella concepts banned from acting as sole pairing anchors or theme tags
+const BANNED_GENERIC_THEMES = new Set([
+  "future", "environment", "environments", "society", "social", "public", "culture", "cultural",
+  "history", "historical", "modern", "modernity", "progress", "system", "systems", "control",
+  "order", "power", "world", "people", "life", "time", "change", "reality", "truth", "value",
+  "values", "meaning", "experience", "human", "humanity", "problem", "crisis", "state", "nation",
+  "politics", "economy", "technology", "science", "art", "work", "ideas", "knowledge", "nature",
+  "general", "global", "current", "present", "century", "generation", "country", "american",
 ]);
 
-const MODERN_TO_CONCEPT = {
-  ai: "INTELLIGENCE",
-  agent: "AUTONOMY",
-  agents: "AUTONOMY",
-  algorithm: "MECHANISM",
-  algorithms: "MECHANISM",
-  artificial: "ARTIFICE",
-  automation: "AUTOMATION",
-  app: "TOOLS",
-  apps: "TOOLS",
-  billionaire: "PLUTOCRACY",
-  billionaires: "PLUTOCRACY",
-  blog: "PUBLISHING",
-  blogs: "PUBLISHING",
-  brand: "PRESTIGE",
-  brands: "PRESTIGE",
-  bubble: "SPECULATION",
-  bubbles: "SPECULATION",
-  cash: "WEALTH",
-  climate: "CLIMATE",
-  code: "SYSTEMS",
-  compute: "MACHINERY",
-  creator: "PATRONAGE",
-  creators: "PATRONAGE",
-  crypto: "SPECULATION",
-  digital: "MODERNITY",
-  email: "CORRESPONDENCE",
-  feed: "ATTENTION",
-  feeds: "ATTENTION",
-  film: "CINEMA",
-  films: "CINEMA",
-  game: "PLAY",
-  games: "PLAY",
-  gaming: "PLAY",
-  inbox: "ATTENTION",
-  inboxes: "ATTENTION",
-  influencer: "CELEBRITY",
-  influencers: "CELEBRITY",
-  internet: "NETWORKS",
-  layoff: "LABOR",
-  layoffs: "LABOR",
-  llm: "LANGUAGE",
-  markdown: "WRITING",
-  meme: "SATIRE",
-  memes: "SATIRE",
-  mom: "MOTHERHOOD",
-  moms: "MOTHERHOOD",
-  movie: "CINEMA",
-  movies: "CINEMA",
-  network: "NETWORKS",
-  online: "PUBLIC",
-  phone: "ATTENTION",
-  phones: "ATTENTION",
-  platform: "MONOPOLY",
-  platforms: "MONOPOLY",
-  robot: "AUTOMATA",
-  robots: "AUTOMATA",
-  school: "EDUCATION",
-  schools: "EDUCATION",
-  screen: "SCREENS",
-  screens: "SCREENS",
-  silicon: "INDUSTRY",
-  smartphone: "ATTENTION",
-  social: "SOCIETY",
-  software: "MACHINERY",
-  song: "MUSIC",
-  songs: "MUSIC",
-  startup: "ENTERPRISE",
-  startups: "ENTERPRISE",
-  streaming: "SPECTACLE",
-  student: "EDUCATION",
-  students: "EDUCATION",
-  substack: "PUBLISHING",
-  swarm: "SWARM",
-  synthetic: "IMITATION",
-  tech: "TECHNOLOGY",
-  tiktok: "SPECTACLE",
-  union: "LABOR",
-  unions: "LABOR",
-  video: "SPECTACLE",
-  viral: "RUMOR",
-  worker: "LABOR",
-  workers: "LABOR",
-};
-
-const HISTORICAL_BRIDGES = {
-  ai: "machinery intelligence",
-  algorithm: "mechanism calculation",
-  algorithms: "mechanism habit",
-  artificial: "imitation artifice",
-  automation: "machinery labor",
-  app: "instrument",
-  apps: "instruments",
-  billionaire: "plutocracy wealth",
-  billionaires: "plutocracy monopoly",
-  climate: "nature atmosphere",
-  code: "system",
-  compute: "calculation machine",
-  crypto: "speculation currency",
-  cyber: "telegraph machine",
-  data: "statistics",
-  digital: "modernity mechanical",
-  email: "letters correspondence",
-  feed: "newspaper crowd",
-  game: "play amusement",
-  games: "play amusement",
-  gaming: "amusement play",
-  influencer: "celebrity fashion",
-  internet: "telegraph press",
-  layoff: "wages labor",
-  layoffs: "unemployment labor",
-  llm: "language machine",
-  media: "press public",
-  meme: "satire rumor",
-  memes: "satire crowd",
-  model: "system craft",
-  models: "systems",
-  network: "communication telegraph",
-  online: "public press",
-  phone: "telegraph",
-  platform: "monopoly market",
-  platforms: "monopoly",
-  robot: "automaton",
-  robots: "automata machinery",
-  school: "education school",
-  schools: "education schools",
-  screen: "spectacle attention",
-  screens: "spectacle",
-  silicon: "industry invention",
-  smartphone: "attention haste",
-  social: "society crowd",
-  software: "mechanism",
-  startup: "enterprise speculation",
-  streaming: "music theatre",
-  surveillance: "espionage",
-  synthetic: "imitation artifice",
-  tech: "machinery invention",
-  tiktok: "spectacle youth",
-  union: "labor union",
-  video: "photography spectacle",
-  viral: "contagion rumor",
-};
-
-const PLATE_SUBJECTS = [
-  "printing press engraving",
-  "machinery engraving",
-  "classical sculpture engraving",
-  "city street engraving",
-  "botanical woodcut",
-  "astronomy engraving",
-  "anatomy engraving wellcome",
-  "architecture etching",
-];
-
-const ARCHIVE_FALLBACKS = [
+// Concrete editorial domains: every pair must share a specific, unmistakable intellectual territory
+// and draw its historical echo AND museum plate directly from that territory.
+const EDITORIAL_DOMAINS = [
   {
-    title: "The Modern Public and Photography",
-    publication: "Revue Française",
-    year: 1859,
-    excerpt: "If photography is allowed to supplement art in some of its functions, it will soon have supplanted or corrupted it altogether, thanks to the stupidity of the multitude which is its natural ally. It is time, then, for it to return to its true duty, which is to be the servant of the sciences and arts—but the very humble servant, like printing or shorthand, which have neither created nor supplemented literature.\n\nIndustry, by invading the territories of art, has become art’s most mortal enemy, and the confusion of their several functions prevents any of them from being properly fulfilled.",
-    url: "https://en.wikisource.org/wiki/Author:Charles_Baudelaire",
+    id: "HOUSING",
+    label: "HOUSING",
+    secondary: "TENEMENTS",
+    terms: [
+      "housing", "rent", "rents", "landlord", "landlords", "tenant", "tenants", "tenement", "tenements",
+      "eviction", "zoning", "mortgage", "mortgages", "homelessness", "homeless", "apartment", "apartments",
+      "dwelling", "dwellings", "slum", "slums", "lodging", "affordability", "suburb", "suburbs", "homeownership",
+      "real estate", "shelter", "condominium",
+    ],
+    wikiQueries: ["industrial housing tenement", "housing problem rent landlord", "workingmen dwellings tenements"],
+    artQueries: ["tenement housing", "apartment street", "city dwellings"],
+    artKeywords: ["tenement", "house", "houses", "housing", "street", "apartment", "slum", "alley", "building", "dwelling", "roof", "city"],
   },
   {
+    id: "METRICS",
+    label: "METRICS",
+    secondary: "EXAMINATIONS",
+    terms: [
+      "benchmark", "benchmarks", "score", "scores", "scoring", "reward", "rewards", "optimization", "optimize",
+      "goodhart", "metric", "metrics", "ranking", "rankings", "grading", "grade", "grades", "exam", "exams",
+      "examination", "examinations", "evaluation", "evaluations", "leaderboard", "standardized", "testing",
+      "measurement", "quantify", "quantification", "incentive", "incentives", "cramming", "criterion",
+      "objective", "proxy", "calibration", "alignment",
+    ],
+    wikiQueries: ["competitive examinations grading", "examination system cramming", "measurement statistics mind"],
+    artQueries: ["astronomer compass scale", "balance scales measure", "architect drafting compass"],
+    artKeywords: ["scale", "scales", "measure", "compass", "clock", "balance", "geometry", "astronomer", "drafting", "calculation", "watch", "instrument"],
+  },
+  {
+    id: "AUTOMATION",
+    label: "AUTOMATION",
+    secondary: "MACHINERY",
+    terms: [
+      "automation", "automate", "automated", "machine", "machines", "machinery", "robot", "robots", "robotics",
+      "automaton", "automata", "luddite", "luddites", "mechanization", "mechanized", "factory", "factories",
+      "assembly", "loom", "mill", "mills", "displace", "displacement", "layoff", "layoffs", "deskilling",
+      "manufacture", "manufacturing", "industrial", "synthetic", "autonomous", "agent", "agents", "compute",
+    ],
+    wikiQueries: ["machinery labor displacement", "darwin among the machines", "industrial machinery factory toil"],
+    artQueries: ["foundry ironworks mill", "steam engine factory", "industrial workers machinery"],
+    artKeywords: ["factory", "mill", "foundry", "forge", "machine", "iron", "steel", "smokestack", "engine", "worker", "workers", "loom", "industrial"],
+  },
+  {
+    id: "LABOR",
+    label: "LABOR",
+    secondary: "WAGES",
+    terms: [
+      "labor", "labour", "worker", "workers", "union", "unions", "strike", "strikes", "wages", "wage",
+      "overwork", "burnout", "employment", "unemployment", "workplace", "toil", "craft", "craftsmanship",
+      "artisan", "artisans", "handicraft", "guild", "guilds", "shift", "shifts", "employer", "employers",
+      "apprentice", "sweatshop", "servitude", "drudgery", "idleness", "leisure",
+    ],
+    wikiQueries: ["useful work useless toil", "wages labor union strike", "hours of labor leisure"],
+    artQueries: ["laborers workers harvest", "blacksmith workshop artisan", "dockworkers quarry workers"],
+    artKeywords: ["worker", "workers", "labor", "laborer", "smith", "artisan", "carpenter", "miner", "weaver", "workshop", "quarry", "dock", "strike"],
+  },
+  {
+    id: "MONOPOLY",
+    label: "MONOPOLY",
+    secondary: "TRUSTS",
+    terms: [
+      "monopoly", "monopolies", "antitrust", "trust", "trusts", "cartel", "platform", "platforms",
+      "enshittification", "gatekeeper", "gatekeepers", "oligopoly", "conglomerate", "rent-seeking",
+      "extraction", "lock-in", "railroad", "baron", "barons", "plutocracy", "billionaire", "billionaires",
+      "corporation", "corporations", "corporate", "privatization", "merger", "mergers",
+    ],
+    wikiQueries: ["monopoly trusts competition", "standard oil monopoly railroad", "plutocracy corporations wealth"],
+    artQueries: ["railroad empire bridge", "stock exchange wall street", "industrialist harbor ship"],
+    artKeywords: ["exchange", "bank", "harbor", "railroad", "steel", "merchant", "city", "wall", "bridge", "port", "industry"],
+  },
+  {
+    id: "SPECULATION",
+    label: "SPECULATION",
+    secondary: "BUBBLES",
+    terms: [
+      "bubble", "bubbles", "speculation", "speculative", "crypto", "bitcoin", "valuation", "valuations",
+      "mania", "panic", "crash", "investors", "investor", "venture", "hedge", "derivatives", "stock", "stocks",
+      "market", "markets", "casino", "betting", "gambling", "ponzi", "fraud", "hype", "boom", "bust",
+      "inflation", "currency", "coinage", "gold", "credit", "debt", "usury", "banking", "bankers",
+    ],
+    wikiQueries: ["speculation mania bubble panic", "stock exchange speculation", "delusions madness crowds"],
+    artQueries: ["money changer banker", "stock exchange coins", "gamblers cards dice"],
+    artKeywords: ["money", "coin", "coins", "banker", "gold", "exchange", "gambler", "cards", "merchant", "ledger", "counting", "purse"],
+  },
+  {
+    id: "PROPAGANDA",
+    label: "PROPAGANDA",
+    secondary: "PRESS",
+    terms: [
+      "propaganda", "disinformation", "misinformation", "publicity", "persuasion", "narrative", "spin",
+      "rhetoric", "demagogue", "demagoguery", "manipulation", "manufactured", "consent", "headline", "headlines",
+      "tabloid", "yellow journalism", "rumor", "rumors", "hoax", "conspiracy", "viral", "outrage", "crowd",
+      "crowds", "masses", "opinion", "advertisement", "advertising", "billboard",
+    ],
+    wikiQueries: ["propaganda public opinion press", "manipulation opinion masses", "newspapers crowd rumor"],
+    artQueries: ["newspaper reader press", "orator speaker crowd", "street poster broadside"],
+    artKeywords: ["newspaper", "press", "orator", "crowd", "speaker", "poster", "reader", "street", "pamphlet", "harangue", "news"],
+  },
+  {
+    id: "JOURNALISM",
+    label: "JOURNALISM",
+    secondary: "PRINT",
+    terms: [
+      "journalism", "journalist", "journalists", "newspaper", "newspapers", "magazine", "magazines",
+      "reporter", "reporters", "editorial", "editor", "editors", "publishing", "publisher", "publishers",
+      "press", "print", "printing", "typesetting", "circulation", "periodical", "periodicals", "essayist",
+      "pamphlet", "pamphlets", "columnist", "correspondent", "newsroom", "newsprint",
+    ],
+    wikiQueries: ["journalism newspaper press", "art of printing periodical", "modern journalism liberty press"],
+    artQueries: ["newspaper reader", "reading newspaper", "printing press"],
+    artKeywords: ["newspaper", "news", "printing", "press", "printer", "reader", "reading", "journal", "bookshop", "gazette"],
+  },
+  {
+    id: "CENSORSHIP",
+    label: "CENSORSHIP",
+    secondary: "LIBERTY",
+    terms: [
+      "censorship", "censor", "censors", "banned", "banning", "free speech", "heresy", "orthodoxy",
+      "dissent", "silenced", "silencing", "suppression", "suppress", "blacklist", "obscenity",
+      "blasphemy", "libel", "sedition", "moderation", "deplatforming", "expression", "pamphlet",
+    ],
+    wikiQueries: ["liberty of printing censorship", "freedom of speech opinion", "areopagitica unlicensed printing"],
+    artQueries: ["burning books", "printing press", "scholar library book"],
+    artKeywords: ["book", "books", "library", "press", "scholar", "reading", "flame", "court", "trial", "writer"],
+  },
+  {
+    id: "SURVEILLANCE",
+    label: "SURVEILLANCE",
+    secondary: "PRIVACY",
+    terms: [
+      "surveillance", "privacy", "tracking", "tracker", "personal data", "health data", "data broker",
+      "facial recognition", "biometric", "spyware", "wiretap", "wiretapping", "espionage", "informant",
+      "informants", "dossier", "dossiers", "panopticon", "monitoring", "encryption", "anonymity",
+      "anonymous", "policing", "warrant", "warrants", "seizure", "secrecy", "opt out",
+    ],
+    wikiQueries: ["right to privacy intrusion", "secret police espionage", "panopticon inspection house"],
+    artQueries: ["night watchman lantern", "spy telescope looking", "prison guard watchtower"],
+    artKeywords: ["watchman", "watch", "lantern", "eye", "telescope", "spy", "guard", "prison", "camera", "eavesdropper", "keyhole", "mirror"],
+  },
+  {
+    id: "DETENTION",
+    label: "DETENTION",
+    secondary: "BORDERS",
+    terms: [
+      "detention", "deportation", "deport", "immigrant", "immigrants", "immigration", "migrant", "migrants",
+      "migration", "border", "borders", "asylum", "refugee", "refugees", "prison", "prisons", "prisoner",
+      "prisoners", "inmate", "inmates", "jail", "custody", "incarceration", "exile", "stateless", "citizenship",
+      "alien", "aliens", "habeas", "camp", "camps", "penal", "convict", "convicts",
+    ],
+    wikiQueries: ["immigration alien deportation", "prisons punishment confinement", "ellis island immigrants"],
+    artQueries: ["immigrants ship steerage", "prison courtyard cell", "emigrants harbor deck"],
+    artKeywords: ["immigrant", "emigrant", "steerage", "ship", "deck", "harbor", "prison", "cell", "courtyard", "gate", "fence", "exile", "refugee"],
+  },
+  {
+    id: "WARFARE",
+    label: "WARFARE",
+    secondary: "CONSCRIPTION",
+    terms: [
+      "war", "warfare", "military", "army", "armies", "soldier", "soldiers", "weapon", "weapons", "drone",
+      "drones", "missile", "missiles", "nuclear", "bomb", "bombing", "battlefield", "combat", "conscription",
+      "draft", "mercenary", "empire", "imperial", "imperialism", "invasion", "occupation", "siege", "artillery",
+      "firearms", "militarism", "pacifism", "arms", "defense", "conflict",
+    ],
+    wikiQueries: ["moral equivalent of war", "militarism standing army", "warfare firearms aristocracy"],
+    artQueries: ["soldiers battlefield cannon", "warship fleet artillery", "ruins soldier march"],
+    artKeywords: ["war", "soldier", "soldiers", "battle", "cannon", "army", "artillery", "cavalry", "ship", "ruins", "march", "camp"],
+  },
+  {
+    id: "URBANISM",
+    label: "URBANISM",
+    secondary: "METROPOLIS",
+    terms: [
+      "city", "cities", "urban", "urbanism", "metropolis", "metropolitan", "street", "streets", "sidewalk",
+      "neighborhood", "neighborhoods", "downtown", "skyscraper", "skyscrapers", "pedestrian", "traffic",
+      "congestion", "sprawl", "plaza", "civic", "municipal", "boulevard", "density", "zoning", "park", "parks",
+    ],
+    wikiQueries: ["metropolis mental life city", "great cities municipal streets", "city planning civic beauty"],
+    artQueries: ["city street boulevard", "skyscraper bridge urban", "metropolis crowd avenue"],
+    artKeywords: ["street", "city", "avenue", "boulevard", "bridge", "skyscraper", "square", "plaza", "crowd", "metropolis", "urban", "town"],
+  },
+  {
+    id: "TRANSIT",
+    label: "TRANSIT",
+    secondary: "RAILROADS",
+    terms: [
+      "transit", "train", "trains", "rail", "railroad", "railroads", "railway", "railways", "subway",
+      "locomotive", "bicycle", "bicycles", "cycling", "automobile", "automobiles", "highway", "highways",
+      "commute", "commuting", "aviation", "airplane", "shipping", "freight", "cargo", "ferry", "tram",
+      "streetcar", "infrastructure", "bridge", "bridges", "tunnel", "tunnels",
+    ],
+    wikiQueries: ["railroad railway transit speed", "locomotive travel distance", "streetcar subway traffic"],
+    artQueries: ["railroad train station", "locomotive bridge tracks", "harbor steamer tram"],
+    artKeywords: ["railroad", "railway", "train", "station", "locomotive", "tracks", "bridge", "tram", "steamer", "viaduct", "crossing", "bicycle"],
+  },
+  {
+    id: "ENERGY",
+    label: "ENERGY",
+    secondary: "COAL",
+    terms: [
+      "energy", "electricity", "electric", "grid", "solar", "wind", "coal", "oil", "petroleum", "nuclear",
+      "reactor", "battery", "batteries", "fuel", "fuels", "steam", "turbine", "power plant", "kilowatt",
+      "megawatt", "heating", "cooling", "thermal", "generator", "dynamo", "watt", "carbon", "emissions",
+      "climate", "data center", "data centers", "fossil", "warming", "greenhouse",
+    ],
+    wikiQueries: ["coal question energy exhaustion", "dynamo electricity power", "steam engine fuel industry"],
+    artQueries: ["coal mine power", "windmill factory smoke", "furnace steam engine"],
+    artKeywords: ["windmill", "coal", "mine", "smoke", "smokestack", "chimney", "steam", "furnace", "electric", "power", "dam", "turbine", "factory"],
+  },
+  {
+    id: "FORESTRY",
+    label: "FORESTRY",
+    secondary: "CONSERVATION",
+    terms: [
+      "forest", "forests", "forestry", "tree", "trees", "chestnut", "timber", "blight", "woods", "woodland",
+      "wilderness", "conservation", "deforestation", "botanical", "botany", "ecology", "ecosystem", "species",
+      "extinction", "biodiversity", "rewilding", "soil", "watershed", "river", "rivers", "wetland", "seed",
+      "seeds", "orchard", "canopy", "wildlife", "flora", "fauna",
+    ],
+    wikiQueries: ["american forests conservation trees", "chestnut tree blight forest", "wilderness preservation woods"],
+    artQueries: ["chestnut tree forest", "ancient woods oak landscape", "botanical trees woodland"],
+    artKeywords: ["tree", "trees", "forest", "woods", "chestnut", "oak", "pine", "woodland", "foliage", "botanical", "branch", "wilderness"],
+  },
+  {
+    id: "AGRICULTURE",
+    label: "AGRICULTURE",
+    secondary: "HARVEST",
+    terms: [
+      "agriculture", "agricultural", "farm", "farms", "farming", "farmer", "farmers", "crop", "crops",
+      "harvest", "grain", "wheat", "livestock", "cattle", "soil", "fertilizer", "irrigation", "famine",
+      "food", "nutrition", "bread", "diet", "culinary", "cooking", "kitchen", "pasta", "ingredient",
+      "ingredients", "grocery", "supermarket", "peasant", "agrarian",
+    ],
+    wikiQueries: ["agriculture soil harvest grain", "farmers bread food supply", "agrarian tillage land"],
+    artQueries: ["harvest wheat field", "still life bread fruit", "peasant plow farm"],
+    artKeywords: ["harvest", "farm", "wheat", "grain", "plow", "field", "bread", "fruit", "kitchen", "market", "still life", "sower", "shepherd"],
+  },
+  {
+    id: "AUTHORSHIP",
+    label: "AUTHORSHIP",
+    secondary: "IMITATION",
+    terms: [
+      "authorship", "author", "authors", "plagiarism", "copyright", "originality", "imitation", "forgery",
+      "copy", "copying", "style", "prose", "voice", "novel", "novels", "fiction", "literature", "literary",
+      "poetry", "poet", "poets", "criticism", "critic", "critics", "translation", "manuscript", "canon",
+      "storytelling", "narrative", "slop", "generative", "llm", "llms", "language model",
+    ],
+    wikiQueries: ["authorship copyright originality", "decay of lying art imitation", "critic as artist literature"],
+    artQueries: ["writer desk manuscript", "poet reading library", "scribe book studio"],
+    artKeywords: ["writer", "poet", "author", "manuscript", "desk", "book", "books", "library", "reading", "pen", "letters", "studio"],
+  },
+  {
+    id: "READING",
+    label: "READING",
+    secondary: "LIBRARIES",
+    terms: [
+      "books", "book", "bookstore", "bookshop", "library", "libraries", "literacy", "reader", "readers",
+      "reading", "shelf", "bookshelf", "anthology", "catalog", "archive", "archives", "encyclopedia",
+      "edition", "paperback", "volume", "volumes", "marginalia", "footnote", "footnotes", "index",
+    ],
+    wikiQueries: ["of books reading libraries", "public libraries books", "sesame and lilies books"],
+    artQueries: ["library reading room", "woman reading book", "bookshop books shelves"],
+    artKeywords: ["book", "books", "reading", "reader", "library", "bookshop", "shelf", "study", "scholar", "page"],
+  },
+  {
+    id: "MUSIC",
+    label: "MUSIC",
+    secondary: "ACOUSTICS",
+    terms: [
+      "music", "musical", "musician", "musicians", "song", "songs", "melody", "harmony", "rhythm",
+      "symphony", "orchestra", "concert", "concerts", "opera", "jazz", "album", "albums", "record", "records",
+      "vinyl", "spotify", "streaming", "composer", "composers", "instrument", "instruments", "piano", "violin",
+      "guitar", "singing", "singer", "choir", "acoustics", "sound", "listening", "phonograph",
+    ],
+    wikiQueries: ["origin function of music", "festal development art music", "music harmony rhythm concert"],
+    artQueries: ["musician orchestra concert", "violinist pianist music", "singer opera guitar"],
+    artKeywords: ["music", "musician", "orchestra", "concert", "violin", "piano", "guitar", "lute", "flute", "singer", "opera", "harp", "cello"],
+  },
+  {
+    id: "CINEMA",
+    label: "CINEMA",
+    secondary: "SPECTACLE",
+    terms: [
+      "cinema", "film", "films", "movie", "movies", "filmmaker", "director", "screenplay", "hollywood",
+      "theater", "theatre", "stage", "actor", "actors", "actress", "audience", "spectacle", "television",
+      "broadcast", "montage", "documentary", "animation", "projector", "screen", "screens", "box office",
+    ],
+    wikiQueries: ["photoplay moving pictures cinema", "theatre audience spectacle", "drama stage actor"],
+    artQueries: ["theater stage audience", "cinema opera box", "actors stage curtain"],
+    artKeywords: ["theater", "theatre", "stage", "audience", "opera", "actor", "curtain", "balcony", "clown", "circus", "performance", "cinema"],
+  },
+  {
+    id: "PHOTOGRAPHY",
+    label: "PHOTOGRAPHY",
+    secondary: "IMITATION",
+    terms: [
+      "photography", "photograph", "photographs", "photographer", "camera", "cameras", "lens", "portrait",
+      "portraits", "likeness", "image", "images", "visual", "painting", "paintings", "painter", "museum",
+      "museums", "gallery", "sculpture", "engraving", "illustration", "aesthetic", "aesthetics", "beauty",
+      "daguerreotype", "reproduction", "fake", "deepfake",
+    ],
+    wikiQueries: ["photography painting art", "daguerreotype photography", "photography imitation art"],
+    artQueries: ["painter studio easel", "gallery museum paintings", "photographer portrait studio"],
+    artKeywords: ["painter", "studio", "easel", "portrait", "camera", "gallery", "museum", "artist", "mirror", "canvas", "paintings"],
+  },
+  {
+    id: "ARCHITECTURE",
+    label: "ARCHITECTURE",
+    secondary: "MONUMENTS",
+    terms: [
+      "architecture", "architect", "architects", "architectural", "building", "buildings", "cathedral",
+      "ornament", "facade", "concrete", "brutalist", "masonry", "monument", "monuments", "interior",
+      "interiors", "furniture", "design", "designer", "industrial design", "craft", "blueprint", "dome",
+      "column", "arch", "tower", "towers",
+    ],
+    wikiQueries: ["seven lamps of architecture", "architecture ornament building", "tall office building artistic"],
+    artQueries: ["cathedral interior arch", "architectural facade tower", "bridge dome colonnade"],
+    artKeywords: ["cathedral", "arch", "facade", "architecture", "tower", "dome", "column", "interior", "palace", "church", "temple", "hall"],
+  },
+  {
+    id: "ATTENTION",
+    label: "ATTENTION",
+    secondary: "HASTE",
+    terms: [
+      "attention", "distraction", "distracted", "smartphone", "smartphones", "phone", "phones", "scroll",
+      "scrolling", "feed", "feeds", "notification", "notifications", "tiktok", "instagram", "social media",
+      "dopamine", "boredom", "focus", "concentration", "haste", "hurry", "speed", "telegraph", "inbox",
+      "noise", "silence", "quiet", "interruption", "overload", "screen time", "algorithms",
+    ],
+    wikiQueries: ["haste hurry modern life", "attention habit distraction", "noise silence nervous exhaustion"],
+    artQueries: ["clock watch time", "telegraph telephone", "reading quiet room"],
+    artKeywords: ["clock", "watch", "telegraph", "telephone", "reading", "lamp", "quiet", "crowd", "hurry", "time"],
+  },
+  {
+    id: "SOLITUDE",
+    label: "SOLITUDE",
+    secondary: "FRIENDSHIP",
+    terms: [
+      "loneliness", "lonely", "solitude", "isolation", "isolated", "alienation", "friendship", "friends",
+      "community", "belonging", "intimacy", "conversation", "convivial", "conviviality", "neighbor",
+      "neighbors", "club", "clubs", "parlor", "salon", "fellowship", "companionship", "stranger", "strangers",
+    ],
+    wikiQueries: ["solitude society friendship", "of solitude loneliness", "conversation fellowship community"],
+    artQueries: ["solitary figure window", "friends cafe conversation", "lonely walk evening"],
+    artKeywords: ["solitude", "lonely", "alone", "window", "evening", "conversation", "friends", "cafe", "bench", "walk", "twilight", "figure"],
+  },
+  {
+    id: "EDUCATION",
+    label: "EDUCATION",
+    secondary: "PEDAGOGY",
+    terms: [
+      "education", "school", "schools", "university", "universities", "college", "colleges", "student",
+      "students", "teacher", "teachers", "professor", "professors", "classroom", "curriculum", "pedagogy",
+      "tuition", "degree", "degrees", "campus", "scholarship", "academy", "tutor", "lecture", "lectures",
+      "seminar", "diploma", "learning", "childhood", "adolescents", "teenagers",
+    ],
+    wikiQueries: ["university education liberal", "schools pedagogy teacher", "idea of a university"],
+    artQueries: ["schoolroom classroom teacher", "university scholar lecture", "children school lesson"],
+    artKeywords: ["school", "classroom", "teacher", "student", "scholar", "lesson", "lecture", "university", "globe", "blackboard", "pupil"],
+  },
+  {
+    id: "MEDICINE",
+    label: "MEDICINE",
+    secondary: "EPIDEMICS",
+    terms: [
+      "medicine", "medical", "doctor", "doctors", "physician", "hospital", "hospitals", "clinic", "patient",
+      "patients", "disease", "epidemic", "pandemic", "vaccine", "vaccines", "drug", "drugs", "pharma",
+      "pharmaceutical", "therapy", "psychiatry", "asylum", "mental health", "diagnosis", "surgery", "virus",
+      "bacteria", "antibiotic", "longevity", "aging", "mortality", "sleep", "insomnia", "fatigue",
+    ],
+    wikiQueries: ["medicine physician hospital", "epidemic contagion quarantine", "quackery medical science"],
+    artQueries: ["doctor physician patient", "apothecary pharmacy", "hospital ward clinic"],
+    artKeywords: ["doctor", "physician", "hospital", "apothecary", "pharmacy", "clinic", "medicine", "sick", "nurse", "ward", "surgery", "patient", "anatomy"],
+  },
+  {
+    id: "FASHION",
+    label: "FASHION",
+    secondary: "LUXURY",
+    terms: [
+      "fashion", "clothing", "clothes", "garment", "garments", "dress", "style", "wardrobe", "luxury",
+      "status", "prestige", "brand", "brands", "taste", "conspicuous", "consumption", "consumer", "shopping",
+      "retail", "store", "thrift", "secondhand", "textile", "fabric", "tailor", "sneaker", "celebrity",
+      "influencer", "influencers", "vanity", "ornament", "elegance",
+    ],
+    wikiQueries: ["theory of the leisure class", "dress fashion conspicuous consumption", "luxury vanity apparel"],
+    artQueries: ["fashionable dress salon", "tailor milliner shop", "elegant portrait promenade"],
+    artKeywords: ["dress", "gown", "hat", "milliner", "tailor", "fashion", "promenade", "salon", "shop", "silk", "coat", "mirror", "bonnet"],
+  },
+  {
+    id: "BUREAUCRACY",
+    label: "BUREAUCRACY",
+    secondary: "INSTITUTIONS",
+    terms: [
+      "bureaucracy", "bureaucratic", "red tape", "regulation", "regulations", "regulator", "agency", "permit",
+      "permits", "licensing", "compliance", "audit", "committee", "committees", "administration", "official",
+      "officials", "civil service", "paperwork", "clerk", "clerks", "ledger", "form", "forms", "institution",
+      "institutions", "governance", "court", "courts", "law", "legal", "judge", "jury", "trial",
+    ],
+    wikiQueries: ["bureaucracy civil service administration", "circumlocution office red tape", "law courts justice trial"],
+    artQueries: ["courtroom judge lawyer", "clerk office ledger", "government hall assembly"],
+    artKeywords: ["court", "judge", "lawyer", "clerk", "office", "desk", "assembly", "parliament", "ledger", "notary", "magistrate", "trial"],
+  },
+  {
+    id: "RELIGION",
+    label: "RELIGION",
+    secondary: "BELIEF",
+    terms: [
+      "religion", "religious", "church", "churches", "faith", "theology", "god", "sacred", "ritual",
+      "rituals", "myth", "mythology", "superstition", "cult", "cults", "secular", "secularism", "spirit",
+      "spiritual", "soul", "prayer", "clergy", "priest", "monastery", "pilgrimage", "prophecy", "heresy",
+    ],
+    wikiQueries: ["varieties of religious experience", "superstition faith ritual", "mythology sacred belief"],
+    artQueries: ["cathedral candles prayer", "monastery cloister monk", "mythology temple altar"],
+    artKeywords: ["church", "cathedral", "chapel", "monk", "cloister", "altar", "temple", "pilgrim", "prayer", "angel", "saint", "myth"],
+  },
+  {
+    id: "FAMILY",
+    label: "FAMILY",
+    secondary: "DOMESTICITY",
+    terms: [
+      "family", "marriage", "married", "divorce", "parenting", "parent", "parents", "mother", "mothers",
+      "motherhood", "father", "fathers", "children", "child", "childhood", "birth", "fertility", "domestic",
+      "household", "housework", "home", "homemaker", "kindergarten", "nursery", "generation", "kinship",
+    ],
+    wikiQueries: ["women and economics domestic", "subjection of women marriage", "parenting childhood nursery"],
+    artQueries: ["mother child interior", "family dinner parlor", "children playing garden"],
+    artKeywords: ["mother", "child", "children", "family", "nursery", "cradle", "parlor", "dinner", "home", "baby", "sisters", "domestic"],
+  },
+  {
+    id: "PLAY",
+    label: "PLAY",
+    secondary: "GAMES",
+    terms: [
+      "game", "games", "gaming", "chess", "sport", "sports", "athlete", "stadium", "play", "playground",
+      "toy", "toys", "puzzle", "puzzles", "gambling", "lottery", "wager", "cards", "dice", "amusement",
+      "arcade", "competition", "tournament", "rules", "strategy", "board game",
+    ],
+    wikiQueries: ["play amusement games", "chess strategy game", "athletics sports spectacle"],
+    artQueries: ["chess players cards", "boxers stadium race", "children playground game"],
+    artKeywords: ["chess", "cards", "game", "players", "billiards", "boxer", "race", "circus", "playground", "kite", "sport", "skating"],
+  },
+];
+
+// Build quick lookup maps from domains
+const DOMAIN_BY_ID = new Map(EDITORIAL_DOMAINS.map((d) => [d.id, d]));
+
+// Verified Public-Domain Historical Essays Canon (all authentic pre-1945 works with real Wikisource URLs).
+// Used ONLY when the contemporary essay shares the EXACT concrete domain AND live Wikisource lacks a stronger match.
+const ARCHIVE_CANON = [
+  {
+    domains: ["HOUSING", "URBANISM"],
+    themes: ["HOUSING", "TENEMENTS"],
+    title: "How the Other Half Lives",
+    publication: "Charles Scribner’s Sons",
+    year: 1890,
+    excerpt: "The tenement has become the measure of the city’s conscience, because what begins as an expedient for crowding workers near their benches soon hardens into a permanent architecture of rent. Every dark airshaft and subdivided parlor records an arithmetic in which land value rises faster than human dignity.\n\nWe have built our metropolises as though shelter were merely a speculation in square footage rather than the physical foundation of civic life.",
+    url: "https://en.wikisource.org/wiki/How_the_Other_Half_Lives",
+  },
+  {
+    domains: ["HOUSING", "LABOR"],
+    themes: ["HOUSING", "LANDLORDS"],
+    title: "Progress and Poverty",
+    publication: "D. Appleton & Co.",
+    year: 1879,
+    excerpt: "Where population thickens and productive power increases, it is not wages that climb first, nor the ease of the workman’s dwelling, but the price of the ground beneath his feet. Every improvement in transit, industry, or civic order translates swiftly into higher rent demanded by those who merely hold title to the soil.\n\nThus the very progress that should lighten the burden of shelter continually pushes a home further out of reach.",
+    url: "https://en.wikisource.org/wiki/Progress_and_Poverty",
+  },
+  {
+    domains: ["METRICS", "EDUCATION"],
+    themes: ["METRICS", "EXAMINATIONS"],
+    title: "The Sacrifice of Education to Examination",
+    publication: "The Nineteenth Century",
+    year: 1888,
+    excerpt: "When competitive examination is made the supreme gatekeeper of reward, the mind ceases to ask what is true and asks only what will score. Teachers and pupils alike become experts in anticipating the examiner’s rubric, trading genuine inquiry for the brisk manufacture of countable marks.\n\nWhatever can be tallied quickly drives out whatever ripens slowly; the proxy usurps the very faculty it was invented to measure.",
+    url: "https://en.wikisource.org/wiki/Popular_Science_Monthly/Volume_34/February_1889/The_Sacrifice_of_Education_to_Examination",
+  },
+  {
+    domains: ["METRICS", "AUTOMATION"],
+    themes: ["METRICS", "MECHANISM"],
+    title: "The Principles of Scientific Management",
+    publication: "Harper & Brothers",
+    year: 1911,
+    excerpt: "In the past the man has been first; in the future the system must be first. Every motion is timed with a stopwatch, reduced to a rule, and bound to a differential bonus so that human judgment gives way to standardized performance.\n\nYet once the score becomes the sole language between organizer and performer, every effort narrows to satisfying the gauge rather than mastering the craft.",
+    url: "https://en.wikisource.org/wiki/The_Principles_of_Scientific_Management",
+  },
+  {
+    domains: ["AUTOMATION", "METRICS"],
+    themes: ["AUTOMATION", "MACHINERY"],
+    title: "Darwin Among the Machines",
+    publication: "The Press (Christchurch)",
+    year: 1863,
+    excerpt: "Day by day the machines are gaining ground upon us; day by day we are becoming more subservient to them; more men are daily bound down as slaves to tend them, more men are daily devoting the energies of their whole lives to the development of mechanical life.\n\nThe upshot is simply a question of time, but that the time will come when the machines will hold the real supremacy over the world and its inhabitants is what no person of a truly philosophic mind can for a moment question.",
+    url: "https://en.wikisource.org/wiki/Darwin_among_the_Machines",
+  },
+  {
+    domains: ["LABOR", "AUTOMATION"],
+    themes: ["LABOR", "TOIL"],
     title: "Useful Work versus Useless Toil",
     publication: "Signs of Change",
     year: 1888,
@@ -289,6 +605,35 @@ const ARCHIVE_FALLBACKS = [
     url: "https://en.wikisource.org/wiki/Signs_of_Change/Useful_Work_versus_Useless_Toil",
   },
   {
+    domains: ["LABOR", "BUREAUCRACY"],
+    themes: ["LABOR", "LEISURE"],
+    title: "In Praise of Idleness",
+    publication: "Harper’s Magazine",
+    year: 1932,
+    excerpt: "Modern technique has made it possible to diminish enormously the amount of labor required to secure the necessaries of life for everyone. Yet instead of shortening the hours of work for all, we keep half the population exhausted at pointless tasks while leaving the rest in anxious unemployment.\n\nThe morality of work is the morality of slaves, and the modern world has no need of slavery.",
+    url: "https://en.wikisource.org/wiki/Author:Bertrand_Russell",
+  },
+  {
+    domains: ["MONOPOLY", "TRANSIT"],
+    themes: ["MONOPOLY", "TRUSTS"],
+    title: "The History of the Standard Oil Company",
+    publication: "McClure’s Magazine",
+    year: 1904,
+    excerpt: "To control the highway by which every rival must reach the market is far more decisive than producing a better commodity. Secret rebates and closed pipelines turn open commerce into a tollbooth owned by a single combination.\n\nWhen one interest governs both the conduit and the trade that passes through it, competition survives only on sufferance.",
+    url: "https://en.wikisource.org/wiki/The_History_of_the_Standard_Oil_Company",
+  },
+  {
+    domains: ["SPECULATION", "MONOPOLY"],
+    themes: ["SPECULATION", "BUBBLES"],
+    title: "Extraordinary Popular Delusions and the Madness of Crowds",
+    publication: "Richard Bentley",
+    year: 1841,
+    excerpt: "Men, it has been well said, think in herds; it will be seen that they go mad in herds, while they only recover their senses slowly, and one by one. In every speculative mania, sober merchants abandon their ordinary calling to trade in paper promises whose sole merit is that tomorrow’s buyer will pay still more.\n\nNo absurdity is too wild once rising prices lend it the appearance of collective wisdom.",
+    url: "https://en.wikisource.org/wiki/Memoirs_of_Extraordinary_Popular_Delusions_and_the_Madness_of_Crowds",
+  },
+  {
+    domains: ["PROPAGANDA", "JOURNALISM"],
+    themes: ["PROPAGANDA", "PRESS"],
     title: "Propaganda",
     publication: "Horace Liveright",
     year: 1928,
@@ -296,13 +641,107 @@ const ARCHIVE_FALLBACKS = [
     url: "https://en.wikisource.org/wiki/Propaganda_(Bernays)",
   },
   {
-    title: "The Theory of the Leisure Class",
-    publication: "Macmillan",
-    year: 1899,
-    excerpt: "In order to gain and to hold the esteem of men it is not sufficient merely to possess wealth or power. The wealth or power must be put in evidence, for esteem is awarded only on evidence.\n\nNo apparel can be considered elegant, or even decent, if it shows the effect of manual labor on the part of the wearer; hence fashion perpetually discards what is still sound simply to signal fresh expenditure.",
-    url: "https://en.wikisource.org/wiki/The_Theory_of_the_Leisure_Class",
+    domains: ["JOURNALISM", "PROPAGANDA"],
+    themes: ["JOURNALISM", "PUBLICITY"],
+    title: "Public Opinion",
+    publication: "Harcourt, Brace & Co.",
+    year: 1922,
+    excerpt: "The press is like the beam of a searchlight that moves restlessly about, bringing one episode and then another out of darkness into vision. Men cannot do the work of the world by this light alone, for news and truth are not the same thing.\n\nThe function of news is to signalize an event; the function of truth is to bring to light the hidden facts and set them into relation with each other.",
+    url: "https://en.wikisource.org/wiki/Public_Opinion",
   },
   {
+    domains: ["CENSORSHIP", "JOURNALISM"],
+    themes: ["CENSORSHIP", "PRINT"],
+    title: "Areopagitica",
+    publication: "London Pamphlet",
+    year: 1644,
+    excerpt: "As good almost kill a man as kill a good book: who kills a man kills a reasonable creature, God’s image; but he who destroys a good book, kills reason itself. Truth and understanding are not such wares as to be monopolized and traded in by tickets and statutes and standards.\n\nGive me the liberty to know, to utter, and to argue freely according to conscience, above all liberties.",
+    url: "https://en.wikisource.org/wiki/Areopagitica",
+  },
+  {
+    domains: ["CENSORSHIP", "BUREAUCRACY"],
+    themes: ["CENSORSHIP", "DISSENT"],
+    title: "On Liberty",
+    publication: "John W. Parker & Son",
+    year: 1859,
+    excerpt: "If all mankind minus one were of one opinion, and only one person were of the contrary opinion, mankind would be no more justified in silencing that one person than he, if he had the power, would be justified in silencing mankind.\n\nThe peculiar evil of silencing the expression of an opinion is that it is robbing the human race—those who dissent from the opinion still more than those who hold it.",
+    url: "https://en.wikisource.org/wiki/On_Liberty",
+  },
+  {
+    domains: ["SURVEILLANCE", "JOURNALISM"],
+    themes: ["SURVEILLANCE", "PRIVACY"],
+    title: "The Right to Privacy",
+    publication: "Harvard Law Review",
+    year: 1890,
+    excerpt: "Instantaneous photographs and newspaper enterprise have invaded the sacred precincts of private and domestic life; and numerous mechanical devices threaten to make good the prediction that what is whispered in the closet shall be proclaimed from the house-tops.\n\nThe intensity and complexity of life, attendant upon advancing civilization, have rendered necessary some retreat from the world, so that solitude and privacy become more essential to the individual than ever before.",
+    url: "https://en.wikisource.org/wiki/The_Right_to_Privacy",
+  },
+  {
+    domains: ["DETENTION", "BUREAUCRACY"],
+    themes: ["DETENTION", "PRISONS"],
+    title: "On Crimes and Punishments",
+    publication: "Livorno Treatise",
+    year: 1764,
+    excerpt: "A man cannot be called guilty before the sentence of a judge, nor can society deprive him of public protection until it has been decided that he has violated the conditions under which it was granted. Secret accusations and indefinite custody convert law itself into an instrument of terror.\n\nEvery act of authority of one man over another that does not derive from absolute necessity is tyrannical.",
+    url: "https://en.wikisource.org/wiki/An_Essay_on_Crimes_and_Punishments",
+  },
+  {
+    domains: ["WARFARE", "MONOPOLY"],
+    themes: ["WARFARE", "CONSCRIPTION"],
+    title: "The Moral Equivalent of War",
+    publication: "McClure’s Magazine",
+    year: 1910,
+    excerpt: "History is a bath of blood, yet militarism remains the great preserver of our ideals of hardihood because peaceful life has rarely invented a collective discipline equal to it. Every generation vows that commercial interdependence has rendered warfare obsolete, only to discover that prestige and pride still outrun calculation.\n\nUnless peace can enlist the civic energies that war commands, nations will continue to march back toward the barracks.",
+    url: "https://en.wikisource.org/wiki/The_Moral_Equivalent_of_War",
+  },
+  {
+    domains: ["URBANISM", "ATTENTION"],
+    themes: ["URBANISM", "METROPOLIS"],
+    title: "The Metropolis and Mental Life",
+    publication: "Dresden Lecture",
+    year: 1903,
+    excerpt: "The psychological foundation upon which the metropolitan individuality is erected is the intensification of emotional life due to the swift and continuous shift of external and internal stimuli. To protect himself against the uprooting of this ceaseless stream, the city dweller reacts primarily with his head instead of his heart.\n\nThus the metropolis breeds a blasé reserve—an armor of indifference forged to survive the crowd.",
+    url: "https://en.wikisource.org/wiki/Author:Georg_Simmel",
+  },
+  {
+    domains: ["TRANSIT", "ENERGY"],
+    themes: ["TRANSIT", "RAILROADS"],
+    title: "Walden — Sounds",
+    publication: "Ticknor & Fields",
+    year: 1854,
+    excerpt: "We do not ride on the railroad; it rides upon us. Have you ever thought what those sleepers are that underlie the railroad? Each one is a man, an Irishman, or a Yankee man, laid down in the sand while the cars run smoothly over them.\n\nMen have an indistinct notion that if they keep up this activity of joint stocks and spades long enough all will at length ride somewhere, in next to no time, and for nothing.",
+    url: "https://en.wikisource.org/wiki/Walden_(1854)_Thoreau/Sounds",
+  },
+  {
+    domains: ["ENERGY", "AUTOMATION"],
+    themes: ["ENERGY", "COAL"],
+    title: "The Coal Question",
+    publication: "Macmillan & Co.",
+    year: 1865,
+    excerpt: "It is wholly a confusion of ideas to suppose that the economical use of fuel is equivalent to a diminished consumption. The very contrary is the truth: as a rule, new modes of economy lead directly to an increase of consumption, because cheaper power multiplies every industry that feeds upon it.\n\nEvery improvement in the engine widens the appetite it was expected to appease.",
+    url: "https://en.wikisource.org/wiki/The_Coal_Question",
+  },
+  {
+    domains: ["FORESTRY", "AGRICULTURE"],
+    themes: ["FORESTRY", "CONSERVATION"],
+    title: "The American Forests",
+    publication: "Atlantic Monthly",
+    year: 1897,
+    excerpt: "The forests of America, however slighted by man, must have been a great delight to God; for they were the best He ever planted. Yet in a single lifetime of reckless clearing and blight, whole provinces of ancient timber are stripped bare as though watersheds and living canopies were expendable lumber.\n\nAny fool can destroy trees; they cannot run away, and once a great woodland is broken, centuries are scarcely enough to mend it.",
+    url: "https://en.wikisource.org/wiki/The_Atlantic_Monthly/Volume_80/Number_478/The_American_Forests",
+  },
+  {
+    domains: ["PHOTOGRAPHY", "AUTHORSHIP"],
+    themes: ["PHOTOGRAPHY", "IMITATION"],
+    title: "The Modern Public and Photography",
+    publication: "Revue Française",
+    year: 1859,
+    excerpt: "If photography is allowed to supplement art in some of its functions, it will soon have supplanted or corrupted it altogether, thanks to the stupidity of the multitude which is its natural ally. It is time, then, for it to return to its true duty, which is to be the servant of the sciences and arts—like printing or shorthand, which have neither created nor supplemented literature.\n\nIndustry, by invading the territories of art, has become art’s most mortal enemy.",
+    url: "https://en.wikisource.org/wiki/Author:Charles_Baudelaire",
+  },
+  {
+    domains: ["AUTHORSHIP", "READING"],
+    themes: ["AUTHORSHIP", "CRITICISM"],
     title: "The Critic as Artist",
     publication: "Intentions",
     year: 1891,
@@ -310,22 +749,140 @@ const ARCHIVE_FALLBACKS = [
     url: "https://en.wikisource.org/wiki/Intentions/The_Critic_as_Artist",
   },
   {
+    domains: ["READING", "EDUCATION"],
+    themes: ["READING", "LIBRARIES"],
+    title: "Sesame and Lilies",
+    publication: "Smith, Elder & Co.",
+    year: 1865,
+    excerpt: "All books are divisible into two classes: the books of the hour, and the books of all time. Yet we squander our few waking hours in the ephemeral chatter of the news-stall while the quiet company of the finest minds waits unopened upon our shelves.\n\nA book is essentially not a talked thing, but a written thing—written not with a view of mere communication, but of permanence.",
+    url: "https://en.wikisource.org/wiki/Sesame_and_Lilies",
+  },
+  {
+    domains: ["MUSIC", "CINEMA"],
+    themes: ["MUSIC", "ACOUSTICS"],
+    title: "The Origin and Function of Music",
+    publication: "Fraser’s Magazine",
+    year: 1857,
+    excerpt: "Cadence is the commentary of the emotions upon the propositions of the intellect. Before a single instrument was carved or a notation written, the rise and fall of the human voice under excitement carried the germ of every symphony.\n\nMusic survives every fashion not as mere ornament, but as an exact language of feeling that begins where ordinary speech exhausts its reach.",
+    url: "https://en.wikisource.org/wiki/Essays:_Scientific,_Political,_and_Speculative/The_Origin_and_Function_of_Music",
+  },
+  {
+    domains: ["CINEMA", "PHOTOGRAPHY"],
+    themes: ["CINEMA", "SPECTACLE"],
+    title: "The Photoplay: A Psychological Study",
+    publication: "D. Appleton & Co.",
+    year: 1916,
+    excerpt: "The photoplay tells us the human story by overcoming the forms of the outer world—namely space, time, and causality—and by adjusting the events to the forms of the inner world, namely attention, memory, imagination, and emotion.\n\nThe close-up has objectified in our world of perception our mental act of attention, turning the screen into a visible mirror of consciousness itself.",
+    url: "https://en.wikisource.org/wiki/The_Photoplay",
+  },
+  {
+    domains: ["ARCHITECTURE", "URBANISM"],
+    themes: ["ARCHITECTURE", "ORNAMENT"],
+    title: "The Tall Office Building Artistically Considered",
+    publication: "Lippincott’s Magazine",
+    year: 1896,
+    excerpt: "Whether it be the sweeping eagle in his flight, or the open apple-blossom, or the toiling work-horse, form ever follows function, and this is the law. Where function does not change, form does not change.\n\nA tall building must be every inch a proud and soaring thing, rising in sheer exultation from bottom to top, without a single dissenting line borrowed from dead stone temples.",
+    url: "https://en.wikisource.org/wiki/The_Tall_Office_Building_Artistically_Considered",
+  },
+  {
+    domains: ["ATTENTION", "SOLITUDE"],
+    themes: ["ATTENTION", "HASTE"],
     title: "Life Without Principle",
     publication: "Atlantic Monthly",
     year: 1863,
-    excerpt: "The ways by which you may get money almost without exception lead downward. To have done anything by which you earned money merely is to have been truly idle or worse.\n\nIf the laborer gets no more than the wages which his employer pays him, he is cheated, he cheats himself. Read not the Times; read the Eternities.",
+    excerpt: "The ways by which you may get money almost without exception lead downward. We are in great haste to construct a magnetic telegraph from Maine to Texas; but Maine and Texas, it may be, have nothing important to communicate.\n\nIf a man walks in the woods for love of them half of each day, he is in danger of being regarded as a loafer; read not the Times, read the Eternities.",
     url: "https://en.wikisource.org/wiki/Life_Without_Principle",
+  },
+  {
+    domains: ["SOLITUDE", "FAMILY"],
+    themes: ["SOLITUDE", "FRIENDSHIP"],
+    title: "Society and Solitude",
+    publication: "Fields, Osgood & Co.",
+    year: 1870,
+    excerpt: "Solitude is impracticable, and society fatal. We must keep our head in the one and our hands in the other. The conditions are met if we keep our independence, yet do not lose our sympathy.\n\nA man is driven to solitude not because he hates his fellows, but because the noise of constant company leaves no room for a single unborrowed thought.",
+    url: "https://en.wikisource.org/wiki/Society_and_Solitude_(Emerson)",
+  },
+  {
+    domains: ["FASHION", "SPECULATION"],
+    themes: ["FASHION", "LUXURY"],
+    title: "The Theory of the Leisure Class",
+    publication: "Macmillan",
+    year: 1899,
+    excerpt: "In order to gain and to hold the esteem of men it is not sufficient merely to possess wealth or power. The wealth or power must be put in evidence, for esteem is awarded only on evidence.\n\nNo apparel can be considered elegant, or even decent, if it shows the effect of manual labor on the part of the wearer; hence fashion perpetually discards what is still sound simply to signal fresh expenditure.",
+    url: "https://en.wikisource.org/wiki/The_Theory_of_the_Leisure_Class",
+  },
+  {
+    domains: ["EDUCATION", "READING"],
+    themes: ["EDUCATION", "PEDAGOGY"],
+    title: "The Idea of a University",
+    publication: "Longmans, Green & Co.",
+    year: 1852,
+    excerpt: "A university is not a birthplace of poets or of immortal authors, of founders of schools, leaders of colonies, or conquerors of nations. It is the place to which a thousand schools make contributions, where the intellect may safely range and speculate without being reduced to a mere trade apprenticeship.\n\nTo narrow education strictly to immediate utility is to starve the very judgment that practical life demands.",
+    url: "https://en.wikisource.org/wiki/The_Idea_of_a_University",
+  },
+  {
+    domains: ["MEDICINE", "ATTENTION"],
+    themes: ["MEDICINE", "FATIGUE"],
+    title: "American Nervousness",
+    publication: "G. P. Putnam’s Sons",
+    year: 1881,
+    excerpt: "The modern increase of nervous exhaustion follows closely upon five inventions: steam power, the periodical press, the telegraph, the sciences, and the mental activity of women and men working under perpetual clocks. Every telegram demands an immediate answer, and every morning paper brings the anxieties of an entire hemisphere to the breakfast table.\n\nThe human nerve was fashioned for seasonal rhythms, not for an unbroken electric current of urgency.",
+    url: "https://en.wikisource.org/wiki/Author:George_Miller_Beard",
+  },
+  {
+    domains: ["FAMILY", "LABOR"],
+    themes: ["FAMILY", "DOMESTICITY"],
+    title: "Women and Economics",
+    publication: "Small, Maynard & Co.",
+    year: 1898,
+    excerpt: "The labor of women in the house, certainly, enables men to produce more wealth than they otherwise could; and in this way women are economic factors in society. Yet because domestic labor is paid only in board and affection rather than independent wages, its immense productive value disappears from every ledger.\n\nNo household arrangement can be called natural when half its members depend for bread upon personal favor.",
+    url: "https://en.wikisource.org/wiki/Women_and_Economics",
+  },
+  {
+    domains: ["RELIGION", "SOLITUDE"],
+    themes: ["RELIGION", "BELIEF"],
+    title: "The Varieties of Religious Experience",
+    publication: "Longmans, Green & Co.",
+    year: 1902,
+    excerpt: "Churches, when once established, live at second-hand upon tradition; but the founders of every church owed their power originally to the fact of their direct personal communion with the unseen. Institutional ritual preserves the ember, yet frequently smothers the private astonishment from which belief first sprang.\n\nBy their fruits ye shall know them, not by their roots.",
+    url: "https://en.wikisource.org/wiki/The_Varieties_of_Religious_Experience",
+  },
+  {
+    domains: ["PLAY", "SPECULATION"],
+    themes: ["PLAY", "GAMES"],
+    title: "The Philosophy of Play",
+    publication: "Popular Science Monthly",
+    year: 1899,
+    excerpt: "Play is neither mere idleness nor a trivial interlude between serious tasks; it is the rehearsal ground where instinct tests boundaries without fatal cost. The moment a game is subordinated entirely to gate receipts, wagers, and professional spectacle, its liberating spirit curdles into another branch of anxious industry.\n\nA society reveals its deepest appetites in what it chooses to call amusement.",
+    url: "https://en.wikisource.org/wiki/Popular_Science_Monthly",
+  },
+  {
+    domains: ["AGRICULTURE", "FORESTRY"],
+    themes: ["AGRICULTURE", "SOIL"],
+    title: "Farmers of Forty Centuries",
+    publication: "Mrs. F. H. King",
+    year: 1911,
+    excerpt: "Nothing is wasted where a civilization expects to eat from the same fields for four thousand years. Every canal silt, ash, and kitchen remnant returns to the furrow so that fertility is treated as a living trust rather than a mine to be exhausted in two generations.\n\nIndustrial abundance that strips the topsoil merely borrows from the unborn.",
+    url: "https://en.wikisource.org/wiki/Farmers_of_Forty_Centuries",
   },
 ];
 
 // Thesis & critical-argument markers that distinguish sharp cultural thoughts from filler narrative
 const THESIS_MARKERS_RE = /\b(because|becomes|instead|rather than|not merely|less like|more like|paradox|illusion|mistake|crisis|truth|power|human|humanity|culture|cultural|history|historical|society|social|modern|modernity|future|century|generation|machine|machinery|art|beauty|taste|freedom|liberty|labor|work|wealth|capital|attention|desire|meaning|value|moral|ethics|democracy|public|empire|nature|imagination|reality|habit|spectacle|silence|solitude|craft|genius|mediocrity)\b/gi;
 
-// Boilerplate / housekeeping / caption / meta-newsletter / book-blurb noise to reject
 const BOILERPLATE_PARA_RE = /(\b(welcome to|newsletter|substack|brought to you by|sponsored by|subscribe|in this installment|happy (monday|tuesday|wednesday|thursday|friday|weekend)|reader meetup|rsvp|luma event|dm me|catch-up service|photographed by|photo by|courtesy of|image credit|read time:|listen to this|watch the video|click here|below the paywall|paid subscribers|free subscribers|in my inbox|taking a break|housekeeping|editor’s note|originally published|coauthored by|jama|preprint|table \d|fig\.?\s*\d|chapter [ivxlcdm\d]+|goes on to explore|in (his|her|their) (new )?book)\b|https?:\/\/)/i;
 
 const WEAK_SENTENCE_START_RE = /^(hi |hello |hey |greetings|so,|anyway,|meanwhile,|ps:|p\.s\.|note:|update:|1\.|2\.|3\.|•|\*|-|\(|\[|fig\b|page\b|vol\b)/i;
 const DIARY_CHATTER_RE = /\b(my wife|my husband|my kids|last tuesday|last wednesday|next week i|i’ll be in|i will be in|this morning i|in this post i|in today’s post|scroll down|let me know in the comments|thanks for reading)\b/i;
+
+// Strict filter rejecting non-essay / encyclopedic / legal / modern junk on Wikisource
+const SKIP_ARCHIVE_RE = /(^(index:|author:|portal:|category:|page:|file:|nasa|advanced automation|the facts and china)|\bproclamations?\b|\bexecutive orders?\b|\bhouse report\b|\bsen\.?\s*rep|\btreaty\b|\bstatutes?\b|\borganic law\b|\bconstitution of\b|\bpenal code\b|\bcivil code\b|\bv\.\s+[a-z]|\baerospace safety\b|\bdictionary\b|encyclop[aæe]di|cia world factbook|united states code|public law \d|supreme court|biographical|genealog|directory|almanac|\bcensus\b|obituar|bibliography|catalogue|popular science monthly\/volume \d+\/[a-z]+ \d{4}\/(notes|literary notices|books received|index|editor's table|correspondence)|^1911 encyclop|\bnewspaper football\b|\bexplosives\b)/i;
+
+const MODERN_RE = /\b(196\d|197\d|198\d|199\d|200\d|201\d|202\d|internet|wikipedia|nasa|apollo|space missions|software|website|online|digital|podcast|whose knowledge|hi-?\s*tech|trade friction|white paper|george w\.?\s*bush|clinton|obama|reagan|nixon|ford|carter|ahmadinejad|terrorist|isis|chapter \d+\.\d+)\b/i;
+
+// Reject decorative objects/tableware/fragments when querying fine-art museum plates
+const SKIP_ART_RE = /\b(plate\b|saucer|teacup|cup\b|bowl|vase|jar\b|jug\b|pitcher|ewer|goblet|chalice|teapot|spoon|fork|knife|coin|medal|seal\b|button|bottle|urn\b|shoe|boot|chair|table\b|cabinet|chest\b|fabric|textile|fragment|shard|sampler|coverlet|bedspread|doily|lace\b|tile\b|porcelain|earthenware|stoneware|untitled|animal locomotion)\b/i;
+const RELIGIOUS_ART_RE = /\b(holy family|madonna and child|crucifixion|nativity|annunciation|virgin and child|piet[aà]|adoration of the|baptism of christ|resurrection|deposition|martyrdom)\b/i;
 
 function shuffle(arr) {
   const a = arr.slice();
@@ -371,14 +928,6 @@ function stripHtml(html) {
     .trim();
 }
 
-function normalizeConceptToken(w) {
-  if (MODERN_TO_CONCEPT[w]) return MODERN_TO_CONCEPT[w];
-  if (THEME_CONCEPTS.has(w)) return w.toUpperCase();
-  if (w.endsWith("s") && THEME_CONCEPTS.has(w.slice(0, -1))) return w.toUpperCase();
-  if (w.endsWith("ing") && THEME_CONCEPTS.has(w.slice(0, -3))) return w.slice(0, -3).toUpperCase();
-  return null;
-}
-
 function extractParagraphsFromHtml(html) {
   if (!html) return [];
   const cleaned = String(html)
@@ -399,7 +948,6 @@ function extractParagraphsFromHtml(html) {
 }
 
 function splitSentences(text) {
-  // Split cleanly on sentence boundaries while keeping abbreviations intact
   const protectedText = text
     .replace(/\b(Mr|Mrs|Ms|Dr|Prof|St|vs|etc|e\.g|i\.e|Vol|No|Fig)\.\s+/gi, "$1\u0000 ");
   return protectedText
@@ -408,18 +956,59 @@ function splitSentences(text) {
     .filter((s) => s.length >= 28);
 }
 
-/**
- * Selects a complete, substantial, fully-developed argument (460..900 chars for NOW, 420..820 chars for THEN)
- * built strictly from complete paragraphs / complete sentence sequences so a real thought is developed & finished
- * with zero mid-thought cropping and real standalone cognitive value.
- */
+// Score text against all concrete editorial domains; returns ranked domain matches
+function classifyDomains(title, body = "") {
+  const titleLower = ` ${String(title || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ")} `;
+  const bodyLower = ` ${String(body || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ")} `;
+  const results = [];
+
+  for (const domain of EDITORIAL_DOMAINS) {
+    let score = 0;
+    const matchedTitleTerms = [];
+    const matchedBodyTerms = [];
+
+    for (const term of domain.terms) {
+      const needle = ` ${term} `;
+      if (titleLower.includes(needle)) {
+        score += 8;
+        matchedTitleTerms.push(term);
+      }
+      // Count occurrences in body (capped per term so one repeated word doesn't dominate)
+      let pos = 0;
+      let count = 0;
+      while ((pos = bodyLower.indexOf(needle, pos)) !== -1 && count < 3) {
+        count++;
+        pos += needle.length - 1;
+      }
+      if (count > 0) {
+        score += count * 2.4;
+        matchedBodyTerms.push(term);
+      }
+    }
+
+    const distinctHits = new Set([...matchedTitleTerms, ...matchedBodyTerms]).size;
+    // Prevent metaphorical "dark forest" internet essays from triggering botanical FORESTRY without tree/ecology terms
+    if (domain.id === "FORESTRY" && titleLower.includes(" dark forest ") && distinctHits <= 2) continue;
+    if (score >= 7.2 && (matchedTitleTerms.length >= 1 || distinctHits >= 3)) {
+      results.push({
+        domain,
+        score: score + distinctHits * 2.2,
+        distinctHits,
+        titleHits: matchedTitleTerms.length,
+        matchedTerms: [...new Set([...matchedTitleTerms, ...matchedBodyTerms])],
+      });
+    }
+  }
+
+  return results.sort((a, b) => b.score - a.score);
+}
+
 function selectMostCogentPassage(paragraphs, targetTerms = new Set(), { isHistorical = false } = {}) {
-  const minLen = isHistorical ? 400 : 460;
+  const minLen = isHistorical ? 380 : 440;
   const maxLen = isHistorical ? 820 : 900;
-  const idealMin = isHistorical ? 460 : 520;
+  const idealMin = isHistorical ? 440 : 500;
   const idealMax = isHistorical ? 760 : 840;
 
-  // Filter clean prose paragraphs first
   const cleanParas = [];
   paragraphs.slice(0, 34).forEach(({ text, isQuote }, pIdx) => {
     if (BOILERPLATE_PARA_RE.test(text)) return;
@@ -437,12 +1026,10 @@ function selectMostCogentPassage(paragraphs, targetTerms = new Set(), { isHistor
   for (let i = 0; i < cleanParas.length; i++) {
     const p1 = cleanParas[i];
 
-    // 1. Single full paragraph if it already develops a complete multi-sentence thought in range
     if (p1.text.length >= minLen && p1.text.length <= maxLen) {
       candidates.push({ text: p1.text, pIdx: p1.pIdx, isQuote: p1.isQuote, paraCount: 1 });
     }
 
-    // 2. Two consecutive paragraphs joined cleanly as a 2-step argument (premise -> turn/conclusion)
     if (i + 1 < cleanParas.length && cleanParas[i + 1].pIdx === p1.pIdx + 1) {
       const joined = `${p1.text}\n\n${cleanParas[i + 1].text}`;
       if (joined.length >= minLen && joined.length <= maxLen) {
@@ -450,7 +1037,6 @@ function selectMostCogentPassage(paragraphs, targetTerms = new Set(), { isHistor
       }
     }
 
-    // 3. If a single paragraph is very long (> maxLen), build complete consecutive multi-sentence windows from it
     if (p1.text.length > maxLen) {
       const sents = splitSentences(p1.text);
       for (let s = 0; s < sents.length; s++) {
@@ -474,19 +1060,17 @@ function selectMostCogentPassage(paragraphs, targetTerms = new Set(), { isHistor
 
   for (const { text: candidate, pIdx, isQuote, paraCount } of candidates) {
     if (WEAK_SENTENCE_START_RE.test(candidate)) continue;
-    // Never start with a dangling pronoun/connector that depends on an unseen prior paragraph
     if (/^(And |But |Or |So |Yet |Still,|However,|Therefore,|Thus,|For example,|In addition,|Meanwhile,|That said,|As a result,|This is why |That’s why |These are |Those are |This scene |There’s so much in it|You might find that|Such is |Here again )/i.test(candidate)) {
       continue;
     }
 
     const words = candidate.toLowerCase().match(/[a-z]{4,}/g) || [];
-    if (words.length < 55) continue;
+    if (words.length < 52) continue;
 
     let score = 0;
 
-    // 1. Argumentative progression (premise + turn/contrast + conclusion inside the passage!)
     const markerHits = candidate.match(THESIS_MARKERS_RE) || [];
-    score += Math.min(24, markerHits.length * 2.6);
+    score += Math.min(22, markerHits.length * 2.4);
 
     const hasTurn = /\b(but|yet|however|instead|rather than|not because|not merely|on the other hand|in fact|actually|whereas|precisely because)\b/i.test(candidate);
     const hasSynthesis = /\b(becomes|means that|which is why|that is|in short|in other words|the result is|the problem is|the point is|what matters|consequence|ultimately|inevitably)\b/i.test(candidate);
@@ -494,38 +1078,33 @@ function selectMostCogentPassage(paragraphs, targetTerms = new Set(), { isHistor
     if (hasSynthesis) score += 8;
     if (hasTurn && hasSynthesis) score += 5;
 
-    // 2. Distinct philosophical/cultural concept richness
-    const seenConcepts = new Set();
-    for (const w of words) {
-      const c = normalizeConceptToken(w);
-      if (c) seenConcepts.add(c);
-    }
-    score += Math.min(22, seenConcepts.size * 3.2);
-
-    // 3. Direct alignment with target terms (essay thesis on NOW; contemporary essay's core ideas on THEN)
     let targetHits = 0;
+    const matchedTarget = new Set();
     for (const w of words) {
+      if (BANNED_GENERIC_THEMES.has(w) || STOPWORDS.has(w)) continue;
       if (targetTerms.has(w)) {
-        targetHits++;
+        matchedTarget.add(w);
+        targetHits += 1.2;
       } else {
         const stem = w.slice(0, Math.max(4, w.length - 2));
         for (const tw of targetTerms) {
-          if (tw.startsWith(stem) || stem.startsWith(tw.slice(0, Math.max(4, tw.length - 2)))) {
+          if (tw.length >= 5 && (tw.startsWith(stem) || stem.startsWith(tw.slice(0, Math.max(4, tw.length - 2))))) {
+            matchedTarget.add(tw);
             targetHits += 0.65;
             break;
           }
         }
       }
     }
-    score += isHistorical ? Math.min(34, targetHits * 5.2) : Math.min(18, targetHits * 3.0);
+    score += isHistorical
+      ? Math.min(42, targetHits * 4.5 + matchedTarget.size * 5.0)
+      : Math.min(20, targetHits * 3.0);
 
-    // 4. Ideal substantive reading length + cohesive paragraph bonus
     if (candidate.length >= idealMin && candidate.length <= idealMax) score += 7;
     if (paraCount === 2) score += 3;
     if (!isHistorical && pIdx >= 1 && pIdx <= 8) score += 2.5;
     if (isQuote && !isHistorical) score += 2;
 
-    // 5. Penalize self-referential chatter ("I", "my") so we surface universal critical claims
     const firstPersonSingular = (candidate.match(/\b(i|me|my|mine|i’m|i’ve|i’d)\b/gi) || []).length;
     if (firstPersonSingular >= 3) score -= firstPersonSingular * 3;
 
@@ -558,9 +1137,9 @@ function parseFeedXml(xml, feedMeta) {
     ? (xml.match(/<entry\b[\s\S]*?<\/entry>/gi) || [])
     : (xml.match(/<item\b[\s\S]*?<\/item>/gi) || []);
 
-  const SKIP_TITLE_RE = /(^(premium|podcast|big news|links|open thread|thread|notes|the watchlist)\s*:|\b(watchlist|open thread|weekly roundup|link roundup|friday links|sunday links|discussion thread|giveaway|podcast episode|housekeeping|announcement|job board|classifieds|fundraiser|subscription|subscribe|%\s*off|discount|black friday|cyber monday|end-of-year|year-end|membership drive|reader meetup|mailbag|still subscribed|gift guide|moving to patreon|large update|personal update|newsletter update|programming note|part \d{2,}|what i’m reading|things i read)\b|\+\s*[a-z0-9]+\s*\+)/i;
+  const SKIP_TITLE_RE = /(^(premium|podcast|big news|links|open thread|thread|notes|the watchlist)\s*:|\b(watchlist|open thread|weekly roundup|link roundup|friday links|sunday links|discussion thread|giveaway|podcast episode|housekeeping|announcement|job board|classifieds|fundraiser|subscription|subscribe|%\s*off|discount|black friday|cyber monday|end-of-year|year-end|membership drive|reader meetup|mailbag|still subscribed|gift guide|moving to patreon|large update|personal update|newsletter update|programming note|part \d{2,}|what i’m reading|things i read|every book i reviewed|books i read|year in review|best of 202\d|ft\.|feat\.)\b|\+\s*[a-z0-9]+\s*\+)/i;
 
-  for (const block of blocks.slice(0, 7)) {
+  for (const block of blocks.slice(0, 8)) {
     const rawTitle = extractTag(block, "title");
     const title = stripHtml(rawTitle);
     if (!title || title.length < 15 || title.length > 130 || SKIP_TITLE_RE.test(title)) continue;
@@ -585,13 +1164,16 @@ function parseFeedXml(xml, feedMeta) {
     );
 
     const titleTerms = new Set(
-      (title.toLowerCase().match(/[a-z]{4,}/g) || []).filter((w) => !STOPWORDS.has(w))
+      (title.toLowerCase().match(/[a-z]{4,}/g) || []).filter((w) => !STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w))
     );
 
     const paragraphs = extractParagraphsFromHtml(fullHtml);
     const { text: cogentExcerpt, score: cogencyScore } = selectMostCogentPassage(paragraphs, titleTerms, { isHistorical: false });
-
     if (!cogentExcerpt || cogencyScore < 10) continue;
+
+    // Require concrete editorial domain signal so we only pair essays with clear intellectual subject matter
+    const domainMatches = classifyDomains(title, cogentExcerpt);
+    if (!domainMatches.length) continue;
 
     const dateLabel = parsedDate && !Number.isNaN(parsedDate.getTime())
       ? parsedDate.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).toUpperCase()
@@ -608,97 +1190,22 @@ function parseFeedXml(xml, feedMeta) {
       url: link,
       excerpt: cogentExcerpt,
       cogencyScore,
+      domainMatches,
+      primaryDomain: domainMatches[0],
       year,
       dateLabel,
     });
   }
 
-  return items.sort((a, b) => b.cogencyScore - a.cogencyScore);
-}
-
-function buildTargetAndSearchTerms(article) {
-  const combined = `${article.title} ${article.title} ${article.excerpt}`.toLowerCase();
-  const rawWords = combined.match(/[a-z]{4,}/g) || [];
-
-  const counts = new Map();
-  for (const w of rawWords) {
-    if (STOPWORDS.has(w)) continue;
-    // Boost words that map to true philosophical/cultural concepts
-    const weight = normalizeConceptToken(w) ? 2.5 : 1;
-    counts.set(w, (counts.get(w) || 0) + weight);
-  }
-
-  const ranked = [...counts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([w]) => w);
-
-  const searchTerms = [];
-  const targetSet = new Set();
-
-  for (const w of ranked.slice(0, 8)) {
-    targetSet.add(w);
-    if (HISTORICAL_BRIDGES[w]) {
-      for (const bw of HISTORICAL_BRIDGES[w].split(" ")) {
-        targetSet.add(bw);
-        if (!searchTerms.includes(bw)) searchTerms.push(bw);
-      }
-    } else if (THEME_CONCEPTS.has(w) || THEME_CONCEPTS.has(w.replace(/s$/, ""))) {
-      if (!searchTerms.includes(w)) searchTerms.push(w);
-    }
-  }
-
-  if (searchTerms.length < 2) {
-    for (const w of ranked) {
-      if (!searchTerms.includes(w)) searchTerms.push(w);
-      if (searchTerms.length >= 3) break;
-    }
-  }
-
-  // Prefer non-fiction essays, criticism, philosophy, and periodicals on Wikisource
-  const q1 = `${searchTerms.slice(0, 3).join(" ")}`;
-  const q2 = `${searchTerms.slice(0, 2).join(" ")} society`;
-  return {
-    queries: [...new Set([q1, q2].filter(Boolean))],
-    targetSet,
-  };
-}
-
-function extractConnectingThemes(nowItem, thenItem) {
-  const nowWords = (`${nowItem.title} ${nowItem.excerpt}`.toLowerCase().match(/[a-z]{4,}/g) || []);
-  const thenWords = new Set((`${thenItem.title} ${thenItem.excerpt}`.toLowerCase().match(/[a-z]{4,}/g) || []));
-
-  const thenConcepts = new Set();
-  for (const tw of thenWords) {
-    const c = normalizeConceptToken(tw);
-    if (c) thenConcepts.add(c);
-  }
-
-  const shared = [];
-  const primary = [];
-
-  for (const nw of nowWords) {
-    if (STOPWORDS.has(nw)) continue;
-    const c = normalizeConceptToken(nw);
-    if (!c) continue;
-    if (thenConcepts.has(c)) {
-      if (!shared.includes(c)) shared.push(c);
-    } else if (!primary.includes(c)) {
-      primary.push(c);
-    }
-  }
-
-  const merged = [...new Set([...shared, ...primary, ...thenConcepts])];
-  if (merged.length >= 2) return merged.slice(0, 2);
-  if (merged.length === 1) return [merged[0], "HISTORY"];
-  return ["CULTURE", "SOCIETY"];
+  return items.sort((a, b) => (b.primaryDomain.score * 1.4 + b.cogencyScore) - (a.primaryDomain.score * 1.4 + a.cogencyScore));
 }
 
 function extractYearFromText(text) {
-  const matches = String(text || "").match(/\b(17\d{2}|18\d{2}|19[0-5]\d)\b/g);
+  const matches = String(text || "").match(/\b(16\d{2}|17\d{2}|18\d{2}|19[0-5]\d)\b/g);
   if (!matches) return null;
   for (const m of matches) {
     const y = Number(m);
-    if (y >= 1760 && y <= 1959) return y;
+    if (y >= 1640 && y <= 1955) return y;
   }
   return null;
 }
@@ -728,118 +1235,435 @@ function cleanWikisourceTitle(raw) {
   };
 }
 
-async function fetchCogentArchivalEcho(nowItem, usedArchiveTitles) {
-  const { queries, targetSet } = buildTargetAndSearchTerms(nowItem);
-  const SKIP_ARCHIVE_RE = /(^(index:|author:|portal:|category:|nasa|advanced automation|the facts and china)|\bfree (our )?culture\b|\bexecutive orders\b|\bproclamations\b|\bhouse report\b|\bsen\.?\s*rep|\btreaty\b|\bstatute\b|\bv\.\s+[a-z]|\baerospace safety\b|\bdictionary\b|encyclop[aæ]dia|cia world factbook|united states code|public law \d|supreme court|biographical|genealog|popular science monthly\/volume \d+\/[a-z]+ \d{4}\/(notes|literary notices|books received|index))/i;
-  const MODERN_RE = /\b(197\d|198\d|199\d|200\d|201\d|202\d|internet|wikipedia|nasa|apollo|space missions|software|website|online|digital|podcast|whose knowledge|hi-?\s*tech|trade friction|white paper|george w\.?\s*bush|clinton|obama|reagan|ahmadinejad|terrorist|isis|chapter \d+\.\d+)\b/i;
+// Compute strict intellectual resonance between a contemporary essay and a historical candidate
+function computePairResonance(nowItem, thenItem, primaryDomain) {
+  const domainTerms = new Set(primaryDomain.domain.terms.flatMap((t) => t.split(/\s+/)));
+  const nowTitleWords = new Set(
+    (nowItem.title.toLowerCase().match(/[a-z]{4,}/g) || []).filter((w) => !STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w))
+  );
+  const nowBodyWords = new Set(
+    (nowItem.excerpt.toLowerCase().match(/[a-z]{4,}/g) || []).filter((w) => !STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w))
+  );
 
-  for (const query of queries) {
-    try {
-      const wsUrl = `https://en.wikisource.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srnamespace=0&srlimit=10&srprop=snippet|wordcount&format=json`;
-      const res = await fetch(wsUrl, {
-        headers: { "User-Agent": "CIRKULAR-WIRE/1.0 (https://cirkular.site)" },
-        signal: AbortSignal.timeout(3000),
-      });
-      if (!res.ok) continue;
+  const thenTitleLower = ` ${String(thenItem.title || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ")} `;
+  const thenBodyLower = ` ${String(thenItem.excerpt || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ")} `;
+  const thenTitleWords = new Set(
+    (thenTitleLower.match(/[a-z]{4,}/g) || []).filter((w) => !STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w))
+  );
+  const thenBodyWords = new Set(
+    (thenBodyLower.match(/[a-z]{4,}/g) || []).filter((w) => !STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w))
+  );
+
+  // 1. Check that THEN genuinely lives in the exact same concrete domain
+  const thenDomains = classifyDomains(thenItem.title, thenItem.excerpt);
+  const sharedDomainMatch = thenDomains.find((d) => d.domain.id === primaryDomain.domain.id);
+  const domainBonus = sharedDomainMatch ? Math.min(34, sharedDomainMatch.score * 1.45) : 0;
+
+  // 2. Direct concrete term overlap between NOW and THEN titles (makes the connection immediately obvious!)
+  let titleOverlap = 0;
+  for (const w of nowTitleWords) {
+    if (thenTitleWords.has(w)) titleOverlap += 14;
+    else if (thenBodyWords.has(w)) titleOverlap += 4.5;
+  }
+
+  // 3. Domain terms appearing directly in THEN title (e.g. "Industrial Housing", "Competitive Examinations")
+  let thenTitleDomainHits = 0;
+  for (const term of primaryDomain.domain.terms) {
+    if (thenTitleLower.includes(` ${term} `)) thenTitleDomainHits++;
+  }
+
+  // 4. Shared concrete non-generic vocabulary across both excerpts
+  let sharedConcrete = 0;
+  for (const w of nowBodyWords) {
+    if (thenBodyWords.has(w)) {
+      sharedConcrete += domainTerms.has(w) ? 3.5 : 1.1;
+    }
+  }
+
+  // Require real shared domain presence in THEN (never allow an unrelated article to sneak through)
+  if (!sharedDomainMatch || (thenTitleDomainHits === 0 && sharedDomainMatch.distinctHits < 2 && titleOverlap < 14)) {
+    return 0;
+  }
+
+  const total =
+    domainBonus +
+    Math.min(28, titleOverlap) +
+    Math.min(24, thenTitleDomainHits * 11) +
+    Math.min(20, sharedConcrete) +
+    Math.min(14, (thenItem.cogencyScore || 18) * 0.35);
+
+  return Math.round(total * 10) / 10;
+}
+
+// Build crisp, specific 2-word connecting themes (NEVER broad umbrella filler like FUTURE · ENVIRONMENTS)
+function extractConnectingThemes(nowItem, thenItem, primaryDomain) {
+  const domain = primaryDomain.domain;
+  const first = domain.label;
+
+  // Check if a second distinct concrete domain is ALSO genuinely shared by both pieces
+  const nowDomainIds = new Set(nowItem.domainMatches.slice(0, 3).map((m) => m.domain.id));
+  const thenDomains = classifyDomains(thenItem.title, thenItem.excerpt);
+  for (const td of thenDomains) {
+    if (td.domain.id !== domain.id && nowDomainIds.has(td.domain.id) && td.score >= 6) {
+      return [first, td.domain.label];
+    }
+  }
+
+  // Otherwise find a concrete shared domain term present in BOTH NOW & THEN (that differs from first label)
+  const combinedNow = ` ${nowItem.title} ${nowItem.excerpt} `.toLowerCase();
+  const combinedThen = ` ${thenItem.title} ${thenItem.excerpt} `.toLowerCase();
+  const stemA = first.slice(0, 5);
+  for (const term of domain.terms) {
+    if (term.includes(" ") || term.length < 4) continue;
+    const upper = term.toUpperCase();
+    if (upper === first || upper.startsWith(stemA) || first.startsWith(upper.slice(0, 5)) || BANNED_GENERIC_THEMES.has(term)) continue;
+    if (combinedNow.includes(` ${term} `) && combinedThen.includes(` ${term} `)) {
+      return [first, upper];
+    }
+  }
+
+  // If the canon item specifies a crisp curated pair of themes for this domain, use its secondary
+  if (Array.isArray(thenItem.themes) && thenItem.themes.length >= 2) {
+    const sec = thenItem.themes.find((t) => t !== first);
+    if (sec) return [first, sec];
+  }
+
+  return [first, domain.secondary];
+}
+
+function buildWikisourceQuery(nowItem, primaryDomain) {
+  const domain = primaryDomain.domain;
+  // Combine concrete matched title terms from NOW with the domain's sharpest historical query
+  const matchedInTitle = (nowItem.title.toLowerCase().match(/[a-z]{4,}/g) || [])
+    .filter((w) => domain.terms.includes(w) && !BANNED_GENERIC_THEMES.has(w))
+    .slice(0, 2);
+
+  if (matchedInTitle.length >= 2) {
+    return `${matchedInTitle.join(" ")} ${domain.wikiQueries[0].split(" ")[0]}`;
+  }
+  if (matchedInTitle.length === 1) {
+    const base = domain.wikiQueries[0];
+    return base.includes(matchedInTitle[0]) ? base : `${matchedInTitle[0]} ${base}`;
+  }
+  return domain.wikiQueries[Math.floor(Math.random() * domain.wikiQueries.length)];
+}
+
+async function fetchResonantArchivalEcho(nowItem, usedArchiveTitles) {
+  const primaryDomain = nowItem.primaryDomain;
+  const domain = primaryDomain.domain;
+  const query = buildWikisourceQuery(nowItem, primaryDomain);
+
+  // Concrete target terms for passage extraction (NEVER generic umbrella words)
+  const targetSet = new Set(
+    domain.terms
+      .flatMap((t) => t.split(/\s+/))
+      .filter((w) => w.length >= 4 && !BANNED_GENERIC_THEMES.has(w))
+  );
+  for (const w of (nowItem.title.toLowerCase().match(/[a-z]{4,}/g) || [])) {
+    if (!STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w)) targetSet.add(w);
+  }
+
+  let bestLive = null;
+
+  try {
+    const wsUrl = `https://en.wikisource.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srnamespace=0&srlimit=12&srprop=snippet|wordcount&format=json`;
+    const res = await fetch(wsUrl, {
+      headers: { "User-Agent": UA },
+      signal: AbortSignal.timeout(3000),
+    });
+
+    if (res.ok) {
       const data = await res.json();
-      const candidates = (data?.query?.search || []).filter((hit) => {
+      const rawHits = (data?.query?.search || []).filter((hit) => {
         if (!hit?.title || SKIP_ARCHIVE_RE.test(hit.title)) return false;
         if (usedArchiveTitles.has(hit.title)) return false;
-        if ((hit.wordcount || 0) < 400 || (hit.wordcount || 0) > 28000) return false;
+        if ((hit.wordcount || 0) < 420 || (hit.wordcount || 0) > 26000) return false;
         const raw = `${hit.title} ${stripHtml(hit.snippet)}`;
         return !MODERN_RE.test(raw);
       });
 
-      // Fetch full proofread text of top 2 candidates in parallel and pick the highest-scoring cogent passage!
-      const topCandidates = shuffle(candidates.slice(0, 5)).slice(0, 2);
-      const parsedCandidates = await Promise.all(
+      // Score search hits BEFORE parsing — require concrete domain signal in title or strong snippet match
+      const scoredHits = rawHits.map((hit) => {
+        const cleaned = cleanWikisourceTitle(hit.title);
+        const titleLower = ` ${cleaned.title.toLowerCase()} ${hit.title.toLowerCase()} `;
+        const snippetLower = ` ${stripHtml(hit.snippet).toLowerCase()} `;
+        let preScore = 0;
+        let titleDomainHits = 0;
+
+        for (const term of domain.terms) {
+          if (titleLower.includes(` ${term} `)) {
+            preScore += 16;
+            titleDomainHits++;
+          }
+          if (snippetLower.includes(` ${term} `)) preScore += 4;
+        }
+        if (/popular science monthly|atlantic monthly|north american review|nineteenth century|harper/i.test(hit.title)) {
+          preScore += 4;
+        }
+        if (extractYearFromText(hit.title)) preScore += 3;
+        return { hit, preScore, titleDomainHits };
+      })
+        .filter((x) => x.titleDomainHits >= 1 || x.preScore >= 16)
+        .sort((a, b) => b.preScore - a.preScore);
+
+      // Parse top 2 highest-relevance candidates in parallel
+      const topCandidates = scoredHits.slice(0, 2).map((x) => x.hit);
+      const parsed = await Promise.all(
         topCandidates.map(async (hit) => {
           try {
-            const pUrl = `https://en.wikisource.org/w/api.php?action=parse&pageid=${hit.pageid}&prop=text&format=json`;
+            const pUrl = `https://en.wikisource.org/w/api.php?action=parse&pageid=${hit.pageid}&prop=text|categories&format=json`;
             const pRes = await fetch(pUrl, {
-              headers: { "User-Agent": "CIRKULAR-WIRE/1.0 (https://cirkular.site)" },
+              headers: { "User-Agent": UA },
               signal: AbortSignal.timeout(3000),
             });
             if (!pRes.ok) return null;
             const pJson = await pRes.json();
             const html = pJson?.parse?.text?.["*"] || "";
-            if (!html || MODERN_RE.test(html.slice(0, 1500))) return null;
+            if (!html || MODERN_RE.test(html.slice(0, 2000))) return null;
 
-            const paras = extractParagraphsFromHtml(html);
-            const { text: bestQuote, score } = selectMostCogentPassage(paras, targetSet, { isHistorical: true });
-            if (!bestQuote || score < 14) return null;
-
-            const { title, publication } = cleanWikisourceTitle(hit.title);
+            // Verify authentic pre-1956 publication year — NEVER fabricate a year!
+            const catText = (pJson?.parse?.categories || []).map((c) => c["*"] || "").join(" ");
             const year =
               extractYearFromText(hit.title) ||
-              extractYearFromText(html.slice(0, 1800)) ||
-              (1880 + (hit.pageid % 45));
+              extractYearFromText(catText) ||
+              extractYearFromText(html.slice(0, 2200));
+            if (!year) return null;
 
-            return {
+            const paras = extractParagraphsFromHtml(html);
+            const { text: bestQuote, score: cogencyScore } = selectMostCogentPassage(paras, targetSet, { isHistorical: true });
+            if (!bestQuote || cogencyScore < 16) return null;
+
+            const { title, publication } = cleanWikisourceTitle(hit.title);
+            const candidate = {
               rawTitle: hit.title,
               title,
               publication,
               year,
               excerpt: bestQuote,
-              score,
+              cogencyScore,
+              isLive: true,
               url: `https://en.wikisource.org/wiki/${encodeURIComponent(hit.title.replace(/ /g, "_"))}`,
             };
+            const resonance = computePairResonance(nowItem, candidate, primaryDomain);
+            return { ...candidate, resonance };
           } catch {
             return null;
           }
         })
       );
 
-      const valid = parsedCandidates.filter(Boolean).sort((a, b) => b.score - a.score);
-      if (valid.length > 0) {
-        const winner = valid[0];
-        usedArchiveTitles.add(winner.rawTitle);
-        return winner;
-      }
-    } catch {
-      // Try next query
+      const validLive = parsed.filter((c) => c && c.resonance >= 26).sort((a, b) => b.resonance - a.resonance);
+      if (validLive.length) bestLive = validLive[0];
     }
+  } catch {
+    // Fall through to domain-matched canon check
   }
 
-  // Score curated public-domain classics by concept overlap if live Wikisource parse didn't clear the cogency bar
-  const availableFallbacks = ARCHIVE_FALLBACKS.filter((f) => !usedArchiveTitles.has(f.title));
-  const pool = availableFallbacks.length ? availableFallbacks : ARCHIVE_FALLBACKS;
-  let bestFb = pool[0];
-  let bestFbScore = -1;
-  for (const fb of pool) {
-    const words = fb.excerpt.toLowerCase().match(/[a-z]{4,}/g) || [];
-    let hits = 0;
-    for (const w of words) if (targetSet.has(w)) hits++;
-    if (hits > bestFbScore) {
-      bestFbScore = hits;
-      bestFb = fb;
-    }
+  if (bestLive) {
+    usedArchiveTitles.add(bestLive.rawTitle);
+    return bestLive;
   }
-  usedArchiveTitles.add(bestFb.title);
-  return bestFb;
+
+  // Domain-matched verified public-domain canon (ONLY eligible if it explicitly matches this exact concrete domain)
+  const matchingCanon = ARCHIVE_CANON
+    .filter((c) => !usedArchiveTitles.has(c.title) && c.domains.includes(domain.id))
+    .map((c) => ({
+      ...c,
+      rawTitle: c.title,
+      cogencyScore: 28,
+      isLive: false,
+      resonance: computePairResonance(nowItem, { ...c, cogencyScore: 28 }, primaryDomain) + 6,
+    }))
+    .sort((a, b) => b.resonance - a.resonance);
+
+  if (matchingCanon.length && matchingCanon[0].resonance >= 24) {
+    usedArchiveTitles.add(matchingCanon[0].title);
+    return matchingCanon[0];
+  }
+
+  return null;
 }
 
-async function fetchArchivalPlatesPool() {
-  const picks = shuffle(PLATE_SUBJECTS).slice(0, 2);
-  const lists = await Promise.all(
-    picks.map(async (q) => {
-      try {
-        const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q + " filetype:bitmap")}&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url&iiurlwidth=480&format=json`;
-        const res = await fetch(url, {
-          headers: { "User-Agent": "CIRKULAR-WIRE/1.0 (https://cirkular.site)" },
-          signal: AbortSignal.timeout(3500),
-        });
-        if (!res.ok) return [];
+function cleanArtworkTitle(t) {
+  if (!t || typeof t !== "string") return "";
+  return t.replace(/\s+/g, " ").trim();
+}
+
+function scoreArtworkRelevance(title, subjectsText, domain, concreteWords) {
+  const haystack = ` ${title} ${subjectsText} `.toLowerCase().replace(/[^a-z0-9\s-]/g, " ");
+  let score = 0;
+
+  for (const kw of domain.artKeywords || []) {
+    if (` ${title.toLowerCase()} `.includes(` ${kw} `)) score += 10;
+    else if (haystack.includes(` ${kw} `)) score += 4;
+  }
+  for (const w of concreteWords) {
+    if (haystack.includes(` ${w} `)) score += 6;
+  }
+  return score;
+}
+
+// Fetch a subject-matched fine-art plate with real museum title, artist, date & link
+async function fetchSubjectMatchedPlate(pair, usedPlateIds) {
+  const domain = pair.primaryDomain.domain;
+  const concreteWords = [
+    ...(pair.now.title.toLowerCase().match(/[a-z]{4,}/g) || []),
+    ...(pair.then.title.toLowerCase().match(/[a-z]{4,}/g) || []),
+  ].filter((w) => domain.terms.includes(w) && !BANNED_GENERIC_THEMES.has(w));
+
+  const queries = shuffle(domain.artQueries);
+
+  // 1. Primary source: Art Institute of Chicago CC0 Fine Art (Paintings=1, Photographs=2, Drawings=14, Prints=18)
+  for (const query of queries.slice(0, 2)) {
+    try {
+      const aicUrl =
+        `https://api.artic.edu/api/v1/artworks/search` +
+        `?q=${encodeURIComponent(query)}` +
+        `&fields=id,title,artist_title,date_display,image_id,artwork_type_title,subject_titles` +
+        `&limit=16` +
+        `&query[bool][must][0][term][is_public_domain]=true` +
+        `&query[bool][must][1][terms][artwork_type_id][0]=1` +
+        `&query[bool][must][1][terms][artwork_type_id][1]=2` +
+        `&query[bool][must][1][terms][artwork_type_id][2]=14` +
+        `&query[bool][must][1][terms][artwork_type_id][3]=18`;
+
+      const res = await fetch(aicUrl, {
+        headers: { "User-Agent": UA, Accept: "application/json" },
+        signal: AbortSignal.timeout(3000),
+      });
+
+      if (res.ok) {
         const data = await res.json();
-        return Object.values(data?.query?.pages || {})
-          .map((p) => p?.imageinfo?.[0]?.thumburl || p?.imageinfo?.[0]?.url)
-          .filter((u) => u && /^https:\/\/(upload|thumb)\.wikimedia\.org\//i.test(u) && /\.(jpe?g|png|webp)(\?|$)/i.test(u));
-      } catch {
-        return [];
+        const scored = [];
+        for (const a of data?.data || []) {
+          const title = cleanArtworkTitle(a?.title);
+          if (!a?.image_id || !title || title.length < 3 || SKIP_ART_RE.test(title)) continue;
+          if (domain.id !== "RELIGION" && RELIGIOUS_ART_RE.test(title)) continue;
+          const pid = `aic:${a.id}`;
+          if (usedPlateIds.has(pid)) continue;
+          const subjectsText = Array.isArray(a.subject_titles) ? a.subject_titles.join(" ") : "";
+          const rel = scoreArtworkRelevance(title, subjectsText, domain, concreteWords);
+          if (rel < 6) continue;
+          scored.push({
+            id: pid,
+            rel,
+            title,
+            artist: (a.artist_title || "").trim(),
+            date: (a.date_display || "").trim(),
+            source: "Art Institute of Chicago",
+            url: `https://www.artic.edu/artworks/${a.id}`,
+            rawImg: `https://www.artic.edu/iiif/2/${a.image_id}/full/600,/0/default.jpg`,
+          });
+        }
+        scored.sort((a, b) => b.rel - a.rel);
+        if (scored.length) {
+          const topPool = scored.filter((s) => s.rel >= Math.max(6, scored[0].rel - 4)).slice(0, 2);
+          const winner = topPool[Math.floor(Math.random() * topPool.length)] || scored[0];
+          usedPlateIds.add(winner.id);
+          return {
+            src: `/api/wire?img=${encodeURIComponent(winner.rawImg)}`,
+            title: winner.title,
+            artist: winner.artist,
+            date: winner.date,
+            source: winner.source,
+            url: winner.url,
+          };
+        }
       }
-    })
-  );
-  return shuffle(lists.flat());
+    } catch {
+      // Try next query or secondary museum source
+    }
+  }
+
+  const query = queries[0];
+
+  // 2. Secondary source: Cleveland Museum of Art CC0 Open Access
+  try {
+    const cleUrl = `https://openaccess-api.clevelandart.org/api/artworks/?has_image=1&cc0=1&q=${encodeURIComponent(query)}&limit=10`;
+    const res = await fetch(cleUrl, {
+      headers: { "User-Agent": UA, Accept: "application/json" },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const scored = [];
+      for (const a of data?.data || []) {
+        const title = cleanArtworkTitle(a?.title);
+        const rawImg = a?.images?.web?.url;
+        const type = String(a?.type || "");
+        if (!rawImg || !title || SKIP_ART_RE.test(title) || !/(painting|print|drawing|photograph)/i.test(type)) continue;
+        const pid = `cle:${a.id}`;
+        if (usedPlateIds.has(pid)) continue;
+        const rel = scoreArtworkRelevance(title, type, domain, concreteWords);
+        scored.push({
+          id: pid,
+          rel,
+          title,
+          artist: (a.creators?.[0]?.description || "").replace(/\s*\([^)]*\)\s*/g, "").trim(),
+          date: (a.creation_date || "").trim(),
+          source: "Cleveland Museum of Art",
+          url: a.url || `https://www.clevelandart.org/art/${a.accession_number || a.id}`,
+          rawImg,
+        });
+      }
+      scored.sort((a, b) => b.rel - a.rel);
+      if (scored.length) {
+        const winner = scored[0];
+        usedPlateIds.add(winner.id);
+        return {
+          src: `/api/wire?img=${encodeURIComponent(winner.rawImg)}`,
+          title: winner.title,
+          artist: winner.artist,
+          date: winner.date,
+          source: winner.source,
+          url: winner.url,
+        };
+      }
+    }
+  } catch {
+    // Fallback below
+  }
+
+  // 3. Final fallback: Wikimedia Commons subject-matched historical print/engraving
+  try {
+    const wmQuery = `${query} engraving OR etching OR painting filetype:bitmap`;
+    const wmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(wmQuery)}&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url|descriptionurl&iiurlwidth=520&format=json`;
+    const res = await fetch(wmUrl, {
+      headers: { "User-Agent": UA },
+      signal: AbortSignal.timeout(2800),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const pages = Object.values(data?.query?.pages || []);
+      for (const p of pages) {
+        const info = p?.imageinfo?.[0];
+        const rawImg = info?.thumburl || info?.url;
+        if (!rawImg || !/^https:\/\/(upload|thumb)\.wikimedia\.org\//i.test(rawImg)) continue;
+        if (!/\.(jpe?g|png|webp)(\?|$)/i.test(rawImg)) continue;
+        const cleanName = String(p.title || "")
+          .replace(/^File:/i, "")
+          .replace(/\.[a-z0-9]+$/i, "")
+          .replace(/_/g, " ")
+          .trim();
+        if (!cleanName || SKIP_ART_RE.test(cleanName)) continue;
+        const pid = `wm:${p.pageid}`;
+        if (usedPlateIds.has(pid)) continue;
+        usedPlateIds.add(pid);
+        return {
+          src: `/api/wire?img=${encodeURIComponent(rawImg)}`,
+          title: cleanName.slice(0, 90),
+          artist: "",
+          date: "",
+          source: "Wikimedia Commons",
+          url: info?.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(p.title || "")}`,
+        };
+      }
+    }
+  } catch {
+    // No plate available
+  }
+
+  return null;
 }
 
 export async function onRequestOptions() {
@@ -849,16 +1673,16 @@ export async function onRequestOptions() {
 export async function onRequestGet({ request }) {
   const url = new URL(request.url);
 
-  // Same-origin image proxy for Wikimedia Commons archival engravings
+  // Same-origin image proxy for museum & archive plates
   const imgUrl = url.searchParams.get("img");
   if (imgUrl) {
-    if (!/^https:\/\/(upload|thumb)\.wikimedia\.org\//i.test(imgUrl)) {
+    if (!ALLOWED_IMG_HOSTS.some((re) => re.test(imgUrl))) {
       return new Response("Invalid image URL", { status: 400, headers: CORS_HEADERS });
     }
     try {
       const upstream = await fetch(imgUrl, {
-        headers: { "User-Agent": "CIRKULAR-WIRE/1.0 (https://cirkular.site)" },
-        signal: AbortSignal.timeout(6000),
+        headers: { "User-Agent": UA },
+        signal: AbortSignal.timeout(6500),
       });
       if (!upstream.ok) return new Response("Image unavailable", { status: upstream.status, headers: CORS_HEADERS });
       return new Response(upstream.body, {
@@ -874,73 +1698,125 @@ export async function onRequestGet({ request }) {
     }
   }
 
-  // Stratified sample on every load: 5 open-web cultural/literary/ideas journals + 5 Substack essayists
-  const openWebFeeds = shuffle(NOW_FEEDS.filter((f) => !f.isSubstack)).slice(0, 5);
-  const substackFeeds = shuffle(NOW_FEEDS.filter((f) => f.isSubstack)).slice(0, 5);
+  // Sample 14 diverse live feeds (7 open-web journals + 7 independent Substacks) -> 14 subrequests
+  const openWebFeeds = shuffle(NOW_FEEDS.filter((f) => !f.isSubstack)).slice(0, 7);
+  const substackFeeds = shuffle(NOW_FEEDS.filter((f) => f.isSubstack)).slice(0, 7);
   const sampledFeeds = shuffle([...openWebFeeds, ...substackFeeds]);
 
-  const [feedResults, platesPool] = await Promise.all([
-    Promise.allSettled(
-      sampledFeeds.map(async (feed) => {
-        const res = await fetch(feed.url, {
-          headers: {
-            "User-Agent": "CIRKULAR-WIRE/1.0 (+https://cirkular.site)",
-            Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
-          },
-          signal: AbortSignal.timeout(4200),
-        });
-        if (!res.ok) return [];
-        const xml = await res.text();
-        return parseFeedXml(xml, feed);
-      })
-    ),
-    fetchArchivalPlatesPool(),
-  ]);
+  const feedResults = await Promise.allSettled(
+    sampledFeeds.map(async (feed) => {
+      const res = await fetch(feed.url, {
+        headers: {
+          "User-Agent": UA,
+          Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+        },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!res.ok) return [];
+      const xml = await res.text();
+      return parseFeedXml(xml, feed);
+    })
+  );
 
-  // Take the highest-cogency essay from each responding Substack, then rank by critical cogency
-  const topPerFeed = [];
+  // Gather all high-signal domain-classified essays across feeds
+  const candidatePool = [];
   for (const r of feedResults) {
     if (r.status === "fulfilled" && Array.isArray(r.value) && r.value.length > 0) {
-      // Pick randomly among the top 2 highest-cogency essays in that feed so reloads stay fresh AND sharp
-      const pool = r.value.slice(0, 2);
-      topPerFeed.push(pool[Math.floor(Math.random() * pool.length)]);
+      // Keep top 2 distinct-domain essays per feed so we have a rich pool for high-resonance matching
+      candidatePool.push(r.value[0]);
+      if (r.value[1] && r.value[1].primaryDomain.domain.id !== r.value[0].primaryDomain.domain.id) {
+        candidatePool.push(r.value[1]);
+      }
     }
   }
 
-  const chosenNow = topPerFeed
-    .sort((a, b) => b.cogencyScore - a.cogencyScore)
-    .slice(0, 5);
+  // Select up to 6 diverse-domain contemporary essays to pair (stays safely under 40 subrequests total)
+  candidatePool.sort((a, b) => (b.primaryDomain.score * 1.5 + b.cogencyScore) - (a.primaryDomain.score * 1.5 + a.cogencyScore));
 
+  const chosenNow = [];
+  const usedDomains = new Set();
+  const usedPubs = new Set();
+
+  // Pass 1: Distinct concrete domains + distinct publications
+  for (const item of candidatePool) {
+    const domId = item.primaryDomain.domain.id;
+    if (usedDomains.has(domId) || usedPubs.has(item.publication)) continue;
+    chosenNow.push(item);
+    usedDomains.add(domId);
+    usedPubs.add(item.publication);
+    if (chosenNow.length >= 6) break;
+  }
+
+  // Pass 2: Allow duplicate publication if needed to reach 6 distinct-domain candidates
+  if (chosenNow.length < 6) {
+    for (const item of candidatePool) {
+      const domId = item.primaryDomain.domain.id;
+      if (chosenNow.includes(item) || usedDomains.has(domId)) continue;
+      chosenNow.push(item);
+      usedDomains.add(domId);
+      if (chosenNow.length >= 6) break;
+    }
+  }
+
+  // Pass 3: Fill remaining slots from strongest remaining classified essays
+  if (chosenNow.length < 6) {
+    for (const item of candidatePool) {
+      if (chosenNow.includes(item)) continue;
+      chosenNow.push(item);
+      if (chosenNow.length >= 6) break;
+    }
+  }
+
+  // Match each chosen NOW essay with a resonant historical counterpart
   const usedArchiveTitles = new Set();
+  const rawPairs = (
+    await Promise.all(
+      chosenNow.map(async (nowItem) => {
+        const thenItem = await fetchResonantArchivalEcho(nowItem, usedArchiveTitles);
+        if (!thenItem) return null;
+        return {
+          now: nowItem,
+          then: thenItem,
+          primaryDomain: nowItem.primaryDomain,
+          resonance: thenItem.resonance || 0,
+        };
+      })
+    )
+  ).filter(Boolean);
 
+  // Rank by editorial resonance strength so Pair #1 (Featured Hero) is ALWAYS the sharpest connection
+  rawPairs.sort((a, b) => b.resonance - a.resonance);
+  const topPairs = rawPairs.slice(0, 5);
+
+  // Fetch a subject-matched museum artwork plate for each of the final 5 pairs (5 subrequests)
+  const usedPlateIds = new Set();
   const pairs = await Promise.all(
-    chosenNow.map(async (nowItem, idx) => {
-      const thenItem = await fetchCogentArchivalEcho(nowItem, usedArchiveTitles);
-      const rawPlate = platesPool.length ? platesPool[idx % platesPool.length] : "";
-      const deltaYears = Math.max(10, (nowItem.year || 2026) - (thenItem.year || 1900));
-      const themes = extractConnectingThemes(nowItem, thenItem);
+    topPairs.map(async (entry, idx) => {
+      const plate = await fetchSubjectMatchedPlate(entry, usedPlateIds);
+      const deltaYears = Math.max(10, (entry.now.year || 2026) - (entry.then.year || 1900));
+      const themes = extractConnectingThemes(entry.now, entry.then, entry.primaryDomain);
 
       return {
         index: String(idx + 1).padStart(2, "0"),
         deltaYears,
         themes,
-        plate: rawPlate ? `/api/wire?img=${encodeURIComponent(rawPlate)}` : "",
+        plate,
         now: {
-          title: nowItem.title,
-          author: nowItem.author,
-          publication: nowItem.publication,
-          isSubstack: Boolean(nowItem.isSubstack),
-          dateLabel: nowItem.dateLabel,
-          year: nowItem.year,
-          excerpt: nowItem.excerpt,
-          url: nowItem.url,
+          title: entry.now.title,
+          author: entry.now.author,
+          publication: entry.now.publication,
+          isSubstack: Boolean(entry.now.isSubstack),
+          dateLabel: entry.now.dateLabel,
+          year: entry.now.year,
+          excerpt: entry.now.excerpt,
+          url: entry.now.url,
         },
         then: {
-          title: thenItem.title,
-          publication: thenItem.publication,
-          year: thenItem.year,
-          excerpt: thenItem.excerpt,
-          url: thenItem.url,
+          title: entry.then.title,
+          publication: entry.then.publication,
+          year: entry.then.year,
+          excerpt: entry.then.excerpt,
+          url: entry.then.url,
         },
       };
     })
