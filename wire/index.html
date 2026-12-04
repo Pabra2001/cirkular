@@ -846,7 +846,7 @@
     html.app-embedded .top-left { display: none; }
     html.app-embedded .top-right { justify-content: center; }
 
-    /* Stage 1: Standard desktop/web widget (~301px–520px) */
+    /* Stage 1: Standard desktop/web app & mobile PWA (~301px–520px) */
     @media (max-width: 520px) {
       html.app-embedded .top {
         height: 36px;
@@ -867,14 +867,19 @@
       html.app-embedded .main {
         height: 100%;
         min-height: 0;
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
+        display: block;
+        overflow-y: auto;
+        overflow-x: hidden;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      html.app-embedded .main::-webkit-scrollbar {
+        display: none;
       }
       html.app-embedded .wire-stack {
-        height: 100%;
-        min-height: 0;
-        overflow: hidden;
+        height: auto;
+        min-height: 100%;
+        overflow: visible;
       }
       html.app-embedded .wire-item:not(.is-open),
       html.app-embedded .wire-row-wrap,
@@ -882,66 +887,106 @@
         display: none !important;
       }
       html.app-embedded .wire-item.is-open {
-        height: 100%;
-        min-height: 0;
+        height: auto;
+        min-height: 100%;
         border: 0 !important;
-        flex: 1 1 auto;
+        flex: 1 0 auto;
       }
-      html.app-embedded .wire-item.is-open .wire-panel,
-      html.app-embedded .wire-item.is-open .wire-panel-inner {
-        height: 100%;
-        min-height: 0;
-        display: flex;
-        flex-direction: column;
+      html.app-embedded .wire-item.is-open .wire-panel {
+        grid-template-rows: 1fr;
         transition: none;
       }
+      html.app-embedded .wire-item.is-open .wire-panel-inner {
+        height: auto;
+        overflow: visible;
+      }
 
-      /* Composed 3-band card: Concept Strip -> NOW (White) -> THEN (Green) */
+      /* Full editorial issue card: Visual + Concept Header -> NOW (White) -> THEN (Lime) */
       html.app-embedded .hero {
-        height: 100%;
+        height: auto;
         min-height: 0;
-        flex: 1 1 auto;
         border-bottom: 0;
         transform: none !important;
         transition: none;
-        display: grid;
-        grid-template-columns: 1fr;
-        grid-template-rows: 34px minmax(0, 1.28fr) minmax(0, 1fr);
-        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
       }
 
-      /* Band 1: Dedicated Concept Strip (connecting themes <-> years apart) */
+      /* Band 1: Visual + Concept Stage (immediately visible above the fold) */
       html.app-embedded .hero-axis {
         order: -1;
-        display: flex;
-        flex-direction: row;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-rows: auto auto;
         align-items: center;
-        justify-content: space-between;
-        padding: 0 18px;
+        padding: 12px 18px 16px;
         border: 0;
         border-bottom: 1px solid var(--rule-soft);
-        gap: 12px;
-      }
-      html.app-embedded .axis-visual,
-      html.app-embedded .axis-plate,
-      html.app-embedded .plate-caption { display: none; }
-      html.app-embedded .axis-top,
-      html.app-embedded .axis-bottom {
-        display: flex;
-        width: auto;
-        font-size: 9.5px;
-        letter-spacing: .15em;
-        line-height: 1;
+        gap: 12px 10px;
       }
       html.app-embedded .axis-top {
+        grid-column: 1;
+        grid-row: 1;
         justify-content: flex-start;
         text-align: left;
+        font-size: 9.5px;
+        letter-spacing: .14em;
+        line-height: 1;
         color: var(--lime);
       }
       html.app-embedded .axis-bottom {
+        grid-column: 2;
+        grid-row: 1;
+        width: auto;
         justify-content: flex-end;
         text-align: right;
+        font-size: 9px;
+        letter-spacing: .14em;
+        line-height: 1;
         color: var(--lime-55);
+      }
+      html.app-embedded .axis-visual {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        padding-top: 4px;
+      }
+      html.app-embedded .axis-plate {
+        display: grid;
+        width: 146px;
+        height: 180px;
+        border: 1px solid var(--rule);
+      }
+      html.app-embedded .plate-caption {
+        display: -webkit-box;
+        max-width: 240px;
+        font-size: 9px;
+        line-height: 1.35;
+      }
+
+      /* Compact lightbox fit inside the 360x504 app shell */
+      html.app-embedded .plate-lightbox {
+        padding: 36px 16px 24px;
+        gap: 12px;
+      }
+      html.app-embedded .plate-lightbox-close {
+        top: 10px;
+        right: 12px;
+        width: 28px;
+        height: 28px;
+        font-size: 16px;
+      }
+      html.app-embedded .plate-lightbox-frame,
+      html.app-embedded .plate-lightbox-canvas {
+        max-width: 86vw;
+        max-height: 70vh;
+      }
+      html.app-embedded .plate-lightbox-caption {
+        font-size: 9.5px;
       }
 
       /* Shared calm spacing for NOW & THEN bands */
@@ -952,82 +997,60 @@
       html.app-embedded .kicker-pub { display: inline; }
       html.app-embedded .mono { font-size: 9.5px; letter-spacing: .13em; }
 
-      /* Band 2: NOW — strictly monochromatic white hierarchy */
+      /* Band 2: NOW — full white critical voice */
       html.app-embedded .hero-now {
-        min-height: 0;
-        padding: 16px 18px 14px;
+        padding: 16px 18px 18px;
+        border-bottom: 1px solid var(--rule-soft);
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
-        gap: 10px;
-        overflow: hidden;
+        gap: 12px;
       }
       html.app-embedded .hero-now .kicker .kicker-date {
         color: var(--white-44) !important;
       }
       html.app-embedded .hero-now h1 {
-        font-size: 18px;
-        line-height: 1.16;
+        font-size: 19px;
+        line-height: 1.15;
         letter-spacing: -.03em;
-        margin-top: 7px;
-        display: -webkit-box;
-        -webkit-line-clamp: 3;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
+        margin-top: 8px;
       }
       html.app-embedded .hero-now .copy {
-        font-size: 12.2px;
-        line-height: 1.54;
-        color: rgba(255, 255, 255, 0.72);
-        margin-top: 9px;
-        display: -webkit-box;
-        -webkit-line-clamp: 5;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
+        font-size: 13px;
+        line-height: 1.58;
+        color: rgba(255, 255, 255, 0.8);
+        margin-top: 10px;
       }
       html.app-embedded .hero-now .text-cta {
         font-size: 9.5px;
         letter-spacing: .14em;
-        color: rgba(255, 255, 255, 0.56);
+        color: rgba(255, 255, 255, 0.62);
       }
       html.app-embedded .hero-now .text-cta:hover,
       html.app-embedded .hero-now .text-cta:focus-visible {
         color: var(--white);
       }
 
-      /* Band 3: THEN — strictly monochromatic green hierarchy */
+      /* Band 3: THEN — full lime historical voice */
       html.app-embedded .hero-then {
-        min-height: 0;
-        padding: 14px 18px 14px;
-        border-top: 1px solid var(--rule-soft);
+        padding: 16px 18px 22px;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
-        gap: 8px;
-        overflow: hidden;
+        gap: 12px;
       }
       html.app-embedded .hero-then .kicker .kicker-year {
-        color: var(--lime-55);
+        color: var(--lime-84);
       }
       html.app-embedded .hero-then h2 {
-        font-size: 15px;
-        line-height: 1.2;
-        letter-spacing: -.025em;
-        margin-top: 6px;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
+        font-size: 17px;
+        line-height: 1.18;
+        letter-spacing: -.028em;
+        margin-top: 8px;
       }
       html.app-embedded .hero-then .archive-copy {
-        font-size: 11px;
-        line-height: 1.55;
-        color: rgba(var(--cirkular-green-rgb), 0.74);
-        margin-top: 7px;
-        display: -webkit-box;
-        -webkit-line-clamp: 4;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
+        font-size: 11.8px;
+        line-height: 1.62;
+        color: var(--lime-84);
+        margin-top: 10px;
       }
       html.app-embedded .hero-then .text-cta {
         font-size: 9.5px;
@@ -1080,6 +1103,9 @@
 
     /* Stage 2: Compact widget (226px–300px wide or 256px–360px tall) */
     @media (max-width: 300px), (max-height: 360px) {
+      html.app-embedded .axis-visual,
+      html.app-embedded .axis-plate,
+      html.app-embedded .plate-caption { display: none !important; }
       html.app-embedded .top {
         height: 30px;
       }
@@ -1381,6 +1407,7 @@
       }
 
       const loadedPlateImages = new Map();
+      const renderedPlateCanvases = new WeakSet();
 
       function drawFallbackPlate(canvas, seedText) {
         const w = 214, h = 268;
@@ -1446,8 +1473,19 @@
 
       function renderPlateToCanvas(canvas, plateData, seedText) {
         const plateSrc = typeof plateData === "string" ? plateData : (plateData?.src || "");
-        drawFallbackPlate(canvas, seedText);
+        if (!renderedPlateCanvases.has(canvas)) {
+          drawFallbackPlate(canvas, seedText);
+        }
         if (!plateSrc) return Promise.resolve();
+
+        const cachedImg = loadedPlateImages.get(plateSrc);
+        if (cachedImg && cachedImg.complete && cachedImg.naturalWidth > 0) {
+          try {
+            renderColorDitherImageToCanvas(canvas, cachedImg, 214, 268, { cover: true });
+            renderedPlateCanvases.add(canvas);
+          } catch {}
+          return Promise.resolve();
+        }
 
         return new Promise((resolve) => {
           let settled = false;
@@ -1456,7 +1494,7 @@
             settled = true;
             resolve();
           };
-          const guard = setTimeout(done, 1400);
+          const guard = setTimeout(done, 1800);
 
           const img = new Image();
           img.crossOrigin = "anonymous";
@@ -1465,6 +1503,7 @@
             try {
               loadedPlateImages.set(plateSrc, img);
               renderColorDitherImageToCanvas(canvas, img, 214, 268, { cover: true });
+              renderedPlateCanvases.add(canvas);
             } catch {
               // Keep fallback plate
             }
@@ -1586,6 +1625,19 @@
           if (toggle) toggle.setAttribute("aria-expanded", String(open));
         });
         syncWidgetChrome();
+
+        // Ensure the active story's artwork plate has drawn (retry cleanly if a background load dropped)
+        const activeItemEl = itemEls[activeIdx];
+        const activePair = pairs[activeIdx];
+        const activeCanvas = activeItemEl?.querySelector(".plate-canvas");
+        if (activeCanvas && activePair?.plate && !renderedPlateCanvases.has(activeCanvas)) {
+          renderPlateToCanvas(activeCanvas, activePair.plate, `${activePair.now.title}-${activePair.then.title}`);
+        }
+
+        if (isEmbedded) {
+          const mainEl = document.querySelector(".main");
+          if (mainEl) mainEl.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+        }
 
         if (scrollIntoView && !isEmbedded) {
           const targetEl = itemEls[activeIdx];
@@ -1714,9 +1766,7 @@
           const nowTitleLink = itemEl.querySelector(".now-title-link");
           nowTitleLink.textContent = pair.now.title;
           nowTitleLink.href = pair.now.url;
-          itemEl.querySelector(".now-copy-text").textContent = isEmbedded
-            ? completeSentenceSnippet(pair.now.excerpt, 240)
-            : pair.now.excerpt;
+          itemEl.querySelector(".now-copy-text").textContent = pair.now.excerpt;
           const nowCtaLink = itemEl.querySelector(".now-cta-link");
           nowCtaLink.href = pair.now.url;
           nowCtaLink.textContent = pair.now.isSubstack
@@ -1752,7 +1802,7 @@
           thenTitleLink.textContent = pair.then.title;
           thenTitleLink.href = pair.then.url;
           const thenRaw = pair.then.excerpt.replace(/^["“]|["”]$/g, "");
-          itemEl.querySelector(".then-copy-text").textContent = `“${isEmbedded ? completeSentenceSnippet(thenRaw, 185) : thenRaw}”`;
+          itemEl.querySelector(".then-copy-text").textContent = `“${thenRaw}”`;
           const thenCtaLink = itemEl.querySelector(".then-cta-link");
           thenCtaLink.href = pair.then.url;
           thenCtaLink.textContent = `OPEN ${pair.then.year} TEXT ↗`;
@@ -1773,8 +1823,14 @@
           stackEl.appendChild(itemEl);
           itemEls.push(itemEl);
 
-          const p = renderPlateToCanvas(plateCanvasEl, plateData, `${pair.now.title}-${pair.then.title}`);
-          if (idx === 0) firstPlatePromise = p;
+          if (idx === 0) {
+            firstPlatePromise = renderPlateToCanvas(plateCanvasEl, plateData, `${pair.now.title}-${pair.then.title}`);
+          } else {
+            drawFallbackPlate(plateCanvasEl, `${pair.now.title}-${pair.then.title}`);
+            setTimeout(() => {
+              renderPlateToCanvas(plateCanvasEl, plateData, `${pair.now.title}-${pair.then.title}`);
+            }, idx * 140);
+          }
         });
 
         syncWidgetChrome();

@@ -1568,8 +1568,8 @@ async function fetchResonantArchivalEcho(nowItem, usedArchiveTitles) {
         .filter((x) => x.titleDomainHits >= 1 || x.preScore >= 16)
         .sort((a, b) => b.preScore - a.preScore);
 
-      // Parse top 2 highest-relevance candidates in parallel
-      const topCandidates = scoredHits.slice(0, 2).map((x) => x.hit);
+      // Parse top highest-relevance candidate to stay comfortably under Cloudflare's 50-subrequest cap
+      const topCandidates = scoredHits.slice(0, 1).map((x) => x.hit);
       const parsed = await Promise.all(
         topCandidates.map(async (hit) => {
           try {
@@ -1685,8 +1685,8 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds) {
 
   const queries = shuffle(domain.artQueries);
 
-  // 1. Primary source: Art Institute of Chicago CC0 Fine Art (Paintings=1, Photographs=2, Drawings=14, Prints=18)
-  for (const query of queries.slice(0, 3)) {
+  // 1. Primary source: Art Institute of Chicago CC0 Fine Art (1 focused query per pair to stay within Workers subrequest budget)
+  for (const query of queries.slice(0, 1)) {
     try {
       const aicUrl =
         `https://api.artic.edu/api/v1/artworks/search` +
@@ -1883,9 +1883,9 @@ export async function onRequestGet({ request }) {
     }
   }
 
-  // Sample 14 diverse live feeds (7 open-web journals + 7 independent Substacks) -> 14 subrequests
-  const openWebFeeds = shuffle(NOW_FEEDS.filter((f) => !f.isSubstack)).slice(0, 7);
-  const substackFeeds = shuffle(NOW_FEEDS.filter((f) => f.isSubstack)).slice(0, 7);
+  // Sample 10 diverse full-text feeds (5 open-web + 5 independent) -> keeps total subrequests <= ~30 (well under CF's 50 limit)
+  const openWebFeeds = shuffle(NOW_FEEDS.filter((f) => !f.isSubstack)).slice(0, 5);
+  const substackFeeds = shuffle(NOW_FEEDS.filter((f) => f.isSubstack)).slice(0, 5);
   const sampledFeeds = shuffle([...openWebFeeds, ...substackFeeds]);
 
   const feedResults = await Promise.allSettled(

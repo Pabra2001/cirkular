@@ -920,20 +920,42 @@ window.addEventListener('keydown', event => {
   stepArtwork(dir);
 });
 
-// Swipe left/right inside fullscreen dialog to cycle artworks without closing
+// Swipe left/right inside fullscreen dialog to cycle artworks without scrolling or rubber-banding the page
 let fsTouchX = null;
+let fsTouchY = null;
+let fsSwiping = false;
 dialog.addEventListener('touchstart', (e) => {
-  if (e.touches.length === 1) fsTouchX = e.touches[0].clientX;
+  if (e.touches.length === 1) {
+    fsTouchX = e.touches[0].clientX;
+    fsTouchY = e.touches[0].clientY;
+    fsSwiping = false;
+  } else {
+    fsTouchX = null;
+    fsTouchY = null;
+  }
 }, {passive: true});
+dialog.addEventListener('touchmove', (e) => {
+  if (fsTouchX === null || e.touches.length !== 1) return;
+  const dx = e.touches[0].clientX - fsTouchX;
+  const dy = e.touches[0].clientY - fsTouchY;
+  if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+    fsSwiping = true;
+    e.preventDefault();
+  }
+}, {passive: false});
 dialog.addEventListener('touchend', (e) => {
   if (fsTouchX === null || !e.changedTouches.length) return;
   const dx = e.changedTouches[0].clientX - fsTouchX;
+  const dy = e.changedTouches[0].clientY - fsTouchY;
   fsTouchX = null;
-  if (Math.abs(dx) >= 42) {
+  fsTouchY = null;
+  if (magActive) return;
+  if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.1) {
     lastTouchSwipe = performance.now();
     const len = collections[collection].length;
     inspect((viewerReturnIndex + (dx < 0 ? 1 : -1) + len) % len);
   }
+  void fsSwiping;
 }, {passive: true});
 // Magnify & drag-to-pan mode for History dithered artworks
 let magActive = false;
