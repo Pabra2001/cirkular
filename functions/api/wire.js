@@ -240,7 +240,7 @@ const EDITORIAL_DOMAINS = [
       "detention", "deportation", "deport", "immigrant", "immigrants", "immigration", "migrant", "migrants",
       "migration", "border", "borders", "asylum", "refugee", "refugees", "prison", "prisons", "prisoner",
       "prisoners", "inmate", "inmates", "jail", "custody", "incarceration", "exile", "stateless", "citizenship",
-      "alien", "aliens", "habeas", "camp", "camps", "penal", "convict", "convicts",
+      "resident alien", "enemy alien", "habeas", "camp", "camps", "penal", "convict", "convicts",
     ],
     wikiQueries: ["immigration alien deportation", "prisons punishment confinement", "ellis island immigrants"],
     artQueries: ["immigrants ship steerage", "prison courtyard cell", "emigrants harbor deck"],

@@ -901,7 +901,7 @@
         overflow: visible;
       }
 
-      /* Full editorial issue card: Visual + Concept Header -> NOW (White) -> THEN (Lime) */
+      /* Full editorial issue card in natural reading order: NOW (White) -> Visual Bridge -> THEN (Lime) */
       html.app-embedded .hero {
         height: auto;
         min-height: 0;
@@ -913,52 +913,46 @@
         overflow: visible;
       }
 
-      /* Band 1: Visual + Concept Stage (immediately visible above the fold) */
+      /* Visual Bridge between NOW and THEN */
       html.app-embedded .hero-axis {
-        order: -1;
-        display: grid;
-        grid-template-columns: 1fr auto;
-        grid-template-rows: auto auto;
+        order: 0;
+        display: flex;
+        flex-direction: column;
         align-items: center;
-        padding: 12px 18px 16px;
+        justify-content: center;
+        padding: 18px 18px 18px;
         border: 0;
         border-bottom: 1px solid var(--rule-soft);
-        gap: 12px 10px;
+        gap: 10px;
       }
       html.app-embedded .axis-top {
-        grid-column: 1;
-        grid-row: 1;
-        justify-content: flex-start;
-        text-align: left;
+        width: 100%;
+        justify-content: center;
+        text-align: center;
         font-size: 9.5px;
         letter-spacing: .14em;
-        line-height: 1;
+        line-height: 1.2;
         color: var(--lime);
       }
       html.app-embedded .axis-bottom {
-        grid-column: 2;
-        grid-row: 1;
-        width: auto;
-        justify-content: flex-end;
-        text-align: right;
+        width: 100%;
+        justify-content: center;
+        text-align: center;
         font-size: 9px;
         letter-spacing: .14em;
         line-height: 1;
         color: var(--lime-55);
       }
       html.app-embedded .axis-visual {
-        grid-column: 1 / -1;
-        grid-row: 2;
         display: flex;
         flex-direction: column;
         align-items: center;
         gap: 8px;
-        padding-top: 4px;
       }
       html.app-embedded .axis-plate {
         display: grid;
-        width: 146px;
-        height: 180px;
+        width: 162px;
+        height: 200px;
         border: 1px solid var(--rule);
       }
       html.app-embedded .plate-caption {
