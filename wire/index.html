@@ -232,6 +232,23 @@
       margin-top: 18px;
     }
 
+    .headline-link {
+      color: inherit;
+      text-decoration: none;
+    }
+    .headline-link:hover,
+    .headline-link:focus-visible {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      text-decoration-thickness: 1.5px;
+    }
+
+    .kicker-themes {
+      display: none;
+      color: var(--lime);
+      font-weight: 600;
+    }
+
     .hero-now .copy {
       margin-top: 20px;
       font: 400 clamp(14.5px, 1.06vw, 16px)/1.65 var(--sans);
@@ -612,51 +629,67 @@
     html.app-embedded .top-left,
     html.app-embedded .top-right { display: none; }
 
-    /* Stage 1: Standard desktop/web widget (~320px–460px) */
+    /* Stage 1: Standard desktop/web widget (~301px–520px) */
     @media (max-width: 520px) {
       html.app-embedded .shell {
-        grid-template-rows: 38px auto auto;
+        grid-template-rows: 36px auto auto;
       }
-      html.app-embedded .wordmark-mask { height: 13px; }
-      html.app-embedded .dot-suffix { font-size: 12px; }
+      html.app-embedded .wordmark-mask { height: 12.5px; }
+      html.app-embedded .dot-suffix { font-size: 11.5px; }
       html.app-embedded .live-dot { width: 5px; height: 5px; transform: translateY(-7px); }
+      html.app-embedded .hero {
+        display: flex;
+        flex-direction: column;
+      }
+      /* Place dithered art strip cleanly at top of widget so art is always visible */
+      html.app-embedded .hero-axis {
+        order: -1;
+        padding: 12px 15px 0;
+        border: 0;
+        gap: 0;
+      }
+      html.app-embedded .axis-top,
+      html.app-embedded .axis-bottom { display: none; }
+      html.app-embedded .axis-plate {
+        width: 100%;
+        height: 96px;
+        aspect-ratio: auto;
+        max-height: 96px;
+      }
+      html.app-embedded .kicker {
+        gap: 8px;
+      }
+      html.app-embedded .kicker-pub { display: none; }
+      html.app-embedded .kicker-themes { display: inline; }
       html.app-embedded .hero-now {
-        padding: 16px 15px 15px;
-        gap: 14px;
+        padding: 12px 15px 15px;
+        gap: 12px;
       }
       html.app-embedded .mono { font-size: 9.5px; letter-spacing: .12em; }
       html.app-embedded .hero-now h1 {
-        font-size: 21px;
+        font-size: 20px;
         line-height: 1.08;
         letter-spacing: -.035em;
-        margin-top: 10px;
+        margin-top: 8px;
       }
       html.app-embedded .hero-now .copy {
-        font-size: 13px;
-        line-height: 1.56;
-        margin-top: 11px;
-      }
-      html.app-embedded .hero-axis {
-        padding: 18px 15px;
-        gap: 10px;
-      }
-      html.app-embedded .axis-plate {
-        width: min(156px, 52vw);
-        aspect-ratio: 1 / 1.1;
+        font-size: 12.8px;
+        line-height: 1.54;
+        margin-top: 10px;
       }
       html.app-embedded .hero-then {
-        padding: 16px 15px 16px;
-        gap: 14px;
+        padding: 15px 15px 16px;
+        gap: 12px;
       }
       html.app-embedded .hero-then h2 {
-        font-size: 19px;
+        font-size: 18px;
         line-height: 1.1;
-        margin-top: 10px;
+        margin-top: 8px;
       }
       html.app-embedded .hero-then .archive-copy {
         font-size: 11.5px;
-        line-height: 1.62;
-        margin-top: 11px;
+        line-height: 1.6;
+        margin-top: 10px;
       }
       html.app-embedded .wire-row {
         padding: 12px 15px;
@@ -695,9 +728,8 @@
         display: flex;
         flex-direction: column;
         justify-content: center;
-        padding: 14px 14px;
-        gap: 12px;
-        cursor: pointer;
+        padding: 12px 14px;
+        gap: 11px;
       }
       html.app-embedded .hero-now,
       html.app-embedded .hero-then,
@@ -715,6 +747,8 @@
         border-bottom: 1px solid var(--rule-soft);
       }
       html.app-embedded .axis-plate { display: none; }
+      html.app-embedded .axis-top,
+      html.app-embedded .axis-bottom { display: flex; }
       html.app-embedded .axis-top {
         width: auto;
         justify-content: flex-start;
@@ -785,6 +819,7 @@
         background: var(--black);
         color: var(--lime);
         text-align: center;
+        text-decoration: none;
         cursor: pointer;
         user-select: none;
         -webkit-user-select: none;
@@ -844,9 +879,10 @@
           <div>
             <div class="kicker">
               <span class="mono" id="now-kicker" style="color:var(--white);">—</span>
-              <span class="mono" id="now-pub" style="color:var(--white-44);">—</span>
+              <span class="mono kicker-themes" id="kicker-themes">—</span>
+              <span class="mono kicker-pub" id="now-pub" style="color:var(--white-44);">—</span>
             </div>
-            <h1 id="now-title">Pulling live works and historical echoes…</h1>
+            <h1><a class="headline-link" id="now-title" href="#" target="_blank" rel="noopener noreferrer">Pulling live works and historical echoes…</a></h1>
             <p class="copy" id="now-copy">
               Reading contemporary essays and columns alongside public-domain texts from past centuries.
             </p>
@@ -870,7 +906,7 @@
               <span class="mono" id="then-year">—</span>
               <span class="mono" id="then-source" style="opacity:.55;">ARCHIVE</span>
             </div>
-            <h2 id="then-title">Matching archival work…</h2>
+            <h2><a class="headline-link" id="then-title" href="#" target="_blank" rel="noopener noreferrer">Matching archival work…</a></h2>
             <p class="archive-copy" id="then-copy"></p>
           </div>
           <div class="action-row">
@@ -889,12 +925,12 @@
     </footer>
   </div>
 
-  <button class="mini-buzz" id="mini-buzz" type="button" aria-label="Cycle key buzzwords">
+  <a class="mini-buzz" id="mini-buzz" href="#" target="_blank" rel="noopener noreferrer" aria-label="Open featured CIRKULAR.wire story">
     <span class="mini-buzz-words" id="mini-buzz-words">
       <span class="mini-buzz-word">WIRE</span>
     </span>
     <span class="mini-buzz-meta" id="mini-buzz-meta">LOADING</span>
-  </button>
+  </a>
 
   <script>
     (() => {
@@ -904,6 +940,7 @@
 
       const heroEl = document.getElementById("hero");
       const nowKicker = document.getElementById("now-kicker");
+      const kickerThemes = document.getElementById("kicker-themes");
       const nowPub = document.getElementById("now-pub");
       const nowTitle = document.getElementById("now-title");
       const nowCopy = document.getElementById("now-copy");
@@ -966,8 +1003,15 @@
         return out;
       }
 
+      function getPlateSize() {
+        if (document.documentElement.classList.contains("app-embedded") && window.innerWidth <= 520) {
+          return { w: 340, h: 96 };
+        }
+        return { w: 214, h: 286 };
+      }
+
       function drawFallbackPlate(seedText) {
-        const w = 214, h = 286;
+        const { w, h } = getPlateSize();
         plateCanvas.width = w;
         plateCanvas.height = h;
         const ctx = plateCanvas.getContext("2d");
@@ -1019,7 +1063,7 @@
         img.onload = () => {
           if (ticket !== renderTicket) return;
           try {
-            const w = 214, h = 286;
+            const { w, h } = getPlateSize();
             const off = document.createElement("canvas");
             off.width = w; off.height = h;
             const g = off.getContext("2d", { willReadFrequently: true });
@@ -1047,6 +1091,7 @@
         nowKicker.textContent = pair.now.dateLabel;
         nowPub.textContent = pair.now.publication.toUpperCase();
         nowTitle.textContent = pair.now.title;
+        nowTitle.href = pair.now.url;
         nowCopy.textContent = pair.now.excerpt;
 
         nowCta.href = pair.now.url;
@@ -1056,7 +1101,10 @@
 
         axisDelta.textContent = `${pair.deltaYears} YEARS APART`;
         const topThemes = (pair.themes || ["CULTURE", "HISTORY"]).slice(0, 2);
-        axisThemes.textContent = topThemes.join(" · ");
+        const themesLabel = topThemes.join(" · ");
+        axisThemes.textContent = themesLabel;
+        if (kickerThemes) kickerThemes.textContent = themesLabel;
+        if (miniBuzzBtn) miniBuzzBtn.href = pair.now.url;
         if (miniBuzzWords) {
           miniBuzzWords.innerHTML = "";
           for (const word of topThemes) {
@@ -1074,6 +1122,7 @@
         thenYear.textContent = String(pair.then.year);
         thenSource.textContent = (pair.then.publication || "PUBLIC DOMAIN").toUpperCase();
         thenTitle.textContent = pair.then.title;
+        thenTitle.href = pair.then.url;
         thenCopy.textContent = `“${pair.then.excerpt.replace(/^["“]|["”]$/g, "")}”`;
         thenCta.href = pair.then.url;
         thenCta.textContent = `OPEN ${pair.then.year} TEXT ↗`;
@@ -1139,13 +1188,7 @@
         }
       }
 
-      if (miniBuzzBtn) {
-        miniBuzzBtn.addEventListener("click", () => {
-          if (!pairs.length) return;
-          activeIdx = (activeIdx + 1) % pairs.length;
-          renderActive();
-        });
-      }
+      // Clicking non-link space on the compact card cycles to the next pair; clicking any headline or mini buzzwords opens the story directly
       heroEl.addEventListener("click", (e) => {
         if (!document.documentElement.classList.contains("app-embedded")) return;
         if (window.innerWidth > 300 && window.innerHeight > 360) return;
