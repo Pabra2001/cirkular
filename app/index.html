@@ -13,8 +13,8 @@
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
     <title>CIRKULAR.app</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
-  <link rel="stylesheet" href="../transitions.css?rev=canvas-4">
-  <script src="../cirkular-nav.js?rev=2"></script>
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-5">
+  <script src="../cirkular-nav.js?rev=3"></script>
   <style>
     @font-face {
       font-family: "Cirkular Inter";
@@ -436,7 +436,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="/tv/?embed=app&rev=radio-persist-v12" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=radio-persist-v12" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
@@ -532,11 +532,18 @@
     });
     window.addEventListener("pagehide", () => syncStationAudio(false));
 
+    (window.__ckCanvasReady || Promise.resolve()).then(() => {
+      if (frameTv && frameTv.dataset.src && frameTv.getAttribute("src") === "about:blank") {
+        frameTv.src = frameTv.dataset.src;
+      }
+      if (mobileAudio && !radioLoaded) {
+        frameRadio.src = "/radio/?embed=app&rev=radio-persist-v12";
+        radioLoaded = true;
+      }
+    });
+
     if (mobileAudio) {
       window.addEventListener("focus", retryVisibleTv);
-      // Have the Radio document ready so its play call can run inside the tab tap.
-      frameRadio.src = "/radio/?embed=app&rev=radio-persist-v12";
-      radioLoaded = true;
     }
 
     window.addEventListener("pageshow", event => {

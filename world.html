@@ -19,8 +19,8 @@
   if (isMacWidget) document.documentElement.classList.add('mac-widget');
 })();
 </script>
-<link rel="stylesheet" href="./transitions.css?rev=canvas-4">
-<script src="./cirkular-nav.js?rev=2"></script>
+<link rel="stylesheet" href="./transitions.css?rev=canvas-5">
+<script src="./cirkular-nav.js?rev=3"></script>
 <script type="module" src="world.js?rev=fast-stream-14"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
@@ -233,9 +233,7 @@
     if (href !== './' && href !== '/' && !href.endsWith('/')) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    const dir = location.hash === '#manifesto' ? 'go-right' : 'go-down';
-    document.documentElement.dataset.vt = dir;
-    try { sessionStorage.setItem('ck-vt', dir); } catch {}
+    window.__ckArmNav?.('./');
     location.href = './';
   }, true);
 })();

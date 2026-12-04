@@ -7,6 +7,15 @@ html[data-vt] {
   view-transition-name: root !important;
 }
 
+/* Never let the top-layer transition overlay swallow user clicks during the settle tail */
+::view-transition,
+::view-transition-group(*),
+::view-transition-image-pair(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  pointer-events: none;
+}
+
 ::view-transition {
   background: #050604;
 }
@@ -44,81 +53,149 @@ html:not([data-vt])::view-transition-new(root) {
 }
 
 /* =========================================================================
-   SEAMLESS FIGMA-STYLE 2D CANVAS PAN
-   Weightless ease-in-out glide (starts softly from rest, no aggressive yank,
-   pixel-flush 100% edge-to-edge sheets moving in lockstep across one plane):
-     go-left  : old pans RIGHT (+100%), new pans in from LEFT  (-100% -> 0)
-     go-right : old pans LEFT  (-100%), new pans in from RIGHT (+100% -> 0)
-     go-up    : old pans DOWN  (+100%), new pans in from TOP   (-100% -> 0)
-     go-down  : old pans UP    (-100%), new pans in from BOTTOM(+100% -> 0)
+   SEAMLESS FIGMA-STYLE 8-DIRECTION 2D CANVAS PAN
+   Home sits at (0, 0); every page occupies its own compass tile around it:
+     NW (-1, -1): App         N (0, -1): Archive       NE (+1, -1): TV
+     W  (-1,  0): Manifesto   ● (0,  0): Home          E  (+1,  0): Marketplace
+     SW (-1, +1): Radio       S (0, +1): Plugin        SE (+1, +1): Wire
+   Weightless ease-in-out glide: starts softly from rest, no aggressive yank.
    ========================================================================= */
 
 :root {
-  --ck-canvas-dur: 560ms;
+  --ck-canvas-dur: 500ms;
+  --ck-canvas-diag-dur: 560ms;
   --ck-canvas-ease: cubic-bezier(0.55, 0.04, 0.18, 1);
 }
 
-html[data-vt="go-left"]::view-transition-old(root) {
-  animation: ck-canvas-out-right var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+/* Cardinal directions */
+html[data-vt="go-w"]::view-transition-old(root) {
+  animation: ck-out-e var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
-html[data-vt="go-left"]::view-transition-new(root) {
-  animation: ck-canvas-in-left var(--ck-canvas-dur) var(--ck-canvas-ease) both;
-}
-
-html[data-vt="go-right"]::view-transition-old(root) {
-  animation: ck-canvas-out-left var(--ck-canvas-dur) var(--ck-canvas-ease) both;
-}
-html[data-vt="go-right"]::view-transition-new(root) {
-  animation: ck-canvas-in-right var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+html[data-vt="go-w"]::view-transition-new(root) {
+  animation: ck-in-w var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 
-html[data-vt="go-up"]::view-transition-old(root) {
-  animation: ck-canvas-out-down var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+html[data-vt="go-e"]::view-transition-old(root) {
+  animation: ck-out-w var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
-html[data-vt="go-up"]::view-transition-new(root) {
-  animation: ck-canvas-in-top var(--ck-canvas-dur) var(--ck-canvas-ease) both;
-}
-
-html[data-vt="go-down"]::view-transition-old(root) {
-  animation: ck-canvas-out-up var(--ck-canvas-dur) var(--ck-canvas-ease) both;
-}
-html[data-vt="go-down"]::view-transition-new(root) {
-  animation: ck-canvas-in-bottom var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+html[data-vt="go-e"]::view-transition-new(root) {
+  animation: ck-in-e var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 
-@keyframes ck-canvas-out-left {
+html[data-vt="go-n"]::view-transition-old(root) {
+  animation: ck-out-s var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-n"]::view-transition-new(root) {
+  animation: ck-in-n var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+
+html[data-vt="go-s"]::view-transition-old(root) {
+  animation: ck-out-n var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-s"]::view-transition-new(root) {
+  animation: ck-in-s var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+
+/* Diagonal directions */
+html[data-vt="go-ne"]::view-transition-old(root) {
+  animation: ck-out-sw var(--ck-canvas-diag-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-ne"]::view-transition-new(root) {
+  animation: ck-in-ne var(--ck-canvas-diag-dur) var(--ck-canvas-ease) both;
+}
+
+html[data-vt="go-sw"]::view-transition-old(root) {
+  animation: ck-out-ne var(--ck-canvas-diag-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-sw"]::view-transition-new(root) {
+  animation: ck-in-sw var(--ck-canvas-diag-dur) var(--ck-canvas-ease) both;
+}
+
+html[data-vt="go-nw"]::view-transition-old(root) {
+  animation: ck-out-se var(--ck-canvas-diag-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-nw"]::view-transition-new(root) {
+  animation: ck-in-nw var(--ck-canvas-diag-dur) var(--ck-canvas-ease) both;
+}
+
+html[data-vt="go-se"]::view-transition-old(root) {
+  animation: ck-out-nw var(--ck-canvas-diag-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-se"]::view-transition-new(root) {
+  animation: ck-in-se var(--ck-canvas-diag-dur) var(--ck-canvas-ease) both;
+}
+
+/* Cardinal keyframes */
+@keyframes ck-out-w {
   from { transform: translate3d(0, 0, 0); }
   to   { transform: translate3d(-100%, 0, 0); }
 }
-@keyframes ck-canvas-in-right {
+@keyframes ck-in-e {
   from { transform: translate3d(100%, 0, 0); }
   to   { transform: translate3d(0, 0, 0); }
 }
 
-@keyframes ck-canvas-out-right {
+@keyframes ck-out-e {
   from { transform: translate3d(0, 0, 0); }
   to   { transform: translate3d(100%, 0, 0); }
 }
-@keyframes ck-canvas-in-left {
+@keyframes ck-in-w {
   from { transform: translate3d(-100%, 0, 0); }
   to   { transform: translate3d(0, 0, 0); }
 }
 
-@keyframes ck-canvas-out-up {
+@keyframes ck-out-n {
   from { transform: translate3d(0, 0, 0); }
   to   { transform: translate3d(0, -100%, 0); }
 }
-@keyframes ck-canvas-in-bottom {
+@keyframes ck-in-s {
   from { transform: translate3d(0, 100%, 0); }
   to   { transform: translate3d(0, 0, 0); }
 }
 
-@keyframes ck-canvas-out-down {
+@keyframes ck-out-s {
   from { transform: translate3d(0, 0, 0); }
   to   { transform: translate3d(0, 100%, 0); }
 }
-@keyframes ck-canvas-in-top {
+@keyframes ck-in-n {
   from { transform: translate3d(0, -100%, 0); }
+  to   { transform: translate3d(0, 0, 0); }
+}
+
+/* Diagonal keyframes */
+@keyframes ck-out-sw {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-100%, 100%, 0); }
+}
+@keyframes ck-in-ne {
+  from { transform: translate3d(100%, -100%, 0); }
+  to   { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes ck-out-ne {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(100%, -100%, 0); }
+}
+@keyframes ck-in-sw {
+  from { transform: translate3d(-100%, 100%, 0); }
+  to   { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes ck-out-se {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(100%, 100%, 0); }
+}
+@keyframes ck-in-nw {
+  from { transform: translate3d(-100%, -100%, 0); }
+  to   { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes ck-out-nw {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-100%, -100%, 0); }
+}
+@keyframes ck-in-se {
+  from { transform: translate3d(100%, 100%, 0); }
   to   { transform: translate3d(0, 0, 0); }
 }
 
