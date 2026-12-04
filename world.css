@@ -457,31 +457,18 @@ body[data-scene="upload"], html:has(body[data-scene="upload"]) { background: #00
 .art-dialog .art-caption span {
  display: inline-block;
  max-width: min(92vw, 680px);
- padding: 5px 13px;
- border-radius: 999px;
- background: rgba(0, 0, 0, .62);
- -webkit-backdrop-filter: blur(8px);
- backdrop-filter: blur(8px);
+ padding: 2px 4px !important;
+ border-radius: 0 !important;
+ background: rgba(0, 0, 0, .78) !important;
+ -webkit-backdrop-filter: blur(6px);
+ backdrop-filter: blur(6px);
+ line-height: 1.15;
  pointer-events: auto;
 }
 .art-dialog[data-magnify="true"] .art-caption,
 .art-dialog[data-magnified="true"] .art-caption {
  position:absolute;
  inset:auto 0 10px;
-}
-.art-dialog[data-magnify="true"] .art-controls > *,
-.art-dialog[data-magnified="true"] .art-controls > *,
-.art-dialog[data-magnify="true"] .art-close,
-.art-dialog[data-magnified="true"] .art-close {
- background: rgba(0, 0, 0, .60) !important;
- -webkit-backdrop-filter: blur(8px);
- backdrop-filter: blur(8px);
- border-radius: 999px !important;
- padding: 4px 12px !important;
-}
-.art-dialog[data-magnify="true"] .art-close,
-.art-dialog[data-magnified="true"] .art-close {
- padding: 0 !important;
 }
 
 .upload-panel h1 { color:color-mix(in srgb, var(--lime) 68%, #b4baa4); filter:blur(.45px); opacity:.8; }
@@ -791,8 +778,39 @@ body:has(.catalog-entry:not([hidden])) .cirkular-back.back-arrow {
 .art-dialog .art-controls [data-art="mute"] { grid-column: 2; justify-self: center; }
 .art-dialog .art-controls [data-art="upload"] { grid-column: 4; justify-self: center; }
 .art-dialog .art-controls [data-art="download"] { grid-column: 5; justify-self: end; }
-.art-dialog .art-controls button,
-.art-dialog .art-controls a {
+html:not(.app-embedded) .art-dialog .art-controls button,
+html:not(.app-embedded) .art-dialog .art-controls a {
+  display: inline-block !important;
+  width: max-content !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 2px 4px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  line-height: 1.1 !important;
+  background: rgba(0, 0, 0, .74) !important;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: var(--cirkular-green) !important;
+}
+html:not(.app-embedded) .art-dialog .art-close {
+  display: inline-grid !important;
+  place-items: center !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 2px 5px !important;
+  line-height: 1 !important;
+  background: rgba(0, 0, 0, .74) !important;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: var(--cirkular-green) !important;
+}
+html.app-embedded .art-dialog .art-controls button,
+html.app-embedded .art-dialog .art-controls a {
   border: 0 !important;
   border-radius: 0 !important;
   padding: 0 !important;
