@@ -1380,6 +1380,13 @@
       justify-content: center;
     }
 
+    @media (min-width: 1100px) {
+      html.portfolio-embedded .top {
+        justify-content: flex-end;
+        padding-inline: clamp(1rem, 2.2vw, 2rem);
+      }
+    }
+
     html.portfolio-embedded :is(.top-left, .wire-item:not(.is-open), .wire-row-wrap, .foot),
     html.portfolio-embedded .shell:not(:has(.wire-item.is-open .now-title-link)) .widget-pager {
       display: none;
