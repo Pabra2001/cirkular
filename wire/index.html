@@ -1707,7 +1707,12 @@
           itemEl.querySelector(".row-echo").textContent = pair.then.title;
 
           // Populate expanded editorial hero
-          itemEl.querySelector(".kicker-date").textContent = pair.now.dateLabel;
+          const nowAuthor = String(pair.now.author || "").trim();
+          const nowPubNorm = String(pair.now.publication || "").trim().toLowerCase();
+          const showNowAuthor = nowAuthor && nowAuthor.toLowerCase() !== nowPubNorm && !nowPubNorm.includes(nowAuthor.toLowerCase()) && !nowAuthor.toLowerCase().includes(nowPubNorm);
+          itemEl.querySelector(".kicker-date").textContent = showNowAuthor
+            ? `${pair.now.dateLabel} · ${nowAuthor.toUpperCase()}`
+            : pair.now.dateLabel;
           itemEl.querySelector(".kicker-themes").textContent = themesLabel;
           itemEl.querySelector(".kicker-pub").textContent = pair.now.publication.toUpperCase();
           const nowTitleLink = itemEl.querySelector(".now-title-link");
@@ -1744,7 +1749,10 @@
             plateCapEl.hidden = false;
           }
 
-          itemEl.querySelector(".kicker-year").textContent = String(pair.then.year);
+          const thenAuthor = String(pair.then.author || "").trim();
+          itemEl.querySelector(".kicker-year").textContent = thenAuthor
+            ? `${pair.then.year} · ${thenAuthor.toUpperCase()}`
+            : String(pair.then.year);
           itemEl.querySelector(".kicker-source").textContent = (pair.then.publication || "PUBLIC DOMAIN").toUpperCase();
           const thenTitleLink = itemEl.querySelector(".then-title-link");
           thenTitleLink.textContent = pair.then.title;

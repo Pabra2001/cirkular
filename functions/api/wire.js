@@ -555,6 +555,7 @@ const ARCHIVE_CANON = [
     domains: ["HOUSING", "URBANISM"],
     themes: ["HOUSING", "TENEMENTS"],
     title: "How the Other Half Lives",
+    author: "Jacob Riis",
     publication: "Charles Scribner’s Sons",
     year: 1890,
     excerpt: "The tenement has become the measure of the city’s conscience, because what begins as an expedient for crowding workers near their benches soon hardens into a permanent architecture of rent. Every dark airshaft and subdivided parlor records an arithmetic in which land value rises faster than human dignity.\n\nWe have built our metropolises as though shelter were merely a speculation in square footage rather than the physical foundation of civic life.",
@@ -564,6 +565,7 @@ const ARCHIVE_CANON = [
     domains: ["HOUSING", "LABOR"],
     themes: ["HOUSING", "LANDLORDS"],
     title: "Progress and Poverty",
+    author: "Henry George",
     publication: "D. Appleton & Co.",
     year: 1879,
     excerpt: "Where population thickens and productive power increases, it is not wages that climb first, nor the ease of the workman’s dwelling, but the price of the ground beneath his feet. Every improvement in transit, industry, or civic order translates swiftly into higher rent demanded by those who merely hold title to the soil.\n\nThus the very progress that should lighten the burden of shelter continually pushes a home further out of reach.",
@@ -573,6 +575,7 @@ const ARCHIVE_CANON = [
     domains: ["METRICS", "EDUCATION"],
     themes: ["METRICS", "EXAMINATIONS"],
     title: "The Sacrifice of Education to Examination",
+    author: "Auberon Herbert",
     publication: "The Nineteenth Century",
     year: 1888,
     excerpt: "When competitive examination is made the supreme gatekeeper of reward, the mind ceases to ask what is true and asks only what will score. Teachers and pupils alike become experts in anticipating the examiner’s rubric, trading genuine inquiry for the brisk manufacture of countable marks.\n\nWhatever can be tallied quickly drives out whatever ripens slowly; the proxy usurps the very faculty it was invented to measure.",
@@ -582,6 +585,7 @@ const ARCHIVE_CANON = [
     domains: ["METRICS", "AUTOMATION"],
     themes: ["METRICS", "MECHANISM"],
     title: "The Principles of Scientific Management",
+    author: "Frederick Winslow Taylor",
     publication: "Harper & Brothers",
     year: 1911,
     excerpt: "In the past the man has been first; in the future the system must be first. Every motion is timed with a stopwatch, reduced to a rule, and bound to a differential bonus so that human judgment gives way to standardized performance.\n\nYet once the score becomes the sole language between organizer and performer, every effort narrows to satisfying the gauge rather than mastering the craft.",
@@ -591,6 +595,7 @@ const ARCHIVE_CANON = [
     domains: ["AUTOMATION", "METRICS"],
     themes: ["AUTOMATION", "MACHINERY"],
     title: "Darwin Among the Machines",
+    author: "Samuel Butler",
     publication: "The Press (Christchurch)",
     year: 1863,
     excerpt: "Day by day the machines are gaining ground upon us; day by day we are becoming more subservient to them; more men are daily bound down as slaves to tend them, more men are daily devoting the energies of their whole lives to the development of mechanical life.\n\nThe upshot is simply a question of time, but that the time will come when the machines will hold the real supremacy over the world and its inhabitants is what no person of a truly philosophic mind can for a moment question.",
@@ -600,6 +605,7 @@ const ARCHIVE_CANON = [
     domains: ["LABOR", "AUTOMATION"],
     themes: ["LABOR", "TOIL"],
     title: "Useful Work versus Useless Toil",
+    author: "William Morris",
     publication: "Signs of Change",
     year: 1888,
     excerpt: "It is waste of life to compel millions of hands to spend their days manufacturing makeshift things made not to be used and loved, but merely to be sold and replaced. Worthy work carries with it the hope of pleasure in rest, the hope of pleasure in our using what it makes, and the hope of pleasure in our daily creative skill.\n\nAll other work but this is worthless; it is slaves’ work—mere toiling to live, that we may live to toil.",
@@ -609,6 +615,7 @@ const ARCHIVE_CANON = [
     domains: ["LABOR", "BUREAUCRACY"],
     themes: ["LABOR", "LEISURE"],
     title: "In Praise of Idleness",
+    author: "Bertrand Russell",
     publication: "Harper’s Magazine",
     year: 1932,
     excerpt: "Modern technique has made it possible to diminish enormously the amount of labor required to secure the necessaries of life for everyone. Yet instead of shortening the hours of work for all, we keep half the population exhausted at pointless tasks while leaving the rest in anxious unemployment.\n\nThe morality of work is the morality of slaves, and the modern world has no need of slavery.",
@@ -618,6 +625,7 @@ const ARCHIVE_CANON = [
     domains: ["MONOPOLY", "TRANSIT"],
     themes: ["MONOPOLY", "TRUSTS"],
     title: "The History of the Standard Oil Company",
+    author: "Ida M. Tarbell",
     publication: "McClure’s Magazine",
     year: 1904,
     excerpt: "To control the highway by which every rival must reach the market is far more decisive than producing a better commodity. Secret rebates and closed pipelines turn open commerce into a tollbooth owned by a single combination.\n\nWhen one interest governs both the conduit and the trade that passes through it, competition survives only on sufferance.",
@@ -627,6 +635,7 @@ const ARCHIVE_CANON = [
     domains: ["SPECULATION", "MONOPOLY"],
     themes: ["SPECULATION", "BUBBLES"],
     title: "Extraordinary Popular Delusions and the Madness of Crowds",
+    author: "Charles Mackay",
     publication: "Richard Bentley",
     year: 1841,
     excerpt: "Men, it has been well said, think in herds; it will be seen that they go mad in herds, while they only recover their senses slowly, and one by one. In every speculative mania, sober merchants abandon their ordinary calling to trade in paper promises whose sole merit is that tomorrow’s buyer will pay still more.\n\nNo absurdity is too wild once rising prices lend it the appearance of collective wisdom.",
@@ -636,6 +645,7 @@ const ARCHIVE_CANON = [
     domains: ["PROPAGANDA", "JOURNALISM"],
     themes: ["PROPAGANDA", "PRESS"],
     title: "Propaganda",
+    author: "Edward Bernays",
     publication: "Horace Liveright",
     year: 1928,
     excerpt: "The conscious and intelligent manipulation of the organized habits and opinions of the masses is an important element in democratic society. Those who manipulate this unseen mechanism of society constitute an invisible government which is the true ruling power of our country.\n\nWe are governed, our minds are molded, our tastes formed, our ideas suggested, largely by men we have never heard of.",
@@ -645,6 +655,7 @@ const ARCHIVE_CANON = [
     domains: ["JOURNALISM", "PROPAGANDA"],
     themes: ["JOURNALISM", "PUBLICITY"],
     title: "Public Opinion",
+    author: "Walter Lippmann",
     publication: "Harcourt, Brace & Co.",
     year: 1922,
     excerpt: "The press is like the beam of a searchlight that moves restlessly about, bringing one episode and then another out of darkness into vision. Men cannot do the work of the world by this light alone, for news and truth are not the same thing.\n\nThe function of news is to signalize an event; the function of truth is to bring to light the hidden facts and set them into relation with each other.",
@@ -654,6 +665,7 @@ const ARCHIVE_CANON = [
     domains: ["CENSORSHIP", "JOURNALISM"],
     themes: ["CENSORSHIP", "PRINT"],
     title: "Areopagitica",
+    author: "John Milton",
     publication: "London Pamphlet",
     year: 1644,
     excerpt: "As good almost kill a man as kill a good book: who kills a man kills a reasonable creature, God’s image; but he who destroys a good book, kills reason itself. Truth and understanding are not such wares as to be monopolized and traded in by tickets and statutes and standards.\n\nGive me the liberty to know, to utter, and to argue freely according to conscience, above all liberties.",
@@ -663,6 +675,7 @@ const ARCHIVE_CANON = [
     domains: ["CENSORSHIP", "BUREAUCRACY"],
     themes: ["CENSORSHIP", "DISSENT"],
     title: "On Liberty",
+    author: "John Stuart Mill",
     publication: "John W. Parker & Son",
     year: 1859,
     excerpt: "If all mankind minus one were of one opinion, and only one person were of the contrary opinion, mankind would be no more justified in silencing that one person than he, if he had the power, would be justified in silencing mankind.\n\nThe peculiar evil of silencing the expression of an opinion is that it is robbing the human race—those who dissent from the opinion still more than those who hold it.",
@@ -672,6 +685,7 @@ const ARCHIVE_CANON = [
     domains: ["SURVEILLANCE", "JOURNALISM"],
     themes: ["SURVEILLANCE", "PRIVACY"],
     title: "The Right to Privacy",
+    author: "Samuel D. Warren & Louis D. Brandeis",
     publication: "Harvard Law Review",
     year: 1890,
     excerpt: "Instantaneous photographs and newspaper enterprise have invaded the sacred precincts of private and domestic life; and numerous mechanical devices threaten to make good the prediction that what is whispered in the closet shall be proclaimed from the house-tops.\n\nThe intensity and complexity of life, attendant upon advancing civilization, have rendered necessary some retreat from the world, so that solitude and privacy become more essential to the individual than ever before.",
@@ -681,6 +695,7 @@ const ARCHIVE_CANON = [
     domains: ["DETENTION", "BUREAUCRACY"],
     themes: ["DETENTION", "PRISONS"],
     title: "On Crimes and Punishments",
+    author: "Cesare Beccaria",
     publication: "Livorno Treatise",
     year: 1764,
     excerpt: "A man cannot be called guilty before the sentence of a judge, nor can society deprive him of public protection until it has been decided that he has violated the conditions under which it was granted. Secret accusations and indefinite custody convert law itself into an instrument of terror.\n\nEvery act of authority of one man over another that does not derive from absolute necessity is tyrannical.",
@@ -690,6 +705,7 @@ const ARCHIVE_CANON = [
     domains: ["WARFARE", "MONOPOLY"],
     themes: ["WARFARE", "CONSCRIPTION"],
     title: "The Moral Equivalent of War",
+    author: "William James",
     publication: "McClure’s Magazine",
     year: 1910,
     excerpt: "History is a bath of blood, yet militarism remains the great preserver of our ideals of hardihood because peaceful life has rarely invented a collective discipline equal to it. Every generation vows that commercial interdependence has rendered warfare obsolete, only to discover that prestige and pride still outrun calculation.\n\nUnless peace can enlist the civic energies that war commands, nations will continue to march back toward the barracks.",
@@ -699,6 +715,7 @@ const ARCHIVE_CANON = [
     domains: ["URBANISM", "ATTENTION"],
     themes: ["URBANISM", "METROPOLIS"],
     title: "The Metropolis and Mental Life",
+    author: "Georg Simmel",
     publication: "Dresden Lecture",
     year: 1903,
     excerpt: "The psychological foundation upon which the metropolitan individuality is erected is the intensification of emotional life due to the swift and continuous shift of external and internal stimuli. To protect himself against the uprooting of this ceaseless stream, the city dweller reacts primarily with his head instead of his heart.\n\nThus the metropolis breeds a blasé reserve—an armor of indifference forged to survive the crowd.",
@@ -708,6 +725,7 @@ const ARCHIVE_CANON = [
     domains: ["TRANSIT", "ENERGY"],
     themes: ["TRANSIT", "RAILROADS"],
     title: "Walden — Sounds",
+    author: "Henry David Thoreau",
     publication: "Ticknor & Fields",
     year: 1854,
     excerpt: "We do not ride on the railroad; it rides upon us. Have you ever thought what those sleepers are that underlie the railroad? Each one is a man, an Irishman, or a Yankee man, laid down in the sand while the cars run smoothly over them.\n\nMen have an indistinct notion that if they keep up this activity of joint stocks and spades long enough all will at length ride somewhere, in next to no time, and for nothing.",
@@ -717,6 +735,7 @@ const ARCHIVE_CANON = [
     domains: ["ENERGY", "AUTOMATION"],
     themes: ["ENERGY", "COAL"],
     title: "The Coal Question",
+    author: "William Stanley Jevons",
     publication: "Macmillan & Co.",
     year: 1865,
     excerpt: "It is wholly a confusion of ideas to suppose that the economical use of fuel is equivalent to a diminished consumption. The very contrary is the truth: as a rule, new modes of economy lead directly to an increase of consumption, because cheaper power multiplies every industry that feeds upon it.\n\nEvery improvement in the engine widens the appetite it was expected to appease.",
@@ -726,6 +745,7 @@ const ARCHIVE_CANON = [
     domains: ["FORESTRY", "AGRICULTURE"],
     themes: ["FORESTRY", "CONSERVATION"],
     title: "The American Forests",
+    author: "John Muir",
     publication: "Atlantic Monthly",
     year: 1897,
     excerpt: "The forests of America, however slighted by man, must have been a great delight to God; for they were the best He ever planted. Yet in a single lifetime of reckless clearing and blight, whole provinces of ancient timber are stripped bare as though watersheds and living canopies were expendable lumber.\n\nAny fool can destroy trees; they cannot run away, and once a great woodland is broken, centuries are scarcely enough to mend it.",
@@ -735,6 +755,7 @@ const ARCHIVE_CANON = [
     domains: ["PHOTOGRAPHY", "AUTHORSHIP"],
     themes: ["PHOTOGRAPHY", "IMITATION"],
     title: "The Modern Public and Photography",
+    author: "Charles Baudelaire",
     publication: "Revue Française",
     year: 1859,
     excerpt: "If photography is allowed to supplement art in some of its functions, it will soon have supplanted or corrupted it altogether, thanks to the stupidity of the multitude which is its natural ally. It is time, then, for it to return to its true duty, which is to be the servant of the sciences and arts—like printing or shorthand, which have neither created nor supplemented literature.\n\nIndustry, by invading the territories of art, has become art’s most mortal enemy.",
@@ -744,6 +765,7 @@ const ARCHIVE_CANON = [
     domains: ["AUTHORSHIP", "READING"],
     themes: ["AUTHORSHIP", "CRITICISM"],
     title: "The Critic as Artist",
+    author: "Oscar Wilde",
     publication: "Intentions",
     year: 1891,
     excerpt: "It is much more difficult to talk about a thing than to do it. In the sphere of actual life that is of course obvious; anybody can make history, only a great writer can write it.\n\nAction is always easy, and when presented to us in its most urgent form, which is that of blind necessity, it requires no thought at all. It is the critical spirit alone that invents fresh forms and keeps culture awake.",
@@ -753,6 +775,7 @@ const ARCHIVE_CANON = [
     domains: ["READING", "EDUCATION"],
     themes: ["READING", "LIBRARIES"],
     title: "Sesame and Lilies",
+    author: "John Ruskin",
     publication: "Smith, Elder & Co.",
     year: 1865,
     excerpt: "All books are divisible into two classes: the books of the hour, and the books of all time. Yet we squander our few waking hours in the ephemeral chatter of the news-stall while the quiet company of the finest minds waits unopened upon our shelves.\n\nA book is essentially not a talked thing, but a written thing—written not with a view of mere communication, but of permanence.",
@@ -762,6 +785,7 @@ const ARCHIVE_CANON = [
     domains: ["MUSIC", "CINEMA"],
     themes: ["MUSIC", "ACOUSTICS"],
     title: "The Origin and Function of Music",
+    author: "Herbert Spencer",
     publication: "Fraser’s Magazine",
     year: 1857,
     excerpt: "Cadence is the commentary of the emotions upon the propositions of the intellect. Before a single instrument was carved or a notation written, the rise and fall of the human voice under excitement carried the germ of every symphony.\n\nMusic survives every fashion not as mere ornament, but as an exact language of feeling that begins where ordinary speech exhausts its reach.",
@@ -771,6 +795,7 @@ const ARCHIVE_CANON = [
     domains: ["CINEMA", "PHOTOGRAPHY"],
     themes: ["CINEMA", "SPECTACLE"],
     title: "The Photoplay: A Psychological Study",
+    author: "Hugo Münsterberg",
     publication: "D. Appleton & Co.",
     year: 1916,
     excerpt: "The photoplay tells us the human story by overcoming the forms of the outer world—namely space, time, and causality—and by adjusting the events to the forms of the inner world, namely attention, memory, imagination, and emotion.\n\nThe close-up has objectified in our world of perception our mental act of attention, turning the screen into a visible mirror of consciousness itself.",
@@ -780,6 +805,7 @@ const ARCHIVE_CANON = [
     domains: ["ARCHITECTURE", "URBANISM"],
     themes: ["ARCHITECTURE", "ORNAMENT"],
     title: "The Tall Office Building Artistically Considered",
+    author: "Louis Sullivan",
     publication: "Lippincott’s Magazine",
     year: 1896,
     excerpt: "Whether it be the sweeping eagle in his flight, or the open apple-blossom, or the toiling work-horse, form ever follows function, and this is the law. Where function does not change, form does not change.\n\nA tall building must be every inch a proud and soaring thing, rising in sheer exultation from bottom to top, without a single dissenting line borrowed from dead stone temples.",
@@ -789,6 +815,7 @@ const ARCHIVE_CANON = [
     domains: ["ATTENTION", "SOLITUDE"],
     themes: ["ATTENTION", "HASTE"],
     title: "Life Without Principle",
+    author: "Henry David Thoreau",
     publication: "Atlantic Monthly",
     year: 1863,
     excerpt: "The ways by which you may get money almost without exception lead downward. We are in great haste to construct a magnetic telegraph from Maine to Texas; but Maine and Texas, it may be, have nothing important to communicate.\n\nIf a man walks in the woods for love of them half of each day, he is in danger of being regarded as a loafer; read not the Times, read the Eternities.",
@@ -798,6 +825,7 @@ const ARCHIVE_CANON = [
     domains: ["SOLITUDE", "FAMILY"],
     themes: ["SOLITUDE", "FRIENDSHIP"],
     title: "Society and Solitude",
+    author: "Ralph Waldo Emerson",
     publication: "Fields, Osgood & Co.",
     year: 1870,
     excerpt: "Solitude is impracticable, and society fatal. We must keep our head in the one and our hands in the other. The conditions are met if we keep our independence, yet do not lose our sympathy.\n\nA man is driven to solitude not because he hates his fellows, but because the noise of constant company leaves no room for a single unborrowed thought.",
@@ -807,6 +835,7 @@ const ARCHIVE_CANON = [
     domains: ["FASHION", "SPECULATION"],
     themes: ["FASHION", "LUXURY"],
     title: "The Theory of the Leisure Class",
+    author: "Thorstein Veblen",
     publication: "Macmillan",
     year: 1899,
     excerpt: "In order to gain and to hold the esteem of men it is not sufficient merely to possess wealth or power. The wealth or power must be put in evidence, for esteem is awarded only on evidence.\n\nNo apparel can be considered elegant, or even decent, if it shows the effect of manual labor on the part of the wearer; hence fashion perpetually discards what is still sound simply to signal fresh expenditure.",
@@ -816,6 +845,7 @@ const ARCHIVE_CANON = [
     domains: ["EDUCATION", "READING"],
     themes: ["EDUCATION", "PEDAGOGY"],
     title: "The Idea of a University",
+    author: "John Henry Newman",
     publication: "Longmans, Green & Co.",
     year: 1852,
     excerpt: "A university is not a birthplace of poets or of immortal authors, of founders of schools, leaders of colonies, or conquerors of nations. It is the place to which a thousand schools make contributions, where the intellect may safely range and speculate without being reduced to a mere trade apprenticeship.\n\nTo narrow education strictly to immediate utility is to starve the very judgment that practical life demands.",
@@ -825,6 +855,7 @@ const ARCHIVE_CANON = [
     domains: ["MEDICINE", "ATTENTION"],
     themes: ["MEDICINE", "FATIGUE"],
     title: "American Nervousness",
+    author: "George Miller Beard",
     publication: "G. P. Putnam’s Sons",
     year: 1881,
     excerpt: "The modern increase of nervous exhaustion follows closely upon five inventions: steam power, the periodical press, the telegraph, the sciences, and the mental activity of women and men working under perpetual clocks. Every telegram demands an immediate answer, and every morning paper brings the anxieties of an entire hemisphere to the breakfast table.\n\nThe human nerve was fashioned for seasonal rhythms, not for an unbroken electric current of urgency.",
@@ -834,6 +865,7 @@ const ARCHIVE_CANON = [
     domains: ["FAMILY", "LABOR"],
     themes: ["FAMILY", "DOMESTICITY"],
     title: "Women and Economics",
+    author: "Charlotte Perkins Gilman",
     publication: "Small, Maynard & Co.",
     year: 1898,
     excerpt: "The labor of women in the house, certainly, enables men to produce more wealth than they otherwise could; and in this way women are economic factors in society. Yet because domestic labor is paid only in board and affection rather than independent wages, its immense productive value disappears from every ledger.\n\nNo household arrangement can be called natural when half its members depend for bread upon personal favor.",
@@ -843,6 +875,7 @@ const ARCHIVE_CANON = [
     domains: ["RELIGION", "SOLITUDE"],
     themes: ["RELIGION", "BELIEF"],
     title: "The Varieties of Religious Experience",
+    author: "William James",
     publication: "Longmans, Green & Co.",
     year: 1902,
     excerpt: "Churches, when once established, live at second-hand upon tradition; but the founders of every church owed their power originally to the fact of their direct personal communion with the unseen. Institutional ritual preserves the ember, yet frequently smothers the private astonishment from which belief first sprang.\n\nBy their fruits ye shall know them, not by their roots.",
@@ -852,6 +885,7 @@ const ARCHIVE_CANON = [
     domains: ["PLAY", "SPECULATION"],
     themes: ["PLAY", "GAMES"],
     title: "The Philosophy of Play",
+    author: "Karl Groos",
     publication: "Popular Science Monthly",
     year: 1899,
     excerpt: "Play is neither mere idleness nor a trivial interlude between serious tasks; it is the rehearsal ground where instinct tests boundaries without fatal cost. The moment a game is subordinated entirely to gate receipts, wagers, and professional spectacle, its liberating spirit curdles into another branch of anxious industry.\n\nA society reveals its deepest appetites in what it chooses to call amusement.",
@@ -861,6 +895,7 @@ const ARCHIVE_CANON = [
     domains: ["AGRICULTURE", "FORESTRY"],
     themes: ["AGRICULTURE", "SOIL"],
     title: "Farmers of Forty Centuries",
+    author: "Franklin Hiram King",
     publication: "Mrs. F. H. King",
     year: 1911,
     excerpt: "Nothing is wasted where a civilization expects to eat from the same fields for four thousand years. Every canal silt, ash, and kitchen remnant returns to the furrow so that fertility is treated as a living trust rather than a mine to be exhausted in two generations.\n\nIndustrial abundance that strips the topsoil merely borrows from the unborn.",
@@ -1188,8 +1223,13 @@ function parseFeedXml(xml, feedMeta) {
       ? parsedDate.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).toUpperCase()
       : "RECENT";
 
-    const rawAuthor = extractTag(block, "dc:creator") || extractTag(block, "author") || feedMeta.author;
-    const author = stripHtml(rawAuthor).replace(/\s*\([^)]*@[^)]*\)/g, "").trim() || feedMeta.author;
+    const rawAuthorBlock = extractTag(block, "dc:creator") || extractTag(block, "author") || feedMeta.author;
+    const nestedName = extractTag(rawAuthorBlock, "name");
+    const author = stripHtml(nestedName || rawAuthorBlock)
+      .replace(/\s*\([^)]*@[^)]*\)/g, "")
+      .replace(/\S+@\S+\.\S+/g, "")
+      .replace(/^by\s+/i, "")
+      .trim() || feedMeta.author;
 
     items.push({
       title,
@@ -1217,6 +1257,33 @@ function extractYearFromText(text) {
     if (y >= 1640 && y <= 1955) return y;
   }
   return null;
+}
+
+function extractWikisourceAuthor(html, catText) {
+  const head = String(html || "").slice(0, 3500);
+  // 1. Standard Wikisource header author block (#header_author_text or .ws-author)
+  const headerMatch =
+    head.match(/id=["']header_author_text["'][^>]*>([\s\S]*?)<\/span>/i) ||
+    head.match(/class=["'][^"']*ws-author[^"']*["'][^>]*>([\s\S]*?)<\/(?:span|div)>/i);
+  if (headerMatch) {
+    const cleaned = stripHtml(headerMatch[1]).replace(/^by\s+/i, "").trim();
+    if (cleaned && cleaned.length >= 3 && cleaned.length <= 64 && !/^(anonymous|unknown|various)$/i.test(cleaned)) {
+      return cleaned;
+    }
+  }
+  // 2. Direct Author: wiki link inside header
+  const linkMatch = head.match(/href=["']\/wiki\/Author:([^"'#]+)["'][^>]*>([^<]+)</i);
+  if (linkMatch) {
+    const cleaned = stripHtml(linkMatch[2]).replace(/^by\s+/i, "").trim();
+    if (cleaned && cleaned.length >= 3 && cleaned.length <= 64) return cleaned;
+  }
+  // 3. Wikisource category "Works by ..."
+  const catMatch = String(catText || "").match(/Works_by_([A-Za-z0-9_.\-']+)/);
+  if (catMatch) {
+    const cleaned = catMatch[1].replace(/_/g, " ").trim();
+    if (cleaned && cleaned.length >= 3 && cleaned.length <= 64) return cleaned;
+  }
+  return "";
 }
 
 function cleanWikisourceTitle(raw) {
@@ -1494,9 +1561,11 @@ async function fetchResonantArchivalEcho(nowItem, usedArchiveTitles) {
             if (!bestQuote || cogencyScore < 16) return null;
 
             const { title, publication } = cleanWikisourceTitle(hit.title);
+            const author = extractWikisourceAuthor(html, catText);
             const candidate = {
               rawTitle: hit.title,
               title,
+              author,
               publication,
               year,
               excerpt: bestQuote,
@@ -1894,6 +1963,7 @@ export async function onRequestGet({ request }) {
         },
         then: {
           title: entry.then.title,
+          author: entry.then.author || "",
           publication: entry.then.publication,
           year: entry.then.year,
           excerpt: entry.then.excerpt,
