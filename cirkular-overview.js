@@ -361,9 +361,22 @@
       } catch {}
     }
 
+    function setOverviewFramesVisible(visible) {
+      for (const board of boardMap.values()) {
+        const iframe = board.querySelector(".ck-ov-board-iframe");
+        if (!iframe?.contentWindow) continue;
+        try {
+          iframe.contentWindow.postMessage({ type: "ck-shell-state", visible: Boolean(visible) }, location.origin);
+        } catch {}
+      }
+    }
+
     function mountLiveIframes() {
       clearTimeout(unmountTimer);
-      if (iframesMounted) return;
+      if (iframesMounted) {
+        setOverviewFramesVisible(true);
+        return;
+      }
       iframesMounted = true;
 
       for (const st of stateById.values()) {
@@ -384,6 +397,9 @@
 
         iframe.addEventListener("load", () => {
           board.classList.add("is-loaded");
+          try {
+            iframe.contentWindow?.postMessage({ type: "ck-shell-state", visible: isOpen && !isEntering }, location.origin);
+          } catch {}
           if (sat.fullLength) {
             syncBoardFullHeight(sat.id, iframe);
             setTimeout(() => syncBoardFullHeight(sat.id, iframe), 700);
@@ -391,39 +407,13 @@
         }, { once: true });
 
         if (sat.fullLength) {
-          // Measure early too so pages with slow background media still expand to full length immediately
           setTimeout(() => syncBoardFullHeight(sat.id, iframe), 450);
           setTimeout(() => syncBoardFullHeight(sat.id, iframe), 1300);
-          setTimeout(() => syncBoardFullHeight(sat.id, iframe), 2600);
         }
 
         setTimeout(() => board.classList.add("is-loaded"), 1100);
         iframe.src = sat.embedSrc;
         stage.appendChild(iframe);
-      }
-    }
-
-    // Silently pre-warm all 8 live pages right after the homepage settles so clicking
-    // the eye opens an already-live, already-dancing, full-length Bird's-Eye View instantly.
-    let prewarmScheduled = false;
-    function schedulePrewarm() {
-      if (prewarmScheduled || iframesMounted) return;
-      prewarmScheduled = true;
-      const boot = () => {
-        if (iframesMounted || isEntering) return;
-        layoutBoardsAndTethers();
-        computeBaseLayout();
-        mountLiveIframes();
-      };
-      const startAfterHomeReady = () => {
-        // Start pre-warming right after homepage first paint at full foreground priority behind the opaque green page
-        setTimeout(boot, 120);
-      };
-      const introEl = document.getElementById("cirkular-intro");
-      if (introEl && !document.documentElement.classList.contains("skip-home-intro")) {
-        window.addEventListener("ck-intro-done", startAfterHomeReady, { once: true });
-      } else {
-        (window.__ckCanvasReady || Promise.resolve()).then(startAfterHomeReady);
       }
     }
 
@@ -506,13 +496,15 @@
       homePlane.style.transform = "translate3d(0, 0, 0) scale(1)";
 
       clearTimeout(unmountTimer);
+      setOverviewFramesVisible(false);
       unmountTimer = setTimeout(() => {
         if (!isOpen) {
           overlay.classList.remove("is-closing");
           document.documentElement.classList.remove("ck-overview-active");
           document.body.classList.remove("ck-overview-active");
           homePlane.style.transform = "";
-          // Keep live iframes mounted behind the homepage so re-opening is 0ms instant!
+          // Keep iframes mounted in DOM for fast reopen, but put all GPU/video loops to 0% sleep!
+          setOverviewFramesVisible(false);
           eyeController?.resize();
         }
       }, 690);
@@ -522,6 +514,11 @@
       if (isEntering) return;
       isEntering = true;
       try { sessionStorage.setItem("ck_home_intro_seen", "1"); } catch {}
+
+      // Pre-warm the real persistent shell sheet during the 420ms dive zoom so handoff is 0ms instant!
+      if (window.__ckShell) {
+        window.__ckShell.ensureSheet(sat.id);
+      }
 
       document.body.classList.remove("ck-overview-panning");
       document.body.classList.add("ck-overview-entering");
@@ -539,8 +536,27 @@
       world.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${diveScale.toFixed(5)})`;
 
       setTimeout(() => {
-        location.href = sat.href;
-      }, 390);
+        setOverviewFramesVisible(false);
+        if (window.__ckShell) {
+          // Instant handoff into the Persistent 2D Canvas Shell — ZERO reload, ZERO duplicate swipe!
+          window.__ckShell.openNode(sat.id, { instant: true, pushHistory: true });
+          isEntering = false;
+          isOpen = false;
+          setHoveredNode(null);
+          eyeController?.setOverviewMode(false);
+          document.body.classList.remove("ck-overview-entering", "ck-overview-active", "ck-overview-panning");
+          document.documentElement.classList.remove("ck-overview-active");
+          backdrop.classList.remove("is-open");
+          overlay.classList.remove("is-open", "is-closing");
+          overlay.setAttribute("aria-hidden", "true");
+          homePlane.style.transform = "";
+          world.style.transition = "";
+          for (const b of boardMap.values()) b.classList.remove("is-entering");
+        } else {
+          try { sessionStorage.setItem("ck-vt-skip", "1"); } catch {}
+          location.href = sat.href;
+        }
+      }, 420);
     }
 
     // Mouse-wheel zoom
@@ -621,11 +637,6 @@
     viewport.addEventListener("pointerup", endPointer);
     viewport.addEventListener("pointercancel", endPointer);
 
-    // Also immediately pre-warm on first hover over the oval if idle timer hasn't fired yet
-    eyeOval.addEventListener("pointerenter", () => {
-      if (!iframesMounted && !isEntering) mountLiveIframes();
-    }, { passive: true });
-
     eyeOval.addEventListener("click", (e) => {
       if (isOpen) return;
       e.preventDefault();
@@ -685,7 +696,7 @@
     });
 
     buildBoards();
-    schedulePrewarm();
+    // Zero eager 8-iframe prewarm on homepage load! Boards mount lazily only when Bird's-Eye View opens.
 
     return {
       open,

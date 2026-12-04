@@ -9,7 +9,7 @@
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
   <link rel="stylesheet" href="../transitions.css?rev=canvas-9">
-  <script src="../cirkular-nav.js?rev=7"></script>
+  <script src="../cirkular-nav.js?rev=9"></script>
   <style>
     @font-face {
       font-family: "Cirkular Inter";
@@ -463,12 +463,13 @@
     (() => {
       const embed = new URLSearchParams(location.search);
       const isOverview = embed.get("embed") === "overview";
-      let embedded = !isOverview && embed.has("embed");
+      const isShell = embed.get("shell") === "1";
+      let embedded = !isOverview && !isShell && embed.has("embed");
       if (isOverview) document.documentElement.classList.add("overview-embedded");
       if (embed.get("embed") === "app") document.documentElement.classList.add("app-embedded");
       if (window.webkit?.messageHandlers?.haptic) document.documentElement.classList.add("mac-widget");
       try {
-        if (!isOverview && window.self !== window.top) {
+        if (!isOverview && !isShell && window.self !== window.top) {
           const homePlayer = embed.get("home-player") === "1"
             && typeof window.parent.cirkularOpenHomeRadio === "function";
           if (homePlayer) document.documentElement.classList.add("home-player");
@@ -659,7 +660,10 @@
       let lastAudioFrame = 0;
       let output = null;
       let zeroSignalTimer = 0;
-      let preferWebAudioStream = isIOS && typeof ReadableStream !== "undefined";
+      // On iOS/iPadOS, native HTMLAudioElement (without createMediaElementSource) stays inside
+      // Apple CoreMedia/AVPlayer so Lock Screen controls & background playback survive closing/locking!
+      const nativeIosBackgroundAudio = isIOS;
+      let preferWebAudioStream = false;
       let webAudioStreamActive = false;
       let streamAbort = null;
       let streamNextTime = 0;
@@ -673,16 +677,52 @@
       let muted = appEmbedded || portfolioEmbedded || overviewEmbedded;
       let portfolioMuteRequested = false;
       const embedded = document.documentElement.classList.contains("radio-embedded");
+      let shellVisible = !overviewEmbedded;
+      let visualDesired = !document.documentElement.classList.contains("home-player") && !appEmbedded && !overviewEmbedded;
+      let audioReactiveRaf = 0;
 
       function updateOutput() {
-        if (output) output.gain.value = !isPlaying || ((embedded || overviewEmbedded) && muted) ? 0 : 1;
+        const shouldMute = Boolean((embedded || overviewEmbedded) && muted);
+        if (audioEl) audioEl.muted = shouldMute;
+        if (output) output.gain.value = !isPlaying || shouldMute ? 0 : 1;
       }
 
       function syncEngineActive(active) {
-        if (!radioEngine) return;
-        if (active) radioEngine.start();
-        else radioEngine.stop();
+        visualDesired = Boolean(active);
+        const shouldRun = visualDesired && shellVisible && !document.hidden;
+        if (radioEngine) {
+          if (shouldRun) radioEngine.start();
+          else radioEngine.stop();
+        }
+        if (shouldRun) {
+          if (!audioReactiveRaf) {
+            lastAudioFrame = 0;
+            audioReactiveRaf = requestAnimationFrame(updateAudioReactive);
+          }
+        } else if (audioReactiveRaf) {
+          cancelAnimationFrame(audioReactiveRaf);
+          audioReactiveRaf = 0;
+        }
       }
+
+      window.cirkularSetVisualActive = (active) => syncEngineActive(active);
+
+      document.addEventListener("visibilitychange", () => {
+        // Pause 3D WebGL visual loop when backgrounded/locked (0% GPU), but NEVER stop audio!
+        syncEngineActive(visualDesired);
+      });
+
+      window.addEventListener("message", (event) => {
+        if (event.origin !== location.origin || event.data?.type !== "ck-shell-state") return;
+        shellVisible = Boolean(event.data.visible);
+        if (event.data.stopAudio && (isPlaying || pendingStart)) {
+          stopStreamForTabSwitch();
+        }
+        if (shellVisible && event.data.autoPlay && !isPlaying && !pendingStart && !pausedByUser && !overviewEmbedded) {
+          startStream();
+        }
+        syncEngineActive(shellVisible);
+      });
 
       function setPlaybackAudioSession() {
         try {
@@ -845,16 +885,21 @@
       function setupMediaSession() {
         if (!navigator.mediaSession || !window.MediaMetadata) return;
         updateStationHud();
-        navigator.mediaSession.setActionHandler("play", () => {
-          pausedByUser = false;
-          startStream();
-        });
-        navigator.mediaSession.setActionHandler("pause", pauseStream);
+        try {
+          navigator.mediaSession.setActionHandler("play", () => {
+            pausedByUser = false;
+            startStream();
+          });
+          navigator.mediaSession.setActionHandler("pause", pauseStream);
+          navigator.mediaSession.setActionHandler("previoustrack", () => switchStation(-1));
+          navigator.mediaSession.setActionHandler("nexttrack", () => switchStation(1));
+        } catch {}
       }
 
       function initAudio() {
-        if (ctx) return;
         setPlaybackAudioSession();
+        setupMediaSession();
+        if (nativeIosBackgroundAudio || ctx) return;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         ctx = new AudioCtx();
 
@@ -870,27 +915,31 @@
         updateOutput();
         analyser.connect(output);
         output.connect(ctx.destination);
-        setupMediaSession();
       }
 
       function ensureMediaElement() {
         if (audioEl) return audioEl;
         initAudio();
         audioEl = new Audio();
-        audioEl.crossOrigin = "anonymous";
+        if (!nativeIosBackgroundAudio) audioEl.crossOrigin = "anonymous";
         audioEl.preload = "none";
         audioEl.playsInline = true;
         audioEl.setAttribute("playsinline", "");
         audioEl.addEventListener("playing", () => {
           if (!webAudioStreamActive && !pausedByUser) setPlaying(true);
         });
+        audioEl.addEventListener("pause", () => {
+          if (!webAudioStreamActive && isPlaying && audioEl.paused) setPlaying(false);
+        });
         for (const event of ["ended", "error"]) {
           audioEl.addEventListener(event, () => {
             if (!webAudioStreamActive && isPlaying && (audioEl.ended || audioEl.error)) setPlaying(false);
           });
         }
-        mediaSource = ctx.createMediaElementSource(audioEl);
-        mediaSource.connect(analyser);
+        if (!nativeIosBackgroundAudio && ctx && analyser) {
+          mediaSource = ctx.createMediaElementSource(audioEl);
+          mediaSource.connect(analyser);
+        }
         return audioEl;
       }
 
@@ -1279,7 +1328,7 @@
         if (radioLoaderDismissed) return;
         radioLoaderDismissed = true;
         clearTimeout(radioLoaderSafetyTimer);
-        radioEngine?.start();
+        syncEngineActive(true);
         radioLoaderEl?.classList.add("is-ready");
         setTimeout(() => {
           radioLoaderEngine?.destroy();
@@ -1330,7 +1379,7 @@
           bgColor: [5 / 255, 6 / 255, 4 / 255],
           maxDpr: compact ? 1.5 : 1.25,
           interactive: true,
-          autoStart: !homePlayer && !appEmbedded && !useRadioLoader,
+          autoStart: !homePlayer && !appEmbedded && !useRadioLoader && !overviewEmbedded,
           onInteract: (kind) => {
             if (kind === "down") {
               unlockAudioContext();
@@ -1394,11 +1443,13 @@
       }
 
       function updateAudioReactive(now) {
+        audioReactiveRaf = 0;
+        if (!visualDesired || !shellVisible || document.hidden) return;
         const dt = lastAudioFrame ? Math.min(0.05, Math.max(0.001, (now - lastAudioFrame) / 1000)) : 1 / 60;
         lastAudioFrame = now;
 
-        if (overviewEmbedded) {
-          // Silent live-dancing procedural groove for Bird's-Eye View so the 3D sculpture dances continuously
+        if (overviewEmbedded || (nativeIosBackgroundAudio && isPlaying)) {
+          // Organic procedural groove for Bird's-Eye View and iOS native AVPlayer background audio
           const t = now * 0.001;
           const bpm = 116;
           const beatPhase = (t * bpm) / 60;
@@ -1443,7 +1494,7 @@
             playing: true,
           });
 
-          requestAnimationFrame(updateAudioReactive);
+          audioReactiveRaf = requestAnimationFrame(updateAudioReactive);
           return;
         }
 
@@ -1461,10 +1512,9 @@
           rawMid = bandEnergy(165, 2200);
           rawHigh = bandEnergy(2200, 7500);
 
-          // Automatic watchdog: if a mobile browser plays <audio> while MediaElementSource outputs zeros,
-          // seamlessly upgrade to the real-PCM WebAudio MP3 stream player!
+          // Automatic watchdog (desktop/non-iOS only — never hijack iOS native background <audio>!)
           const hasSignal = rawVol > 0.0025 || rawLow > 0.012 || rawMid > 0.012;
-          if (!hasSignal && !webAudioStreamActive && audioEl && !audioEl.paused && audioEl.readyState >= 2 && typeof ReadableStream !== "undefined") {
+          if (!nativeIosBackgroundAudio && !hasSignal && !webAudioStreamActive && audioEl && !audioEl.paused && audioEl.readyState >= 2 && typeof ReadableStream !== "undefined") {
             zeroSignalTimer += dt;
             if (zeroSignalTimer > 1.4 && ctx && ctx.state === "running") {
               zeroSignalTimer = 0;
@@ -1537,10 +1587,12 @@
           playing: isPlaying,
         });
 
-        requestAnimationFrame(updateAudioReactive);
+        if (visualDesired && shellVisible && !document.hidden) {
+          audioReactiveRaf = requestAnimationFrame(updateAudioReactive);
+        }
       }
 
-      requestAnimationFrame(updateAudioReactive);
+      syncEngineActive(visualDesired);
     })();
   </script>
 </body>

@@ -14,7 +14,7 @@
     <title>CIRKULAR.app</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="stylesheet" href="../transitions.css?rev=canvas-9">
-  <script src="../cirkular-nav.js?rev=7"></script>
+  <script src="../cirkular-nav.js?rev=9"></script>
   <style>
     @font-face {
       font-family: "Cirkular Inter";
@@ -45,14 +45,15 @@
       gap: 12px;
     }
     .launch-intro {
-      --launch-deep-blur: clamp(8px, 1.8vw, 14px);
-      --launch-mid-blur: clamp(4.2px, .95vw, 7.5px);
-      --launch-focus-blur: clamp(2.1px, .46vw, 3.8px);
+      --launch-deep-blur: clamp(7px, 1.5vw, 13px);
+      --launch-mid-blur: clamp(3.8px, .85vw, 7px);
+      --launch-focus-blur: clamp(1.9px, .42vw, 3.4px);
       position: fixed;
       inset: 0;
       z-index: 100000;
       display: grid;
       place-items: center;
+      overflow: hidden;
       background: #000;
       pointer-events: none;
       -webkit-font-smoothing: auto;
@@ -66,10 +67,11 @@
       display: grid;
       place-items: center;
     }
-    /* 3 static pre-rasterized #launch-vivid-lime layers (deep 14px -> mid 7.5px -> sweet-spot 3.8px):
-       starts from pure black, emerges smoothly into vivid-lime focus, holds a poised beat, then dissolves cleanly */
+    /* 3 static pre-rasterized #launch-vivid-lime layers (deep 13px -> mid 7px -> sweet-spot 3.4px):
+       generous padding prevents WebKit/GPU tile clipping so the lime halo melts smoothly into #000 */
     .launch-layer {
       grid-area: 1 / 1;
+      padding: 48px 56px;
       filter: url(#launch-vivid-lime);
       transform: translateZ(0);
       backface-visibility: hidden;
@@ -79,7 +81,7 @@
     .launch-phrase {
       margin: 0;
       color: var(--cirkular-green);
-      font: 750 clamp(23px, 8.7vw, 60px)/.83 "Cirkular Inter", sans-serif;
+      font: 750 clamp(19px, 7.1vw, 54px)/.83 "Cirkular Inter", sans-serif;
       letter-spacing: -.085em;
       white-space: nowrap;
       filter: blur(var(--launch-focus-blur));
@@ -322,7 +324,7 @@
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <filter id="launch-vivid-lime" x="-50%" y="-150%" width="200%" height="400%" color-interpolation-filters="sRGB">
+    <filter id="launch-vivid-lime" x="-100%" y="-200%" width="300%" height="500%" color-interpolation-filters="sRGB">
       <!-- Lift the brighter blurred pixels toward solid lime and preserve the faint halo. -->
       <feComponentTransfer>
         <feFuncA type="table" tableValues="
@@ -440,7 +442,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=hdr-36" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=gpu-sleep-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
@@ -516,10 +518,16 @@
       });
     }
 
+    let shellVisible = new URLSearchParams(location.search).get("embed") !== "overview";
+    const isOverviewApp = new URLSearchParams(location.search).get("embed") === "overview";
+
     function syncStationAudio(visible, retuneRadio = false, activateTvAudio = false) {
-      const tvActive = visible && activeMode === "tv";
-      const radioVisual = visible && activeMode === "radio";
-      const radioAudio = visible && (activeMode === "radio"
+      const effectiveVisible = visible && shellVisible;
+      const tvActive = effectiveVisible && activeMode === "tv";
+      const radioVisual = effectiveVisible && activeMode === "radio";
+      // Never kill Radio audio when iPad/iOS backgrounds or locks the screen!
+      // Only stop Radio audio when switching back to TV (radioKeepAlive=false) or never opened.
+      const radioAudio = !isOverviewApp && (activeMode === "radio"
         || (radioKeepAlive && (activeMode === "shop" || activeMode === "archive" || activeMode === "wire")));
       if (!tvActive) frameTv.contentWindow.cirkularSetActive?.(false);
       if (!radioAudio) frameRadio.contentWindow.cirkularSetActive?.(false, false, false);
@@ -534,16 +542,30 @@
       syncStationAudio(!document.hidden);
       retryVisibleTv();
     });
-    window.addEventListener("pagehide", () => syncStationAudio(false));
+    window.addEventListener("pagehide", () => {
+      // Pause TV + visual GPU loops on background/pagehide, but preserve iOS background Radio audio
+      frameTv.contentWindow.cirkularSetActive?.(false);
+      frameRadio.contentWindow.cirkularSetVisualActive?.(false);
+    });
 
-    (window.__ckCanvasReady || Promise.resolve()).then(() => {
+    function bootAppFramesIfAwake() {
+      if (!shellVisible && isOverviewApp) return;
       if (frameTv && frameTv.dataset.src && frameTv.getAttribute("src") === "about:blank") {
         frameTv.src = frameTv.dataset.src;
       }
       if (mobileAudio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=hdr-36";
+        frameRadio.src = "/radio/?embed=app&rev=ios-bg-1";
         radioLoaded = true;
       }
+    }
+
+    (window.__ckCanvasReady || Promise.resolve()).then(bootAppFramesIfAwake);
+
+    window.addEventListener("message", (e) => {
+      if (e.origin !== location.origin || e.data?.type !== "ck-shell-state") return;
+      shellVisible = Boolean(e.data.visible);
+      if (shellVisible) bootAppFramesIfAwake();
+      syncStationAudio(!document.hidden);
     });
 
     if (mobileAudio) {
@@ -570,7 +592,7 @@
       }
       activeMode = mode;
       if (isRadio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=hdr-36";
+        frameRadio.src = "/radio/?embed=app&rev=ios-bg-1";
         radioLoaded = true;
       }
       if (isShop && !shopLoaded) {
@@ -595,7 +617,6 @@
       btnShop.setAttribute("aria-pressed", String(isShop));
       btnArchive.setAttribute("aria-pressed", String(isArchive));
       btnWire.setAttribute("aria-pressed", String(isWire));
-      localStorage.setItem("ck_mobile_mode", mode);
     }
     btnShop.addEventListener("click", () => setMode("shop"));
     btnArchive.addEventListener("click", () => setMode("archive"));
@@ -663,10 +684,8 @@
       }
     });
 
-    {
-      const saved = localStorage.getItem("ck_mobile_mode");
-      if (saved === "radio" || saved === "archive" || saved === "wire" || (saved === "shop" && mobileAudio)) setMode(saved);
-    }
+    // Always launch cleanly on TV (clear any legacy sticky radio tab key)
+    try { localStorage.removeItem("ck_mobile_mode"); } catch {}
 
     // Lock outer /app/ page against vertical touch scroll & iOS rubber-band bounce while preserving horizontal swipes
     {

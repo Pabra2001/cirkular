@@ -91,8 +91,8 @@ body.ck-overview-entering .ck-home-plane {
   z-index: 1;
   background: transparent;
   color: var(--cirkular-green);
-  opacity: 1;
-  visibility: visible;
+  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
   overflow: hidden;
   user-select: none;
@@ -102,6 +102,8 @@ body.ck-overview-entering .ck-home-plane {
 .ck-overview.is-open,
 .ck-overview.is-closing {
   z-index: 30;
+  opacity: 1;
+  visibility: visible;
 }
 
 .ck-overview.is-open {

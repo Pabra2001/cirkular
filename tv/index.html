@@ -14,7 +14,7 @@
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
   <link rel="stylesheet" href="../transitions.css?rev=canvas-9">
-  <script src="../cirkular-nav.js?rev=7"></script>
+  <script src="../cirkular-nav.js?rev=9"></script>
   <style>
     @font-face {
       font-family: "Cirkular Inter";
@@ -815,11 +815,12 @@
     (() => {
       const embed = new URLSearchParams(location.search);
       const isOverview = embed.get("embed") === "overview";
-      let embedded = !isOverview && embed.has("embed");
+      const isShell = embed.get("shell") === "1";
+      let embedded = !isOverview && !isShell && embed.has("embed");
       if (isOverview) document.documentElement.classList.add("overview-embedded");
       if (embed.get("embed") === "app") document.documentElement.classList.add("app-embedded");
       if (window.webkit?.messageHandlers?.haptic) document.documentElement.classList.add("mac-widget");
-      try { if (!isOverview && window.self !== window.top) embedded = true; } catch { if (!isOverview) embedded = true; }
+      try { if (!isOverview && !isShell && window.self !== window.top) embedded = true; } catch { if (!isOverview && !isShell) embedded = true; }
       if (embedded) document.documentElement.classList.add("tv-embedded");
       if (window.self !== window.top && document.referrer &&
           new URL(document.referrer).origin === "https://prnce.pages.dev") {
@@ -1814,6 +1815,61 @@
       if (video.error) skipUnavailableChannel();
     });
 
+    let shellVisible = !isOverviewTv;
+    let channelsBooted = false;
+    let renderRaf = 0;
+
+    function setTvShellState(visible) {
+      const next = Boolean(visible);
+      if (shellVisible === next && (next === stationActive || mobileAppAudio || document.documentElement.classList.contains("app-embedded"))) {
+        syncTvRenderLoop();
+        return;
+      }
+      shellVisible = next;
+      if (typeof window.cirkularSetActive === "function") {
+        window.cirkularSetActive(shellVisible && !document.hidden);
+      } else {
+        stationActive = shellVisible && !document.hidden;
+        if (stationActive) {
+          if (!channelsBooted) {
+            channelsBooted = true;
+            bootChannels();
+          } else {
+            if (!videoFrameReady && !reduceMotion) tvLoaderEngine?.start();
+            if (video.ended && CHANNELS.length > 1) advanceChannel();
+            else playWithSmartAudio();
+            watchPlayback();
+          }
+        } else {
+          tvLoaderEngine?.stop();
+          clearTimeout(reconnectTimer);
+          reconnectTimer = undefined;
+          clearPlaybackWatch();
+          video.muted = true;
+          video.pause();
+          syncMuteUi();
+        }
+      }
+      syncTvRenderLoop();
+    }
+
+    window.addEventListener("message", (e) => {
+      if (e.origin !== location.origin || e.data?.type !== "ck-shell-state") return;
+      setTvShellState(Boolean(e.data.visible));
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        tvLoaderEngine?.stop();
+        if (!video.paused) video.pause();
+        syncTvRenderLoop();
+      } else if (shellVisible && stationActive) {
+        if (!videoFrameReady && !reduceMotion) tvLoaderEngine?.start();
+        if (video.paused && video.hasAttribute("src")) playWithSmartAudio();
+        syncTvRenderLoop();
+      }
+    });
+
     function fmt(sec) {
       const s = Math.max(0, Math.floor(sec || 0));
       return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60]
@@ -1821,7 +1877,7 @@
         .join(":");
     }
 
-    function loop() {
+    function drawTvFrame() {
       syncSize();
       if (video.readyState >= 2) {
         timecodeEl.textContent = fmt(video.currentTime);
@@ -1840,12 +1896,44 @@
           hideTvLoader();
         }
       }
-      requestAnimationFrame(loop);
+    }
+
+    function loop() {
+      renderRaf = 0;
+      if (!shellVisible || !stationActive || document.hidden || video.paused || video.ended) return;
+      drawTvFrame();
+      renderRaf = requestAnimationFrame(loop);
+    }
+
+    function syncTvRenderLoop() {
+      const shouldLoop = shellVisible && stationActive && !document.hidden && !video.paused && !video.ended;
+      if (shouldLoop) {
+        if (!renderRaf) renderRaf = requestAnimationFrame(loop);
+      } else if (renderRaf) {
+        cancelAnimationFrame(renderRaf);
+        renderRaf = 0;
+      }
+    }
+
+    for (const ev of ["playing", "loadeddata", "seeked"]) {
+      video.addEventListener(ev, () => {
+        if (shellVisible && !document.hidden) drawTvFrame();
+        syncTvRenderLoop();
+      });
+    }
+    for (const ev of ["pause", "ended"]) {
+      video.addEventListener(ev, syncTvRenderLoop);
     }
 
     setMode("green");
-    bootChannels();
-    requestAnimationFrame(loop);
+    if (shellVisible) {
+      channelsBooted = true;
+      bootChannels();
+    } else {
+      stationActive = false;
+      tvLoaderEngine?.stop();
+    }
+    syncTvRenderLoop();
 
     if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
       const a = document.getElementById("btn-tv-app");

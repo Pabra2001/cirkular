@@ -1,0 +1,111 @@
+/* =========================================================================
+   CIRKULAR — PERSISTENT 2D CANVAS SHELL (ZERO FADES, ZERO RELOADS, 0% OFF-SCREEN GPU)
+   Keeps Home & visited pages mounted in a single persistent 2D stage with
+   pure-color GPU-composited diagonal glides and instant off-screen GPU sleep.
+   ========================================================================= */
+
+html.ck-shell-on-subpage,
+body.ck-shell-on-subpage {
+  overflow: hidden;
+}
+
+.ck-shell-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.ck-shell-stage.is-visible {
+  visibility: visible;
+}
+
+.ck-shell-stage.is-interactive {
+  pointer-events: auto;
+}
+
+/* Pure solid static backdrop behind gliding layers (0% fade, 0% dithering) */
+.ck-shell-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  display: none;
+}
+
+/* GPU-composited razor-sharp diagonal half-plane for cross-color glides */
+.ck-shell-plane {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: none;
+}
+
+/* Live persistent subpage sheets (mounted lazily on first visit, slept off-screen) */
+.ck-shell-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+.ck-shell-sheet.is-active {
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 5;
+}
+
+.ck-shell-sheet.is-exiting,
+.ck-shell-sheet.is-exiting .ck-shell-iframe {
+  visibility: visible;
+  pointer-events: none !important;
+  z-index: 4;
+}
+
+.ck-shell-iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+
+/* During a Home <-> Subpage glide, lift .ck-home-plane cleanly onto the compositor */
+body.ck-shell-gliding-home .ck-home-plane {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 26 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  transition: none !important;
+}
+
+body.ck-shell-home-exiting .ck-home-plane {
+  pointer-events: none !important;
+}
+
+body.ck-shell-home-entering .ck-home-plane {
+  pointer-events: auto !important;
+}
+
+/* Keep .ck-home-plane invisible & non-interactive while settled on a subpage */
+body.ck-shell-on-subpage:not(.ck-shell-gliding-home) .ck-home-plane {
+  visibility: hidden;
+  pointer-events: none;
+}

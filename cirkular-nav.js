@@ -246,17 +246,40 @@
   window.__ckDirectionFor = directionForNavigation;
   window.__ckTransitionFor = transitionForNavigation;
 
-  // 3. Arm direction & surface pair synchronously on same-origin link clicks
-  document.addEventListener(
+  // 3. Intercept same-origin link clicks at window capture phase (runs BEFORE any document
+  //    or external script listeners, e.g. Marketplace app.js) to hand off cleanly to Persistent Shell
+  window.addEventListener(
     "click",
     (e) => {
-      if (isEmbedded()) return;
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      const link = e.target.closest("a[href]");
+      const link = e.target?.closest?.("a[href]");
       if (!link || link.hasAttribute("download")) return;
       if (link.target && link.target !== "_self" && link.target !== "_top") return;
 
-      armNavigation(link.getAttribute("href"));
+      let dest;
+      try {
+        dest = new URL(link.getAttribute("href"), location.href);
+      } catch {
+        return;
+      }
+      if (dest.origin !== location.origin) return;
+
+      // If hosted inside the Persistent 2D Canvas Shell, route back/node clicks with 0ms reload
+      // and stopImmediatePropagation so external scripts never navigate the iframe itself!
+      try {
+        if (window.parent && window.parent !== window && window.parent.__ckShell) {
+          const destId = pageIdForUrl(dest);
+          if (destId) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            window.parent.__ckShell.openNode(destId, { pushHistory: true });
+            return;
+          }
+        }
+      } catch {}
+
+      if (isEmbedded()) return;
+      armNavigation(dest);
     },
     true
   );
@@ -264,6 +287,13 @@
   // 4. Arm direction & surface pair on browser Back/Forward gestures too
   window.addEventListener("pageswap", (e) => {
     if (isEmbedded() || !e.activation?.entry?.url) return;
+    try {
+      if (sessionStorage.getItem("ck-vt-skip") === "1") {
+        sessionStorage.removeItem("ck-vt-skip");
+        clearVt();
+        return;
+      }
+    } catch {}
     if (root.dataset.vt) return;
     try {
       const fromUrl = new URL(location.href);

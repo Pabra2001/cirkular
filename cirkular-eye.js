@@ -256,8 +256,13 @@
       ctx.fill();
     }
 
+    let desiredRunning = false;
+
     function tick(now) {
-      if (!running || destroyed) return;
+      if (!running || destroyed || document.hidden) {
+        running = false;
+        return;
+      }
       render(now, false);
       if (!reduce.matches) {
         rafId = requestAnimationFrame(tick);
@@ -267,7 +272,8 @@
     }
 
     function start() {
-      if (running || destroyed) return;
+      desiredRunning = true;
+      if (running || destroyed || document.hidden) return;
       running = true;
       lastTime = performance.now();
       resize();
@@ -279,6 +285,23 @@
       }
     }
 
+    function stop() {
+      desiredRunning = false;
+      running = false;
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+
+    function onVisibilityChange() {
+      if (document.hidden) {
+        running = false;
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else if (desiredRunning && !destroyed) {
+        start();
+      }
+    }
+
     function drawStatic() {
       resize();
       render(performance.now(), true);
@@ -286,8 +309,10 @@
 
     function destroy() {
       destroyed = true;
+      desiredRunning = false;
       running = false;
       cancelAnimationFrame(rafId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerenter", onPointerEnter);
@@ -295,6 +320,7 @@
       canvas.removeEventListener("pointerdown", onPointerDown);
     }
 
+    document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     canvas.addEventListener("pointerenter", onPointerEnter);
@@ -303,6 +329,7 @@
 
     return {
       start,
+      stop,
       drawStatic,
       resize,
       destroy,

@@ -4,13 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CIRKULAR — A practice · A mindset · A people</title>
+  <link rel="preconnect" href="https://prnce.pages.dev" crossorigin>
   <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./media/mark.svg" as="image">
   <link rel="preload" href="./media/wordmark.svg" as="image">
   <link rel="stylesheet" href="./transitions.css?rev=canvas-9">
-  <link rel="stylesheet" href="./cirkular-overview.css?rev=6">
-  <script src="./cirkular-nav.js?rev=7"></script>
+  <link rel="stylesheet" href="./cirkular-overview.css?rev=7">
+  <link rel="stylesheet" href="./cirkular-shell.css?rev=2">
+  <script src="./cirkular-nav.js?rev=9"></script>
   <script type="speculationrules">
     {
       "prefetch": [
@@ -315,8 +317,9 @@
     })();
   </script>
 
-  <script src="./cirkular-eye.js?rev=9"></script>
-  <script src="./cirkular-overview.js?rev=10"></script>
+  <script src="./cirkular-eye.js?rev=10"></script>
+  <script src="./cirkular-shell.js?rev=2"></script>
+  <script src="./cirkular-overview.js?rev=11"></script>
   <script>
     (() => {
       const canvas = document.getElementById("halftone");
@@ -327,6 +330,15 @@
 
       const eye = window.CirkularEye.create(canvas);
       window.__ckEye = eye;
+
+      // Persistent 2D Canvas Shell (lazy-mount, off-screen GPU sleep, 0ms return, zero fades)
+      if (window.CirkularShell && homePlane) {
+        window.__ckShell = window.CirkularShell.create({
+          homePlane,
+          navEl: nav,
+          eyeController: eye,
+        });
+      }
 
       // Couple nav link hover to the eye's 8-node compass gaze lock
       if (nav) {
@@ -339,7 +351,7 @@
         });
       }
 
-      // Initialize Live Bird's-Eye View on clicking the eye
+      // Initialize Live Bird's-Eye View on clicking the eye (mounts lazily on open, sleeps on close)
       if (window.CirkularOverview && eyeOval && homePlane) {
         window.__ckOverview = window.CirkularOverview.create({
           homePlane,

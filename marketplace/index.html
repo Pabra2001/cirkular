@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-product/styles/marketplace.css?rev=card-line-limits">
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-pagination.css?rev=1">
   <link rel="stylesheet" href="../transitions.css?rev=canvas-9">
-  <script src="../cirkular-nav.js?rev=7"></script>
+  <script src="../cirkular-nav.js?rev=9"></script>
   <script defer src="https://prnce.pages.dev/cirkular-product/data/live_index.js"></script>
   <script type="module" src="https://prnce.pages.dev/cirkular-product/js/app.js?rev=readable-condition"></script>
 <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-search.css?rev=matched-caret-inset">
@@ -498,7 +498,8 @@
   </style>
   <script>
     const marketParams = new URLSearchParams(location.search);
-    if (marketParams.has("embed") || window.self !== window.top) {
+    const isShellOrOverview = marketParams.get("shell") === "1" || marketParams.get("embed") === "overview";
+    if (!isShellOrOverview && (marketParams.has("embed") || window.self !== window.top)) {
       document.documentElement.classList.add("mp-embedded");
       document.documentElement.toggleAttribute("data-market-landing", !marketParams.get("q")?.trim());
     }
@@ -565,6 +566,12 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   e.preventDefault();
   e.stopImmediatePropagation();
+  try {
+    if (window.parent && window.parent !== window && window.parent.__ckShell) {
+      window.parent.__ckShell.goHome();
+      return;
+    }
+  } catch {}
   window.__ckArmNav?.('../');
   location.href = '../';
 }, true);

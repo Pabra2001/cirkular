@@ -20,7 +20,7 @@
 })();
 </script>
 <link rel="stylesheet" href="./transitions.css?rev=canvas-9">
-<script src="./cirkular-nav.js?rev=7"></script>
+<script src="./cirkular-nav.js?rev=9"></script>
 <script type="module" src="world.js?rev=fast-stream-15"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
@@ -226,6 +226,17 @@
   });
   if (!location.hash || location.hash === '#home') location.href = './';
 
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.data?.type !== 'ck-shell-state') return;
+    const vis = Boolean(e.data.visible);
+    document.querySelectorAll('video').forEach((v) => {
+      try {
+        if (!vis) v.pause();
+        else if (!v.hidden && v.autoplay) v.play().catch(() => {});
+      } catch {}
+    });
+  });
+
   document.addEventListener('click', (e) => {
     const back = e.target.closest('.cirkular-back');
     if (!back) return;
@@ -233,6 +244,12 @@
     if (href !== './' && href !== '/' && !href.endsWith('/')) return;
     e.preventDefault();
     e.stopImmediatePropagation();
+    try {
+      if (window.parent && window.parent !== window && window.parent.__ckShell) {
+        window.parent.__ckShell.goHome();
+        return;
+      }
+    } catch {}
     window.__ckArmNav?.('./');
     location.href = './';
   }, true);
