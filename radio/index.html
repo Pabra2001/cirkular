@@ -477,8 +477,8 @@
         }
       } catch { if (!isOverview) embedded = true; }
       if (embedded) document.documentElement.classList.add("radio-embedded");
-      if (window.self !== window.top && document.referrer &&
-          new URL(document.referrer).origin === "https://prnce.pages.dev") {
+      if (window.self !== window.top && (embed.get("embed") === "portfolio" ||
+          (document.referrer && new URL(document.referrer).origin === "https://prnce.pages.dev"))) {
         document.documentElement.classList.add("portfolio-embedded");
       }
     })();
@@ -1549,7 +1549,7 @@
         return picked || stations[0];
       }
 
-      function selectStation(step = 0) {
+      function selectStation(step = 0, initialStation = "") {
         try { lastStation = localStorage.getItem("ck_radio_station") || lastStation; } catch {}
         const current = station || lastStation;
         let picked;
@@ -1575,8 +1575,8 @@
             visitCursor = visitHistory.length - 1;
           }
         } else {
-          // Fresh open / re-entry: start on a brand-new country & global region
-          picked = popNextGlobalStation(current);
+          // Fresh open / re-entry: start on the requested station or explore a new region.
+          picked = stations.includes(initialStation) ? initialStation : popNextGlobalStation(current);
           visitHistory.length = 0;
           visitHistory.push(picked);
           visitCursor = 0;
@@ -1683,7 +1683,8 @@
         else if (e.code === "ArrowRight") { e.preventDefault(); switchStation(1); }
         else if (e.code === "ArrowLeft") { e.preventDefault(); switchStation(-1); }
       });
-      station = selectStation(0);
+      const initialStation = portfolioEmbedded ? new URLSearchParams(location.search).get("station") : "";
+      station = selectStation(0, initialStation);
       updateStationHud();
       refreshStationMetadata();
       setInterval(refreshStationMetadata, 60000);

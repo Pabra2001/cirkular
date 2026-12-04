@@ -8,7 +8,7 @@
   <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./media/wordmark.svg" as="image">
 <link rel="stylesheet" href="./cirkular-back-arrow.css?rev=brand-green">
-<link rel="stylesheet" href="world.css?rev=widget-loader-center">
+<link rel="stylesheet" href="world.css?rev=portfolio-archive">
 <link rel="stylesheet" href="./cirkular-pagination.css?rev=apple-bare">
 <script>
 (() => {
@@ -16,6 +16,9 @@
   const isMacWidget = Boolean(window.webkit?.messageHandlers?.haptic);
   const isApp = q.get('embed') === 'app' || isMacWidget;
   if (isApp) document.documentElement.classList.add('app-embedded');
+  if (q.get('embed') === 'portfolio' && window.self !== window.top) {
+    document.documentElement.classList.add('portfolio-embedded');
+  }
   if (isMacWidget) document.documentElement.classList.add('mac-widget');
   if (!isMacWidget && (matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0)) {
     document.documentElement.classList.add('is-touch-device');

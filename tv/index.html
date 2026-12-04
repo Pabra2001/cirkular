@@ -822,8 +822,8 @@
       if (window.webkit?.messageHandlers?.haptic) document.documentElement.classList.add("mac-widget");
       try { if (!isOverview && !isShell && window.self !== window.top) embedded = true; } catch { if (!isOverview && !isShell) embedded = true; }
       if (embedded) document.documentElement.classList.add("tv-embedded");
-      if (window.self !== window.top && document.referrer &&
-          new URL(document.referrer).origin === "https://prnce.pages.dev") {
+      if (window.self !== window.top && (embed.get("embed") === "portfolio" ||
+          (document.referrer && new URL(document.referrer).origin === "https://prnce.pages.dev"))) {
         document.documentElement.classList.add("portfolio-embedded");
       }
     })();

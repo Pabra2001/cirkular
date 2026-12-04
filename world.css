@@ -1470,3 +1470,13 @@ html.mac-widget .art-dialog[data-mini-art="true"] .art-close:hover {
     max-height: calc(100dvh - 42px) !important;
   }
 }
+
+html.portfolio-embedded .catalog-head {
+  justify-content: center;
+}
+html.portfolio-embedded .catalog-heading {
+  margin-inline: 0;
+}
+html.portfolio-embedded .cirkular-back {
+  display: none !important;
+}

@@ -18,6 +18,9 @@
       const isMacWidget = Boolean(window.webkit?.messageHandlers?.haptic);
       if (q.get("embed") === "app" || isMacWidget) document.documentElement.classList.add("app-embedded");
       if (isMacWidget) document.documentElement.classList.add("mac-widget");
+      if (q.get("embed") === "portfolio" && window.self !== window.top) {
+        document.documentElement.classList.add("portfolio-embedded");
+      }
     })();
   </script>
   <style>
@@ -1103,7 +1106,7 @@
     }
 
     /* Band 4: Clean Swiss Pager Footer (always visible in app-embedded on phone AND iPad!) */
-    html.app-embedded .widget-pager {
+    html:is(.app-embedded, .portfolio-embedded) .widget-pager {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -1111,17 +1114,17 @@
       border-top: 1px solid var(--rule-soft);
       background: var(--black);
     }
-    html.app-embedded .pager-count {
+    html:is(.app-embedded, .portfolio-embedded) .pager-count {
       font: 500 9.5px/1 var(--mono);
       letter-spacing: .15em;
       color: var(--lime-55);
     }
-    html.app-embedded .pager-actions {
+    html:is(.app-embedded, .portfolio-embedded) .pager-actions {
       display: flex;
       align-items: center;
       gap: 16px;
     }
-    html.app-embedded .pager-btn {
+    html:is(.app-embedded, .portfolio-embedded) .pager-btn {
       background: transparent;
       border: 0;
       padding: 4px 0;
@@ -1132,8 +1135,8 @@
       cursor: pointer;
       transition: color .14s ease;
     }
-    html.app-embedded .pager-btn:hover,
-    html.app-embedded .pager-btn:focus-visible {
+    html:is(.app-embedded, .portfolio-embedded) .pager-btn:hover,
+    html:is(.app-embedded, .portfolio-embedded) .pager-btn:focus-visible {
       color: var(--lime);
       text-decoration: underline;
       text-underline-offset: 4px;
@@ -1373,6 +1376,34 @@
         text-underline-offset: 2px;
       }
     }
+    html.portfolio-embedded .top {
+      justify-content: center;
+    }
+
+    html.portfolio-embedded :is(.top-left, .wire-item:not(.is-open), .wire-row-wrap, .foot),
+    html.portfolio-embedded .shell:not(:has(.wire-item.is-open .now-title-link)) .widget-pager {
+      display: none;
+    }
+
+    html.portfolio-embedded .shell {
+      height: 100dvh;
+      min-height: 0;
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+
+    html.portfolio-embedded .main {
+      min-height: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+
+    html.portfolio-embedded .widget-pager {
+      min-height: 40px;
+    }
+
+    html.portfolio-embedded .pager-btn {
+      min-height: 40px;
+    }
   </style>
 </head>
 <body>
@@ -1479,6 +1510,7 @@
 
       const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
       const isEmbedded = document.documentElement.classList.contains("app-embedded");
+      const isPortfolio = document.documentElement.classList.contains("portfolio-embedded");
 
       let wireLoaderEngine = null;
       let loaderStopTimer = 0;
@@ -1833,12 +1865,12 @@
           renderPlateToCanvas(activeCanvas, activePair.plate, `${activePair.now.title}-${activePair.then.title}`);
         }
 
-        if (isEmbedded) {
+        if (isEmbedded || isPortfolio) {
           const mainEl = document.querySelector(".main");
           if (mainEl) mainEl.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
         }
 
-        if (scrollIntoView && !isEmbedded) {
+        if (scrollIntoView && !isEmbedded && !isPortfolio) {
           const targetEl = itemEls[activeIdx];
           if (targetEl) {
             const headerH = window.innerWidth <= 860 ? 50 : 52;
@@ -1987,8 +2019,10 @@
             openPlateLightbox(plateData, plateCanvasEl, fullCredit);
           });
 
-          if (plateTitle && plateUrl) {
-            plateTitleEl.textContent = plateTitle;
+          const shortSource = plateSource === "Cleveland Museum of Art" ? "Cleveland Museum" : plateSource;
+          const plateLabel = isPortfolio ? shortSource || plateTitle : plateTitle;
+          if (plateLabel && plateUrl) {
+            plateTitleEl.textContent = plateLabel;
             plateCapEl.href = plateUrl;
             plateCapEl.title = fullCredit;
             plateCapEl.hidden = false;
