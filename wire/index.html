@@ -1397,6 +1397,20 @@
       overscroll-behavior: contain;
     }
 
+    html.portfolio-embedded .wire-item {
+      border-bottom: 0;
+    }
+
+    @media (min-width: 861px) {
+      html.portfolio-embedded .shell {
+        height: auto;
+        grid-template-rows: auto auto;
+      }
+      html.portfolio-embedded .main {
+        overflow: visible;
+      }
+    }
+
     html.portfolio-embedded .widget-pager {
       min-height: 40px;
     }
@@ -1511,6 +1525,20 @@
       const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
       const isEmbedded = document.documentElement.classList.contains("app-embedded");
       const isPortfolio = document.documentElement.classList.contains("portfolio-embedded");
+      if (isPortfolio) {
+        const shell = document.querySelector(".shell");
+        const wide = matchMedia("(min-width: 861px)");
+        let previousHeight;
+        const sendHeight = () => {
+          if (!shell.querySelector(".wire-item.is-open")) return;
+          const height = wide.matches ? Math.ceil(shell.getBoundingClientRect().height) : null;
+          if (height === previousHeight) return;
+          previousHeight = height;
+          window.parent.postMessage({ type: "cirkular-wire-height", height }, "https://prnce.pages.dev");
+        };
+        new ResizeObserver(sendHeight).observe(shell);
+        wide.addEventListener("change", sendHeight);
+      }
 
       let wireLoaderEngine = null;
       let loaderStopTimer = 0;

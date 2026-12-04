@@ -944,7 +944,7 @@
       const compact = appEmbedded || document.documentElement.classList.contains("mac-widget");
       const playback = document.getElementById("radio-playback");
       let muted = appEmbedded || portfolioEmbedded || overviewEmbedded;
-      let portfolioMuteRequested = false;
+      let portfolioMuteRequested = true;
       const embedded = document.documentElement.classList.contains("radio-embedded");
       let shellVisible = !overviewEmbedded;
       let visualDesired = !document.documentElement.classList.contains("home-player") && !appEmbedded && !overviewEmbedded;
@@ -1064,25 +1064,30 @@
           if (!muted) {
             muted = true;
             updateOutput();
-            try { window.parent.postMessage({ type: "cirkular-radio-muted", muted: true }, "*"); } catch {}
+            if (portfolioEmbedded) portfolioMuteRequested = true;
+            window.parent.postMessage({ type: "cirkular-radio-muted", muted: true }, "https://prnce.pages.dev");
           }
         };
 
         window.addEventListener("message", event => {
           if (event.source !== window.parent || event.origin !== "https://prnce.pages.dev") return;
           if (event.data?.type !== "cirkular-radio-mute" || typeof event.data.muted !== "boolean") return;
-          if (portfolioEmbedded) {
-            portfolioMuteRequested = event.data.muted;
-            if (!isPlaying && !pendingStart) return;
-          }
+          if (portfolioEmbedded) portfolioMuteRequested = event.data.muted;
           muted = event.data.muted;
           updateOutput();
+          if (portfolioEmbedded && !muted && !pausedByUser && !isPlaying && !pendingStart) startStream();
         });
 
         // Auto-mute when scrolled out of view and stay muted until user re-engages unmute
         if ("IntersectionObserver" in window) {
+          let startedInView = false;
           const io = new IntersectionObserver(([entry]) => {
-            if (!entry.isIntersecting) forceMute();
+            if (!entry.isIntersecting) {
+              forceMute();
+            } else if (portfolioEmbedded && !startedInView) {
+              startedInView = true;
+              if (!pausedByUser) startStream();
+            }
           }, { threshold: 0.05 });
           io.observe(document.documentElement);
         }
@@ -1171,7 +1176,8 @@
       function initAudio() {
         setPlaybackAudioSession();
         setupMediaSession();
-        if (nativeIosBackgroundAudio || ctx) return;
+        // The portfolio can start muted before a cross-origin frame has a user gesture.
+        if (portfolioEmbedded || nativeIosBackgroundAudio || ctx) return;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         ctx = new AudioCtx();
 
@@ -1197,6 +1203,7 @@
         audioEl.preload = "none";
         audioEl.playsInline = true;
         audioEl.setAttribute("playsinline", "");
+        updateOutput();
         audioEl.addEventListener("playing", () => {
           if (!webAudioStreamActive && !pausedByUser) setPlaying(true);
         });
