@@ -363,6 +363,10 @@
     (() => {
       const el = document.getElementById("launch-intro");
       if (!el) return;
+      if (new URLSearchParams(location.search).get("embed") === "overview") {
+        el.remove();
+        return;
+      }
       let started = false;
       const start = () => {
         if (started) return;

@@ -814,10 +814,12 @@
   <script>
     (() => {
       const embed = new URLSearchParams(location.search);
-      let embedded = embed.has("embed");
+      const isOverview = embed.get("embed") === "overview";
+      let embedded = !isOverview && embed.has("embed");
+      if (isOverview) document.documentElement.classList.add("overview-embedded");
       if (embed.get("embed") === "app") document.documentElement.classList.add("app-embedded");
       if (window.webkit?.messageHandlers?.haptic) document.documentElement.classList.add("mac-widget");
-      try { if (window.self !== window.top) embedded = true; } catch { embedded = true; }
+      try { if (!isOverview && window.self !== window.top) embedded = true; } catch { if (!isOverview) embedded = true; }
       if (embedded) document.documentElement.classList.add("tv-embedded");
       if (window.self !== window.top && document.referrer &&
           new URL(document.referrer).origin === "https://prnce.pages.dev") {
@@ -1449,11 +1451,12 @@
     });
 
     const isEmbeddedTv = document.documentElement.classList.contains("tv-embedded");
+    const isOverviewTv = document.documentElement.classList.contains("overview-embedded");
     const isMacWidget = document.documentElement.classList.contains("mac-widget");
     const mobileAppAudio = document.documentElement.classList.contains("app-embedded")
       && matchMedia("(pointer: coarse)").matches;
     let stationActive = !mobileAppAudio;
-    let userExplicitlyMuted = isEmbeddedTv || isMacWidget;
+    let userExplicitlyMuted = isEmbeddedTv || isMacWidget || isOverviewTv;
 
     if (isMacWidget) document.documentElement.dataset.tvAudioPreference = "muted";
 

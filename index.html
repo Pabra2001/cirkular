@@ -9,6 +9,7 @@
   <link rel="preload" href="./media/mark.svg" as="image">
   <link rel="preload" href="./media/wordmark.svg" as="image">
   <link rel="stylesheet" href="./transitions.css?rev=canvas-9">
+  <link rel="stylesheet" href="./cirkular-overview.css?rev=6">
   <script src="./cirkular-nav.js?rev=7"></script>
   <script type="speculationrules">
     {
@@ -60,9 +61,7 @@
       -webkit-font-smoothing: antialiased;
     }
     body {
-      display: grid;
-      grid-template-rows: auto 1fr auto;
-      padding: 28px 36px;
+      margin: 0;
     }
     .top, .bot {
       display: flex;
@@ -184,7 +183,6 @@
       pointer-events: none;
     }
     @media (max-width: 820px) {
-      body { padding: 20px; gap: 24px; grid-template-rows: 1fr auto; }
       .top, .pill-arrow, .footer-desktop-tagline { display: none; }
       .footer-mobile-zero { display: inline; }
       .mid { grid-template-columns: 1fr; gap: 28px; }
@@ -273,35 +271,37 @@
     })();
   </script>
 
-  <header class="top">
-    <span class="meta">Zero data collected</span>
-    <a class="pill" href="./cirkular-extension.zip" download>Download Plugin<span class="pill-arrow" aria-hidden="true"> ↓</span></a>
-  </header>
+  <div class="ck-home-plane" id="ck-home-plane">
+    <header class="top">
+      <span class="meta">Zero data collected</span>
+      <a class="pill" href="./cirkular-extension.zip" download>Download Plugin<span class="pill-arrow" aria-hidden="true"> ↓</span></a>
+    </header>
 
-  <main class="mid">
-    <div class="lockup">
-      <img class="mark" src="./media/mark.svg" alt="">
-      <img class="wm" src="./media/wordmark.svg" alt="CIRKULAR">
-      <nav aria-label="CIRKULAR">
-        <a href="./world#manifesto"><span>manifesto</span><span class="n" aria-hidden="true"></span></a>
-        <a href="./world#catalog-intro"><span>archive</span><span class="n" aria-hidden="true"></span></a>
-        <a href="./marketplace/"><span>marketplace</span><span class="n" aria-hidden="true"></span></a>
-        <a href="./cirkular-plugin/" class="nav-plugin"><span>plugin</span><span class="n" aria-hidden="true"></span></a>
-        <a href="./tv/"><span>tv</span><span class="n" aria-hidden="true"></span></a>
-        <a href="./radio/" id="home-radio"><span>radio</span><span class="n" aria-hidden="true"></span></a>
-        <a href="./app/"><span>app</span><span class="n" aria-hidden="true"></span></a>
-        <a href="./wire/"><span>wire</span><span class="n" aria-hidden="true"></span></a>
-      </nav>
-    </div>
-    <div class="oval">
-      <canvas id="halftone" aria-label="Animated dotted halftone circular field"></canvas>
-    </div>
-  </main>
+    <main class="mid">
+      <div class="lockup">
+        <img class="mark" src="./media/mark.svg" alt="">
+        <img class="wm" src="./media/wordmark.svg" alt="CIRKULAR">
+        <nav aria-label="CIRKULAR" id="home-nav">
+          <a href="./world#manifesto" data-node="manifesto"><span>manifesto</span><span class="n" aria-hidden="true"></span></a>
+          <a href="./world#catalog-intro" data-node="archive"><span>archive</span><span class="n" aria-hidden="true"></span></a>
+          <a href="./marketplace/" data-node="marketplace"><span>marketplace</span><span class="n" aria-hidden="true"></span></a>
+          <a href="./cirkular-plugin/" class="nav-plugin" data-node="plugin"><span>plugin</span><span class="n" aria-hidden="true"></span></a>
+          <a href="./tv/" data-node="tv"><span>tv</span><span class="n" aria-hidden="true"></span></a>
+          <a href="./radio/" id="home-radio" data-node="radio"><span>radio</span><span class="n" aria-hidden="true"></span></a>
+          <a href="./app/" data-node="app"><span>app</span><span class="n" aria-hidden="true"></span></a>
+          <a href="./wire/" data-node="wire"><span>wire</span><span class="n" aria-hidden="true"></span></a>
+        </nav>
+      </div>
+      <div class="oval" id="cirkular-eye-oval" role="button" tabindex="0" aria-label="Open CIRKULAR Bird's-Eye View of all pages">
+        <canvas id="halftone" aria-label="Interactive bio-optic eye visualizer — click to open Bird's-Eye View"></canvas>
+      </div>
+    </main>
 
-  <footer class="bot">
-    <span class="meta"><span class="footer-desktop-tagline">A practice · A mindset · A people</span><span class="footer-mobile-zero">Zero data collected</span></span>
-    <span class="meta" id="rotating-live">KORE · Live</span>
-  </footer>
+    <footer class="bot">
+      <span class="meta"><span class="footer-desktop-tagline">A practice · A mindset · A people</span><span class="footer-mobile-zero">Zero data collected</span></span>
+      <span class="meta" id="rotating-live">KORE · Live</span>
+    </footer>
+  </div>
 
   <script>
     (() => {
@@ -315,156 +315,52 @@
     })();
   </script>
 
+  <script src="./cirkular-eye.js?rev=9"></script>
+  <script src="./cirkular-overview.js?rev=10"></script>
   <script>
     (() => {
       const canvas = document.getElementById("halftone");
-      const ctx = canvas.getContext("2d");
-      const brandGreen = getComputedStyle(document.documentElement).getPropertyValue('--cirkular-green-rgb').trim();
-      const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-      let w = 0, h = 0, dpr = Math.min(devicePixelRatio || 1, 2);
-      let mx = 0.5, my = 0.45, tx = 0.5, ty = 0.45;
-      const impulses = [];
-      let lastImpulse = 0;
+      const eyeOval = document.getElementById("cirkular-eye-oval");
+      const homePlane = document.getElementById("ck-home-plane");
+      const nav = document.getElementById("home-nav");
+      if (!canvas || !window.CirkularEye) return;
 
-      function addImpulse(nx, ny, strength = 1) {
-        impulses.push({ x: nx, y: ny, radius: 0, amp: 18 * strength, speed: 0.018 });
-        if (impulses.length > 8) impulses.shift();
+      const eye = window.CirkularEye.create(canvas);
+      window.__ckEye = eye;
+
+      // Couple nav link hover to the eye's 8-node compass gaze lock
+      if (nav) {
+        nav.querySelectorAll("a[data-node]").forEach((link) => {
+          const id = link.dataset.node;
+          link.addEventListener("pointerenter", () => eye.setFocusNode(id));
+          link.addEventListener("focus", () => eye.setFocusNode(id));
+          link.addEventListener("pointerleave", () => eye.setFocusNode(null));
+          link.addEventListener("blur", () => eye.setFocusNode(null));
+        });
       }
 
-      function resize() {
-        const rect = canvas.getBoundingClientRect();
-        w = rect.width;
-        h = rect.height;
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Initialize Live Bird's-Eye View on clicking the eye
+      if (window.CirkularOverview && eyeOval && homePlane) {
+        window.__ckOverview = window.CirkularOverview.create({
+          homePlane,
+          eyeOval,
+          eyeController: eye,
+        });
       }
 
-      window.addEventListener("resize", resize);
-      window.addEventListener("pointermove", (e) => {
-        const rect = canvas.getBoundingClientRect();
-        const nx = (e.clientX - rect.left) / (rect.width || 1);
-        const ny = (e.clientY - rect.top) / (rect.height || 1);
-        tx = Math.max(0.15, Math.min(0.85, nx));
-        ty = Math.max(0.15, Math.min(0.85, ny));
-        const now = performance.now();
-        if (nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1 && now - lastImpulse > 180) {
-          lastImpulse = now;
-          addImpulse(nx, ny, 0.75);
-        }
-      });
-      canvas.addEventListener("pointerleave", () => {
-        addImpulse(mx, my, 1.15);
-        tx = 0.5;
-        ty = 0.45;
-      });
-      canvas.addEventListener("pointerdown", (e) => {
-        const rect = canvas.getBoundingClientRect();
-        addImpulse((e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height, 1.35);
-      });
-
-      function draw(now) {
-        const t = reduce.matches ? 2.4 : now * 0.00042;
-        mx += (tx - mx) * 0.05;
-        my += (ty - my) * 0.05;
-
-        for (let k = impulses.length - 1; k >= 0; k--) {
-          impulses[k].radius += impulses[k].speed;
-          impulses[k].amp *= 0.974;
-          if (impulses[k].amp < 0.25) impulses.splice(k, 1);
-        }
-
-        ctx.fillStyle = "#060705";
-        ctx.fillRect(0, 0, w, h);
-
-        const cx = w * (0.34 + mx * 0.32);
-        const cy = h * (0.34 + my * 0.32);
-
-        const rings = 15;
-        for (let i = 1; i <= rings; i++) {
-          const p = i / rings;
-          const baseRx = w * (0.08 + p * 0.44);
-          const baseRy = h * (0.08 + p * 0.44);
-          ctx.beginPath();
-          const segs = 160;
-          for (let s = 0; s <= segs; s++) {
-            const a = (s / segs) * Math.PI * 2;
-            let wobble =
-              Math.sin(a * 3 + t * 1.4 + i * 0.45) * (10 + p * 16) +
-              Math.cos(a * 2 - t * 0.9 + i * 0.3) * (6 + p * 10);
-
-            const px = cx + Math.cos(a) * baseRx;
-            const py = cy + Math.sin(a) * baseRy;
-            const pnx = px / (w || 1);
-            const pny = py / (h || 1);
-
-            for (let k = 0; k < impulses.length; k++) {
-              const imp = impulses[k];
-              const dist = Math.hypot(pnx - imp.x, pny - imp.y);
-              const wave = Math.exp(-Math.pow((dist - imp.radius) * 4.8, 2));
-              wobble += Math.sin((dist - imp.radius) * 8.5) * imp.amp * wave;
-            }
-
-            const x = cx + Math.cos(a) * (baseRx + wobble);
-            const y = cy + Math.sin(a) * (baseRy + wobble * 0.72);
-            if (s === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          }
-          ctx.closePath();
-          const alpha = 0.14 + (1 - p) * 0.62;
-          ctx.strokeStyle = `rgb(${brandGreen} / ${alpha.toFixed(3)})`;
-          ctx.lineWidth = i === 1 || i === 5 || i === 10 ? 1.8 : 1;
-          ctx.stroke();
-        }
-
-        ctx.beginPath();
-        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
-        ctx.fillStyle = `rgb(${brandGreen})`;
-        ctx.fill();
-
-        if (!reduce.matches) requestAnimationFrame(draw);
-      }
-
-      let halftoneStarted = false;
-      function drawFrameOnce() {
-        resize();
-        // Paint static first frame immediately so incoming canvas snapshot is 100% complete
-        const prevReduce = reduce.matches;
-        ctx.fillStyle = "#060705";
-        ctx.fillRect(0, 0, w, h);
-        const cx = w * 0.5, cy = h * 0.484;
-        for (let i = 1; i <= 15; i++) {
-          const p = i / 15;
-          const baseRx = w * (0.08 + p * 0.44), baseRy = h * (0.08 + p * 0.44);
-          ctx.beginPath();
-          for (let s = 0; s <= 160; s++) {
-            const a = (s / 160) * Math.PI * 2;
-            const wobble = Math.sin(a * 3 + 2.4 * 1.4 + i * 0.45) * (10 + p * 16) + Math.cos(a * 2 - 2.4 * 0.9 + i * 0.3) * (6 + p * 10);
-            const x = cx + Math.cos(a) * (baseRx + wobble);
-            const y = cy + Math.sin(a) * (baseRy + wobble * 0.72);
-            if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          }
-          ctx.closePath();
-          ctx.strokeStyle = `rgb(${brandGreen} / ${(0.14 + (1 - p) * 0.62).toFixed(3)})`;
-          ctx.lineWidth = i === 1 || i === 5 || i === 10 ? 1.8 : 1;
-          ctx.stroke();
-        }
-        ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fillStyle = `rgb(${brandGreen})`; ctx.fill();
-        void prevReduce;
-      }
-      function startHalftone() {
-        if (halftoneStarted) return;
-        halftoneStarted = true;
-        resize();
-        requestAnimationFrame(draw);
+      let eyeStarted = false;
+      function startEye() {
+        if (eyeStarted) return;
+        eyeStarted = true;
+        eye.start();
       }
 
       const introEl = document.getElementById("cirkular-intro");
       if (introEl && !document.documentElement.classList.contains("skip-home-intro")) {
-        window.addEventListener("ck-intro-done", startHalftone, { once: true });
+        window.addEventListener("ck-intro-done", startEye, { once: true });
       } else {
-        drawFrameOnce();
-        (window.__ckCanvasReady || Promise.resolve()).then(startHalftone);
+        eye.drawStatic();
+        (window.__ckCanvasReady || Promise.resolve()).then(startEye);
       }
     })();
   </script>

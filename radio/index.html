@@ -462,17 +462,19 @@
   <script>
     (() => {
       const embed = new URLSearchParams(location.search);
-      let embedded = embed.has("embed");
+      const isOverview = embed.get("embed") === "overview";
+      let embedded = !isOverview && embed.has("embed");
+      if (isOverview) document.documentElement.classList.add("overview-embedded");
       if (embed.get("embed") === "app") document.documentElement.classList.add("app-embedded");
       if (window.webkit?.messageHandlers?.haptic) document.documentElement.classList.add("mac-widget");
       try {
-        if (window.self !== window.top) {
+        if (!isOverview && window.self !== window.top) {
           const homePlayer = embed.get("home-player") === "1"
             && typeof window.parent.cirkularOpenHomeRadio === "function";
           if (homePlayer) document.documentElement.classList.add("home-player");
           else embedded = true;
         }
-      } catch { embedded = true; }
+      } catch { if (!isOverview) embedded = true; }
       if (embedded) document.documentElement.classList.add("radio-embedded");
       if (window.self !== window.top && document.referrer &&
           new URL(document.referrer).origin === "https://prnce.pages.dev") {
@@ -665,14 +667,15 @@
 
       const appEmbedded = document.documentElement.classList.contains("app-embedded");
       const portfolioEmbedded = document.documentElement.classList.contains("portfolio-embedded");
+      const overviewEmbedded = document.documentElement.classList.contains("overview-embedded");
       const compact = appEmbedded || document.documentElement.classList.contains("mac-widget");
       const playback = document.getElementById("radio-playback");
-      let muted = appEmbedded || portfolioEmbedded;
+      let muted = appEmbedded || portfolioEmbedded || overviewEmbedded;
       let portfolioMuteRequested = false;
       const embedded = document.documentElement.classList.contains("radio-embedded");
 
       function updateOutput() {
-        if (output) output.gain.value = !isPlaying || (embedded && muted) ? 0 : 1;
+        if (output) output.gain.value = !isPlaying || ((embedded || overviewEmbedded) && muted) ? 0 : 1;
       }
 
       function syncEngineActive(active) {
@@ -1265,7 +1268,7 @@
       const homePlayer = document.documentElement.classList.contains("home-player");
       const radioLoaderEl = document.getElementById("radio-loader");
       const radioLoaderCanvas = document.getElementById("radio-loader-canvas");
-      const useRadioLoader = !homePlayer && !appEmbedded && !portfolioEmbedded && Boolean(radioLoaderEl && radioLoaderCanvas);
+      const useRadioLoader = !homePlayer && !appEmbedded && !portfolioEmbedded && !overviewEmbedded && Boolean(radioLoaderEl && radioLoaderCanvas);
       const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
       let radioLoaderEngine = null;
       let radioLoaderDismissed = !useRadioLoader;
@@ -1366,11 +1369,11 @@
           });
         }
         document.getElementById("btn-radio-app").target = "_top";
-      } else if (!appEmbedded && !portfolioEmbedded) {
+      } else if (!appEmbedded && !portfolioEmbedded && !overviewEmbedded) {
         // On desktop, attempt immediate autoplay; on mobile Safari, first tap unlocks seamlessly
         if (!isIOS) startStream();
       }
-      if (!homePlayer && !appEmbedded && !portfolioEmbedded) {
+      if (!homePlayer && !appEmbedded && !portfolioEmbedded && !overviewEmbedded) {
         window.addEventListener("pageshow", event => {
           if (event.persisted) tuneNextVisit();
         });
@@ -1393,6 +1396,56 @@
       function updateAudioReactive(now) {
         const dt = lastAudioFrame ? Math.min(0.05, Math.max(0.001, (now - lastAudioFrame) / 1000)) : 1 / 60;
         lastAudioFrame = now;
+
+        if (overviewEmbedded) {
+          // Silent live-dancing procedural groove for Bird's-Eye View so the 3D sculpture dances continuously
+          const t = now * 0.001;
+          const bpm = 116;
+          const beatPhase = (t * bpm) / 60;
+          const beatFrac = beatPhase - Math.floor(beatPhase);
+          const barPhase = (beatPhase / 4) % 4;
+
+          const kickPulse = Math.exp(-beatFrac * 6.5) * (0.78 + 0.22 * Math.sin(t * 0.7));
+          const offBeat = Math.exp(-(((beatPhase + 0.5) % 1) * 8.5)) * 0.55;
+          const synLow = Math.min(1.15, 0.34 + kickPulse * 0.72 + Math.sin(t * 1.9) * 0.14);
+          const synMid = Math.min(1.1, 0.38 + offBeat * 0.48 + 0.24 * Math.sin(t * 2.7 + 0.6) + 0.14 * Math.cos(t * 1.1));
+          const synHigh = Math.min(1.05, 0.26 + Math.pow(0.5 + 0.5 * Math.sin(beatPhase * Math.PI * 4), 3) * 0.56 + 0.12 * Math.sin(t * 5.3));
+          const synEnergy = Math.min(1.1, 0.48 + 0.26 * Math.sin(t * 0.65) + kickPulse * 0.28);
+          const synDrop = Math.max(0, Math.min(1, 0.42 + 0.38 * Math.sin(barPhase * Math.PI * 0.5)));
+
+          const sm = (cur, target, att, rel) => {
+            const tau = target > cur ? att : rel;
+            return cur + (target - cur) * (1 - Math.exp(-dt / tau));
+          };
+          bass = sm(bass, synLow, 0.032, 0.14);
+          mids = sm(mids, synMid, 0.05, 0.18);
+          highs = sm(highs, synHigh, 0.038, 0.14);
+          energy = sm(energy, synEnergy, 0.075, 0.24);
+          drop = sm(drop, synDrop, 0.3, 0.6);
+
+          const curBeat = Math.floor(beatPhase);
+          if (curBeat > beatCount) {
+            beatCount = curBeat;
+            kickEnv = Math.min(1.0, 0.68 + 0.28 * Math.sin(t * 0.9));
+          } else {
+            kickEnv *= Math.exp(-dt / 0.16);
+          }
+          smoothBeatCount += (beatCount - smoothBeatCount) * (1 - Math.exp(-dt / 0.14));
+
+          radioEngine?.setAudioFeatures({
+            bass,
+            mid: mids,
+            high: highs,
+            energy,
+            kick: kickEnv,
+            drop,
+            beatCount: smoothBeatCount,
+            playing: true,
+          });
+
+          requestAnimationFrame(updateAudioReactive);
+          return;
+        }
 
         let rawLow = 0, rawMid = 0, rawHigh = 0, rawVol = 0;
         const canAnalyse = analyser && isPlaying && !(embedded && muted);
