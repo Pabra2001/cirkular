@@ -53,14 +53,16 @@ function loadImageWithTimeout(url, timeoutMs = 4500) {
   });
 }
 
-async function ditherMuseumImage(url, { mode = 'green' } = {}) {
+async function ditherMuseumImagePair(url) {
   const img = await loadImageWithTimeout(url, 4500);
   if (!img) return null;
   try {
-    const maxDim = mode === 'color' ? 480 : 380;
-    const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-    const w = Math.max(32, Math.round((img.naturalWidth || 300) * scale));
-    const h = Math.max(32, Math.round((img.naturalHeight || 300) * scale));
+    const natW = img.naturalWidth || 300;
+    const natH = img.naturalHeight || 300;
+    const maxDim = 440;
+    const scale = Math.min(1, maxDim / Math.max(natW, natH));
+    const w = Math.max(32, Math.round(natW * scale));
+    const h = Math.max(32, Math.round(natH * scale));
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
@@ -68,41 +70,39 @@ async function ditherMuseumImage(url, { mode = 'green' } = {}) {
     ctx.drawImage(img, 0, 0, w, h);
     const srcData = ctx.getImageData(0, 0, w, h);
 
-    if (mode === 'color') {
-      // Floyd-Steinberg Color Dither (quantized 4-level RGB, computed lazily on demand)
-      const colorImg = ctx.createImageData(w, h);
-      const cd = colorImg.data;
-      const rgb = new Float32Array(w * h * 3);
-      for (let i = 0, p = 0, q = 0; i < w * h; i++, p += 4, q += 3) {
-        rgb[q] = srcData.data[p];
-        rgb[q + 1] = srcData.data[p + 1];
-        rgb[q + 2] = srcData.data[p + 2];
-      }
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const q = (y * w + x) * 3;
-          const p = (y * w + x) * 4;
-          for (let c = 0; c < 3; c++) {
-            const old = rgb[q + c];
-            const val = Math.round(Math.max(0, Math.min(255, old)) / 85) * 85;
-            const err = old - val;
-            cd[p + c] = val;
-            if (x + 1 < w) rgb[q + 3 + c] += err * 7 / 16;
-            if (y + 1 < h) {
-              const rowBelow = ((y + 1) * w + x) * 3;
-              if (x > 0) rgb[rowBelow - 3 + c] += err * 3 / 16;
-              rgb[rowBelow + c] += err * 5 / 16;
-              if (x + 1 < w) rgb[rowBelow + 3 + c] += err * 1 / 16;
-            }
-          }
-          cd[p + 3] = 255;
-        }
-      }
-      ctx.putImageData(colorImg, 0, 0);
-      return canvas.toDataURL('image/webp', 0.86);
+    // 1. Floyd-Steinberg Color Dither (quantized 4-level RGB — shown on centered card & default dialog)
+    const colorImg = ctx.createImageData(w, h);
+    const cd = colorImg.data;
+    const rgb = new Float32Array(w * h * 3);
+    for (let i = 0, p = 0, q = 0; i < w * h; i++, p += 4, q += 3) {
+      rgb[q] = srcData.data[p];
+      rgb[q + 1] = srcData.data[p + 1];
+      rgb[q + 2] = srcData.data[p + 2];
     }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const q = (y * w + x) * 3;
+        const p = (y * w + x) * 4;
+        for (let c = 0; c < 3; c++) {
+          const old = rgb[q + c];
+          const val = Math.round(Math.max(0, Math.min(255, old)) / 85) * 85;
+          const err = old - val;
+          cd[p + c] = val;
+          if (x + 1 < w) rgb[q + 3 + c] += err * 7 / 16;
+          if (y + 1 < h) {
+            const rowBelow = ((y + 1) * w + x) * 3;
+            if (x > 0) rgb[rowBelow - 3 + c] += err * 3 / 16;
+            rgb[rowBelow + c] += err * 5 / 16;
+            if (x + 1 < w) rgb[rowBelow + 3 + c] += err * 1 / 16;
+          }
+        }
+        cd[p + 3] = 255;
+      }
+    }
+    ctx.putImageData(colorImg, 0, 0);
+    const colorUrl = canvas.toDataURL('image/webp', 0.86);
 
-    // Floyd-Steinberg Green Dither (#060705 obsidian and CIRKULAR green)
+    // 2. Floyd-Steinberg Green Dither (#060705 obsidian and CIRKULAR green — flanking carousel cards & mono toggle)
     const limeImg = ctx.createImageData(w, h);
     const ld = limeImg.data;
     const luma = new Float32Array(w * h);
@@ -130,7 +130,8 @@ async function ditherMuseumImage(url, { mode = 'green' } = {}) {
       }
     }
     ctx.putImageData(limeImg, 0, 0);
-    return canvas.toDataURL('image/webp', 0.85);
+    const limeUrl = canvas.toDataURL('image/webp', 0.85);
+    return { limeUrl, colorUrl };
   } catch {
     return null;
   }
@@ -140,9 +141,9 @@ async function getOrComputeColorDither(limeUrl) {
   if (localColor.has(limeUrl)) return localColor.get(limeUrl);
   const raw = localRawSrc.get(limeUrl);
   if (!raw) return '';
-  const colorUrl = await ditherMuseumImage(raw, { mode: 'color' });
-  if (colorUrl) localColor.set(limeUrl, colorUrl);
-  return colorUrl || '';
+  const pair = await ditherMuseumImagePair(raw);
+  if (pair?.colorUrl) localColor.set(limeUrl, pair.colorUrl);
+  return pair?.colorUrl || '';
 }
 
 const SEEN_STORAGE_KEY = 'ck_archive_seen';
@@ -211,9 +212,10 @@ function markArchiveReady() {
     }
 
     const loadedIds = [];
-    const registerItem = (item, limeUrl) => {
+    const registerItem = (item, limeUrl, colorUrl) => {
       if (item.id) loadedIds.push(String(item.id));
       localArt.add(limeUrl);
+      if (colorUrl) localColor.set(limeUrl, colorUrl);
       if (item.src) localRawSrc.set(limeUrl, item.src);
       if (item.url) localSourceUrl.set(limeUrl, item.url);
       localMeta.set(limeUrl, {
@@ -226,17 +228,17 @@ function markArchiveReady() {
       });
     };
 
-    // Phase 1: Fast initial batch of 6 artworks so carousel renders & reveals cleanly in ~1s
+    // Phase 1: Fast initial batch of 6 artworks (pre-rendering BOTH green & color dither in 1 pass)
     const initialItems = items.slice(0, 6);
     const restItems = items.slice(6);
 
     const firstBatch = (
       await Promise.all(
         initialItems.map(async (item) => {
-          const limeUrl = await ditherMuseumImage(item.src, { mode: 'green' });
-          if (!limeUrl) return null;
-          registerItem(item, limeUrl);
-          return limeUrl;
+          const pair = await ditherMuseumImagePair(item.src);
+          if (!pair?.limeUrl) return null;
+          registerItem(item, pair.limeUrl, pair.colorUrl);
+          return pair.limeUrl;
         })
       )
     ).filter(Boolean);
@@ -272,10 +274,10 @@ function markArchiveReady() {
       const chunkRes = (
         await Promise.all(
           chunk.map(async (item) => {
-            const limeUrl = await ditherMuseumImage(item.src, { mode: 'green' });
-            if (!limeUrl) return null;
-            registerItem(item, limeUrl);
-            return limeUrl;
+            const pair = await ditherMuseumImagePair(item.src);
+            if (!pair?.limeUrl) return null;
+            registerItem(item, pair.limeUrl, pair.colorUrl);
+            return pair.limeUrl;
           })
         )
       ).filter(Boolean);
@@ -409,8 +411,21 @@ function renderCollection() {
       media.defaultMuted = media.muted = media.loop = media.playsInline = true;
       media.autoplay = document.body.dataset.scene === 'catalog';
       media.preload = 'metadata';
-    } else media.alt = '';
-    button.append(media);
+      button.append(media);
+    } else {
+      media.alt = '';
+      media.className = 'card-green';
+      button.append(media);
+      const colorSrc = localColor.get(src) || (!localRawSrc.has(src) && collection === 'history' ? src.replace(/(?:-lime)?\.webp$/, '-color.webp') : '');
+      if (colorSrc && !isEdge) {
+        const colorImg = new Image();
+        colorImg.src = colorSrc;
+        colorImg.alt = '';
+        colorImg.className = 'card-color';
+        colorImg.setAttribute('aria-hidden', 'true');
+        button.append(colorImg);
+      }
+    }
     button.addEventListener('click', () => {
       if (stripDragSuppressClick) return;
       if (isEdge) {
@@ -519,7 +534,9 @@ function inspect(itemIndex) {
   const wasOpen = dialog.open;
   const miniArt = wasOpen ? (dialog.dataset.miniArt === 'true') : isCompactMacWidget();
   dialog.dataset.miniArt = String(miniArt);
-  const keepInvert = wasOpen && dialog.querySelector('button[data-art="invert"]')?.getAttribute('aria-pressed') === 'true';
+  const keepInvert = wasOpen
+    ? dialog.querySelector('button[data-art="invert"]')?.getAttribute('aria-pressed') === 'true'
+    : true;
   const keepMag = wasOpen && collection === 'history' && magActive;
   const keepFullView = miniArt || (wasOpen && fullViewActive);
 
@@ -555,6 +572,7 @@ function inspect(itemIndex) {
         if (artwork.dataset.source) {
           artwork.src = artwork.dataset.source;
           download.href = artwork.src;
+          download.download = artwork.src.startsWith('data:') ? 'cirkular-archive-color.webp' : new URL(artwork.src).pathname.split('/').pop();
         } else if (localRawSrc.has(src)) {
           getOrComputeColorDither(src).then((colorUrl) => {
             if (colorUrl && artwork.dataset.treated === src && control.getAttribute('aria-pressed') === 'true') {

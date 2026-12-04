@@ -432,6 +432,19 @@ body[data-scene="upload"], html:has(body[data-scene="upload"]) { background: #00
 }
 
 .catalog .catalog-strip > button { position:relative; }
+.catalog .catalog-strip > button .card-color {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms cubic-bezier(.22, 1, .36, 1);
+}
+.catalog .catalog-strip > button[data-centered] .card-color {
+  opacity: 1;
+}
 .catalog .catalog-strip .catalog-focus-video { position:absolute; inset:0; height:100%; border-radius:var(--portfolio-video-radius); }
 @media (max-width:640px) {
  .catalog .catalog-strip > button:not([data-centered]) > :is(img, video) { transform:none; }

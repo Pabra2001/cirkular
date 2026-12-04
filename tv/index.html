@@ -857,11 +857,11 @@
             <div class="fader-title">Dither</div>
             <div class="fader-wrap">
               <div class="fader-track" id="fader-track" title="Click to switch dither mode">
-                <div class="fader-thumb" id="fader-thumb" style="top:0px;"></div>
+                <div class="fader-thumb" id="fader-thumb" style="top:45px;"></div>
               </div>
               <div class="fader-stops">
-                <button class="fader-stop" data-mode="green" aria-pressed="true" type="button">— GREEN</button>
-                <button class="fader-stop" data-mode="color" aria-pressed="false" type="button">— COLOR</button>
+                <button class="fader-stop" data-mode="green" aria-pressed="false" type="button">— GREEN</button>
+                <button class="fader-stop" data-mode="color" aria-pressed="true" type="button">— COLOR</button>
                 <button class="fader-stop" data-mode="raw" aria-pressed="false" type="button">— RAW</button>
               </div>
             </div>
@@ -890,7 +890,7 @@
               </svg>
             </span>
           </button>
-          <button class="util-btn tv-mini-color" id="btn-mini-color" aria-pressed="false" aria-label="Toggle color" title="Toggle color" type="button">
+          <button class="util-btn tv-mini-color" id="btn-mini-color" aria-pressed="true" aria-label="Switch to green dither" title="Toggle color" type="button">
             <svg class="icon-mono" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
               <circle cx="12" cy="12" r="9"/>
               <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>
@@ -1026,7 +1026,7 @@
     const subsFeed = document.getElementById("subs-feed");
 
     let activeCh = 0;
-    let renderMode = "green";
+    let renderMode = "color";
     let cues = [];
     let lastCueIdx = -2;
 
@@ -1231,6 +1231,7 @@
     window.addEventListener("resize", () => {
       syncSize();
       syncTvLoaderZoom();
+      setMode(renderMode);
     });
 
     function setMode(mode) {
@@ -1443,6 +1444,7 @@
           && renderMode === "raw"
           && (window.innerWidth <= 225 || window.innerHeight <= 255)) {
         setMode("color");
+    requestAnimationFrame(() => setMode(renderMode));
       }
     });
     faderTrack.addEventListener("click", (e) => {
@@ -1925,7 +1927,8 @@
       video.addEventListener(ev, syncTvRenderLoop);
     }
 
-    setMode("green");
+    setMode("color");
+    requestAnimationFrame(() => setMode(renderMode));
     if (shellVisible) {
       channelsBooted = true;
       bootChannels();
