@@ -25,7 +25,7 @@
 <link rel="stylesheet" href="./transitions.css?rev=canvas-10">
 <script src="./cirkular-nav.js?rev=9"></script>
 <script src="./cirkular-touch-zoom.js?rev=1"></script>
-<script type="module" src="world.js?rev=color-default-1"></script>
+<script type="module" src="world.js?rev=fresh-iter-1"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
   <link rel="stylesheet" href="./cirkular-gestures.css?rev=1">
@@ -159,57 +159,67 @@
 
   // Play smooth 3D Cirkular Logo Loading Screen below the CIRKULAR.archive header until first artworks are ready
   const isOverviewWorld = new URLSearchParams(location.search).get('embed') === 'overview';
-  const shouldShowArchiveLoader = !isOverviewWorld && (isAppEmbedded || (!isManifesto && (location.hash === '#history' || location.hash === '#catalog-intro')));
-  if (shouldShowArchiveLoader) {
-    const seq = document.getElementById('catalog-intro-seq');
-    const canvas = document.getElementById('catalog-intro-canvas');
-    if (seq && canvas) {
-      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let finished = false;
-      let engine = null;
-      let safetyTimer = 0;
+  const seq = document.getElementById('catalog-intro-seq');
+  const canvas = document.getElementById('catalog-intro-canvas');
+  let loaderEngine = null;
+  let loaderSafetyTimer = 0;
+  let loaderCleanupTimer = 0;
+  let loaderActive = false;
 
-      function finishCatalogIntro() {
-        if (finished) return;
-        finished = true;
-        clearTimeout(safetyTimer);
-        window.removeEventListener('ck-archive-ready', finishCatalogIntro);
-        seq.classList.add('seq-done');
-        setTimeout(() => {
-          engine?.destroy();
-          engine = null;
-          seq.classList.remove('seq-active');
-        }, 460);
-      }
-
-      seq.classList.add('seq-active');
-      seq.addEventListener('click', (e) => {
-        e.preventDefault();
-        finishCatalogIntro();
-      }, { once: true });
-
-      if (window.__ckArchiveReady) {
-        finishCatalogIntro();
-      } else {
-        window.addEventListener('ck-archive-ready', finishCatalogIntro, { once: true });
-        const bootEngine = () => {
-          if (finished || engine || !window.Cirkular3DEngine) return;
-          engine = window.Cirkular3DEngine.create(canvas, {
-            mode: 'loader',
-            startPhase: reduce ? 0.48 : 0.0,
-            zoom: isAppEmbedded ? 0.94 : 0.96,
-            speed: 3.8,
-            bgColor: [5 / 255, 6 / 255, 4 / 255],
-            maxDpr: isAppEmbedded ? 1.5 : 1.25,
-            autoStart: !reduce,
-          });
-          if (reduce) engine.setPhase(0.48);
-        };
-        (window.__ckCanvasReady || Promise.resolve()).then(bootEngine);
-        safetyTimer = setTimeout(finishCatalogIntro, reduce ? 750 : 8500);
-      }
-    }
+  function finishCatalogIntro() {
+    if (!loaderActive || !seq) return;
+    loaderActive = false;
+    clearTimeout(loaderSafetyTimer);
+    window.removeEventListener('ck-archive-ready', finishCatalogIntro);
+    seq.classList.add('seq-done');
+    clearTimeout(loaderCleanupTimer);
+    loaderCleanupTimer = setTimeout(() => {
+      if (loaderActive) return;
+      loaderEngine?.destroy();
+      loaderEngine = null;
+      seq.classList.remove('seq-active');
+    }, 460);
   }
+
+  function startCatalogIntro() {
+    if (isOverviewWorld || !seq || !canvas) return;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    clearTimeout(loaderCleanupTimer);
+    clearTimeout(loaderSafetyTimer);
+    loaderActive = true;
+    seq.classList.remove('seq-done');
+    seq.classList.add('seq-active');
+    window.removeEventListener('ck-archive-ready', finishCatalogIntro);
+    if (window.__ckArchiveReady) {
+      finishCatalogIntro();
+      return;
+    }
+    window.addEventListener('ck-archive-ready', finishCatalogIntro, { once: true });
+    const bootEngine = () => {
+      if (!loaderActive || loaderEngine || !window.Cirkular3DEngine) return;
+      loaderEngine = window.Cirkular3DEngine.create(canvas, {
+        mode: 'loader',
+        startPhase: reduce ? 0.48 : 0.0,
+        zoom: isAppEmbedded ? 0.94 : 0.96,
+        speed: 3.8,
+        bgColor: [5 / 255, 6 / 255, 4 / 255],
+        maxDpr: isAppEmbedded ? 1.5 : 1.25,
+        autoStart: !reduce,
+      });
+      if (reduce) loaderEngine.setPhase(0.48);
+    };
+    (window.__ckCanvasReady || Promise.resolve()).then(bootEngine);
+    loaderSafetyTimer = setTimeout(finishCatalogIntro, reduce ? 750 : 8500);
+  }
+
+  seq?.addEventListener('click', (e) => {
+    e.preventDefault();
+    finishCatalogIntro();
+  });
+  window.cirkularShowArchiveLoader = startCatalogIntro;
+
+  const shouldShowArchiveLoader = !isOverviewWorld && (isAppEmbedded || (!isManifesto && (location.hash === '#history' || location.hash === '#catalog-intro')));
+  if (shouldShowArchiveLoader) startCatalogIntro();
 
   window.addEventListener('pageshow', () => {
     document.body.classList.remove('ck-exit-up', 'ck-exit-down', 'ck-exit-left', 'ck-exit-right');
@@ -240,6 +250,9 @@
         else if (!v.hidden && v.autoplay) v.play().catch(() => {});
       } catch {}
     });
+    if (vis && e.data.reenter && !isManifesto && !isOverviewWorld) {
+      window.cirkularRefreshArchive?.();
+    }
   });
 
   document.addEventListener('click', (e) => {

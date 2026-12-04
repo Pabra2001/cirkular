@@ -1508,6 +1508,7 @@
         loaderVisible = true;
         stackEl.classList.add("is-loading");
         wireLoaderEl?.classList.remove("is-ready");
+        if (!wireLoaderEngine) initWireLoaderEngine();
         syncWireLoaderZoom();
         wireLoaderEngine?.resize?.();
         if (!reduceMotion) wireLoaderEngine?.start();
@@ -2069,19 +2070,30 @@
         }
       }
 
+      let wireLoadGen = 0;
+
       async function loadWire() {
+        const gen = ++wireLoadGen;
+        closePlateLightbox();
         showWireLoader();
 
         for (let attempt = 0; attempt < 2; attempt++) {
+          if (gen !== wireLoadGen) return;
           try {
             const loaded = await fetchWireWithTimeout(14000);
+            if (gen !== wireLoadGen) return;
             pairs = loaded;
             activeIdx = 0;
             await buildWireStack();
+            if (gen !== wireLoadGen) return;
+            const scroller = document.querySelector(".main");
+            if (scroller) scroller.scrollTop = 0;
+            window.scrollTo(0, 0);
             hideWireLoader();
             return;
           } catch {}
         }
+        if (gen !== wireLoadGen) return;
 
         stackEl.innerHTML = `
           <article class="wire-item is-open">
@@ -2129,6 +2141,16 @@
         e.stopPropagation();
         if (!pairs.length) return;
         setActivePair((activeIdx + 1) % pairs.length);
+      });
+
+      window.cirkularRefreshWire = () => {
+        loadWire();
+      };
+      window.addEventListener("message", (e) => {
+        if (e.origin !== location.origin || e.data?.type !== "ck-shell-state") return;
+        if (e.data.visible && e.data.reenter) {
+          window.cirkularRefreshWire();
+        }
       });
 
       loadWire();

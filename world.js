@@ -175,22 +175,30 @@ function recordSeenIds(newIds) {
   } catch {}
 }
 
+let archiveLoadGen = 0;
+
 function markArchiveReady() {
-  if (window.__ckArchiveReady) return;
   window.__ckArchiveReady = true;
   window.dispatchEvent(new CustomEvent('ck-archive-ready'));
 }
 
-(async function loadFreshMuseumHistory() {
+async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
+  const gen = ++archiveLoadGen;
+  if (isRefresh) {
+    if (dialog.open) dialog.close();
+    window.__ckArchiveReady = false;
+    window.cirkularShowArchiveLoader?.();
+  }
   try {
     const seenIds = readSeenIds();
-    const excludeParam = seenIds.slice(-120).join(',');
+    const excludeParam = seenIds.slice(-140).join(',');
     const query = excludeParam
       ? `/api/history?exclude=${encodeURIComponent(excludeParam)}&t=${Date.now()}`
       : `/api/history?t=${Date.now()}`;
 
     let data = null;
     for (let attempt = 0; attempt < 2; attempt++) {
+      if (gen !== archiveLoadGen) return;
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 7500);
       try {
@@ -204,6 +212,7 @@ function markArchiveReady() {
         clearTimeout(t);
       }
     }
+    if (gen !== archiveLoadGen) return;
 
     const items = Array.isArray(data?.items) ? data.items.slice(0, 20) : [];
     if (!items.length) {
@@ -242,12 +251,16 @@ function markArchiveReady() {
         })
       )
     ).filter(Boolean);
+    if (gen !== archiveLoadGen) return;
+
+    if (loadedIds.length) recordSeenIds(loadedIds.splice(0));
 
     if (firstBatch.length) {
       collections.history = firstBatch;
       if (document.body.dataset.scene === 'catalog' && collection === 'history') {
         renderCollection();
         requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (gen !== archiveLoadGen) return;
           centerSlide(Math.min(2, firstBatch.length - 1), 'instant');
           markArchiveReady();
           if (!reducedMotion.matches) {
@@ -270,6 +283,7 @@ function markArchiveReady() {
     // Phase 2: Stream remaining artworks quietly in small chunks without blocking interactions
     const appended = [];
     for (let i = 0; i < restItems.length; i += 4) {
+      if (gen !== archiveLoadGen) return;
       const chunk = restItems.slice(i, i + 4);
       const chunkRes = (
         await Promise.all(
@@ -284,20 +298,27 @@ function markArchiveReady() {
       appended.push(...chunkRes);
       await new Promise((r) => setTimeout(r, 16));
     }
+    if (gen !== archiveLoadGen) return;
 
     if (appended.length) {
       const keepIdx = Math.max(0, selectedIndex);
       collections.history = [...collections.history, ...appended];
       if (document.body.dataset.scene === 'catalog' && collection === 'history') {
         renderCollection();
-        requestAnimationFrame(() => centerSlide(Math.min(keepIdx, collections.history.length - 1), 'instant'));
+        requestAnimationFrame(() => {
+          if (gen !== archiveLoadGen) return;
+          centerSlide(Math.min(keepIdx, collections.history.length - 1), 'instant');
+        });
       }
     }
     if (loadedIds.length) recordSeenIds(loadedIds);
   } catch {
-    markArchiveReady();
+    if (gen === archiveLoadGen) markArchiveReady();
   }
-})();
+}
+
+window.cirkularRefreshArchive = () => loadFreshMuseumHistory({ isRefresh: true });
+loadFreshMuseumHistory();
 const backLink = document.querySelector('.cirkular-back');
 const referrer = document.referrer ? new URL(document.referrer) : null;
 const portfolioCatalogReturn = referrer?.origin === 'https://prnce.pages.dev' &&

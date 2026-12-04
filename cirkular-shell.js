@@ -116,7 +116,7 @@
       iframe.allow = "autoplay; fullscreen; clipboard-read; clipboard-write";
       iframe.src = meta.shellSrc;
 
-      entry = { el, iframe, loaded: false };
+      entry = { el, iframe, loaded: false, hasLeft: false };
       iframe.addEventListener("load", () => {
         entry.loaded = true;
         // Sync current visibility/sleep state immediately once loaded
@@ -164,6 +164,7 @@
         const isCurrent = id === nodeId;
         entry.el.classList.toggle("is-active", isCurrent);
         if (!isCurrent) {
+          entry.hasLeft = true;
           // Off-screen GPU sleep! Keep Radio audio playing across non-audio pages,
           // but prevent overlapping streams when switching between Radio, TV, and App.
           sendState(id, {
@@ -177,7 +178,10 @@
 
       if (onSubpage) {
         eyeController?.stop?.();
-        sendState(nodeId, { visible: true, autoPlay: nodeId === "radio" });
+        const curEntry = sheets.get(nodeId);
+        const reenter = Boolean(curEntry?.loaded && curEntry?.hasLeft);
+        if (reenter) curEntry.hasLeft = false;
+        sendState(nodeId, { visible: true, reenter, autoPlay: nodeId === "radio" });
       } else {
         eyeController?.start?.();
       }
@@ -248,13 +252,16 @@
         homePlane.style.visibility = "visible";
       }
       if (prevEntry) {
+        prevEntry.hasLeft = true;
         prevEntry.el.classList.remove("is-active");
         prevEntry.el.classList.add("is-exiting");
       }
       if (targetEntry) {
         targetEntry.el.classList.remove("is-exiting");
         targetEntry.el.classList.add("is-active");
-        sendState(targetId, { visible: true, autoPlay: targetId === "radio" });
+        const reenter = Boolean(targetEntry.loaded && targetEntry.hasLeft);
+        if (reenter) targetEntry.hasLeft = false;
+        sendState(targetId, { visible: true, reenter, autoPlay: targetId === "radio" });
       }
       if (targetId === "home") {
         eyeController?.start?.();

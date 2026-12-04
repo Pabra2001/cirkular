@@ -538,7 +538,24 @@
     for (const frame of [frameTv, frameRadio]) {
       frame.addEventListener("load", () => syncStationAudio(!document.hidden));
     }
+    let appHiddenAt = 0;
     document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        appHiddenAt = Date.now();
+      } else if (appHiddenAt && (Date.now() - appHiddenAt) > 2500) {
+        const radioPlaying = Boolean(frameRadio.contentWindow?.cirkularIsRadioPlaying?.());
+        if (!radioPlaying) {
+          radioKeepAlive = false;
+          if (activeMode === "radio" && radioLoaded) {
+            frameRadio.contentWindow?.cirkularRetune?.();
+          }
+        }
+        if (activeMode === "archive" && archiveLoaded) {
+          frameArchive.contentWindow?.cirkularRefreshArchive?.();
+        } else if (activeMode === "wire" && wireLoaded) {
+          frameWire.contentWindow?.cirkularRefreshWire?.();
+        }
+      }
       syncStationAudio(!document.hidden);
       retryVisibleTv();
     });
@@ -554,7 +571,7 @@
         frameTv.src = frameTv.dataset.src;
       }
       if (mobileAudio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=ios-bg-1";
+        frameRadio.src = "/radio/?embed=app&rev=fresh-iter-1";
         radioLoaded = true;
       }
     }
@@ -582,12 +599,14 @@
     });
 
     function setMode(mode, fromTap = false) {
+      const prevMode = activeMode;
       const isRadio = mode === "radio";
       const isShop = mode === "shop";
       const isArchive = mode === "archive";
       const isWire = mode === "wire";
       const isTv = !isRadio && !isShop && !isArchive && !isWire;
-      const retuneRadio = isRadio && radioVisited && !radioKeepAlive && activeMode !== "radio";
+      const radioActivelyPlaying = Boolean(frameRadio.contentWindow?.cirkularIsRadioPlaying?.());
+      const retuneRadio = isRadio && radioVisited && prevMode !== "radio" && (!radioKeepAlive || !radioActivelyPlaying);
       if (isRadio) {
         radioVisited = true;
         radioKeepAlive = true;
@@ -596,20 +615,28 @@
       }
       activeMode = mode;
       if (isRadio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=ios-bg-1";
+        frameRadio.src = "/radio/?embed=app&rev=fresh-iter-1";
         radioLoaded = true;
       }
       if (isShop && !shopLoaded) {
         frameShop.src = "/marketplace/?embed=1&rev=touch-zoom-1";
         shopLoaded = true;
       }
-      if (isArchive && !archiveLoaded) {
-        frameArchive.src = "/world?embed=app&rev=color-default-1#history";
-        archiveLoaded = true;
+      if (isArchive) {
+        if (!archiveLoaded) {
+          frameArchive.src = "/world?embed=app&rev=fresh-iter-1#history";
+          archiveLoaded = true;
+        } else if (prevMode !== "archive") {
+          frameArchive.contentWindow?.cirkularRefreshArchive?.();
+        }
       }
-      if (isWire && !wireLoaded) {
-        frameWire.src = "/wire/?embed=app&rev=touch-zoom-1";
-        wireLoaded = true;
+      if (isWire) {
+        if (!wireLoaded) {
+          frameWire.src = "/wire/?embed=app&rev=fresh-iter-1";
+          wireLoaded = true;
+        } else if (prevMode !== "wire") {
+          frameWire.contentWindow?.cirkularRefreshWire?.();
+        }
       }
       syncStationAudio(!document.hidden, retuneRadio, fromTap && isTv);
       track.classList.toggle("is-radio", isRadio);
