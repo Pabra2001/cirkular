@@ -438,7 +438,7 @@ function renderCollection() {
       media.className = 'card-green';
       button.append(media);
       const colorSrc = localColor.get(src) || (!localRawSrc.has(src) && collection === 'history' ? src.replace(/(?:-lime)?\.webp$/, '-color.webp') : '');
-      if (colorSrc && !isEdge) {
+      if (colorSrc) {
         const colorImg = new Image();
         colorImg.src = colorSrc;
         colorImg.alt = '';
@@ -794,6 +794,79 @@ let selectedIndex = 2;
 let stripDragSuppressClick = false;
 const catalogCards = () => [...strip.querySelectorAll('[data-catalog-item]')];
 
+// Continuous position-driven Color Dither & brightness:
+// physical proximity to the center slot IS what gives a card its color (1:1 during every drag, glide, and settle).
+let spatialRaf = 0;
+let spatialLastScroll = -1;
+let spatialIdleFrames = 0;
+
+function syncSpatialCenterColor() {
+  const children = strip.children;
+  const n = children.length;
+  if (!n || !strip.clientWidth) return;
+  const viewCenter = strip.scrollLeft + strip.clientWidth * 0.5;
+  const pitch = n > 1
+    ? Math.max(1, Math.abs(children[1].offsetLeft - children[0].offsetLeft))
+    : Math.max(1, children[0].offsetWidth);
+  const falloff = pitch * 0.92;
+
+  for (let i = 0; i < n; i++) {
+    const card = children[i];
+    const cardCenter = card.offsetLeft + card.offsetWidth * 0.5;
+    const dist = Math.abs(cardCenter - viewCenter);
+    const raw = dist >= falloff ? 0 : (1 - dist / falloff);
+    const mix = raw * raw * (3 - 2 * raw);
+    const rounded = mix < 0.002 ? 0 : (mix > 0.998 ? 1 : Number(mix.toFixed(4)));
+    if (card._ckCenterMix !== rounded) {
+      card._ckCenterMix = rounded;
+      card.style.setProperty('--center-mix', String(rounded));
+    }
+  }
+}
+
+function trackSpatialScroll() {
+  syncSpatialCenterColor();
+  if (Math.abs(strip.scrollLeft - spatialLastScroll) > 0.25) {
+    spatialLastScroll = strip.scrollLeft;
+    spatialIdleFrames = 0;
+  } else {
+    spatialIdleFrames += 1;
+  }
+  if (spatialIdleFrames < 6) {
+    spatialRaf = requestAnimationFrame(trackSpatialScroll);
+  } else {
+    spatialRaf = 0;
+  }
+}
+
+function kickSpatialScroll() {
+  spatialIdleFrames = 0;
+  syncSpatialCenterColor();
+  if (!spatialRaf) {
+    spatialLastScroll = strip.scrollLeft;
+    spatialRaf = requestAnimationFrame(trackSpatialScroll);
+  }
+}
+
+strip.addEventListener('scroll', kickSpatialScroll, { passive: true });
+
+function nearestCatalogIndex() {
+  const cards = catalogCards();
+  if (!cards.length || !strip.clientWidth) return selectedIndex;
+  const viewCenter = strip.scrollLeft + strip.clientWidth * 0.5;
+  let bestIdx = selectedIndex;
+  let bestDist = Infinity;
+  for (let i = 0; i < cards.length; i++) {
+    const c = cards[i];
+    const d = Math.abs((c.offsetLeft + c.offsetWidth * 0.5) - viewCenter);
+    if (d < bestDist) {
+      bestDist = d;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
 function centerSlide(index, behavior) {
   const cards = catalogCards();
   if (!cards.length || !strip.clientWidth) return;
@@ -804,6 +877,7 @@ function centerSlide(index, behavior) {
   selectedIndex = norm;
   strip.scrollTo({ left: strip.scrollLeft + offset + (card.offsetWidth - strip.clientWidth) / 2, behavior });
   updateGalleryFocus(card);
+  kickSpatialScroll();
 }
 
 function updateGalleryFocus(active) {
@@ -840,6 +914,7 @@ function stepArtwork(direction) {
     if (cloneBtn) {
       const off = cloneBtn.getBoundingClientRect().left - strip.getBoundingClientRect().left;
       strip.scrollTo({ left: strip.scrollLeft + off + (cloneBtn.offsetWidth - strip.clientWidth) / 2, behavior: 'smooth' });
+      kickSpatialScroll();
       selectedIndex = next;
       mainDotPill?.sync(next);
       setTimeout(() => centerSlide(next, 'instant'), 240);
@@ -869,7 +944,10 @@ function stepArtwork(direction) {
     if (!dragging) return;
     const dx = e.clientX - startX;
     if (Math.abs(dx) > 8) moved = true;
-    if (moved) strip.scrollLeft = startScroll - dx;
+    if (moved) {
+      strip.scrollLeft = startScroll - dx;
+      syncSpatialCenterColor();
+    }
   });
 
   window.addEventListener('pointerup', (e) => {
@@ -880,7 +958,10 @@ function stepArtwork(direction) {
     if (moved) {
       stripDragSuppressClick = true;
       setTimeout(() => { stripDragSuppressClick = false; }, 60);
-      if (Math.abs(dx) >= 28) {
+      const nearest = nearestCatalogIndex();
+      if (nearest !== selectedIndex) {
+        centerSlide(nearest, 'smooth');
+      } else if (Math.abs(dx) >= 28) {
         stepArtwork(dx < 0 ? 1 : -1);
       } else {
         centerSlide(selectedIndex, 'smooth');
@@ -1203,21 +1284,74 @@ dialog.addEventListener('close', () => {
 });
 let touchStart;
 window.addEventListener('touchstart', event => {
-  touchStart = document.body.dataset.scene === 'catalog' && !strip.closest('.catalog').hidden && !dialog.open && event.touches.length === 1
-    ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+  if (
+    document.body.dataset.scene === 'catalog' &&
+    !strip.closest('.catalog').hidden &&
+    !dialog.open &&
+    event.touches.length === 1 &&
+    !event.target.closest('.catalog-pagination, .cirkular-back, nav')
+  ) {
+    touchStart = {
+      x: event.touches[0].clientX,
+      y: event.touches[0].clientY,
+      scrollLeft: strip.scrollLeft,
+      dragging: false,
+      axis: null,
+      time: event.timeStamp
+    };
+  } else {
+    touchStart = null;
+  }
 }, { passive: true });
+window.addEventListener('touchmove', event => {
+  if (!touchStart || event.touches.length !== 1) {
+    touchStart = null;
+    return;
+  }
+  const dx = event.touches[0].clientX - touchStart.x;
+  const dy = event.touches[0].clientY - touchStart.y;
+  if (!touchStart.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= 7) {
+    touchStart.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+  }
+  if (touchStart.axis === 'x') {
+    touchStart.dragging = true;
+    strip.scrollLeft = touchStart.scrollLeft - dx;
+    syncSpatialCenterColor();
+    if (event.cancelable) event.preventDefault();
+  }
+}, { passive: false });
 window.addEventListener('touchend', event => {
   if (!touchStart || !event.changedTouches.length) return;
   const touch = event.changedTouches[0];
   const vertical = touchStart.y - touch.clientY;
   const horizontal = touchStart.x - touch.clientX;
+  const wasDragging = touchStart.dragging;
   touchStart = null;
+
+  if (wasDragging) {
+    stripDragSuppressClick = true;
+    setTimeout(() => { stripDragSuppressClick = false; }, 60);
+    lastTouchSwipe = event.timeStamp;
+    const nearest = nearestCatalogIndex();
+    if (nearest !== selectedIndex) {
+      centerSlide(nearest, 'smooth');
+    } else if (Math.abs(horizontal) >= 32) {
+      stepArtwork(Math.sign(horizontal));
+    } else {
+      centerSlide(selectedIndex, 'smooth');
+    }
+    return;
+  }
+
   const delta = Math.abs(horizontal) > Math.abs(vertical) ? horizontal : vertical;
   if (Math.abs(delta) < 36) return;
   lastTouchSwipe = event.timeStamp;
   stepArtwork(Math.sign(delta));
 }, { passive: true });
-window.addEventListener('touchcancel', () => { touchStart = null; }, { passive: true });
+window.addEventListener('touchcancel', () => {
+  if (touchStart?.dragging) centerSlide(nearestCatalogIndex(), 'smooth');
+  touchStart = null;
+}, { passive: true });
 addEventListener('hashchange', showRoute);
 renderCollection();
 showRoute();

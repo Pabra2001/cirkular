@@ -265,8 +265,7 @@ body[data-embed] .catalog-strip video{max-height:48svh}
  padding-inline:calc((100% - var(--slide-width)) / 2);
 }
 .catalog-strip > button { flex:0 0 auto; width:100%; }
-.catalog .catalog-strip > button:not([data-centered]) { opacity:1!important; filter:brightness(.52); }
-.catalog .catalog-strip > button[data-centered] { opacity:1; filter:none; }
+.catalog .catalog-strip > button { --center-mix: 0; opacity:1!important; filter:brightness(calc(.52 + .48 * var(--center-mix))); }
 @media(max-width:640px) { .catalog .catalog-strip { --slide-width:48%; } }
 
 body[data-scene="catalog"] { overflow:hidden; overscroll-behavior:none; }
@@ -439,11 +438,9 @@ body[data-scene="upload"], html:has(body[data-scene="upload"]) { background: #00
   height: 100% !important;
   object-fit: cover !important;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 220ms cubic-bezier(.22, 1, .36, 1);
-}
-.catalog .catalog-strip > button[data-centered] .card-color {
-  opacity: 1;
+  opacity: var(--center-mix, 0);
+  transition: none !important;
+  will-change: opacity;
 }
 .catalog .catalog-strip .catalog-focus-video { position:absolute; inset:0; height:100%; border-radius:var(--portfolio-video-radius); }
 @media (max-width:640px) {
