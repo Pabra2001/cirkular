@@ -2,6 +2,11 @@
   navigation: auto;
 }
 
+/* Always enable root snapshot during cross-document canvas navigation (even on pages that disable it for internal transitions) */
+html[data-vt] {
+  view-transition-name: root !important;
+}
+
 ::view-transition-group(root) {
   animation: none;
 }
@@ -10,103 +15,97 @@
 ::view-transition-new(root) {
   mix-blend-mode: normal;
   animation: none;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
-::view-transition-new(root) {
-  z-index: 1;
-}
-::view-transition-old(root) {
-  z-index: 2;
-}
-
-/* Forward navigations use GPU-accelerated body.ck-enter-* directly — never stall with a competing View Transition snapshot */
+/* When no directional canvas transition is armed (e.g. reload or direct entry), skip default crossfade flash */
 html:not([data-vt])::view-transition-group(root),
 html:not([data-vt])::view-transition-old(root),
 html:not([data-vt])::view-transition-new(root) {
   animation-duration: 0.001ms !important;
 }
-html:not([data-vt])::view-transition-old(root) {
-  opacity: 0;
+
+/* =========================================================================
+   CONTINUOUS 2D SPATIAL CANVAS TRANSITIONS
+   Both outgoing & incoming pages glide together as ONE connected plane:
+     go-left  : old exits RIGHT (+100vw), new enters from LEFT  (-100vw -> 0)
+     go-right : old exits LEFT  (-100vw), new enters from RIGHT (+100vw -> 0)
+     go-up    : old exits DOWN  (+100vh), new enters from TOP   (-100vh -> 0)
+     go-down  : old exits UP    (-100vh), new enters from BOTTOM(+100vh -> 0)
+   ========================================================================= */
+
+html[data-vt="go-left"]::view-transition-old(root) {
+  animation: ck-canvas-out-right 420ms cubic-bezier(.22, 1, .36, 1) both;
+}
+html[data-vt="go-left"]::view-transition-new(root) {
+  animation: ck-canvas-in-left 420ms cubic-bezier(.22, 1, .36, 1) both;
 }
 
-/* Never run slide-in animations inside embedded app iframes or Mac widget */
-html.app-embedded body:is(.ck-enter-up, .ck-enter-down, .ck-enter-left, .ck-enter-right),
-html.mac-widget body:is(.ck-enter-up, .ck-enter-down, .ck-enter-left, .ck-enter-right),
-html.radio-embedded body:is(.ck-enter-up, .ck-enter-down, .ck-enter-left, .ck-enter-right) {
-  animation: none !important;
-  will-change: auto !important;
+html[data-vt="go-right"]::view-transition-old(root) {
+  animation: ck-canvas-out-left 420ms cubic-bezier(.22, 1, .36, 1) both;
+}
+html[data-vt="go-right"]::view-transition-new(root) {
+  animation: ck-canvas-in-right 420ms cubic-bezier(.22, 1, .36, 1) both;
 }
 
-html[data-vt="exit-left"]::view-transition-old(root) {
-  animation: ck-out-left 360ms cubic-bezier(.22, 1, .36, 1) both;
+html[data-vt="go-up"]::view-transition-old(root) {
+  animation: ck-canvas-out-down 420ms cubic-bezier(.22, 1, .36, 1) both;
 }
-html[data-vt="exit-up"]::view-transition-old(root) {
-  animation: ck-out-up 360ms cubic-bezier(.22, 1, .36, 1) both;
+html[data-vt="go-up"]::view-transition-new(root) {
+  animation: ck-canvas-in-top 420ms cubic-bezier(.22, 1, .36, 1) both;
 }
-html[data-vt="exit-right"]::view-transition-old(root) {
-  animation: ck-out-right 360ms cubic-bezier(.22, 1, .36, 1) both;
+
+html[data-vt="go-down"]::view-transition-old(root) {
+  animation: ck-canvas-out-up 420ms cubic-bezier(.22, 1, .36, 1) both;
 }
-html[data-vt="exit-down"]::view-transition-old(root) {
-  animation: ck-out-down 360ms cubic-bezier(.22, 1, .36, 1) both;
+html[data-vt="go-down"]::view-transition-new(root) {
+  animation: ck-canvas-in-bottom 420ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes ck-canvas-out-left {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-100vw, 0, 0); }
+}
+@keyframes ck-canvas-in-right {
+  from { transform: translate3d(100vw, 0, 0); }
+  to   { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes ck-canvas-out-right {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(100vw, 0, 0); }
+}
+@keyframes ck-canvas-in-left {
+  from { transform: translate3d(-100vw, 0, 0); }
+  to   { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes ck-canvas-out-up {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, -100vh, 0); }
+}
+@keyframes ck-canvas-in-bottom {
+  from { transform: translate3d(0, 100vh, 0); }
+  to   { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes ck-canvas-out-down {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(0, 100vh, 0); }
+}
+@keyframes ck-canvas-in-top {
+  from { transform: translate3d(0, -100vh, 0); }
+  to   { transform: translate3d(0, 0, 0); }
 }
 
 html {
   overflow-x: hidden;
 }
 
-@keyframes ck-in-up {
-  from { transform: translate3d(0, 100vh, 0); }
-  to { transform: translate3d(0, 0, 0); }
-}
-@keyframes ck-out-down {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(0, 100vh, 0); }
-}
-@keyframes ck-in-down {
-  from { transform: translate3d(0, -100vh, 0); }
-  to { transform: translate3d(0, 0, 0); }
-}
-@keyframes ck-out-up {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(0, -100vh, 0); }
-}
-@keyframes ck-in-left {
-  from { transform: translate3d(-100vw, 0, 0); }
-  to { transform: translate3d(0, 0, 0); }
-}
-@keyframes ck-out-left {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(-100vw, 0, 0); }
-}
-@keyframes ck-in-right {
-  from { transform: translate3d(100vw, 0, 0); }
-  to { transform: translate3d(0, 0, 0); }
-}
-@keyframes ck-out-right {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(100vw, 0, 0); }
-}
-
-.ck-enter-up, .ck-enter-down, .ck-enter-left, .ck-enter-right {
-  will-change: transform;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
-.ck-enter-up { animation: ck-in-up 380ms cubic-bezier(.22, 1, .36, 1) both; }
-.ck-exit-down { animation: ck-out-down 280ms cubic-bezier(.4, 0, .2, 1) both !important; }
-
-.ck-enter-down { animation: ck-in-down 380ms cubic-bezier(.22, 1, .36, 1) both; }
-.ck-exit-up { animation: ck-out-up 280ms cubic-bezier(.4, 0, .2, 1) both !important; }
-
-.ck-enter-left { animation: ck-in-left 380ms cubic-bezier(.22, 1, .36, 1) both; }
-.ck-exit-left { animation: ck-out-left 280ms cubic-bezier(.4, 0, .2, 1) both !important; }
-
-.ck-enter-right { animation: ck-in-right 380ms cubic-bezier(.22, 1, .36, 1) both; }
-.ck-exit-right { animation: ck-out-right 280ms cubic-bezier(.4, 0, .2, 1) both !important; }
-
 @media (prefers-reduced-motion: reduce) {
-  .ck-enter-up, .ck-exit-down, .ck-enter-down, .ck-exit-up, .ck-enter-left, .ck-exit-left, .ck-enter-right, .ck-exit-right {
+  html[data-vt]::view-transition-old(root),
+  html[data-vt]::view-transition-new(root) {
     animation: none !important;
   }
 }

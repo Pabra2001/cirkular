@@ -8,7 +8,7 @@
   <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./media/wordmark.svg" as="image">
 <link rel="stylesheet" href="./cirkular-back-arrow.css?rev=brand-green">
-<link rel="stylesheet" href="world.css?rev=scrim-tight-28">
+<link rel="stylesheet" href="world.css?rev=back-fix-29">
 <link rel="stylesheet" href="./cirkular-pagination.css?rev=apple-bare">
 <script>
 (() => {
@@ -19,11 +19,12 @@
   if (isMacWidget) document.documentElement.classList.add('mac-widget');
 })();
 </script>
+<link rel="stylesheet" href="./transitions.css?rev=canvas-3">
+<script src="./cirkular-nav.js?rev=1"></script>
 <script type="module" src="world.js?rev=fast-stream-14"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
   <link rel="stylesheet" href="./cirkular-gestures.css?rev=1">
-  <link rel="stylesheet" href="./transitions.css?rev=smooth-2">
   <script defer src="./cirkular-gestures.js?rev=1"></script>
 </head>
 <body>
@@ -151,12 +152,6 @@
     document.documentElement.style.background = '#000';
     document.body.style.background = '#000';
   }
-  if (!isAppEmbedded) {
-    document.body.classList.add(enterCls);
-    const clearEnter = () => document.body.classList.remove(enterCls);
-    document.body.addEventListener('animationend', clearEnter, { once: true });
-    setTimeout(clearEnter, 480);
-  }
 
   // Play smooth 3D Cirkular Logo Loading Screen below the CIRKULAR.archive header until first artworks are ready
   const shouldShowArchiveLoader = isAppEmbedded || (!isManifesto && (location.hash === '#history' || location.hash === '#catalog-intro'));
@@ -231,10 +226,14 @@
 
   document.addEventListener('click', (e) => {
     const back = e.target.closest('.cirkular-back');
-    if (!back || back.getAttribute('href') !== './') return;
+    if (!back) return;
+    const href = back.getAttribute('href') || '';
+    if (href !== './' && href !== '/' && !href.endsWith('/')) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    sessionStorage.setItem('ck-vt', isManifesto ? 'exit-left' : 'exit-up');
+    const dir = location.hash === '#manifesto' ? 'go-right' : 'go-down';
+    document.documentElement.dataset.vt = dir;
+    try { sessionStorage.setItem('ck-vt', dir); } catch {}
     location.href = './';
   }, true);
 })();

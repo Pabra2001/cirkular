@@ -8,11 +8,12 @@
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
   <link rel="stylesheet" href="./plugin.css?rev=brand-green">
   <link rel="stylesheet" href="../cirkular-gestures.css">
-  <link rel="stylesheet" href="../transitions.css?rev=smooth-2">
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-3">
+  <script src="../cirkular-nav.js?rev=1"></script>
   <script defer src="../cirkular-gestures.js"></script>
   <script type="module" src="./plugin.js?rev=shipping-footer"></script>
 </head>
-<body class="ck-enter-up">
+<body>
   <header class="mast">
     <a class="back back-arrow" href="../" aria-label="Back to Cirkular home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12H4M11 5L4 12l7 7" stroke="currentColor" stroke-width="3" stroke-linejoin="miter"/></svg></a>
     <div class="wordmark"><img src="../cirkular-world/media/wordmark.svg" alt="CIRKULAR"><span class="plugin-dot">.plugin</span></div>
@@ -59,14 +60,9 @@
     <form method="dialog"><button class="dlg-cta" autofocus>Done</button></form>
   </dialog>
   <script>
-    window.addEventListener('pageshow', () => document.body.classList.remove('ck-exit-down'));
-    (() => {
-      const clearEnter = () => document.body.classList.remove('ck-enter-up');
-      document.body.addEventListener('animationend', clearEnter, { once: true });
-      setTimeout(clearEnter, 460);
-    })();
     document.querySelector('.back-arrow')?.addEventListener('click', () => {
-      sessionStorage.setItem('ck-vt', 'exit-down');
+      document.documentElement.dataset.vt = 'go-up';
+      try { sessionStorage.setItem('ck-vt', 'go-up'); } catch {}
     });
   </script>
 </body>

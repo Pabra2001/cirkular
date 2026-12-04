@@ -912,17 +912,22 @@ html.app-embedded .art-dialog .art-controls a {
   border: 0 !important;
 }
 
-/* Ensure standalone Archive top header stays visible above the 3D loader */
+/* Ensure standalone Archive top header stays visible above the 3D loader without blocking back arrow clicks */
 html:not(.app-embedded) .catalog-intro-seq {
   top: 66px;
 }
-html:not(.app-embedded) .catalog-head,
-html:not(.app-embedded) .cirkular-back {
+html:not(.app-embedded) .catalog-head {
   position: relative;
   z-index: 100000;
+  pointer-events: none;
+}
+html:not(.app-embedded) .catalog-head .catalog-heading {
+  pointer-events: auto;
 }
 html:not(.app-embedded) .cirkular-back {
   position: fixed !important;
+  z-index: 100005 !important;
+  pointer-events: auto !important;
 }
 
 /* Square corners when inspecting artwork fullscreen in Catalog */
