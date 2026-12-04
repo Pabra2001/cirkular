@@ -890,7 +890,7 @@ html.app-embedded .art-dialog .art-controls a {
     position: fixed !important;
     top: 10px !important;
     right: 14px !important;
-    z-index: 6 !important;
+    z-index: 20 !important;
   }
   html:not(.app-embedded) .art-dialog[data-magnify="true"] .art-caption,
   html:not(.app-embedded) .art-dialog[data-magnified="true"] .art-caption {
@@ -1241,7 +1241,7 @@ html.is-touch-device .art-dialog .art-controls [data-art="fullview"] {
   z-index: 8;
 }
 .art-dialog .art-close {
-  z-index: 12 !important;
+  z-index: 20 !important;
 }
 html.app-embedded .art-dialog .art-controls [data-art="mute"],
 html.app-embedded .art-dialog .art-controls [data-art="upload"] {
@@ -1274,8 +1274,9 @@ html.app-embedded .art-dialog .art-close {
   display: grid !important;
   place-items: center !important;
   line-height: 1 !important;
+  color: var(--cirkular-green) !important;
   background: transparent !important;
-  z-index: 5 !important;
+  z-index: 20 !important;
 }
 html.app-embedded .art-dialog .art-image,
 html.app-embedded .art-dialog .art-video {

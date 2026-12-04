@@ -258,9 +258,10 @@
   pointer-events: none;
   transition: opacity .18s ease;
 }
+.ck-lightbox .lb-top,
 .ck-lightbox .lb-close {
   position: relative;
-  z-index: 12;
+  z-index: 20;
 }
 
 .lb-bottom {
