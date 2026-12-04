@@ -1,4 +1,6 @@
 .stage {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 525px;
   height: 410px;
@@ -20,7 +22,7 @@
 .rail .detail {
   right: 85px;
   bottom: 6px;
-  width: min(318px, calc(100% - 142px));
+  width: min(342px, calc(100% - 142px));
   height: 398px;
   max-height: none;
   animation: enter 320ms cubic-bezier(.16, 1, .3, 1) both;
@@ -38,10 +40,10 @@
   transform: scale(1.03);
 }
 
-/* Bare floating rounded sub-image tiles along the left edge of .detail (matches Chrome extension) */
+/* Bare floating rounded sub-image tiles along the left edge of .detail */
 .photo-tiles {
   position: absolute;
-  right: calc(85px + min(318px, calc(100% - 142px)) + 9px);
+  right: calc(85px + min(342px, calc(100% - 142px)) + 10px);
   top: 20px;
   display: flex;
   flex-direction: column;
@@ -78,33 +80,73 @@
   border: 2px solid transparent;
   overflow: hidden;
   background: var(--black);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .30);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .28);
   pointer-events: none;
-  transform-origin: right center;
   transition:
-    transform 240ms cubic-bezier(.22, 1, .36, 1),
+    transform 200ms cubic-bezier(.22, 1, .36, 1),
     border-color 140ms ease,
-    box-shadow 200ms ease,
-    border-radius 200ms ease;
+    box-shadow 200ms ease;
 }
 .photo-tile:hover .photo-tile-visual,
 .photo-tile:focus-visible .photo-tile-visual,
 .photo-tile.is-demo-hover .photo-tile-visual {
-  transform: scale(2.85) translateX(-3px);
+  transform: scale(1.06);
   border-color: var(--lime);
-  border-width: 1px;
-  border-radius: 6px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .32);
-}
-.photo-tile.is-active .photo-tile-visual {
-  border-color: var(--lime);
-  box-shadow: 0 4px 16px rgba(172, 255, 7, .35);
+  box-shadow: 0 4px 16px rgba(172, 255, 7, .38);
 }
 .photo-tile-visual img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+/* Dedicated enlarged pop-up preview springing cleanly to the LEFT of the tile column (zero overlap!) */
+.photo-tile-pop {
+  position: absolute;
+  right: calc(100% + 12px);
+  top: 50%;
+  width: 132px;
+  height: 132px;
+  border-radius: 14px;
+  border: 2px solid var(--lime);
+  overflow: hidden;
+  background: var(--black);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, .28);
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: right center;
+  transform: translateY(-50%) translateX(14px) scale(.54);
+  transition:
+    transform 300ms cubic-bezier(.22, 1, .36, 1),
+    opacity 180ms ease;
+}
+.photo-tile:first-child .photo-tile-pop {
+  top: -6px;
+  transform-origin: right top;
+  transform: translateX(14px) scale(.54);
+}
+.photo-tile:hover .photo-tile-pop,
+.photo-tile:focus-visible .photo-tile-pop,
+.photo-tile.is-demo-hover .photo-tile-pop {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0) scale(1);
+}
+.photo-tile:first-child:hover .photo-tile-pop,
+.photo-tile:first-child:focus-visible .photo-tile-pop,
+.photo-tile:first-child.is-demo-hover .photo-tile-pop {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+}
+.photo-tile-pop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.photo-tiles.is-stacking .photo-tile-pop,
+.photo-tiles.is-tucking .photo-tile-pop {
+  opacity: 0 !important;
 }
 
 @keyframes tile-in {

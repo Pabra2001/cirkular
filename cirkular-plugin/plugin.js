@@ -1,4 +1,4 @@
-import {loopRecommendations} from './demo-loop.js?rev=sub-images-1';
+import {loopRecommendations} from './demo-loop.js?rev=sub-images-2';
 import {demoListings} from './listings.js?rev=sub-images-1';
 
 const downloadDialog = document.querySelector('dialog.install-dialog');
@@ -63,9 +63,22 @@ function initPluginVisualizer(shadowRoot, {listings}) {
       btn.setAttribute('aria-label', `${product.name} photo ${idx + 1} of ${photos.length}`);
       btn.style.setProperty('--tile-delay', `${idx * 45}ms`);
       btn.style.setProperty('--tile-idx', String(idx));
-      btn.innerHTML = `<span class="photo-tile-visual"><img src="${src}" alt=""></span>`;
+      btn.innerHTML = `<span class="photo-tile-visual"><img src="${src}" alt=""></span><span class="photo-tile-pop" aria-hidden="true"><img src="${src}" alt=""></span>`;
+      btn.addEventListener('pointerenter', () => preview.classList.add('is-expanded'));
+      btn.addEventListener('pointerleave', () => {
+        if (!photoTiles.querySelector('.photo-tile:hover, .photo-tile:focus-visible, .photo-tile.is-demo-hover')) {
+          preview.classList.remove('is-expanded');
+        }
+      });
+      btn.addEventListener('focus', () => preview.classList.add('is-expanded'));
+      btn.addEventListener('blur', () => {
+        if (!photoTiles.querySelector('.photo-tile:hover, .photo-tile:focus-visible, .photo-tile.is-demo-hover')) {
+          preview.classList.remove('is-expanded');
+        }
+      });
       btn.addEventListener('click', () => {
         btn.blur();
+        preview.classList.remove('is-expanded');
         activePhotoIdx = idx;
         openLightbox();
       });
@@ -216,6 +229,7 @@ function initPluginVisualizer(shadowRoot, {listings}) {
   }
 
   function hideDetailWithTiles(restoreFocus, prevIdx) {
+    preview.classList.remove('is-expanded');
     if (!photoTiles.hidden && !reduce.matches) {
       photoTiles.classList.add('is-stacking');
       tuckTimer = setTimeout(() => {
