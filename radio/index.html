@@ -100,10 +100,27 @@
     .top-bar a { pointer-events: auto; }
     .radio-embedded .top-bar {
       justify-content: flex-end !important;
-      height: 46px;
-      padding: 0 22px;
+      height: 36px;
+      padding: 0 16px;
       background: var(--bg);
       border-bottom: 1px solid rgb(var(--cirkular-green-rgb) / .28);
+    }
+    .radio-embedded .brand-lockup .wordmark-mask,
+    html.app-embedded .brand-lockup .wordmark-mask,
+    html.mac-widget .brand-lockup .wordmark-mask {
+      height: 12px;
+    }
+    .radio-embedded .brand-lockup .radio-dot,
+    html.app-embedded .brand-lockup .radio-dot,
+    html.mac-widget .brand-lockup .radio-dot {
+      font-size: 11px;
+    }
+    .radio-embedded .live-dot,
+    html.app-embedded .live-dot,
+    html.mac-widget .live-dot {
+      width: 4.5px;
+      height: 4.5px;
+      transform: translateY(-7px);
     }
     .radio-embedded .back-arrow,
     .radio-embedded .radio-get-app { display: none !important; }

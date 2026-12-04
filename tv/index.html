@@ -672,11 +672,35 @@
     .tv-embedded .tv-get-app { display: none !important; }
     .app-embedded #tv-grid,
     .portfolio-embedded #tv-grid { --sidebar-h: 218px; }
+    html.app-embedded body,
+    html.mac-widget body,
+    html.portfolio-embedded body {
+      grid-template-rows: 36px minmax(0, 1fr);
+    }
     html.app-embedded .top-bar,
     html.mac-widget .top-bar,
     html.portfolio-embedded .top-bar {
+      height: 36px;
+      padding: 0 16px;
       justify-content: center !important;
       border-bottom-color: rgb(var(--cirkular-green-rgb) / .28);
+    }
+    html.app-embedded .brand-lockup .wordmark-mask,
+    html.mac-widget .brand-lockup .wordmark-mask,
+    html.portfolio-embedded .brand-lockup .wordmark-mask {
+      height: 12px;
+    }
+    html.app-embedded .brand-lockup .tv-dot,
+    html.mac-widget .brand-lockup .tv-dot,
+    html.portfolio-embedded .brand-lockup .tv-dot {
+      font-size: 11px;
+    }
+    html.app-embedded .live-dot,
+    html.mac-widget .live-dot,
+    html.portfolio-embedded .live-dot {
+      width: 4.5px;
+      height: 4.5px;
+      transform: translateY(-7px);
     }
     .app-embedded #btn-fs,
     .mac-widget #btn-fs { margin-left: auto; }

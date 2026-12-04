@@ -436,7 +436,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=radio-persist-v12" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=hdr-36" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
@@ -537,7 +537,7 @@
         frameTv.src = frameTv.dataset.src;
       }
       if (mobileAudio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=radio-persist-v12";
+        frameRadio.src = "/radio/?embed=app&rev=hdr-36";
         radioLoaded = true;
       }
     });
@@ -566,7 +566,7 @@
       }
       activeMode = mode;
       if (isRadio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=radio-persist-v12";
+        frameRadio.src = "/radio/?embed=app&rev=hdr-36";
         radioLoaded = true;
       }
       if (isShop && !shopLoaded) {
@@ -574,7 +574,7 @@
         shopLoaded = true;
       }
       if (isArchive && !archiveLoaded) {
-        frameArchive.src = "/world?embed=app&rev=radio-persist-v12#history";
+        frameArchive.src = "/world?embed=app&rev=hdr-36#history";
         archiveLoaded = true;
       }
       if (isWire && !wireLoaded) {
