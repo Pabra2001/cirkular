@@ -422,14 +422,16 @@ function installPhotoViewer() {
 
   function syncFilmstrip() {
     if (!dialog.open) return;
-    fullPhoto.src = sourcePhoto.src;
+    if (fullPhoto.src !== sourcePhoto.src) fullPhoto.src = sourcePhoto.src;
     fullPhoto.alt = sourcePhoto.alt;
-    filmstrip.hidden = sourceStrip.hidden;
+    filmstrip.hidden = sourceStrip.hidden || !sourceStrip.querySelector('button');
   }
 
   function loadFilmstrip() {
     if (!dialog.open) return;
-    filmstrip.replaceChildren(...Array.from(sourceStrip.children, button => button.cloneNode(true)));
+    const buttons = [...sourceStrip.querySelectorAll('button')];
+    syncPhotoStrip(filmstrip, buttons.map(button => [button.dataset.photoId, button.querySelector('img').src]),
+      buttons.findIndex(button => button.getAttribute('aria-pressed') === 'true'));
     syncFilmstrip();
   }
 
@@ -549,37 +551,69 @@ async function loadPhotos(card, item) {
   showListingPhotos(card, item, images);
 }
 
+function listingPhotoId(url) {
+  const key = new URL(url, location.href);
+  const shopifyFile = key.hostname === 'cdn.shopify.com' || key.pathname.startsWith('/cdn/shop/files/');
+  const poshmarkPhoto = key.hostname === 'di2ponv0v5otw.cloudfront.net' &&
+    key.pathname.match(/\/([a-f0-9]{24})\/[lsm]_(?:wp_)?([a-f0-9]{24})\./);
+  const ebayPhoto = key.hostname.endsWith('.ebayimg.com') && key.pathname.match(/\/images\/g\/([^/]+)\//);
+  return ebayPhoto ? 'ebay:' + ebayPhoto[1] : poshmarkPhoto ? poshmarkPhoto.slice(1).join('/') :
+    shopifyFile ? key.pathname.split('/').pop() : key.href;
+}
+
+function syncPhotoStrip(strip, photos, active) {
+  const existing = new Map(Array.from(strip.children, node => [node.dataset.photoId, node]));
+  const wanted = new Set(photos.map(([id]) => id));
+  for (const [id, node] of existing) if (!wanted.has(id)) node.remove();
+  photos.forEach(([id, url], index) => {
+    let button = existing.get(id);
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.photoId = id;
+      const image = new Image();
+      image.loading = 'lazy';
+      image.alt = '';
+      image.src = url;
+      button.append(image);
+    }
+    const image = button.firstElementChild;
+    if (image.complete && !image.naturalWidth && image.getAttribute('src') !== url) image.src = url;
+    const ref = strip.children[index] || null;
+    if (button !== ref) {
+      if (button.parentNode === strip && strip.moveBefore) strip.moveBefore(button, ref);
+      else strip.insertBefore(button, ref);
+    }
+    button.setAttribute('aria-label', 'Photo ' + (index + 1));
+    button.setAttribute('aria-pressed', String(index === active));
+  });
+}
+
 function showListingPhotos(card, item, images) {
   const photo = card.querySelector('.result-photo, .product-photo img');
   const urls = [item.image, ...images, ...(item.images || [])];
   const unique = new Map();
   for (const url of urls) {
     if (typeof url !== 'string' || !safeUrl(url)) continue;
-    const key = new URL(url, location.href);
-    const shopifyFile = key.hostname === 'cdn.shopify.com' || key.pathname.startsWith('/cdn/shop/files/');
-    const poshmarkPhoto = key.hostname === 'di2ponv0v5otw.cloudfront.net' &&
-      key.pathname.match(/\/([a-f0-9]{24})\/[lsm]_(?:wp_)?([a-f0-9]{24})\./);
-    const ebayPhoto = key.hostname.endsWith('.ebayimg.com') && key.pathname.match(/\/images\/g\/([^/]+)\//);
-    const identity = ebayPhoto ? 'ebay:' + ebayPhoto[1] : poshmarkPhoto ? poshmarkPhoto.slice(1).join('/') :
-      shopifyFile ? key.pathname.split('/').pop() : key.href;
+    const identity = listingPhotoId(url);
     if (!unique.has(identity)) unique.set(identity, url);
   }
-  const photos = [...unique.values()];
-  if (photos.length > 1 && photo.complete && !photo.naturalWidth) {
-    photos.shift();
-    photo.src = photos[0];
+  if (unique.size > 1 && photo.complete && !photo.naturalWidth) {
+    unique.delete(listingPhotoId(photo.src));
+    photo.src = unique.values().next().value;
   }
-  if (photos.length < 2) return;
-  const active = Math.max(0, photos.indexOf(photo.src));
+  if (unique.size < 2) return;
   const strip = card.querySelector('.result-thumbs');
-  strip.innerHTML = photos.map((url, index) => `<button type="button" aria-label="Photo ${index + 1}" aria-pressed="${index === active}"><img src="${safeUrl(url)}" alt="" loading="lazy"></button>`).join('');
+  const active = Math.max(0, [...unique.keys()].indexOf(listingPhotoId(photo.src)));
+  syncPhotoStrip(strip, [...unique], active);
   strip.hidden = false;
   strip.onclick = event => {
     const button = event.target.closest('button');
     if (!button) return;
-    strip.querySelector('[aria-pressed="true"]').setAttribute('aria-pressed', 'false');
+    strip.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
     button.setAttribute('aria-pressed', 'true');
-    photo.src = button.querySelector('img').src;
+    const src = unique.get(button.dataset.photoId);
+    if (src && photo.src !== src) photo.src = src;
   };
   results.querySelector('.photo-dialog').dispatchEvent(new CustomEvent('listingphotosready', {detail: strip}));
 }
