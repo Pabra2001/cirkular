@@ -17,7 +17,7 @@ const colorPattern = new RegExp('\\b(?:' + [...colorAliases.keys()].sort((a,b) =
 const MATERIALS = ['leather', 'suede', 'linen', 'cotton', 'denim', 'wool', 'merino', 'cashmere', 'silk', 'canvas', 'fleece', 'gore-tex', 'vibram', 'down', 'hemp', 'selvedge', 'latex', 'rubber', 'neoprene', 'polyester', 'nylon', 'spandex', 'viscose', 'acrylic'];
 const BAG_WORDS = /\b(?:bags?|handbags?|purses?|totes?|hobos?|satchels?|crossbod(?:y|ies)|backpacks?|clutch(?:es)?)\b/i;
 const FAUX_LEATHER = /\b(?:(?:fau[xs]|vegan|synthetic|imitation|pu)[ -]leather|pleather)\b/i;
-const INCIDENTAL_COLOR = /\b(?:black|white|blue|brown|red|silver|gold|grey|gray)\s+(?:(?:tone|toned|chain)\s+)?(?:hardware|trim|lining|stitching|zippers?|buckles?|buttons?)\b/gi;
+const INCIDENTAL_COLOR = /\b(?:black|white|blue|brown|red|silver|gold|grey|gray)\s+(?:(?:toned?|chain|metal|kiss)[ -]+)*(?:hardware|trim|lining|stitching|zippers?|buckles?|buttons?|handles?|straps?|chains?|frames?|clasps?|locks?)\b/gi;
 
 /**
  * Parse any natural-language shopping brief into structured constraints.
@@ -184,6 +184,14 @@ const listingWords = value => new Set(String(value || '').toLowerCase()
   .replace(new RegExp(BAG_WORDS.source, 'gi'), 'bag')
   .match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) || []);
 
+
+const FEATHER_DETAIL = /\bfeather(?:s|ed)?\b/i;
+function matchesFeatherBag(title) {
+  const item = String(title || '').split(/\b(?:styled with|pair with|shown with)\b/i)[0];
+  if (/\b(?:handbags?|bags?|purses?)\s+(?:charms?|mirrors?|organizers?|inserts?)\b/i.test(item.split(/\bwith\b/i)[0])) return false;
+  return FEATHER_DETAIL.test(item.replace(/\bfeather(?:s|ed)?[- ]+(?:print(?:ed)?|pattern|motif|charm)\b/gi, ' '));
+}
+
 function listingMatchesColor(item, requestedColors) {
   if (!requestedColors.length) return true;
   const requested = new Set(requestedColors.map(color => colorAliases.get(color) || color));
@@ -220,6 +228,7 @@ export function matchAndRankProducts(listings, brief) {
   );
   const categories = coreTerms.filter(term => ['t-shirt', 'shirt', 'jacket', 'coat', 'sweater', 'jeans', 'pants', 'dress', 'skirt', 'boots', 'shoes', 'sneakers', 'hoodie', 'bag'].includes(term));
   const longSleeve = /\blong[- ]sleeves?\b/i.test(brief.raw);
+  const featherBag = categories.includes('bag') && FEATHER_DETAIL.test(brief.raw);
   const shoulderBag = /\bshoulder bags?\b/i.test(brief.raw);
   const largeBag = categories.includes('bag') && /\b(?:large|oversized|maxi)\b/i.test(brief.raw);
 
@@ -233,6 +242,7 @@ export function matchAndRankProducts(listings, brief) {
       /\b(?:shirts?|tees?|polos?|sweaters?|hoodies?|jackets?|short sleeves?)\b/i.test(item.title)) continue;
     if (categories.includes('t-shirt') && /\b(?:t[ -]?shirt\s+(?:bra|bralette|dress)|tank top|sleeveless)\b/i.test(item.title)) continue;
     if (categories.length && !categories.some(term => titleWords.has(term) || (term === 'shirt' && titleWords.has('t-shirt')))) continue;
+    if (featherBag && !matchesFeatherBag(primaryTitle)) continue;
     if (coreTerms.includes('henley') && !titleWords.has('henley')) continue;
     if (longSleeve && /\b(?:short[- ]sleeves?|sleeveless)\b/i.test(primaryTitle)) continue;
     if (shoulderBag && /\b(?:backpack|clutch|wallet)\b/i.test(primaryTitle) && !/\bshoulder bag\b/i.test(primaryTitle)) continue;
