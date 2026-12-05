@@ -8,8 +8,8 @@
   <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
-  <link rel="stylesheet" href="../transitions.css?rev=canvas-10">
-  <script src="../cirkular-nav.js?rev=9"></script>
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-11">
+  <script src="../cirkular-nav.js?rev=10"></script>
   <style>
     @font-face {
       font-family: "Cirkular Inter";
@@ -527,7 +527,7 @@
   </nav>
   <a class="radio-get-app" id="btn-radio-app" href="../cirkular-mac.zip" download style="display:inline-flex;align-items:center;gap:5px;"><span id="btn-radio-app-label">WIDGET</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
 
-  <script src="../cirkular-3d-engine.js?v=13"></script>
+  <script src="../cirkular-3d-engine.js?v=14"></script>
   <script>
     (() => {
       let isPlaying = false;
@@ -985,6 +985,12 @@
       window.addEventListener("message", (event) => {
         if (event.origin !== location.origin || event.data?.type !== "ck-shell-state") return;
         shellVisible = Boolean(event.data.visible);
+        if (!shellVisible) {
+          radioLoaderEngine?.stop();
+        } else if (!radioLoaderDismissed) {
+          if (event.data.reenter) dismissRadioLoader();
+          else if (!reduceMotion) radioLoaderEngine?.start();
+        }
         if (event.data.stopAudio && (isPlaying || pendingStart)) {
           stopStreamForTabSwitch();
         }
@@ -993,7 +999,7 @@
         } else if (shellVisible && event.data.autoPlay && !isPlaying && !pendingStart && !pausedByUser && !overviewEmbedded) {
           startStream();
         }
-        syncEngineActive(shellVisible);
+        syncEngineActive(shellVisible && radioLoaderDismissed);
       });
 
       function setPlaybackAudioSession() {
@@ -1792,6 +1798,7 @@
             }
           },
         });
+        if (overviewEmbedded) radioEngine.setPhase(0.48);
         window.CIRKULAR_RADIO_3D = radioEngine;
       }
 

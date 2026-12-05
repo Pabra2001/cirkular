@@ -264,19 +264,26 @@
       }
       if (dest.origin !== location.origin) return;
 
-      // If hosted inside the Persistent 2D Canvas Shell, route back/node clicks with 0ms reload
-      // and stopImmediatePropagation so external scripts never navigate the iframe itself!
+      // If hosted inside the Persistent 2D Canvas Shell, route cross-node clicks (like Back to Home)
+      // with 0ms reload and stopImmediatePropagation so external scripts never navigate the iframe,
+      // while leaving same-node internal links (e.g. Marketplace listing details & Back to results,
+      // or World #upload) completely untouched!
       try {
         if (window.parent && window.parent !== window && window.parent.__ckShell) {
+          const currentId = pageIdForUrl(new URL(location.href));
           const destId = pageIdForUrl(dest);
-          if (destId) {
+          if (destId && destId !== currentId) {
             e.preventDefault();
             e.stopImmediatePropagation();
             window.parent.__ckShell.openNode(destId, { pushHistory: true });
             return;
           }
+          return;
         }
       } catch {}
+
+      // On Home with Persistent Shell active, never arm View Transitions for shell-handled nav links
+      if (window.__ckShell && link.dataset?.node) return;
 
       if (isEmbedded()) return;
       armNavigation(dest);

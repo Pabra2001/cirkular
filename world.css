@@ -712,7 +712,7 @@ body[data-scene="catalog"] .cirkular-back.back-arrow svg {
   position: fixed;
   inset: 0;
   display: none;
-  background: #050604;
+  background: #000000;
   z-index: 99999;
   cursor: pointer;
   opacity: 1;

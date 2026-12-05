@@ -58,10 +58,13 @@ body.ck-shell-on-subpage {
   height: 100%;
   visibility: hidden;
   pointer-events: none;
+  overflow: hidden;
+}
+
+.ck-shell-sheet.is-gliding {
   will-change: transform;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  overflow: hidden;
 }
 
 .ck-shell-sheet.is-active {

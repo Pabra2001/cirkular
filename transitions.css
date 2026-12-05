@@ -229,22 +229,22 @@ html[data-vt="go-ese"]::view-transition-new(root) {
   animation: ck-pan-in-ese var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 
-/* --- GPU-composited sweeping curved arc keyframes (dramatic curve right from frame 1) --- */
+/* --- GPU-composited sweeping curved arc keyframes (unified wide sweeping curve on all 8 vectors) --- */
 @keyframes ck-plane-ne {
-  from { transform: translate3d(50%, -50%, 0) scale(0.001, 0.001); }
-  to   { transform: translate3d(50%, -50%, 0) scale(2.829, 2.829); }
+  from { transform: translate3d(155%, -155%, 0) scale(2.8, 2.8); }
+  to   { transform: translate3d(43%, -43%, 0) scale(2.8, 2.8); }
 }
 @keyframes ck-plane-sw {
-  from { transform: translate3d(-50%, 50%, 0) scale(0.001, 0.001); }
-  to   { transform: translate3d(-50%, 50%, 0) scale(2.829, 2.829); }
+  from { transform: translate3d(-155%, 155%, 0) scale(2.8, 2.8); }
+  to   { transform: translate3d(-43%, 43%, 0) scale(2.8, 2.8); }
 }
 @keyframes ck-plane-nw {
-  from { transform: translate3d(-50%, -50%, 0) scale(0.001, 0.001); }
-  to   { transform: translate3d(-50%, -50%, 0) scale(2.829, 2.829); }
+  from { transform: translate3d(-155%, -155%, 0) scale(2.8, 2.8); }
+  to   { transform: translate3d(-43%, -43%, 0) scale(2.8, 2.8); }
 }
 @keyframes ck-plane-se {
-  from { transform: translate3d(50%, 50%, 0) scale(0.001, 0.001); }
-  to   { transform: translate3d(50%, 50%, 0) scale(2.829, 2.829); }
+  from { transform: translate3d(155%, 155%, 0) scale(2.8, 2.8); }
+  to   { transform: translate3d(43%, 43%, 0) scale(2.8, 2.8); }
 }
 @keyframes ck-plane-nne {
   from { transform: translate3d(60%, -170.71%, 0) scale(3, 2.2); }
@@ -264,17 +264,17 @@ html[data-vt="go-ese"]::view-transition-new(root) {
 }
 
 /* --- Rigid 2D canvas pan keyframes (pure translate3d, 100% opaque, zero fade) --- */
-@keyframes ck-pan-out-sw  { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-100%, 100%, 0); } }
-@keyframes ck-pan-in-ne   { from { transform: translate3d(100%, -100%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes ck-pan-out-sw  { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-112%, 112%, 0); } }
+@keyframes ck-pan-in-ne   { from { transform: translate3d(112%, -112%, 0); } to { transform: translate3d(0, 0, 0); } }
 
-@keyframes ck-pan-out-ne  { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(100%, -100%, 0); } }
-@keyframes ck-pan-in-sw   { from { transform: translate3d(-100%, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes ck-pan-out-ne  { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(112%, -112%, 0); } }
+@keyframes ck-pan-in-sw   { from { transform: translate3d(-112%, 112%, 0); } to { transform: translate3d(0, 0, 0); } }
 
-@keyframes ck-pan-out-se  { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(100%, 100%, 0); } }
-@keyframes ck-pan-in-nw   { from { transform: translate3d(-100%, -100%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes ck-pan-out-se  { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(112%, 112%, 0); } }
+@keyframes ck-pan-in-nw   { from { transform: translate3d(-112%, -112%, 0); } to { transform: translate3d(0, 0, 0); } }
 
-@keyframes ck-pan-out-nw  { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-100%, -100%, 0); } }
-@keyframes ck-pan-in-se   { from { transform: translate3d(100%, 100%, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes ck-pan-out-nw  { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-112%, -112%, 0); } }
+@keyframes ck-pan-in-se   { from { transform: translate3d(112%, 112%, 0); } to { transform: translate3d(0, 0, 0); } }
 
 @keyframes ck-pan-out-ssw { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 120.71%, 0); } }
 @keyframes ck-pan-in-nne  { from { transform: translate3d(50%, -120.71%, 0); } to { transform: translate3d(0, 0, 0); } }

@@ -176,6 +176,8 @@ function recordSeenIds(newIds) {
 }
 
 let archiveLoadGen = 0;
+let archiveLoading = false;
+const isOverviewArchive = new URLSearchParams(location.search).get('embed') === 'overview';
 
 function markArchiveReady() {
   window.__ckArchiveReady = true;
@@ -183,11 +185,17 @@ function markArchiveReady() {
 }
 
 async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
+  // Don't abort an active initial fetch on quick re-entry
+  if (archiveLoading && isRefresh) return;
   const gen = ++archiveLoadGen;
+  archiveLoading = true;
+  const hasExisting = collections.history.length > 0;
   if (isRefresh) {
     if (dialog.open) dialog.close();
-    window.__ckArchiveReady = false;
-    window.cirkularShowArchiveLoader?.();
+    if (!hasExisting) {
+      window.__ckArchiveReady = false;
+      window.cirkularShowArchiveLoader?.();
+    }
   }
   try {
     const seenIds = readSeenIds();
@@ -197,10 +205,11 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
       : `/api/history?t=${Date.now()}`;
 
     let data = null;
+    const reqTimeout = isOverviewArchive ? 12000 : 9000;
     for (let attempt = 0; attempt < 2; attempt++) {
       if (gen !== archiveLoadGen) return;
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 7500);
+      const t = setTimeout(() => ctrl.abort(), reqTimeout);
       try {
         const res = await fetch(query, { cache: 'no-store', signal: ctrl.signal });
         clearTimeout(t);
@@ -216,6 +225,10 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
 
     const items = Array.isArray(data?.items) ? data.items.slice(0, 20) : [];
     if (!items.length) {
+      if (!collections.history.length && document.body.dataset.scene === 'catalog' && collection === 'history') {
+        // Fallback so Archive is never a dead pitch-black screen if the live museum API is unreachable
+        selectCollection('world', 2);
+      }
       markArchiveReady();
       return;
     }
@@ -237,20 +250,27 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
       });
     };
 
-    // Phase 1: Fast initial batch of 6 artworks (pre-rendering BOTH green & color dither in 1 pass)
-    const initialItems = items.slice(0, 6);
-    const restItems = items.slice(6);
-
-    const firstBatch = (
-      await Promise.all(
-        initialItems.map(async (item) => {
-          const pair = await ditherMuseumImagePair(item.src);
-          if (!pair?.limeUrl) return null;
-          registerItem(item, pair.limeUrl, pair.colorUrl);
-          return pair.limeUrl;
-        })
-      )
-    ).filter(Boolean);
+    // Phase 1: Pull artworks in chunks of 6 until we have at least 1 valid dithered artwork
+    // (guards against AIC 403s or slow image hosts emptying the initial batch)
+    let firstBatch = [];
+    let cursor = 0;
+    while (firstBatch.length < 3 && cursor < items.length) {
+      if (gen !== archiveLoadGen) return;
+      const slice = items.slice(cursor, cursor + 6);
+      cursor += slice.length;
+      const batch = (
+        await Promise.all(
+          slice.map(async (item) => {
+            const pair = await ditherMuseumImagePair(item.src);
+            if (!pair?.limeUrl) return null;
+            registerItem(item, pair.limeUrl, pair.colorUrl);
+            return pair.limeUrl;
+          })
+        )
+      ).filter(Boolean);
+      firstBatch = firstBatch.concat(batch);
+    }
+    const restItems = items.slice(cursor);
     if (gen !== archiveLoadGen) return;
 
     if (loadedIds.length) recordSeenIds(loadedIds.splice(0));
@@ -263,7 +283,7 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
           if (gen !== archiveLoadGen) return;
           centerSlide(Math.min(2, firstBatch.length - 1), 'instant');
           markArchiveReady();
-          if (!reducedMotion.matches) {
+          if (!reducedMotion.matches && !hasExisting) {
             strip.animate(
               [
                 { opacity: 0, filter: 'blur(8px)' },
@@ -277,6 +297,9 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
         markArchiveReady();
       }
     } else {
+      if (!collections.history.length && document.body.dataset.scene === 'catalog' && collection === 'history') {
+        selectCollection('world', 2);
+      }
       markArchiveReady();
     }
 
@@ -314,6 +337,8 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
     if (loadedIds.length) recordSeenIds(loadedIds);
   } catch {
     if (gen === archiveLoadGen) markArchiveReady();
+  } finally {
+    if (gen === archiveLoadGen) archiveLoading = false;
   }
 }
 

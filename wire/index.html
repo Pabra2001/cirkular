@@ -7,8 +7,8 @@
   <title>CIRKULAR.wire</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../transitions.css?rev=canvas-10">
-  <script src="../cirkular-nav.js?rev=9"></script>
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-11">
+  <script src="../cirkular-nav.js?rev=10"></script>
   <link rel="stylesheet" href="../cirkular-gestures.css?rev=1">
   <script defer src="../cirkular-gestures.js?rev=1"></script>
   <script src="../cirkular-touch-zoom.js?rev=1"></script>
@@ -1495,7 +1495,7 @@
     </a>
   </div>
 
-  <script src="../cirkular-3d-engine.js?v=13"></script>
+  <script src="../cirkular-3d-engine.js?v=14"></script>
   <script>
     (() => {
       const rgbStr = getComputedStyle(document.documentElement)
@@ -1512,7 +1512,7 @@
       setTimeout(clearEnterTransform, 460);
 
       const wireLoaderEl = document.getElementById("wire-loader");
-      const wireLoaderCanvas = document.getElementById("wire-loader-canvas");
+      let wireLoaderCanvas = document.getElementById("wire-loader-canvas");
       const stackEl = document.getElementById("wire-stack");
 
       const miniBuzzBg = document.getElementById("mini-buzz-bg");
@@ -1547,9 +1547,12 @@
         wide.addEventListener("change", sendHeight);
       }
 
+      const isOverviewWire = new URLSearchParams(location.search).get("embed") === "overview";
+      let shellVisible = !isOverviewWire;
       let wireLoaderEngine = null;
       let loaderStopTimer = 0;
       let loaderVisible = true;
+      let wireLoading = false;
 
       function syncWireLoaderZoom() {
         if (!wireLoaderEngine?.setZoom || !wireLoaderCanvas) return;
@@ -1560,14 +1563,30 @@
         wireLoaderEngine.setZoom(compensated);
       }
 
+      function recreateWireLoaderCanvas() {
+        if (!wireLoaderEl) return null;
+        const fresh = document.createElement("canvas");
+        fresh.id = "wire-loader-canvas";
+        fresh.setAttribute("aria-hidden", "true");
+        if (wireLoaderCanvas && wireLoaderCanvas.parentNode) {
+          wireLoaderCanvas.replaceWith(fresh);
+        } else {
+          wireLoaderEl.appendChild(fresh);
+        }
+        wireLoaderCanvas = fresh;
+        return fresh;
+      }
+
       function initWireLoaderEngine() {
-        if (wireLoaderEngine || !loaderVisible || !window.Cirkular3DEngine || !wireLoaderCanvas) return;
-        wireLoaderEngine = window.Cirkular3DEngine.create(wireLoaderCanvas, {
+        if (wireLoaderEngine || !loaderVisible || !shellVisible || !window.Cirkular3DEngine || !wireLoaderEl) return;
+        const targetCanvas = wireLoaderCanvas || recreateWireLoaderCanvas();
+        if (!targetCanvas) return;
+        wireLoaderEngine = window.Cirkular3DEngine.create(targetCanvas, {
           mode: "loader",
           startPhase: reduceMotion ? 0.48 : 0.0,
           zoom: isEmbedded ? 0.94 : 0.96,
           speed: 3.8,
-          bgColor: [5 / 255, 6 / 255, 4 / 255],
+          bgColor: [0, 0, 0],
           maxDpr: isEmbedded ? 1.5 : 1.25,
           autoStart: !reduceMotion,
         });
@@ -1576,7 +1595,7 @@
       }
       (window.__ckCanvasReady || Promise.resolve()).then(initWireLoaderEngine);
       window.addEventListener("resize", () => {
-        if (loaderVisible) {
+        if (loaderVisible && shellVisible) {
           syncWireLoaderZoom();
           wireLoaderEngine?.resize?.();
         }
@@ -1587,11 +1606,16 @@
         loaderVisible = true;
         stackEl.classList.add("is-loading");
         wireLoaderEl?.classList.remove("is-ready");
-        if (!wireLoaderEngine) initWireLoaderEngine();
-        syncWireLoaderZoom();
-        wireLoaderEngine?.resize?.();
-        if (!reduceMotion) wireLoaderEngine?.start();
-        else wireLoaderEngine?.setPhase(0.48);
+        if (shellVisible && !document.hidden) {
+          if (!wireLoaderEngine) {
+            recreateWireLoaderCanvas();
+            initWireLoaderEngine();
+          }
+          syncWireLoaderZoom();
+          wireLoaderEngine?.resize?.();
+          if (!reduceMotion) wireLoaderEngine?.start();
+          else wireLoaderEngine?.setPhase(0.48);
+        }
       }
 
       function hideWireLoader() {
@@ -1601,7 +1625,10 @@
         wireLoaderEl?.classList.add("is-ready");
         clearTimeout(loaderStopTimer);
         loaderStopTimer = setTimeout(() => {
-          if (!loaderVisible) wireLoaderEngine?.stop();
+          if (!loaderVisible && wireLoaderEngine) {
+            wireLoaderEngine.destroy();
+            wireLoaderEngine = null;
+          }
         }, 500);
       }
 
@@ -2153,52 +2180,68 @@
 
       let wireLoadGen = 0;
 
-      async function loadWire() {
+      async function loadWire({ background = false } = {}) {
+        if (wireLoading && background) return;
         const gen = ++wireLoadGen;
-        closePlateLightbox();
-        showWireLoader();
+        wireLoading = true;
+        const hasContent = pairs.length > 0;
+        const showLoader = !background || !hasContent;
+        if (showLoader) {
+          closePlateLightbox();
+          showWireLoader();
+        }
 
-        for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          for (let attempt = 0; attempt < 2; attempt++) {
+            if (gen !== wireLoadGen) return;
+            try {
+              const loaded = await fetchWireWithTimeout(attempt === 0 ? 12000 : 10000);
+              if (gen !== wireLoadGen) return;
+              pairs = loaded;
+              activeIdx = 0;
+              // Draw fallback dither plates immediately and kick off museum plate upgrades without blocking reveal
+              const firstPlate = buildWireStack();
+              await Promise.race([firstPlate, new Promise((r) => setTimeout(r, 450))]);
+              if (gen !== wireLoadGen) return;
+              const scroller = document.querySelector(".main");
+              if (scroller) scroller.scrollTop = 0;
+              window.scrollTo(0, 0);
+              hideWireLoader();
+              return;
+            } catch {}
+          }
           if (gen !== wireLoadGen) return;
-          try {
-            const loaded = await fetchWireWithTimeout(14000);
-            if (gen !== wireLoadGen) return;
-            pairs = loaded;
-            activeIdx = 0;
-            await buildWireStack();
-            if (gen !== wireLoadGen) return;
-            const scroller = document.querySelector(".main");
-            if (scroller) scroller.scrollTop = 0;
-            window.scrollTo(0, 0);
+          if (hasContent) {
             hideWireLoader();
             return;
-          } catch {}
-        }
-        if (gen !== wireLoadGen) return;
+          }
 
-        stackEl.innerHTML = `
-          <article class="wire-item is-open">
-            <div class="wire-panel"><div class="wire-panel-inner">
-              <section class="hero">
-                <div class="hero-now">
-                  <div>
-                    <div class="kicker">
-                      <span class="mono" style="color:var(--white);">SIGNAL</span>
-                      <span class="mono" style="color:var(--white-44);">OFFLINE</span>
+          stackEl.innerHTML = `
+            <article class="wire-item is-open">
+              <div class="wire-panel"><div class="wire-panel-inner">
+                <section class="hero">
+                  <div class="hero-now">
+                    <div>
+                      <div class="kicker">
+                        <span class="mono" style="color:var(--white);">SIGNAL</span>
+                        <span class="mono" style="color:var(--white-44);">OFFLINE</span>
+                      </div>
+                      <h1>Signal interrupted — click to reconnect.</h1>
+                      <p class="copy">Could not reach the live feeds right now.</p>
                     </div>
-                    <h1>Signal interrupted — click to reconnect.</h1>
-                    <p class="copy">Could not reach the live feeds right now.</p>
+                    <div class="action-row">
+                      <button class="text-cta" id="wire-retry-btn" type="button">RETRY CONNECTION ↻</button>
+                    </div>
                   </div>
-                  <div class="action-row">
-                    <button class="text-cta" id="wire-retry-btn" type="button">RETRY CONNECTION ↻</button>
-                  </div>
-                </div>
-              </section>
-            </div></div>
-          </article>
-        `;
-        document.getElementById("wire-retry-btn")?.addEventListener("click", loadWire);
-        hideWireLoader();
+                </section>
+              </div></div>
+            </article>
+          `;
+          document.getElementById("wire-retry-btn")?.addEventListener("click", () => loadWire());
+          hideWireLoader();
+        } finally {
+          if (gen === wireLoadGen) wireLoading = false;
+        }
       }
 
       if (pagerPrev) {
@@ -2225,12 +2268,25 @@
       });
 
       window.cirkularRefreshWire = () => {
-        loadWire();
+        loadWire({ background: pairs.length > 0 });
       };
       window.addEventListener("message", (e) => {
         if (e.origin !== location.origin || e.data?.type !== "ck-shell-state") return;
-        if (e.data.visible && e.data.reenter) {
-          window.cirkularRefreshWire();
+        shellVisible = Boolean(e.data.visible);
+        if (!shellVisible) {
+          wireLoaderEngine?.stop();
+          return;
+        }
+        if (loaderVisible && !document.hidden) {
+          if (!wireLoaderEngine) initWireLoaderEngine();
+          if (!reduceMotion) wireLoaderEngine?.start();
+        }
+        if (e.data.reenter) {
+          if (!wireLoading) {
+            window.cirkularRefreshWire();
+          }
+        } else if (!wireLoading && pairs.length === 0) {
+          loadWire();
         }
       });
 

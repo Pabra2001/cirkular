@@ -13,8 +13,8 @@
   <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
-  <link rel="stylesheet" href="../transitions.css?rev=canvas-10">
-  <script src="../cirkular-nav.js?rev=9"></script>
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-11">
+  <script src="../cirkular-nav.js?rev=10"></script>
   <style>
     @font-face {
       font-family: "Cirkular Inter";
@@ -929,7 +929,7 @@
     </section>
   </main>
 
-  <script src="../cirkular-3d-engine.js?v=13"></script>
+  <script src="../cirkular-3d-engine.js?v=14"></script>
   <script>
     let CHANNELS = [
       { id: "01", theme: "SUBCONSCIOUS", label: "CH.01 / BUÑUEL & DALÍ — UN CHIEN ANDALOU", src: "/api/tv?ch=01" },
@@ -957,7 +957,7 @@
     const canvas = document.getElementById("tv-canvas");
     const stageEl = document.getElementById("tv-frame");
     const tvLoaderEl = document.getElementById("tv-loader");
-    const tvLoaderCanvas = document.getElementById("tv-loader-canvas");
+    let tvLoaderCanvas = document.getElementById("tv-loader-canvas");
     const statusEl = document.getElementById("stage-status");
     const timecodeEl = document.getElementById("stage-timecode");
     const captionEl = document.getElementById("stage-caption");
@@ -980,9 +980,24 @@
       tvLoaderEngine.setZoom(compensated);
     }
 
+    function recreateTvLoaderCanvas() {
+      if (!tvLoaderEl) return null;
+      const fresh = document.createElement("canvas");
+      fresh.id = "tv-loader-canvas";
+      if (tvLoaderCanvas && tvLoaderCanvas.parentNode) {
+        tvLoaderCanvas.replaceWith(fresh);
+      } else {
+        tvLoaderEl.appendChild(fresh);
+      }
+      tvLoaderCanvas = fresh;
+      return fresh;
+    }
+
     function ensureTvLoaderEngine() {
-      if (tvLoaderEngine || !window.Cirkular3DEngine || !tvLoaderCanvas) return;
-      tvLoaderEngine = window.Cirkular3DEngine.create(tvLoaderCanvas, {
+      if (tvLoaderEngine || !window.Cirkular3DEngine || !tvLoaderEl) return;
+      const targetCanvas = tvLoaderCanvas || recreateTvLoaderCanvas();
+      if (!targetCanvas) return;
+      tvLoaderEngine = window.Cirkular3DEngine.create(targetCanvas, {
         mode: "loader",
         startPhase: reduceMotion ? 0.48 : 0.0,
         zoom: isAppEmbeddedTv ? 0.94 : 0.96,
@@ -995,7 +1010,9 @@
       syncTvLoaderZoom();
     }
     (window.__ckCanvasReady || Promise.resolve()).then(() => {
-      if (!videoFrameReady) ensureTvLoaderEngine();
+      if (!videoFrameReady && !document.documentElement.classList.contains("overview-embedded")) {
+        ensureTvLoaderEngine();
+      }
     });
 
     function showTvLoader() {
@@ -1004,7 +1021,10 @@
       videoFrameReady = false;
       stageEl?.setAttribute("data-loading", "");
       tvLoaderEl?.classList.remove("is-ready");
-      ensureTvLoaderEngine();
+      if (!tvLoaderEngine) {
+        recreateTvLoaderCanvas();
+        ensureTvLoaderEngine();
+      }
       syncTvLoaderZoom();
       tvLoaderEngine?.resize?.();
       if (!reduceMotion) tvLoaderEngine?.start();
@@ -1019,7 +1039,10 @@
       tvLoaderEl?.classList.add("is-ready");
       clearTimeout(loaderStopTimer);
       loaderStopTimer = setTimeout(() => {
-        if (videoFrameReady) tvLoaderEngine?.stop();
+        if (videoFrameReady && tvLoaderEngine) {
+          tvLoaderEngine.destroy();
+          tvLoaderEngine = null;
+        }
       }, 500);
     }
     ccBtn.addEventListener("click", () => {
@@ -1417,18 +1440,35 @@
       }, { passive: true });
     }
 
+    let pendingInitialTune = false;
+
     async function bootChannels() {
+      // Paint fallback channel buttons immediately so the sidebar is never blank during transition
+      if (!channelsEl.childElementCount) renderChannelButtons();
       try {
-        const res = await fetch("/api/tv?list=1", { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data.channels) && data.channels.length) {
-            CHANNELS = data.channels;
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 4500);
+        try {
+          const res = await fetch("/api/tv?list=1", { cache: "no-store", signal: ctrl.signal });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.channels) && data.channels.length) {
+              CHANNELS = data.channels;
+            }
           }
+        } finally {
+          clearTimeout(timer);
         }
       } catch {}
       const startIdx = Math.floor(Math.random() * CHANNELS.length);
+      activeCh = startIdx;
       renderChannelButtons();
+      // Never start streaming audio/video if the user already navigated away from TV!
+      if (!shellVisible || !stationActive) {
+        pendingInitialTune = true;
+        return;
+      }
+      pendingInitialTune = false;
       tuneChannel(startIdx, false, true);
       if (canIntroduceChannels && (window.cirkularIntroduceChannels || channelIntroRequested)) {
         const position = selectedChannelPosition();
@@ -1677,20 +1717,27 @@
     }
 
     function playWithSmartAudio() {
-      if (stationActive && !userExplicitlyMuted) {
+      if (!stationActive) return;
+      if (!userExplicitlyMuted) {
         video.muted = false;
         const source = video.src;
         video.play().then(syncMuteUi).catch(error => {
-          if (video.src !== source || error.name !== "NotAllowedError") return;
-          // Browser blocked unmuted autoplay on cold refresh; play muted and unmute on first tap
-          video.muted = true;
-          syncMuteUi();
-          video.play().catch(() => {});
+          if (video.src !== source || !stationActive) return;
+          if (error.name === "NotAllowedError") {
+            // Browser blocked unmuted autoplay on cold refresh; play muted and unmute on first tap
+            video.muted = true;
+            syncMuteUi();
+            video.play().catch(() => {});
+          } else {
+            watchPlayback(1200);
+          }
         });
       } else {
         video.muted = true;
         syncMuteUi();
-        video.play().catch(() => {});
+        video.play().catch(() => {
+          if (stationActive) watchPlayback(1200);
+        });
       }
     }
 
@@ -1845,9 +1892,21 @@
         if (stationActive) {
           if (!channelsBooted) {
             channelsBooted = true;
+            if (!videoFrameReady && !reduceMotion) showTvLoader();
             bootChannels();
+          } else if (pendingInitialTune || !video.hasAttribute("src")) {
+            pendingInitialTune = false;
+            tuneChannel(activeCh, false, true);
+          } else if (failedChannels.size >= CHANNELS.length) {
+            failedChannels.clear();
+            tuneRandomChannel();
+          } else if (video.error) {
+            skipUnavailableChannel();
           } else {
-            if (!videoFrameReady && !reduceMotion) tvLoaderEngine?.start();
+            if (!videoFrameReady && !reduceMotion) {
+              if (!tvLoaderEngine) showTvLoader();
+              else tvLoaderEngine.start();
+            }
             if (video.ended && CHANNELS.length > 1) advanceChannel();
             else playWithSmartAudio();
             watchPlayback();

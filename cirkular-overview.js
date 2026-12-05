@@ -16,14 +16,14 @@
       padX: 34,
       padY: 30,
       satellites: [
-        { id: "app",         label: "app",         tone: "lime", href: "./app/",               embedSrc: "./app/?embed=overview",               x: 110,  y: 54,  w: 340, defaultDocH: 800, fullLength: false, bend: -24 },
-        { id: "archive",     label: "archive",     tone: "dark", href: "./world#catalog-intro", embedSrc: "./world?embed=overview#catalog-intro", x: 845,  y: 48,  w: 340, defaultDocH: 800, fullLength: false, bend: 16 },
-        { id: "tv",          label: "tv",          tone: "dark", href: "./tv/",                embedSrc: "./tv/?embed=overview",                x: 1510, y: 54,  w: 340, defaultDocH: 800, fullLength: false, bend: 24 },
-        { id: "manifesto",   label: "manifesto",   tone: "lime", href: "./world#manifesto",    embedSrc: "./world?embed=overview#manifesto",    x: 72,   y: 332, w: 340, defaultDocH: 800, maxDocH: 3200, fullLength: true, bend: -14 },
-        { id: "marketplace", label: "marketplace", tone: "lime", href: "./marketplace/",       embedSrc: "./marketplace/?embed=overview",       x: 1548, y: 348, w: 340, defaultDocH: 800, maxDocH: 2800, fullLength: true, bend: -14 },
-        { id: "radio",       label: "radio",       tone: "dark", href: "./radio/",             embedSrc: "./radio/?embed=overview",             x: 110,  y: 890, w: 340, defaultDocH: 800, fullLength: false, bend: 24, belowOf: "manifesto" },
-        { id: "plugin",      label: "plugin",      tone: "lime", href: "./cirkular-plugin/",   embedSrc: "./cirkular-plugin/?embed=overview",   x: 775,  y: 880, w: 340, defaultDocH: 800, maxDocH: 2600, fullLength: true, bend: 16 },
-        { id: "wire",        label: "wire",        tone: "dark", href: "./wire/",              embedSrc: "./wire/?embed=overview",              x: 1510, y: 635, w: 340, defaultDocH: 800, maxDocH: 3200, fullLength: true, bend: -24, belowOf: "marketplace" },
+        { id: "app",         label: "app",         tone: "lime", href: "/app/",               embedSrc: "/app/?embed=overview",               x: 110,  y: 54,  w: 340, defaultDocH: 800, fullLength: false, bend: -24 },
+        { id: "archive",     label: "archive",     tone: "dark", href: "/world#catalog-intro", embedSrc: "/world?embed=overview#catalog-intro", x: 845,  y: 48,  w: 340, defaultDocH: 800, fullLength: false, bend: 16 },
+        { id: "tv",          label: "tv",          tone: "dark", href: "/tv/",                embedSrc: "/tv/?embed=overview",                x: 1510, y: 54,  w: 340, defaultDocH: 800, fullLength: false, bend: 24 },
+        { id: "manifesto",   label: "manifesto",   tone: "lime", href: "/world#manifesto",    embedSrc: "/world?embed=overview#manifesto",    x: 72,   y: 332, w: 340, defaultDocH: 800, maxDocH: 3200, fullLength: true, bend: -14 },
+        { id: "marketplace", label: "marketplace", tone: "lime", href: "/marketplace/",       embedSrc: "/marketplace/?embed=overview",       x: 1548, y: 348, w: 340, defaultDocH: 800, maxDocH: 2800, fullLength: true, bend: -14 },
+        { id: "radio",       label: "radio",       tone: "dark", href: "/radio/",             embedSrc: "/radio/?embed=overview",             x: 110,  y: 890, w: 340, defaultDocH: 800, fullLength: false, bend: 24, belowOf: "manifesto" },
+        { id: "plugin",      label: "plugin",      tone: "lime", href: "/cirkular-plugin/",   embedSrc: "/cirkular-plugin/?embed=overview",   x: 775,  y: 880, w: 340, defaultDocH: 800, maxDocH: 2600, fullLength: true, bend: 16 },
+        { id: "wire",        label: "wire",        tone: "dark", href: "/wire/",              embedSrc: "/wire/?embed=overview",              x: 1510, y: 635, w: 340, defaultDocH: 800, maxDocH: 3200, fullLength: true, bend: -24, belowOf: "marketplace" },
       ],
     },
     portrait: {
@@ -35,14 +35,14 @@
       padX: 12,
       padY: 18,
       satellites: [
-        { id: "app",         label: "app",         tone: "lime", href: "./app/",               embedSrc: "./app/?embed=overview",               x: 18,  y: 26,   w: 252, defaultDocH: 800, fullLength: false, bend: -16 },
-        { id: "tv",          label: "tv",          tone: "dark", href: "./tv/",                embedSrc: "./tv/?embed=overview",                x: 510, y: 26,   w: 252, defaultDocH: 800, fullLength: false, bend: 16 },
-        { id: "archive",     label: "archive",     tone: "dark", href: "./world#catalog-intro", embedSrc: "./world?embed=overview#catalog-intro", x: 264, y: 224,  w: 252, defaultDocH: 800, fullLength: false, bend: 10 },
-        { id: "manifesto",   label: "manifesto",   tone: "lime", href: "./world#manifesto",    embedSrc: "./world?embed=overview#manifesto",    x: 14,  y: 444,  w: 236, defaultDocH: 800, maxDocH: 2600, fullLength: true, bend: -10 },
-        { id: "marketplace", label: "marketplace", tone: "lime", href: "./marketplace/",       embedSrc: "./marketplace/?embed=overview",       x: 530, y: 454,  w: 236, defaultDocH: 800, maxDocH: 2200, fullLength: true, bend: -10 },
-        { id: "wire",        label: "wire",        tone: "dark", href: "./wire/",              embedSrc: "./wire/?embed=overview",              x: 530, y: 650,  w: 236, defaultDocH: 800, maxDocH: 2600, fullLength: true, bend: -14, belowOf: "marketplace" },
-        { id: "radio",       label: "radio",       tone: "dark", href: "./radio/",             embedSrc: "./radio/?embed=overview",             x: 18,  y: 830,  w: 252, defaultDocH: 800, fullLength: false, bend: 16, belowOf: "manifesto" },
-        { id: "plugin",      label: "plugin",      tone: "lime", href: "./cirkular-plugin/",   embedSrc: "./cirkular-plugin/?embed=overview",   x: 264, y: 1030, w: 252, defaultDocH: 800, maxDocH: 2200, fullLength: true, bend: 10, belowBoth: ["radio", "wire"] },
+        { id: "app",         label: "app",         tone: "lime", href: "/app/",               embedSrc: "/app/?embed=overview",               x: 18,  y: 26,   w: 252, defaultDocH: 800, fullLength: false, bend: -16 },
+        { id: "tv",          label: "tv",          tone: "dark", href: "/tv/",                embedSrc: "/tv/?embed=overview",                x: 510, y: 26,   w: 252, defaultDocH: 800, fullLength: false, bend: 16 },
+        { id: "archive",     label: "archive",     tone: "dark", href: "/world#catalog-intro", embedSrc: "/world?embed=overview#catalog-intro", x: 264, y: 224,  w: 252, defaultDocH: 800, fullLength: false, bend: 10 },
+        { id: "manifesto",   label: "manifesto",   tone: "lime", href: "/world#manifesto",    embedSrc: "/world?embed=overview#manifesto",    x: 14,  y: 444,  w: 236, defaultDocH: 800, maxDocH: 2600, fullLength: true, bend: -10 },
+        { id: "marketplace", label: "marketplace", tone: "lime", href: "/marketplace/",       embedSrc: "/marketplace/?embed=overview",       x: 530, y: 454,  w: 236, defaultDocH: 800, maxDocH: 2200, fullLength: true, bend: -10 },
+        { id: "wire",        label: "wire",        tone: "dark", href: "/wire/",              embedSrc: "/wire/?embed=overview",              x: 530, y: 650,  w: 236, defaultDocH: 800, maxDocH: 2600, fullLength: true, bend: -14, belowOf: "marketplace" },
+        { id: "radio",       label: "radio",       tone: "dark", href: "/radio/",             embedSrc: "/radio/?embed=overview",             x: 18,  y: 830,  w: 252, defaultDocH: 800, fullLength: false, bend: 16, belowOf: "manifesto" },
+        { id: "plugin",      label: "plugin",      tone: "lime", href: "/cirkular-plugin/",   embedSrc: "/cirkular-plugin/?embed=overview",   x: 264, y: 1030, w: 252, defaultDocH: 800, maxDocH: 2200, fullLength: true, bend: 10, belowBoth: ["radio", "wire"] },
       ],
     },
   };
@@ -379,11 +379,18 @@
       }
       iframesMounted = true;
 
-      for (const st of stateById.values()) {
+      // Prioritize Archive & static boards first, then stagger heavy streaming boards
+      // so HTTP/1.1 connection limits never starve /api/history or /api/wire.
+      const PRIORITY = ["archive", "manifesto", "marketplace", "plugin", "radio", "wire", "tv", "app"];
+      const orderedStates = [...stateById.values()].sort(
+        (a, b) => PRIORITY.indexOf(a.sat.id) - PRIORITY.indexOf(b.sat.id)
+      );
+
+      orderedStates.forEach((st, idx) => {
         const sat = st.sat;
         const board = boardMap.get(sat.id);
         const stage = board?.querySelector(".ck-ov-board-stage");
-        if (!stage) continue;
+        if (!stage) return;
 
         const iframe = document.createElement("iframe");
         iframe.className = "ck-ov-board-iframe";
@@ -412,9 +419,16 @@
         }
 
         setTimeout(() => board.classList.add("is-loaded"), 1100);
-        iframe.src = sat.embedSrc;
+        const mountDelay = idx >= 6 ? 180 : 0;
+        if (mountDelay) {
+          setTimeout(() => {
+            if (!iframe.src) iframe.src = sat.embedSrc;
+          }, mountDelay);
+        } else {
+          iframe.src = sat.embedSrc;
+        }
         stage.appendChild(iframe);
-      }
+      });
     }
 
     function computeBaseLayout() {

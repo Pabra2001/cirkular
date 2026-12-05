@@ -13,8 +13,8 @@
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
     <title>CIRKULAR.app</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
-  <link rel="stylesheet" href="../transitions.css?rev=canvas-10">
-  <script src="../cirkular-nav.js?rev=9"></script>
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-11">
+  <script src="../cirkular-nav.js?rev=10"></script>
   <style>
     @font-face {
       font-family: "Cirkular Inter";
@@ -370,11 +370,19 @@
         return;
       }
       let started = false;
+      const finish = () => {
+        el.style.visibility = "hidden";
+        el.style.opacity = "0";
+      };
       const start = () => {
         if (started) return;
         started = true;
         requestAnimationFrame(() => el.classList.add("is-running"));
+        setTimeout(finish, 2600);
       };
+      el.addEventListener("animationend", (ev) => {
+        if (ev.animationName === "launch-reveal") finish();
+      });
       if (document.fonts && document.fonts.ready) {
         Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 140))]).then(start);
       } else {
@@ -533,6 +541,12 @@
       if (!radioAudio) frameRadio.contentWindow.cirkularSetActive?.(false, false, false);
       if (tvActive) frameTv.contentWindow.cirkularSetActive?.(true, activateTvAudio);
       if (radioAudio) frameRadio.contentWindow.cirkularSetActive?.(true, retuneRadio, radioVisual);
+      if (archiveLoaded) {
+        try { frameArchive.contentWindow?.postMessage({ type: "ck-shell-state", visible: effectiveVisible && activeMode === "archive" }, location.origin); } catch {}
+      }
+      if (wireLoaded) {
+        try { frameWire.contentWindow?.postMessage({ type: "ck-shell-state", visible: effectiveVisible && activeMode === "wire" }, location.origin); } catch {}
+      }
     }
 
     for (const frame of [frameTv, frameRadio]) {

@@ -555,9 +555,27 @@
       powerPreference: 'high-performance',
     });
 
-    if (!gl) {
+    if (!gl || gl.isContextLost()) {
       return createFallback2D(canvas, cfg, mode);
     }
+
+    const onContextLost = (e) => {
+      e.preventDefault();
+      state.contextLost = true;
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = 0;
+      }
+    };
+    const onContextRestored = () => {
+      state.contextLost = false;
+      if (state.running && !state.destroyed && !document.hidden && !state.rafId) {
+        state.lastNow = 0;
+        state.rafId = requestAnimationFrame(tick);
+      }
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost, false);
+    canvas.addEventListener('webglcontextrestored', onContextRestored, false);
 
     function compileShader(type, src) {
       const sh = gl.createShader(type);
@@ -1541,6 +1559,7 @@
     const crossWebBuf = new Float32Array(4);
 
     function renderFrame(nowSec, dt) {
+      if (state.contextLost || gl.isContextLost()) return;
       resize();
       if (!fboScene) return;
 
@@ -2090,6 +2109,8 @@
         state.destroyed = true;
         document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('resize', onWindowResize);
+        canvas.removeEventListener('webglcontextlost', onContextLost, false);
+        canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
         resizeObs?.disconnect();
         if (cfg.interactive) {
           canvas.removeEventListener('pointerdown', onPointerDown);
@@ -2100,11 +2121,15 @@
           canvas.removeEventListener('wheel', onWheel);
           canvas.removeEventListener('contextmenu', onContextMenu);
         }
-        [fboScene, fboM1A, fboM1B, fboM2A, fboM2B, fboM3A, fboM3B].forEach(destroyFBO);
-        gl.deleteProgram(progScene);
-        gl.deleteProgram(progGauss);
-        gl.deleteProgram(progComp);
-        gl.deleteVertexArray(vao);
+        if (!gl.isContextLost()) {
+          [fboScene, fboM1A, fboM1B, fboM2A, fboM2B, fboM3A, fboM3B].forEach(destroyFBO);
+          gl.deleteProgram(progScene);
+          gl.deleteProgram(progGauss);
+          gl.deleteProgram(progComp);
+          gl.deleteVertexArray(vao);
+          // Immediately return this WebGL2 context slot to the browser (prevents Safari 8-context eviction!)
+          try { gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
+        }
       },
     };
 

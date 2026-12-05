@@ -18,12 +18,14 @@
     wire:        { x:  1.00, y:  1.00, bg: "#000000", publicHref: "/wire/",              shellSrc: "/wire/?shell=1",               open: "go-se",  back: "go-nw"  },
   };
 
-  // Exact Euclidean geometry for all 8 radial diagonal vectors with early dramatic curved arc boundary
+  // Exact Euclidean geometry for all 8 radial diagonal vectors with unified wide sweeping curved arc
+  // Every direction uses a constant-scale translating curved horizon moving in lockstep with the sheets,
+  // with clean separation so neither outgoing nor incoming rectangular corners ever poke or bite the arc.
   const DIR_GEOM = {
-    "go-ne":  { outTo: "translate3d(-100%, 100%, 0)",     inFrom: "translate3d(100%, -100%, 0)",     planeFrom: "translate3d(50%, -50%, 0) scale(0.001, 0.001)",    planeTo: "translate3d(50%, -50%, 0) scale(2.829, 2.829)" },
-    "go-sw":  { outTo: "translate3d(100%, -100%, 0)",     inFrom: "translate3d(-100%, 100%, 0)",     planeFrom: "translate3d(-50%, 50%, 0) scale(0.001, 0.001)",    planeTo: "translate3d(-50%, 50%, 0) scale(2.829, 2.829)" },
-    "go-nw":  { outTo: "translate3d(100%, 100%, 0)",      inFrom: "translate3d(-100%, -100%, 0)",    planeFrom: "translate3d(-50%, -50%, 0) scale(0.001, 0.001)",   planeTo: "translate3d(-50%, -50%, 0) scale(2.829, 2.829)" },
-    "go-se":  { outTo: "translate3d(-100%, -100%, 0)",    inFrom: "translate3d(100%, 100%, 0)",      planeFrom: "translate3d(50%, 50%, 0) scale(0.001, 0.001)",     planeTo: "translate3d(50%, 50%, 0) scale(2.829, 2.829)" },
+    "go-ne":  { outTo: "translate3d(-112%, 112%, 0)",     inFrom: "translate3d(112%, -112%, 0)",     planeFrom: "translate3d(155%, -155%, 0) scale(2.8, 2.8)",      planeTo: "translate3d(43%, -43%, 0) scale(2.8, 2.8)" },
+    "go-sw":  { outTo: "translate3d(112%, -112%, 0)",     inFrom: "translate3d(-112%, 112%, 0)",     planeFrom: "translate3d(-155%, 155%, 0) scale(2.8, 2.8)",      planeTo: "translate3d(-43%, 43%, 0) scale(2.8, 2.8)" },
+    "go-nw":  { outTo: "translate3d(112%, 112%, 0)",      inFrom: "translate3d(-112%, -112%, 0)",    planeFrom: "translate3d(-155%, -155%, 0) scale(2.8, 2.8)",     planeTo: "translate3d(-43%, -43%, 0) scale(2.8, 2.8)" },
+    "go-se":  { outTo: "translate3d(-112%, -112%, 0)",    inFrom: "translate3d(112%, 112%, 0)",      planeFrom: "translate3d(155%, 155%, 0) scale(2.8, 2.8)",       planeTo: "translate3d(43%, 43%, 0) scale(2.8, 2.8)" },
     "go-nne": { outTo: "translate3d(-50%, 120.71%, 0)",   inFrom: "translate3d(50%, -120.71%, 0)",   planeFrom: "translate3d(60%, -170.71%, 0) scale(3, 2.2)",      planeTo: "translate3d(10%, -50%, 0) scale(3, 2.2)" },
     "go-ssw": { outTo: "translate3d(50%, -120.71%, 0)",   inFrom: "translate3d(-50%, 120.71%, 0)",   planeFrom: "translate3d(-60%, 170.71%, 0) scale(3, 2.2)",      planeTo: "translate3d(-10%, 50%, 0) scale(3, 2.2)" },
     "go-wnw": { outTo: "translate3d(120.71%, 50%, 0)",    inFrom: "translate3d(-120.71%, -50%, 0)",  planeFrom: "translate3d(-170.71%, -60%, 0) scale(2.2, 3)",     planeTo: "translate3d(-50%, -10%, 0) scale(2.2, 3)" },
@@ -99,10 +101,37 @@
       } catch {}
     }
 
+    function isSheetBlank(entry) {
+      if (!entry || !entry.iframe) return true;
+      try {
+        const doc = entry.iframe.contentDocument;
+        if (!doc) return false;
+        const href = doc.location?.href || "";
+        if (!href || href === "about:blank") return true;
+        if (doc.readyState === "complete" && (!doc.body || doc.body.children.length === 0)) return true;
+      } catch {}
+      return false;
+    }
+
+    function reloadSheet(nodeId, entry) {
+      const meta = NODES[nodeId];
+      if (!meta || !entry || !entry.iframe) return;
+      entry.loaded = false;
+      entry.hasLeft = false;
+      entry.mountedAt = Date.now();
+      entry.iframe.src = meta.shellSrc;
+    }
+
     function ensureSheet(nodeId) {
       if (nodeId === "home" || !NODES[nodeId]) return null;
       let entry = sheets.get(nodeId);
-      if (entry) return entry;
+      if (entry) {
+        // Auto-recover if an iframe ever got stuck on about:blank or failed to populate
+        if ((entry.loaded || Date.now() - (entry.mountedAt || 0) > 2500) && isSheetBlank(entry)) {
+          reloadSheet(nodeId, entry);
+        }
+        return entry;
+      }
 
       const meta = NODES[nodeId];
       const el = document.createElement("div");
@@ -116,17 +145,25 @@
       iframe.allow = "autoplay; fullscreen; clipboard-read; clipboard-write";
       iframe.src = meta.shellSrc;
 
-      entry = { el, iframe, loaded: false, hasLeft: false };
+      entry = { el, iframe, loaded: false, hasLeft: false, mountedAt: Date.now() };
       iframe.addEventListener("load", () => {
+        if (isSheetBlank(entry)) return;
         entry.loaded = true;
         // Sync current visibility/sleep state immediately once loaded
-        sendState(nodeId, { visible: activeNode === nodeId });
+        sendState(nodeId, { visible: activeNode === nodeId, autoPlay: nodeId === "radio" && activeNode === nodeId });
       });
 
       el.appendChild(iframe);
       stage.appendChild(el);
       sheets.set(nodeId, entry);
       return entry;
+    }
+
+    function nudgeIframePaint(entry) {
+      if (!entry || !entry.iframe) return;
+      // Nudge WebKit/Safari compositor to guarantee a fresh paint after WAAPI transform completion
+      entry.el.style.transform = "";
+      void entry.el.offsetHeight;
     }
 
     function cancelActiveAnims() {
@@ -138,10 +175,20 @@
       plane.style.display = "none";
       document.body.classList.remove("ck-shell-gliding-home", "ck-shell-home-exiting", "ck-shell-home-entering");
       homePlane.style.transform = "";
+      homePlane.style.visibility = "";
       for (const [id, entry] of sheets) {
         entry.el.style.transform = "";
-        entry.el.classList.remove("is-exiting");
-        entry.el.classList.toggle("is-active", id === activeNode);
+        entry.el.classList.remove("is-exiting", "is-gliding");
+        const isCurrent = id === activeNode;
+        entry.el.classList.toggle("is-active", isCurrent);
+        if (!isCurrent) {
+          sendState(id, {
+            visible: false,
+            stopAudio:
+              (id === "radio" && (activeNode === "tv" || activeNode === "app")) ||
+              (id === "app" && (activeNode === "tv" || activeNode === "radio")),
+          });
+        }
       }
     }
 
@@ -151,6 +198,7 @@
       backdrop.style.display = "none";
       plane.style.display = "none";
       homePlane.style.transform = "";
+      homePlane.style.visibility = "";
 
       const onSubpage = nodeId !== "home";
       document.documentElement.classList.toggle("ck-shell-on-subpage", onSubpage);
@@ -160,7 +208,7 @@
 
       for (const [id, entry] of sheets) {
         entry.el.style.transform = "";
-        entry.el.classList.remove("is-exiting");
+        entry.el.classList.remove("is-exiting", "is-gliding");
         const isCurrent = id === nodeId;
         entry.el.classList.toggle("is-active", isCurrent);
         if (!isCurrent) {
@@ -179,6 +227,7 @@
       if (onSubpage) {
         eyeController?.stop?.();
         const curEntry = sheets.get(nodeId);
+        nudgeIframePaint(curEntry);
         const reenter = Boolean(curEntry?.loaded && curEntry?.hasLeft);
         if (reenter) curEntry.hasLeft = false;
         sendState(nodeId, { visible: true, reenter, autoPlay: nodeId === "radio" });
@@ -254,11 +303,11 @@
       if (prevEntry) {
         prevEntry.hasLeft = true;
         prevEntry.el.classList.remove("is-active");
-        prevEntry.el.classList.add("is-exiting");
+        prevEntry.el.classList.add("is-exiting", "is-gliding");
       }
       if (targetEntry) {
         targetEntry.el.classList.remove("is-exiting");
-        targetEntry.el.classList.add("is-active");
+        targetEntry.el.classList.add("is-active", "is-gliding");
         const reenter = Boolean(targetEntry.loaded && targetEntry.hasLeft);
         if (reenter) targetEntry.hasLeft = false;
         sendState(targetId, { visible: true, reenter, autoPlay: targetId === "radio" });

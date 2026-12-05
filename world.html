@@ -25,10 +25,10 @@
   }
 })();
 </script>
-<link rel="stylesheet" href="./transitions.css?rev=canvas-10">
-<script src="./cirkular-nav.js?rev=9"></script>
+<link rel="stylesheet" href="./transitions.css?rev=canvas-11">
+<script src="./cirkular-nav.js?rev=10"></script>
 <script src="./cirkular-touch-zoom.js?rev=1"></script>
-<script type="module" src="world.js?rev=spatial-color-1"></script>
+<script type="module" src="world.js?rev=spatial-color-2"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
   <link rel="stylesheet" href="./cirkular-gestures.css?rev=1">
@@ -131,7 +131,7 @@
   </section>
 </main>
 <!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "09eef96fe7b44e15b57fe6b0170f31a6"}'></script><!-- Cloudflare Pages Analytics -->
-<script src="./cirkular-3d-engine.js?v=13"></script>
+<script src="./cirkular-3d-engine.js?v=14"></script>
 <script>
 (() => {
   const isAppEmbedded = document.documentElement.classList.contains('app-embedded');
@@ -163,11 +163,23 @@
   // Keep the loading animation visible until the first artworks are ready.
   const isOverviewWorld = new URLSearchParams(location.search).get('embed') === 'overview';
   const seq = document.getElementById('catalog-intro-seq');
-  const canvas = document.getElementById('catalog-intro-canvas');
+  let canvas = document.getElementById('catalog-intro-canvas');
   let loaderEngine = null;
   let loaderSafetyTimer = 0;
   let loaderCleanupTimer = 0;
   let loaderActive = false;
+  let worldShellVisible = !isOverviewWorld;
+
+  function recreateCatalogCanvas() {
+    if (!seq) return null;
+    const fresh = document.createElement('canvas');
+    fresh.id = 'catalog-intro-canvas';
+    fresh.setAttribute('aria-hidden', 'true');
+    if (canvas && canvas.parentNode) canvas.replaceWith(fresh);
+    else seq.appendChild(fresh);
+    canvas = fresh;
+    return fresh;
+  }
 
   function finishCatalogIntro() {
     if (!loaderActive || !seq) return;
@@ -185,7 +197,7 @@
   }
 
   function startCatalogIntro() {
-    if (isOverviewWorld || !seq || !canvas) return;
+    if (isOverviewWorld || !seq) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     clearTimeout(loaderCleanupTimer);
     clearTimeout(loaderSafetyTimer);
@@ -199,13 +211,15 @@
     }
     window.addEventListener('ck-archive-ready', finishCatalogIntro, { once: true });
     const bootEngine = () => {
-      if (!loaderActive || loaderEngine || !window.Cirkular3DEngine) return;
-      loaderEngine = window.Cirkular3DEngine.create(canvas, {
+      if (!loaderActive || loaderEngine || !worldShellVisible || !window.Cirkular3DEngine) return;
+      const targetCanvas = recreateCatalogCanvas();
+      if (!targetCanvas) return;
+      loaderEngine = window.Cirkular3DEngine.create(targetCanvas, {
         mode: 'loader',
         startPhase: reduce ? 0.48 : 0.0,
         zoom: isAppEmbedded ? 0.94 : 0.96,
         speed: 3.8,
-        bgColor: [5 / 255, 6 / 255, 4 / 255],
+        bgColor: [0, 0, 0],
         maxDpr: isAppEmbedded ? 1.5 : 1.25,
         autoStart: !reduce,
       });
@@ -247,6 +261,13 @@
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || e.data?.type !== 'ck-shell-state') return;
     const vis = Boolean(e.data.visible);
+    worldShellVisible = vis;
+    if (!vis) {
+      loaderEngine?.stop();
+    } else if (loaderActive && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (loaderEngine) loaderEngine.start();
+      else startCatalogIntro();
+    }
     document.querySelectorAll('video').forEach((v) => {
       try {
         if (!vis) v.pause();
