@@ -1,0 +1,892 @@
+const STOP_WORDS = new Set([
+  'find', 'me', 'a', 'an', 'the', 'looking', 'for', 'search', 'want', 'need',
+  'show', 'under', 'below', 'less', 'than', 'max', 'budget', 'delivered',
+  'shipped', 'to', 'in', 'with', 'or', 'and', 'size', 'sz', 'of', 'from', 'by',
+  'no', 'match', 'matches', 'matching', 'item', 'items', 'listing', 'listings'
+]);
+
+const COLORS = ['black', 'white', 'blue', 'indigo', 'navy', 'brown', 'tan', 'camel', 'beige', 'cream', 'green', 'olive', 'sage', 'grey', 'gray', 'charcoal', 'red', 'burgundy', 'pink', 'yellow', 'orange'];
+const MATERIALS = ['leather', 'suede', 'linen', 'cotton', 'denim', 'wool', 'merino', 'cashmere', 'silk', 'canvas', 'fleece', 'gore-tex', 'vibram', 'down', 'hemp', 'selvedge', 'latex', 'rubber', 'neoprene', 'polyester', 'nylon', 'spandex', 'viscose', 'acrylic'];
+
+/**
+ * Parse any natural-language shopping brief into structured constraints.
+ */
+export function parseShoppingBrief(rawText) {
+  const text = (rawText || '').trim();
+  const lower = text.toLowerCase();
+
+  let maxBudget = 250;
+  let hasExplicitBudget = false;
+  const budgetMatch =
+    lower.match(/(?:under|below|less\s+than|max|up\s+to|<=?)\s*\$?\s*(\d+(?:\.\d+)?)/i) ||
+    lower.match(/\$\s*(\d+(?:\.\d+)?)\s*(?:max|or\s+less|limit|cap)/i) ||
+    lower.match(/\$\s*(\d+(?:\.\d+)?)/);
+  if (budgetMatch) {
+    maxBudget = Math.max(5, Math.round(parseFloat(budgetMatch[1])));
+    hasExplicitBudget = true;
+  }
+
+  let gender = null;
+  if (/\b(?:men'?s|mens|man|male)\b/i.test(lower)) gender = 'Men';
+  else if (/\b(?:women'?s|womens|woman|female|ladies)\b/i.test(lower)) gender = 'Women';
+
+  let size = null;
+  const waistMatch = lower.match(/\b(?:waist|w)\s*(\d{2})\b/i) || lower.match(/\b(\d{2})\s*(?:\"|in|inch)\s*waist\b/i);
+  const shoeMatch = lower.match(/\b(?:size|sz|us)\s*(\d{1,2}(?:\.5)?)\b/i);
+  const dimMatch = lower.match(/\b(\d{2}x\d{2})\b/i);
+  const letterMatch = lower.match(/\b(x-small|extra\s+small|xs|small|medium|large|x-large|extra\s+large|xl|xxl|2xl)\b/i);
+  const shortLetterMatch = lower.match(/\b(?:men'?s|women'?s|size|sz)\s+(s|m|l)\b/i);
+
+  if (waistMatch) size = waistMatch[1];
+  else if (dimMatch) size = dimMatch[1].toUpperCase();
+  else if (shoeMatch) size = shoeMatch[1];
+  else if (letterMatch) {
+    const map = { 'x-small': 'XS', 'extra small': 'XS', xs: 'XS', small: 'S', medium: 'M', large: 'L', 'x-large': 'XL', 'extra large': 'XL', xl: 'XL', xxl: 'XXL', '2xl': '2XL' };
+    size = map[letterMatch[1].toLowerCase()] || letterMatch[1].toUpperCase();
+  } else if (shortLetterMatch) {
+    size = shortLetterMatch[1].toUpperCase();
+  }
+
+  const colors = COLORS.filter((c) => new RegExp(`\\b${c}\\b`, 'i').test(lower));
+  const materials = MATERIALS.filter((m) => new RegExp(`\\b${m}\\b`, 'i').test(lower));
+
+  const cleaned = lower
+    .replace(/(?:under|below|less\s+than|max|up\s+to)\s*\$?\s*\d+(?:\.\d+)?/g, ' ')
+    .replace(/\$\s*\d+(?:\.\d+)?/g, ' ')
+    .replace(/[’']/g, '')
+    .replace(/[^\w\s-]/g, ' ');
+
+  const keywords = cleaned
+    .split(/\s+/)
+    .filter((w) => w.length > 1 && !STOP_WORDS.has(w) && !/^\d+$/.test(w));
+
+  return {
+    raw: text,
+    maxBudget,
+    hasExplicitBudget,
+    gender,
+    size,
+    colors,
+    materials,
+    keywords,
+  };
+}
+
+function checkSizeMatch(listing, targetSize) {
+  if (!targetSize) return { matches: true, exact: true, note: `Size ${listing.size}` };
+  const ls = (listing.size || '').toUpperCase().trim();
+  const titleDesc = `${listing.title} ${listing.description}`.toUpperCase();
+  const t = targetSize.toUpperCase();
+
+  const aliases = {
+    XS: ['XS', 'EXTRA SMALL', 'X-SMALL', '0', '2'],
+    S: ['S', 'SMALL', 'SM', '4', '6', '34', '36'],
+    M: ['M', 'MEDIUM', 'MED', '8', '10', '38', '40'],
+    L: ['L', 'LARGE', 'LG', '12', '14', '42', '44'],
+    XL: ['XL', 'X-LARGE', 'EXTRA LARGE', '16', '46'],
+  };
+
+  const allowed = aliases[t] || [t];
+  const exactInSizeField = allowed.some((a) => ls === a || ls.includes(` ${a}`) || ls.startsWith(`${a} `) || ls.includes(`(${a})`));
+  const inTitle = allowed.some((a) => new RegExp(`\\b(?:SIZE|SZ|US|MENS|WOMENS|WAIST|W)?\\s*${a}\\b`, 'i').test(titleDesc));
+
+  if (exactInSizeField) return { matches: true, exact: true, note: `Size ${listing.size}` };
+  if (inTitle && (ls === 'SEE TITLE/DESC' || ls === 'UNSTATED' || ls.includes(t))) {
+    return { matches: true, exact: false, note: `Size ${t} in listing` };
+  }
+  return { matches: false, exact: false, note: `Listed as ${listing.size}` };
+}
+
+export function evaluateListingWithKore(listing) {
+  const fullText = `${listing.title} ${listing.description} ${listing.brand}`.toLowerCase();
+  const nat = listing.materials?.natural || [];
+  const syn = listing.materials?.synthetic || [];
+  const meas = listing.measurements || [];
+
+  let qStatus = 'Unverified';
+  let qText = 'Exact fiber composition not specified in seller summary.';
+  if (nat.length > 0 && syn.length === 0) {
+    qStatus = 'Verified';
+    qText = `Disclosed durable material (${nat.slice(0, 3).join(', ')}); no synthetic filler listed.`;
+  } else if (nat.length > 0 && syn.length > 0) {
+    qStatus = 'Blended';
+    qText = `Mixed composition (${nat.slice(0, 2).join(', ')} with ${syn.slice(0, 2).join(', ')}).`;
+  } else if (syn.length > 0) {
+    qStatus = 'Synthetic';
+    qText = `Contains synthetic fiber (${syn.join(', ')}).`;
+  }
+
+  let pStatus = 'Unknown';
+  let pText = 'Secondhand listing omits original factory records—kept Unknown rather than penalized.';
+  if (/\b(?:fair\s*trade|organic|gots|b\s*corp|patagonia|eileen\s*fisher|reformation|madewell)\b/i.test(fullText)) {
+    pStatus = 'Brand-level';
+    pText = `${listing.brand} maintains documented sustainability standards; individual lot remains Unknown.`;
+  }
+
+  let dStatus = 'Standard';
+  let dText = 'Pre-owned piece in active circulation.';
+  if (/\b(?:leather|vibram|denim|canvas|wool|merino|gore-tex|carhartt|filson|dr\.?\s*martens|levi|pendleton|merrell)\b/i.test(fullText)) {
+    dStatus = 'High';
+    dText = 'Multi-owner construction built for repeated wear and repair.';
+  } else if (syn.includes('faux leather') || syn.includes('polyurethane') || syn.includes('pleather')) {
+    dStatus = 'Low';
+    dText = 'Coated synthetic material prone to peeling over time.';
+  }
+
+  let tStatus = meas.length > 0 ? 'Disclosed' : 'Partial';
+  let tText = meas.length > 0
+    ? `Flat measurements disclosed (${meas.join(', ')}) alongside seller photos.`
+    : `Photos, brand (${listing.brand}), and tag size (${listing.size}) provided; flat measurements not listed.`;
+
+  const uncertainties = [];
+  if (meas.length === 0) {
+    uncertainties.push('Seller did not include flat tape measurements in inches.');
+  }
+  uncertainties.push('Original mill and factory batch origin are undocumented in secondhand resale.');
+  if (listing.isAuction) {
+    uncertainties.push(`Active auction listing (${listing.availability})—final price may change before close.`);
+  }
+
+  return {
+    quality: { status: qStatus, text: qText },
+    production: { status: pStatus, text: pText },
+    durability: { status: dStatus, text: dText },
+    transparency: { status: tStatus, text: tText },
+    uncertainties,
+  };
+}
+
+const listingWords = value => new Set(String(value || '').toLowerCase()
+  .replace(/[’']/g, '')
+  .replace(/\bt[\s-]?shirts?\b/g, 't-shirt')
+  .replace(/\b(shirts|jackets|coats|sweaters)\b/g, word => word.slice(0, -1))
+  .match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) || []);
+
+function listingHasLatex(item) {
+  const title = String(item.title || '');
+  const description = String(item.description || '');
+  const materialClaim = /\b(?:made (?:from|of|with)|crafted (?:from|with)|material[: ]+|fabric[: ]+|100%)\s*(?:natural\s+)?latex\b/i;
+  if (/\blatex[- ]free\b|\b(?:no|without)\s+latex\b/i.test(title + ' ' + description)) return false;
+  if (materialClaim.test(description)) return true;
+  const titleClaimsLatex = /\blatex\b/i.test(title);
+  const namesOrGraphics = /\b(?:graphic|print(?:ed)?|logo|mask|hood|mascara|pup)\b|latex\s*&/i;
+  const incidentalLatex = /\blatex\s+(?:paint|patch|goods|logo|print)\b/i;
+  const incompatibleMaterial = /\b(?:100%\s+cotton|made (?:from|of) (?:cotton|polyester)|cotton[- ]blend)\b/i;
+  return titleClaimsLatex && !namesOrGraphics.test(title) && !incidentalLatex.test(description) &&
+    !incompatibleMaterial.test(description);
+}
+
+export function matchAndRankProducts(listings, brief) {
+  const matched = [];
+  const coreTerms = [...listingWords(brief.keywords.join(' '))].filter(
+    (w) => !['men', 'mens', 'women', 'womens', 'small', 'medium', 'large', 'vintage'].includes(w)
+  );
+
+  for (const item of listings) {
+    if (/sold|reserved|unavailable|ended/i.test(item.availability || '')) continue;
+    const hay = `${item.title} ${item.description || ''} ${item.brand || ''}`.toLowerCase();
+    const words = listingWords(hay);
+    const titleWords = listingWords(item.title);
+    const categories = coreTerms.filter(term => ['t-shirt', 'shirt', 'jacket', 'coat', 'sweater', 'jeans', 'pants', 'dress', 'skirt', 'boots', 'shoes', 'sneakers', 'hoodie', 'bag'].includes(term));
+    if (categories.includes('jeans') && !categories.some(term => ['shirt', 't-shirt', 'jacket', 'coat', 'sweater', 'hoodie'].includes(term)) &&
+      /\b(?:shirts?|tees?|polos?|sweaters?|hoodies?|jackets?|short sleeves?)\b/i.test(item.title)) continue;
+    if (categories.includes('t-shirt') && /\b(?:t[ -]?shirt\s+(?:bra|bralette|dress)|tank top|sleeveless)\b/i.test(item.title)) continue;
+    if (categories.length && !categories.some(term => titleWords.has(term) || (term === 'shirt' && titleWords.has('t-shirt')))) continue;
+
+    let matchedTerms = 0;
+    for (const term of coreTerms) {
+      if (words.has(term)) matchedTerms++;
+    }
+    const relevanceRatio = coreTerms.length > 0 ? matchedTerms / coreTerms.length : 1;
+    if (coreTerms.length > 0 && matchedTerms === 0) continue;
+    const identityWords = listingWords(`${item.title} ${item.brand || ''}`);
+    if (coreTerms.length && !coreTerms.some(term => identityWords.has(term))) continue;
+
+    // Respect explicit budget ceiling
+    if (brief.hasExplicitBudget && item.price > brief.maxBudget) continue;
+
+    // Respect explicit size & department
+    const sizeCheck = checkSizeMatch(item, brief.size);
+    if (brief.size && !sizeCheck.matches) continue;
+
+    if (brief.gender) {
+      const dept = (item.department || '').toLowerCase();
+      if (brief.gender === 'Men' && dept === 'women') continue;
+      if (brief.gender === 'Women' && dept === 'men') continue;
+    }
+
+    if (brief.materials.includes('latex') && !listingHasLatex(item)) continue;
+    const matMatched = brief.materials.length === 0 || brief.materials.every((m) => words.has(m));
+    if (brief.materials.length > 0 && !matMatched) continue;
+
+    if (relevanceRatio < 0.45) continue;
+
+    const kore = evaluateListingWithKore(item);
+    const colorMatched = brief.colors.length === 0 || brief.colors.some((c) => hay.includes(c) || (item.colors || []).some((ic) => ic.toLowerCase().includes(c)));
+
+    let score = relevanceRatio * 55;
+    if (sizeCheck.exact) score += 18;
+    if (colorMatched) score += 10;
+    if (matMatched) score += 12;
+    if (!item.isAuction) score += 8;
+    if ((item.measurements || []).length > 0) score += 8;
+    if (kore.quality.status === 'Verified') score += 10;
+
+    // Concise essential fit line for the product card
+    const fitParts = [`Size ${item.size}`];
+    if (item.measurements?.length) {
+      fitParts.push(item.measurements[0]);
+    } else if (item.materials?.natural?.length) {
+      fitParts.push(item.materials.natural[0]);
+    }
+
+    matched.push({
+      ...item,
+      kore,
+      fitSummary: fitParts.join(' · '),
+      score: Math.round(score),
+    });
+  }
+
+  matched.sort((a, b) => b.score - a.score || a.price - b.price);
+  return matched;
+}
+
+/* ==========================================================================
+   SHOPPING INTERFACE CONTROLLER
+   ========================================================================== */
+
+const form = document.querySelector('#sourcing-form');
+const input = document.querySelector('#sourcing-input');
+const results = document.querySelector('#marketplace-results');
+const marketplace = results.closest('main');
+const marketHeader = marketplace.querySelector('.market-header');
+const back = document.querySelector('.back-arrow');
+const status = document.querySelector('#market-status');
+let pressedControl;
+let releasePress;
+marketHeader.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'touch') return;
+  const control = event.target.closest('.search-submit, .back-arrow');
+  if (!control) return;
+  clearTimeout(releasePress);
+  pressedControl?.removeAttribute('data-touch-pressed');
+  pressedControl = control;
+  control.setAttribute('data-touch-pressed', '');
+});
+function clearTouchPress() {
+  pressedControl?.removeAttribute('data-touch-pressed');
+  pressedControl = undefined;
+}
+window.addEventListener('pointerup', event => {
+  if (event.pointerType === 'touch' && pressedControl) releasePress = setTimeout(clearTouchPress, 140);
+});
+window.addEventListener('pointercancel', clearTouchPress);
+
+if (new URLSearchParams(location.search).get('from') === 'world') {
+  back.href = '../cirkular-world/#home';
+  back.setAttribute('aria-label', 'Return to Cirkular World');
+}
+if (new URLSearchParams(location.search).get('typing') === 'center') form.dataset.typing = 'center';
+
+const returnHref = back.getAttribute('href');
+const returnLabel = back.getAttribute('aria-label');
+let products = [];
+let loadedQuery;
+let searchSequence = 0;
+
+function escapeText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+}
+
+function safeUrl(value) {
+  if (!value) return '';
+  try {
+    const url = new URL(value, location.href);
+    return ['http:', 'https:'].includes(url.protocol) ? escapeText(url.href) : '';
+  } catch {
+    return '';
+  }
+}
+
+function searchUrl(query, item) {
+  const url = new URL(location.href);
+  url.searchParams.set('q', query);
+  url.searchParams.delete('item');
+  if (item) url.searchParams.set('item', item.id);
+  return url.href;
+}
+
+function formatPrice(price) {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(price);
+}
+
+function analysisRows(item) {
+  const materials = [...(item.materials?.natural ?? []), ...(item.materials?.synthetic ?? [])];
+  const composition = materials.some(material => /^100% cotton$/i.test(material))
+    ? '100% cotton' : [...new Set(materials)].join(', ');
+  const durability = {
+    High: ['High potential', 'Inferred from fabric. Actual wear and repair history are unknown.'],
+    Low: ['Low potential', 'The listed coating may be prone to peeling. Condition is unverified.']
+  };
+  return [
+    ['Quality', ...(composition
+      ? ['Material disclosed', `Seller lists ${composition}. Construction quality is unverified.`]
+      : ['Unassessed', 'The seller does not disclose the fiber composition.'])],
+    ['Production', 'Unknown', 'Original factory and sourcing records are unavailable.'],
+    ['Durability', ...(durability[item.kore.durability.status]
+      ?? ['Unassessed', 'No wear or repair history is available.'])],
+    ['Transparency', ...(item.measurements?.length
+      ? ['Partial disclosure', 'Seller includes fit measurements. Factory and sourcing remain undisclosed.']
+      : ['Limited disclosure', 'The seller omits measurements and sourcing details.'])]
+  ].map(([label, assessment, explanation]) => `<div><dt>${label}<span>${assessment}</span></dt><dd>${escapeText(explanation)}</dd></div>`).join('');
+}
+
+const listingDisplayNames = new Map([
+  ['pm-6b02f4ad4941b5c914c5ed60', 'Hollister floral wide-leg'],
+  ['pm-6b03814cab650b1053c8445b', 'Denim Forum Farrah jeans'],
+  ['pm-6afa73f141ae6667bc4a9873', 'AG Kora wide-leg']
+]);
+
+function listingName(item) {
+  const curated = listingDisplayNames.get(item.id);
+  if (curated) return curated;
+
+  const title = item.title
+    .replace(/\b(?:size|waist|inseam|measurements?)\s*[:.-]?\s*(?:\d+(?:[.,]\d+)?(?:\s*[x×/]\s*\d+)?|XXS|XS|S|M|L|XL|XXL)\b/gi, '')
+    .replace(/\b[WL]\d{2,3}\b|\b\d{2,3}[WL]\b|\b\d{2,3}\s*[x×]\s*\d{2,3}\b/gi, '')
+    .replace(/\b\d+(?:[.,]\d+)?\s*(?:"|″|inches\b)/gi, '')
+    .replace(/(?:^|\s)[|–—](?=\s|$)/g, ' ')
+    .trim();
+  return (title || item.title).split(/\s+/).slice(0, 7).join(' ').replace(/[\s(\[,:;–—-]+$/, '');
+}
+
+const photoExpandButton = `<button type="button" class="photo-expand" aria-label="Expand listing photo">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true">
+              <path d="M4 4l6 6m4 4 6 6M20 4l-6 6m-4 4-6 6M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/>
+            </svg>
+          </button>`;
+const photoThumbnails = `<div class="result-thumbs" role="group" aria-label="Listing photos" hidden></div>`;
+const photoDialog = `<dialog class="photo-dialog" aria-label="Full listing photo">
+      <button type="button" class="photo-expand" aria-label="Close full photo" autofocus>×</button>
+      <img alt="">
+      ${photoThumbnails}
+    </dialog>`;
+
+function installPhotoViewer() {
+  const dialog = results.querySelector('.photo-dialog');
+  const fullPhoto = dialog.querySelector(':scope > img');
+  const filmstrip = dialog.querySelector('.result-thumbs');
+  let sourcePhoto;
+  let sourceStrip;
+
+  function syncFilmstrip() {
+    if (!dialog.open) return;
+    fullPhoto.src = sourcePhoto.src;
+    fullPhoto.alt = sourcePhoto.alt;
+    filmstrip.hidden = sourceStrip.hidden;
+  }
+
+  function loadFilmstrip() {
+    if (!dialog.open) return;
+    filmstrip.replaceChildren(...Array.from(sourceStrip.children, button => button.cloneNode(true)));
+    syncFilmstrip();
+  }
+
+  dialog.querySelector('.photo-expand').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('listingphotosready', event => {
+    if (event.detail === sourceStrip) loadFilmstrip();
+  });
+  filmstrip.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    sourceStrip.children[Array.from(filmstrip.children).indexOf(button)].click();
+    filmstrip.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-pressed', 'true');
+    syncFilmstrip();
+  });
+  for (const button of results.querySelectorAll('.result-media .photo-expand, .product-photo .photo-expand')) {
+    button.addEventListener('click', () => {
+      sourcePhoto = button.parentElement.querySelector('img');
+      sourceStrip = button.closest('.result-card, .product-detail').querySelector('.result-thumbs');
+      dialog.showModal();
+      loadFilmstrip();
+    });
+  }
+  return dialog;
+}
+
+const listingConditions = new Map([
+  ['nwt', 'New with tags'],
+  ['nwot', 'New without tags'],
+  ['uln', 'Like new'],
+  ['ug', 'Good used condition'],
+  ['new', 'New'],
+  ['new with tags', 'New with tags'],
+  ['new without tags', 'New without tags'],
+  ['like new', 'Like new'],
+  ['used', 'Pre-owned'],
+  ['pre-owned', 'Pre-owned'],
+  ['pre-owned - good', 'Good used condition'],
+  ['pre-owned - excellent', 'Excellent used condition'],
+  ['pre-owned - fair', 'Fair used condition'],
+  ['pre-owned donated recovery', 'Pre-owned'],
+]);
+
+function renderListing(item) {
+  const materials = [...new Set([...(item.materials?.natural ?? []), ...(item.materials?.synthetic ?? [])])];
+  return `<article class="product-detail">
+    <figure class="product-photo"><img src="${safeUrl(item.image)}" alt="${escapeText(item.title)}">${photoExpandButton}</figure>
+    <div class="product-copy">
+      <p class="product-brand">${escapeText(item.brand)}</p>
+      <div class="product-heading">
+        <h1>${escapeText(listingName(item))}</h1>
+        <p class="product-price">${formatPrice(item.price)}</p>
+        ${photoThumbnails}
+      </div>
+      <dl class="product-facts"><div><dt>Fit from the listing</dt><dd>${escapeText(item.fitSummary)}</dd></div>
+        <div><dt>Seller marketplace</dt><dd>${escapeText(item.marketplace)}</dd></div>
+        <div><dt>Condition</dt><dd>${escapeText(listingConditions.get(String(item.conditionTag ?? '').trim().toLowerCase()) || 'Not stated by seller')}</dd></div>
+        <div><dt>Listed materials</dt><dd>${escapeText(materials.join(', ') || 'Not stated by seller')}</dd></div></dl>
+      <details class="product-analysis"${matchMedia('(min-width: 681px)').matches ? ' open' : ''}>
+        <summary>KORE · Sustainability analysis</summary>
+        <dl class="analysis-grid">${analysisRows(item)}</dl>
+      </details>
+      <a class="buy action" href="${safeUrl(item.url)}" target="_blank" rel="noopener">Buy now</a>
+    </div>
+  </article>${photoDialog}`;
+}
+
+function renderEmpty(query) {
+  const index = window.CIRKULAR_LIVE_INDEX?.listings ?? [];
+  const categories = [
+    ['Wide-leg jeans', 'wide-leg jeans', /wide.leg.*jeans/i],
+    ['Leather jackets', 'leather jacket', /leather jacket/i],
+    ['Linen shirts', 'linen button-down', /linen.*(shirt|button)/i]
+  ];
+  return `${query ? `<h1 class="empty-query">${escapeText(query)}</h1>` : ''}
+    <div class="empty-panel"><div class="empty-copy"><h2>${query ? 'Nothing turned up.' : 'Find it secondhand.'}</h2>
+    <p>${query ? 'Try searching without the material, or browse another category.' : 'Search for a piece or start with a category.'}</p></div>
+    <div class="browse-photos">${categories.map(([label, term, pattern]) => {
+      const image = index.find(item => item.image && pattern.test(item.title))?.image;
+      return `<a href="${escapeText(searchUrl(term))}" aria-label="${label}">${image ? `<img src="${safeUrl(image)}" alt="">` : label}</a>`;
+    }).join('')}</div></div>`;
+}
+
+let lastViewedListing;
+
+const listingPhotos = new Map();
+let listingGestures;
+
+async function loadPhotos(card, item) {
+  if (card.dataset.photosLoaded) return;
+  card.dataset.photosLoaded = 'true';
+  if (!listingPhotos.has(item.id)) {
+    const params = new URLSearchParams({photos: item.id, product: new URL(item.url, location.href).pathname.split('/').pop()});
+    listingPhotos.set(item.id, fetch(`/api/source?${params}`, {signal: AbortSignal.timeout(14500)})
+      .then(response => {
+        if (!response.ok) throw new Error('Listing photos unavailable');
+        return response.json();
+      })
+      .then(data => Array.isArray(data.images) ? data.images : [])
+      .catch(() => {
+        listingPhotos.delete(item.id);
+        return [];
+      }));
+  }
+  const images = await listingPhotos.get(item.id);
+  if (!card.isConnected) return;
+  const photo = card.querySelector('.result-photo, .product-photo img');
+  if (!listingPhotos.has(item.id)) delete card.dataset.photosLoaded;
+  const urls = [item.image, ...images, ...(item.images || [])];
+  const unique = new Map();
+  for (const url of urls) {
+    if (typeof url !== 'string' || !safeUrl(url)) continue;
+    const key = new URL(url, location.href);
+    const shopifyFile = key.hostname === 'cdn.shopify.com' || key.pathname.startsWith('/cdn/shop/files/');
+    const poshmarkPhoto = key.hostname === 'di2ponv0v5otw.cloudfront.net' &&
+      key.pathname.match(/\/([a-f0-9]{24})\/[lsm]_(?:wp_)?([a-f0-9]{24})\./);
+    const identity = poshmarkPhoto ? poshmarkPhoto.slice(1).join('/') :
+      shopifyFile ? key.pathname.split('/').pop() : key.href;
+    if (!unique.has(identity)) unique.set(identity, url);
+  }
+  const photos = [...unique.values()];
+  if (photos.length > 1 && photo.complete && !photo.naturalWidth) {
+    photos.shift();
+    photo.src = photos[0];
+  }
+  if (photos.length < 2) return;
+  const strip = card.querySelector('.result-thumbs');
+  strip.innerHTML = photos.map((url, index) => `<button type="button" aria-label="Photo ${index + 1}" aria-pressed="${index === 0}"><img src="${safeUrl(url)}" alt="" loading="lazy"></button>`).join('');
+  strip.hidden = false;
+  strip.onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    strip.querySelector('[aria-pressed="true"]').setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-pressed', 'true');
+    photo.src = button.querySelector('img').src;
+  };
+  results.querySelector('.photo-dialog').dispatchEvent(new CustomEvent('listingphotosready', {detail: strip}));
+}
+
+
+function installListingGestures(track, dialog, step) {
+  listingGestures = new AbortController();
+  const {signal} = listingGestures;
+  const scrollingThumbnails = event => {
+    const strip = event.target.closest('.result-thumbs');
+    return strip && strip.scrollWidth > strip.clientWidth + 1;
+  };
+  const canSwipe = event => !dialog.open && !scrollingThumbnails(event) &&
+    !event.target.closest('input, textarea, [contenteditable]');
+  let lastWheel = -Infinity;
+  let wheelDirection = 0;
+  let wheelTravel = 0;
+  let wheelConsumed = false;
+  let previousMagnitude = 0;
+  let lastStep = -Infinity;
+  let reverseTravel = 0;
+  let touchStart;
+
+  window.addEventListener('wheel', event => {
+    if (event.ctrlKey || scrollingThumbnails(event)) return;
+    const horizontal = event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX;
+    if (!horizontal || (!event.shiftKey && Math.abs(horizontal) <= Math.abs(event.deltaY))) return;
+    event.preventDefault();
+    if (!canSwipe(event)) return;
+    const direction = Math.sign(horizontal);
+    const magnitude = Math.abs(horizontal) * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? track.clientWidth : 1);
+    if (event.deltaMode) {
+      step(direction);
+      return;
+    }
+    const pause = event.timeStamp - lastWheel;
+    reverseTravel = direction === wheelDirection ? 0 : reverseTravel + magnitude;
+    // Trackpad momentum decays in the original direction. A renewed pulse
+    // or deliberate reversal can start another step before the tail ends.
+    const renewedPulse = magnitude >= 12 &&
+      event.timeStamp - lastStep >= 65 && magnitude > previousMagnitude * 1.5;
+    if (pause > 120 || reverseTravel >= 12 || (wheelConsumed && renewedPulse)) {
+      wheelTravel = direction === wheelDirection ? 0 : reverseTravel - magnitude;
+      wheelConsumed = false;
+      wheelDirection = direction;
+      reverseTravel = 0;
+    }
+    lastWheel = event.timeStamp;
+    previousMagnitude = magnitude;
+    if (wheelConsumed || direction !== wheelDirection) return;
+    wheelTravel += magnitude;
+    if (wheelTravel < 12) return;
+    wheelConsumed = true;
+    lastStep = event.timeStamp;
+    step(direction);
+  }, {passive: false, signal});
+
+  window.addEventListener('touchstart', event => {
+    touchStart = canSwipe(event) && event.touches.length === 1 ? event.touches[0] : null;
+  }, {passive: true, signal});
+  window.addEventListener('touchcancel', () => { touchStart = null; }, {passive: true, signal});
+  window.addEventListener('touchend', event => {
+    if (!touchStart) return;
+    const start = touchStart;
+    touchStart = null;
+    const end = [...event.changedTouches].find(touch => touch.identifier === start.identifier);
+    if (!end) return;
+    const x = start.clientX - end.clientX;
+    const y = start.clientY - end.clientY;
+    if (Math.abs(x) >= 24 && Math.abs(x) > Math.abs(y)) step(Math.sign(x));
+  }, {passive: true, signal});
+}
+
+function renderResults(query) {
+  results.innerHTML = `<section class="listing-carousel" aria-labelledby="listing-heading">
+    <h1 id="listing-heading" class="screen-reader">Cirkular search results</h1>
+    <div class="result-track" aria-label="Matching listings">${products.map(item =>
+      `<article class="result-card">
+        <div class="result-media">
+          <img class="result-photo" src="${safeUrl(item.image)}" alt="${escapeText(listingName(item))}">
+          ${photoExpandButton}
+        </div>
+        <div class="result-copy">
+          <p class="result-seller">${escapeText(item.marketplace)}</p>
+          <h2>${escapeText(listingName(item))}</h2>
+          <strong>${formatPrice(item.price)}</strong>
+          ${photoThumbnails}
+          <a class="action result-open" href="${escapeText(searchUrl(query, item))}">View listing <span aria-hidden="true">→</span></a>
+        </div>
+      </article>`
+    ).join('')}</div>
+    ${photoDialog}
+  </section>
+    ${products.length > 1 ? `<div class="listing-dots cirkular-pagination" role="group" aria-label="Browse listings">
+      ${products.map((item, index) => `<button type="button" aria-label="Listing ${index + 1}: ${escapeText(listingName(item))}"></button>`).join('')}
+    </div>` : ''}`;
+  const track = results.querySelector('.result-track');
+  const dots = [...results.querySelectorAll('.listing-dots button')];
+  const cards = [...track.children];
+  const dialog = installPhotoViewer();
+  const start = Math.max(0, products.findIndex(item => item.id === lastViewedListing));
+  let active = -1;
+
+  let frame;
+  const position = index => index * track.getBoundingClientRect().width;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function goTo(index, animate = true) {
+    if (index === active) return;
+    active = index;
+    dots.forEach((dot, i) => dot.setAttribute('aria-current', String(i === index)));
+    loadPhotos(cards[index], products[index]);
+    cancelAnimationFrame(frame);
+    if (!animate || reducedMotion.matches) {
+      track.scrollLeft = position(index);
+      return;
+    }
+    const from = track.scrollLeft;
+    const started = performance.now();
+    function slide(now) {
+      if (!track.isConnected) return;
+      const progress = Math.min(1, (now - started) / 180);
+      track.scrollLeft = from + (position(index) - from) * (1 - (1 - progress) ** 3);
+      if (progress < 1) frame = requestAnimationFrame(slide);
+    }
+    frame = requestAnimationFrame(slide);
+  }
+
+  dots.forEach((dot, index) => dot.addEventListener('click', () => goTo(index)));
+  track.addEventListener('focusin', event => {
+    const index = cards.indexOf(event.target.closest('.result-card'));
+    if (index >= 0) goTo(index, false);
+  });
+  if (cards.length > 1) {
+    installListingGestures(track, dialog, direction => goTo(Math.max(0, Math.min(cards.length - 1, active + direction))));
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      track.scrollLeft = position(active);
+    });
+    observer.observe(track);
+    listingGestures.signal.addEventListener('abort', () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    }, {once: true});
+  }
+  goTo(start, false);
+}
+
+function jeansVariety(listings) {
+  const seenPhotos = new Set();
+  const candidates = listings.filter(item => {
+    if (seenPhotos.has(item.image)) return false;
+    seenPhotos.add(item.image);
+    return true;
+  });
+  const features = item => {
+    const title = item.title.toLowerCase();
+    return [
+      title.match(/\b(?:black|white|gray|grey|light wash|dark wash|medium wash|indigo|blue|pink|brown|cream)\b/)?.[0],
+      title.match(/\b(?:wide[ -]leg|flare|bootcut|straight|skinny|baggy|relaxed|loose|slim|tapered|boyfriend)\b/)?.[0].replace('-', ' '),
+      item.brand?.toLowerCase(), item.marketplace, item.price,
+    ];
+  };
+  const chosen = [];
+  const used = Array.from({length: 5}, () => new Set());
+  const weights = [5, 5, 2, 2, 25];
+  while (chosen.length < 3 && candidates.length) {
+    let best = 0;
+    let bestScore = -Infinity;
+    candidates.forEach((item, index) => {
+      const score = features(item).reduce((sum, value, i) =>
+        sum + (value && !used[i].has(value) ? weights[i] : 0), 0) - index / 20;
+      if (score > bestScore) {
+        best = index;
+        bestScore = score;
+      }
+    });
+    const [item] = candidates.splice(best, 1);
+    chosen.push(item);
+    features(item).forEach((value, i) => used[i].add(value));
+  }
+  return chosen;
+}
+
+const reduceNavigationMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let panelTransition;
+
+function changeResults(update, direction) {
+  panelTransition?.skipTransition();
+  for (const animation of results.getAnimations()) {
+    if (!(animation instanceof CSSAnimation)) animation.cancel();
+  }
+  if (direction === 'arrival') {
+    const start = marketHeader.getBoundingClientRect().top;
+    delete marketplace.dataset.searchStart;
+    update();
+    if (!reduceNavigationMotion.matches) {
+      const options = {duration: 240, easing: 'cubic-bezier(.22,.8,.25,1)'};
+      marketHeader.animate([
+        {transform: `translateY(${start - marketHeader.getBoundingClientRect().top}px)`},
+        {transform: 'translateY(0)'},
+      ], options);
+      results.animate([
+        {transform: `translateY(${Math.max(80, innerHeight - results.getBoundingClientRect().top)}px)`},
+        {transform: 'translateY(0)'},
+      ], options);
+    }
+    return;
+  }
+  if (!direction || !results.childElementCount || reduceNavigationMotion.matches) {
+    update();
+    return;
+  }
+  const backwards = direction === 'back';
+  if (document.startViewTransition) {
+    results.dataset.panelDirection = direction;
+    const transition = document.startViewTransition(update);
+    panelTransition = transition;
+    const clear = () => {
+      if (panelTransition !== transition) return;
+      panelTransition = undefined;
+      delete results.dataset.panelDirection;
+    };
+    transition.finished.then(clear, clear);
+  } else {
+    update();
+    results.animate([
+      {clipPath: backwards ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)'},
+      {clipPath: 'inset(0)'},
+    ], {duration: 160, easing: 'cubic-bezier(.22,.8,.25,1)'});
+  }
+}
+
+function animateMarketplaceHeader() {
+  if (reduceNavigationMotion.matches || !matchMedia('(width > 680px)').matches) return;
+  const header = back.closest('header');
+  const travel = form.getBoundingClientRect().left - back.getBoundingClientRect().left + 12;
+  header.style.setProperty('--market-back-travel', travel + 'px');
+  header.classList.add('market-header-entering');
+  back.addEventListener('animationend', () => header.classList.remove('market-header-entering'), {once: true});
+}
+
+async function fetchRankedListings(query, sequence) {
+  const brief = parseShoppingBrief(query);
+  const candidates = new Map();
+  const rank = () => matchAndRankProducts([...candidates.values()], brief)
+    .filter(item => item.image && item.url && safeUrl(item.image) && safeUrl(item.url));
+  async function fetchBatch(timeout) {
+    const response = await fetch(`/api/source?q=${encodeURIComponent(query)}`, {
+      cache: 'no-store', signal: AbortSignal.timeout(timeout)
+    });
+    if (!response.ok) throw new Error('Live sourcing unavailable');
+    const data = await response.json();
+    if (!Array.isArray(data.listings)) throw new Error('Invalid sourcing response');
+    for (const listing of data.listings) candidates.set(listing.id, listing);
+  }
+  await fetchBatch(16000);
+  if (sequence === searchSequence && rank().length < 2) {
+    // A partial provider response can leave a usable result. Keep it if the retry fails.
+    await fetchBatch(7500).catch(() => {});
+  }
+  return rank();
+}
+
+async function renderLocation({ focus = false, refresh = false, motion = false } = {}) {
+  panelTransition?.skipTransition();
+  listingGestures?.abort();
+  const params = new URLSearchParams(location.search);
+  const query = (params.get('q') ?? '').trim().slice(0, input.maxLength);
+  input.value = query;
+  const sequence = ++searchSequence;
+  if (refresh || query !== loadedQuery) {
+    results.setAttribute('aria-busy', 'true');
+    status.textContent = 'Finding secondhand listings…';
+    let ranked;
+    try {
+      ranked = query ? await fetchRankedListings(query, sequence) : [];
+    } catch {
+      if (sequence !== searchSequence) return;
+      products = [];
+      loadedQuery = undefined;
+      back.href = returnHref;
+      back.setAttribute('aria-label', returnLabel);
+      changeResults(() => {
+        results.innerHTML = '<div class="empty-panel"><div class="empty-copy"><h2>Live search is temporarily unavailable.</h2><p>Try your search again in a moment.</p></div></div>';
+        status.textContent = 'Live search is temporarily unavailable.';
+        results.setAttribute('aria-busy', 'false');
+    results.scrollTop = 0;
+      }, marketplace.hasAttribute('data-search-start') ? 'arrival' : null);
+      return;
+    }
+    if (sequence !== searchSequence) return;
+    products = /^(?:denim\s+)?jeans$/i.test(query) ? jeansVariety(ranked) : ranked.slice(0, 3);
+    const bestEbayMatch = ranked.find(item => item.marketplace === 'eBay');
+    if (bestEbayMatch && !products.some(item => item.marketplace === 'eBay')) {
+      products.splice(2, 1, bestEbayMatch);
+    }
+    loadedQuery = query;
+  }
+
+  const selected = products.find(item => item.id === params.get('item'));
+  const inDetail = Boolean(selected);
+  const direction = inDetail ? 'forward' : results.querySelector('.product-detail') ? 'back' : 'forward';
+  changeResults(() => {
+    if (sequence !== searchSequence) return;
+    back.href = inDetail ? searchUrl(query) : returnHref;
+    back.setAttribute('aria-label', inDetail ? 'Back to results' : returnLabel);
+    if (inDetail) {
+      lastViewedListing = selected.id;
+      results.innerHTML = renderListing(selected);
+      installPhotoViewer();
+      loadPhotos(results.querySelector('.product-detail'), selected);
+      status.textContent = selected.title;
+    } else if (products.length) {
+      renderResults(query);
+      status.textContent = `${products.length} secondhand listings`;
+    } else {
+      results.innerHTML = renderEmpty(query);
+      status.textContent = query ? 'No matching listings' : '';
+    }
+    results.setAttribute('aria-busy', 'false');
+    results.scrollTop = 0;
+    if (focus) {
+      const heading = results.querySelector('h1, h2');
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+      window.scrollTo(0, 0);
+    }
+  }, query && marketplace.hasAttribute('data-search-start') ? 'arrival' : motion ? direction : null);
+}
+
+function navigate(url, options = {}) {
+  history.pushState(null, '', url);
+  renderLocation({ focus: true, motion: true, ...options });
+}
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (input.value.trim()) {
+    lastViewedListing = undefined;
+    navigate(searchUrl(input.value.trim()), { refresh: true });
+  }
+});
+
+document.addEventListener('click', event => {
+  const link = event.target.closest('.result-open, .browse-photos a, .back-arrow[aria-label="Back to results"]');
+  if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  navigate(link.href);
+});
+
+window.addEventListener('popstate', () => renderLocation({motion: true}));
+const arrivalParams = new URLSearchParams(location.search);
+if (arrivalParams.get('from') === 'world' && !arrivalParams.get('q')) {
+  marketplace.classList.add('marketplace-from-world');
+} else {
+  animateMarketplaceHeader();
+}
+renderLocation();

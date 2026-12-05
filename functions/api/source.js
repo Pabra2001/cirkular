@@ -174,19 +174,45 @@ async function publicStoreSearch(name, origin, query, retrievedAt) {
     });
 }
 
-async function ebay(query, retrievedAt, env) {
-  const token = await (await request('https://api.ebay.com/identity/v1/oauth2/token', {
-    method:'POST',
-    headers:{
-      Authorization:`Basic ${btoa(`${env.EBAY_CLIENT_ID}:${env.EBAY_CLIENT_SECRET}`)}`,
-      'Content-Type':'application/x-www-form-urlencoded',
-    },
-    body:new URLSearchParams({grant_type:'client_credentials',scope:'https://api.ebay.com/oauth/api_scope'}),
-  })).json();
+let ebayTokenCache;
+async function getEbayToken(env) {
+  const {EBAY_CLIENT_ID: clientId, EBAY_CLIENT_SECRET: clientSecret} = env;
+  if (ebayTokenCache?.clientId === clientId && ebayTokenCache.clientSecret === clientSecret &&
+      ebayTokenCache.expiresAt > Date.now()) {
+    return ebayTokenCache.token;
+  }
+  const cached = {clientId, clientSecret, expiresAt: Infinity};
+  cached.token = (async () => {
+    const response = await request('https://api.ebay.com/identity/v1/oauth2/token', {
+      method:'POST',
+      headers:{
+        Authorization:`Basic ${btoa(`${clientId}:${clientSecret}`)}`,
+        'Content-Type':'application/x-www-form-urlencoded',
+      },
+      body:new URLSearchParams({grant_type:'client_credentials',scope:'https://api.ebay.com/oauth/api_scope'}),
+    });
+    const {access_token, expires_in} = await response.json();
+    if (!access_token) throw new Error('eBay returned no application token');
+    cached.expiresAt = Date.now() + Math.max(0, Number(expires_in) - 60) * 1000;
+    return access_token;
+  })();
+  ebayTokenCache = cached;
+  try {
+    return await cached.token;
+  } catch (error) {
+    if (ebayTokenCache === cached) ebayTokenCache = undefined;
+    throw error;
+  }
+}
+
+async function ebay(query, retrievedAt, env, page) {
+  const token = await getEbayToken(env);
   const url = new URL('https://api.ebay.com/buy/browse/v1/item_summary/search');
-  url.search = new URLSearchParams({q:query,filter:'conditionIds:{3000|4000|5000|6000}',limit:'24'});
+  const limit = 24;
+  url.search = new URLSearchParams({q:query,filter:'conditions:{USED}',limit:String(limit)});
+  if (page > 1) url.searchParams.set('offset', String(Math.min(page - 1, 416) * limit));
   const data = await (await request(url, {
-    headers:{Authorization:`Bearer ${token.access_token}`,'X-EBAY-C-MARKETPLACE-ID':'EBAY_US'},
+    headers:{Authorization:`Bearer ${token}`,'X-EBAY-C-MARKETPLACE-ID':'EBAY_US'},
   })).json();
   return (data.itemSummaries || []).filter(item => item.itemId && item.itemWebUrl && item.price?.currency === 'USD').map(item => ({
     id:`ebay-${item.itemId}`,marketplace:'eBay',url:item.itemWebUrl,
@@ -321,7 +347,7 @@ export async function onRequestGet({request, env = {}}) {
     ...publicResaleStores.map(([name, origin]) => [name, () => publicStoreSearch(name, origin, clean, retrievedAt)]),
   ];
   if (env.EBAY_CLIENT_ID && env.EBAY_CLIENT_SECRET) {
-    providers.push(['eBay', () => ebay(clean, retrievedAt, env)]);
+    providers.push(['eBay', () => ebay(clean, retrievedAt, env, page)]);
   }
   const results = await Promise.allSettled(providers.map(([, retrieve]) => retrieve()));
   const sources = results.map((result,index)=>({
