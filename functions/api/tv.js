@@ -1,14 +1,368 @@
 const FALLBACK_CHANNELS = [
-  { id: "un-chien-andalou_1929", title: "BUÑUEL & DALÍ — UN CHIEN ANDALOU" },
-  { id: "Meshes_Of_The_Afternoon_Maya_Deren", title: "MAYA DEREN — MESHES OF THE AFTERNOON" },
-  { id: "BalletMecanique_1924_Man_Ray_Fernand_Leger_Dudley_Murphy_DADA_Visual_Poetry", title: "MAN RAY & LÉGER — BALLET MÉCANIQUE" },
-  { id: "le-sang-dun-poete-aka-the-blood-of-a-poet_1930", title: "JEAN COCTEAU — BLOOD OF A POET" },
-  { id: "ChelovekskinoapparatomManWithAMovieCamera", title: "DZIGA VERTOV — MOVIE CAMERA" },
-  { id: "ArteReneClairwFrancisPicabiaErikSatieEntracte1924", title: "PICABIA & SATIE — ENTR'ACTE" },
-  { id: "1016-sam-anemic-cinema-4-184-030", title: "MARCEL DUCHAMP — ANÉMIC CINÉMA" },
-  { id: "Rhythmus21", title: "HANS RICHTER — RHYTHMUS 21" },
-  { id: "Vampyr_201612", title: "CARL DREYER — VAMPYR" }
+  { id: "un-chien-andalou_1929", title: "BUÑUEL & DALÍ — UN CHIEN ANDALOU", theme: "SUBCONSCIOUS" },
+  { id: "Meshes_Of_The_Afternoon_Maya_Deren", title: "MAYA DEREN — MESHES OF THE AFTERNOON", theme: "DREAMSTATE" },
+  { id: "BalletMecanique_1924_Man_Ray_Fernand_Leger_Dudley_Murphy_DADA_Visual_Poetry", title: "MAN RAY & LÉGER — BALLET MÉCANIQUE", theme: "MECHANISM" },
+  { id: "le-sang-dun-poete-aka-the-blood-of-a-poet_1930", title: "JEAN COCTEAU — BLOOD OF A POET", theme: "MYTHOS" },
+  { id: "ChelovekskinoapparatomManWithAMovieCamera", title: "DZIGA VERTOV — MOVIE CAMERA", theme: "METROPOLIS" },
+  { id: "ArteReneClairwFrancisPicabiaErikSatieEntracte1924", title: "PICABIA & SATIE — ENTR'ACTE", theme: "ABSURDITY" },
+  { id: "1016-sam-anemic-cinema-4-184-030", title: "MARCEL DUCHAMP — ANÉMIC CINÉMA", theme: "OPTICS" },
+  { id: "Rhythmus21", title: "HANS RICHTER — RHYTHMUS 21", theme: "GEOMETRY" },
+  { id: "Vampyr_201612", title: "CARL DREYER — VAMPYR", theme: "LIMINALITY" }
 ];
+
+// Direct one-word thematic lenses for canonical films and series
+const TITLE_THEMES = [
+  [/visitor\s*q/i, "DOMESTICITY"],
+  [/un\s*chien\s*andalou|andalusian\s*dog/i, "SUBCONSCIOUS"],
+  [/meshes\s*of\s*the\s*afternoon/i, "DREAMSTATE"],
+  [/ballet\s*m[eé]canique/i, "MECHANISM"],
+  [/blood\s*of\s*a\s*poet|sang\s*d['’]?un\s*po[eè]te/i, "MYTHOS"],
+  [/movie\s*camera|chelovek\s*s\s*kino/i, "METROPOLIS"],
+  [/entr['’]?acte/i, "ABSURDITY"],
+  [/an[eé]mic\s*cin[eé]ma/i, "OPTICS"],
+  [/rhythmus\s*21/i, "GEOMETRY"],
+  [/\bvampyr\b/i, "LIMINALITY"],
+  [/\belephant\b/i, "ALIENATION"],
+  [/mysterious\s*skin/i, "TRAUMA"],
+  [/mpd\s*psycho/i, "PSYCHOSIS"],
+  [/happiness\s*of\s*the\s*katakuris/i, "ABSURDITY"],
+  [/\baudition\b/i, "OBSESSION"],
+  [/ichi\s*the\s*killer/i, "VIOLENCE"],
+  [/\bstalker\b/i, "PILGRIMAGE"],
+  [/\bsolaris\b/i, "MEMORY"],
+  [/\bmirror\b|zerkalo/i, "REMEMBRANCE"],
+  [/andrei\s*rublev/i, "DEVOTION"],
+  [/\bpersona\b/i, "IDENTITY"],
+  [/seventh\s*seal/i, "MORTALITY"],
+  [/wild\s*strawberries/i, "NOSTALGIA"],
+  [/breathless|[aà]\s*bout\s*de\s*souffle/i, "REBELLION"],
+  [/contempt|m[eé]pris/i, "ESTRANGEMENT"],
+  [/pierrot\s*le\s*fou/i, "WANDERING"],
+  [/alphaville/i, "DYSTOPIA"],
+  [/la\s*jet[eé]e/i, "TEMPORALITY"],
+  [/sans\s*soleil/i, "MEMORY"],
+  [/cl[eé]o\s*(from|de)\s*5/i, "MORTALITY"],
+  [/vagabond|sans\s*toit/i, "SOLITUDE"],
+  [/jeanne\s*dielman/i, "ROUTINE"],
+  [/chungking\s*express/i, "LONGING"],
+  [/in\s*the\s*mood\s*for\s*love/i, "YEARNING"],
+  [/fallen\s*angels/i, "NOCTURNE"],
+  [/tokyo\s*story/i, "PERMANENCE"],
+  [/\brashomon\b/i, "PERCEPTION"],
+  [/seven\s*samurai/i, "DUTY"],
+  [/\bikiru\b/i, "MORTALITY"],
+  [/eraserhead/i, "ANXIETY"],
+  [/mulholland/i, "ILLUSION"],
+  [/blue\s*velvet/i, "SUBURBIA"],
+  [/\btetsuo\b/i, "MUTATION"],
+  [/\bvideodrome\b/i, "TRANSMISSION"],
+  [/\bcrash\b/i, "FETISH"],
+  [/\bdead\s*ringers\b/i, "DUALITY"],
+  [/\bdaisies\b|sedmikr[aá]sky/i, "DEFIANCE"],
+  [/pomegranates|sayat\s*nova/i, "DEVOTION"],
+  [/paris,?\s*texas/i, "WANDERING"],
+  [/wings\s*of\s*desire/i, "SOLITUDE"],
+  [/beau\s*travail/i, "DISCIPLINE"],
+  [/\bgummo\b/i, "DECAY"],
+  [/le\s*samoura[iï]/i, "ISOLATION"],
+  [/close[-\s]?up/i, "SIMULATION"],
+  [/taste\s*of\s*cherry/i, "EXISTENCE"],
+  [/\boldboy\b/i, "VENGEANCE"],
+  [/\bparasite\b/i, "HIERARCHY"],
+  [/\byi\s*yi\b/i, "INHERITANCE"],
+  [/satantango|s[aá]t[aá]ntang[oó]/i, "STAGNATION"],
+  [/l['’]?avventura/i, "ABSENCE"],
+  [/blow[-\s]?up/i, "OBSERVATION"],
+  [/la\s*dolce\s*vita|8\s*1\/2|otto\s*e\s*mezzo/i, "DECADENCE"],
+  [/aguirre|fitzcarraldo/i, "OBSESSION"],
+  [/\bsuspiria\b/i, "DREAD"],
+  [/woman\s*in\s*the\s*dunes/i, "CONFINEMENT"],
+  [/passion\s*of\s*joan/i, "FAITH"],
+  [/holy\s*mountain|el\s*topo/i, "MYSTICISM"],
+  [/scorpio\s*rising|lucifer\s*rising/i, "RITUAL"],
+  [/\bwavelength\b/i, "PERCEPTION"],
+  [/\bkoj?y?aanisqatsi\b/i, "ENTROPY"],
+  [/groundhog|palindrome/i, "REVERSAL"]
+];
+
+// Weighted thematic vocabulary derived from title, subjects, and description
+const THEME_LEXICON = [
+  { theme: "DREAMSTATE", terms: ["dream", "dreams", "dreaming", "dreamscape", "surreal", "surrealism", "surrealist", "unconscious", "trance", "nightmare", "hallucination", "somnambulism", "oneiric", "hypnotic"] },
+  { theme: "TEMPORALITY", terms: ["palindrome", "palindromic", "reverse", "loop", "loops", "loopable", "duration", "clock", "clocks", "timelapse", "ephemeral", "eternity", "chronicle"] },
+  { theme: "MEMORY", terms: ["memory", "memories", "nostalgia", "nostalgic", "childhood", "diary", "remembrance", "reminiscence", "photograph", "photographs", "amnesia", "memoir"] },
+  { theme: "METROPOLIS", terms: ["city", "cities", "urban", "street", "streets", "subway", "metro", "skyscraper", "downtown", "traffic", "architecture", "neon", "nightlife", "borough", "avenue", "metropolis"] },
+  { theme: "SOLITUDE", terms: ["solitude", "alone", "lonely", "loneliness", "isolation", "isolated", "exile", "silence", "silent", "hermit", "drifter", "estranged"] },
+  { theme: "IDENTITY", terms: ["identity", "mirror", "mirrors", "self-portrait", "portrait", "persona", "gender", "queer", "lgbt", "lgbtq", "mask", "masks", "alter ego", "doppelganger"] },
+  { theme: "DESIRE", terms: ["desire", "erotic", "erotica", "romance", "romantic", "longing", "passion", "seduction", "intimacy", "intimate", "lover", "lovers", "sensual", "lust", "yearning", "affair"] },
+  { theme: "ALIENATION", terms: ["alienation", "alienated", "suburb", "suburbs", "suburban", "teenage", "teenager", "youth", "disaffected", "outsider", "angst", "malaise", "anomie", "boredom"] },
+  { theme: "TRANSGRESSION", terms: ["transgression", "transgressive", "taboo", "grotesque", "anarchy", "anarchist", "punk", "trash art", "madness", "chaos", "subversive", "provocative", "outrage"] },
+  { theme: "MECHANISM", terms: ["machine", "machines", "mechanical", "industrial", "factory", "factories", "engine", "engines", "motor", "kinetic", "clockwork", "gear", "robot", "robots", "automaton", "cybernetic"] },
+  { theme: "TRANSMISSION", terms: ["television", "broadcast", "broadcasting", "commercials", "signal", "static", "glitch", "crt", "feedback", "cathode", "telemetry", "transmission"] },
+  { theme: "GEOMETRY", terms: ["abstract", "abstraction", "geometric", "geometry", "pattern", "patterns", "grid", "symmetry", "minimalist", "minimalism", "shapes", "sphere", "fractal", "polygonal"] },
+  { theme: "PERCEPTION", terms: ["vision", "optical", "optics", "gaze", "illusion", "illusions", "lens", "ontology", "reflexive", "apparatus", "perception", "visual poetry", "flicker"] },
+  { theme: "RITUAL", terms: ["ritual", "rituals", "ceremony", "occult", "magic", "magical", "crowley", "mystic", "mystical", "myth", "mythology", "tarot", "esoteric", "liturgy", "shaman", "alchemy", "sacred"] },
+  { theme: "DREAD", terms: ["horror", "uncanny", "dread", "ghost", "ghosts", "vampire", "haunted", "haunting", "terror", "macabre", "gothic", "psycho", "suspense", "sinister", "eerie"] },
+  { theme: "MORTALITY", terms: ["death", "dying", "grief", "mourning", "funeral", "elegy", "tomb", "grave", "mortality", "suicide", "afterlife", "requiem", "corpse"] },
+  { theme: "CONFINEMENT", terms: ["prison", "prisoner", "captive", "trapped", "claustrophobia", "claustrophobic", "cage", "cell", "lockdown", "quarantine", "bunker", "asylum"] },
+  { theme: "WANDERING", terms: ["journey", "road", "travel", "odyssey", "desert", "voyage", "horizon", "migration", "nomad", "pilgrimage", "train", "highway", "wanderer"] },
+  { theme: "REBELLION", terms: ["rebel", "rebellion", "revolution", "revolutionary", "protest", "revolt", "uprising", "radical", "activist", "dissent", "manifesto", "resistance", "anti-war"] },
+  { theme: "ECOLOGY", terms: ["nature", "forest", "ocean", "river", "earth", "botanical", "landscape", "landscapes", "wildlife", "ecology", "ecological", "water", "climate", "mountain", "sunset", "rain", "biological"] },
+  { theme: "CORPOREALITY", terms: ["body", "bodies", "flesh", "dance", "dancing", "choreography", "movement", "gesture", "gestures", "performance", "skin", "anatomy", "somatic", "embodied"] },
+  { theme: "RHYTHM", terms: ["music", "musical", "rhythm", "tempo", "club", "nightclub", "symphony", "acoustic", "synth", "synthesizer", "sonic", "soundscape", "jazz", "techno", "vj"] },
+  { theme: "ABSURDITY", terms: ["absurd", "absurdism", "dada", "dadaism", "satire", "satirical", "parody", "farce", "irony", "ironic", "nonsense", "whimsy", "burlesque", "slapstick", "mockumentary"] },
+  { theme: "SURVEILLANCE", terms: ["surveillance", "spy", "detective", "noir", "crime", "conspiracy", "investigation", "police", "witness", "espionage", "murder", "assassin"] },
+  { theme: "DECAY", terms: ["ruin", "ruins", "decay", "entropy", "erosion", "wasteland", "abandoned", "dust", "rust", "collapse", "apocalypse", "apocalyptic", "post-industrial"] },
+  { theme: "DEVOTION", terms: ["faith", "religion", "religious", "prayer", "saint", "church", "spiritual", "soul", "monk", "cathedral", "theology", "transcendence", "god"] },
+  { theme: "LABOR", terms: ["labor", "labour", "worker", "workers", "working-class", "routine", "craft", "toil", "proletariat", "factory", "nurse", "nurses", "army"] },
+  { theme: "EMPIRE", terms: ["war", "warfare", "empire", "colonial", "colonialism", "military", "soldier", "soldiers", "battle", "occupation", "propaganda", "regime", "dictatorship", "cold war"] },
+  { theme: "OBSESSION", terms: ["obsession", "obsessive", "mania", "compulsion", "stalking", "fixation", "paranoia", "paranoid", "psychosis", "fever", "delusion", "madman"] },
+  { theme: "KINSHIP", terms: ["family", "mother", "father", "sibling", "marriage", "domestic", "household", "ancestry", "lineage", "inheritance"] },
+  { theme: "LIMINALITY", terms: ["threshold", "liminal", "twilight", "dusk", "border", "passage", "fog", "void", "phantom", "in-between", "shadow", "shadows", "darkness"] },
+  { theme: "MUTATION", terms: ["mutation", "cyborg", "transformation", "metamorphosis", "hybrid", "parasite", "monster", "synthetic", "biotech", "sci-fi", "science fiction", "atom", "atomic"] },
+  { theme: "SPECTACLE", terms: ["circus", "carnival", "theater", "theatre", "cabaret", "spectacle", "pageant", "opera", "vaudeville", "world's fair", "exposition"] },
+  { theme: "REMIX", terms: ["remix", "found footage", "collage", "montage", "mashup", "appropriation", "archival", "cut-up", "recycling", "re-mix"] }
+];
+
+// Auteur thematic signatures when Archive.org item metadata is sparse
+const AUTEUR_THEMES = [
+  [/takashi\s*miike|takeshi\s*miike/i, "TRANSGRESSION"],
+  [/gus\s*van\s*sant/i, "ALIENATION"],
+  [/gregg\s*araki/i, "ANOMIE"],
+  [/claire\s*denis/i, "CORPOREALITY"],
+  [/harmony\s*korine/i, "DECAY"],
+  [/jean-?pierre\s*melville/i, "SOLITUDE"],
+  [/abbas\s*kiarostami/i, "OBSERVATION"],
+  [/maya\s*deren/i, "DREAMSTATE"],
+  [/man\s*ray|marcel\s*duchamp/i, "OPTICS"],
+  [/bu[nñ]uel|dal[ií]/i, "SUBCONSCIOUS"],
+  [/jean\s*cocteau/i, "MYTHOS"],
+  [/fernand\s*l[eé]ger/i, "MECHANISM"],
+  [/andy\s*warhol|tony\s*conrad/i, "DURATION"],
+  [/stan\s*brakhage/i, "PERCEPTION"],
+  [/kenneth\s*anger/i, "RITUAL"],
+  [/jonas\s*mekas|hou\s*hsiao/i, "MEMORY"],
+  [/bruce\s*conner|christian\s*marclay/i, "MONTAGE"],
+  [/nam\s*june\s*paik|vasulka/i, "TRANSMISSION"],
+  [/oskar\s*fischinger/i, "SYNESTHESIA"],
+  [/chris\s*marker|douglas\s*gordon/i, "TEMPORALITY"],
+  [/agn[eè]s\s*varda/i, "OBSERVATION"],
+  [/godard/i, "DIALECTIC"],
+  [/tarkovsky/i, "TRANSCENDENCE"],
+  [/jean\s*vigo|chytilov/i, "DEFIANCE"],
+  [/dziga\s*vertov/i, "METROPOLIS"],
+  [/dreyer/i, "DEVOTION"],
+  [/jodorowsky/i, "MYSTICISM"],
+  [/derek\s*jarman|kahlil\s*joseph/i, "ELEGY"],
+  [/chantal\s*akerman/i, "ROUTINE"],
+  [/norman\s*mclaren/i, "RHYTHM"],
+  [/len\s*lye/i, "KINETICS"],
+  [/hans\s*richter/i, "GEOMETRY"],
+  [/ren[eé]\s*clair|lanthimos/i, "ABSURDITY"],
+  [/kusama/i, "INFINITY"],
+  [/abramovi[cć]|chris\s*burden/i, "ENDURANCE"],
+  [/basquiat|keith\s*haring/i, "VERNACULAR"],
+  [/david\s*lynch/i, "UNCANNY"],
+  [/tsukamoto|cronenberg|chris\s*cunningham/i, "MUTATION"],
+  [/bill\s*viola/i, "CONTEMPLATION"],
+  [/wong\s*kar/i, "LONGING"],
+  [/akira\s*kurosawa/i, "HONOR"],
+  [/yasujir[oō]\s*ozu/i, "PERMANENCE"],
+  [/fellini|guy\s*debord/i, "SPECTACLE"],
+  [/antonioni|jonathan\s*glazer/i, "ESTRANGEMENT"],
+  [/ingmar\s*bergman/i, "SILENCE"],
+  [/truffaut/i, "YOUTH"],
+  [/louis\s*malle/i, "TRANSITION"],
+  [/parajanov/i, "ICONOGRAPHY"],
+  [/wim\s*wenders/i, "WANDERING"],
+  [/fassbinder|almod[oó]var/i, "MELODRAMA"],
+  [/pasolini/i, "HERESY"],
+  [/werner\s*herzog/i, "OBSESSION"],
+  [/cassavetes/i, "INTIMACY"],
+  [/jim\s*jarmusch/i, "DRIFT"],
+  [/hal\s*hartley/i, "DEADPAN"],
+  [/todd\s*haynes/i, "ARTIFICE"],
+  [/john\s*waters/i, "CAMP"],
+  [/terry\s*gilliam/i, "BUREAUCRACY"],
+  [/mizoguchi/i, "SACRIFICE"],
+  [/kobayashi/i, "CONSCIENCE"],
+  [/teshigahara/i, "CONFINEMENT"],
+  [/seijun\s*suzuki/i, "STYLIZATION"],
+  [/oshima/i, "DESIRE"],
+  [/sion\s*sono/i, "EXCESS"],
+  [/kiyoshi\s*kurosawa|argento|mario\s*bava/i, "DREAD"],
+  [/edward\s*yang/i, "MODERNITY"],
+  [/tsai\s*ming|philippe\s*garrel/i, "SOLITUDE"],
+  [/apichatpong/i, "LIMINALITY"],
+  [/park\s*chan/i, "VENGEANCE"],
+  [/bong\s*joon/i, "HIERARCHY"],
+  [/hong\s*sang|bruce\s*nauman/i, "REPETITION"],
+  [/bresson/i, "GRACE"],
+  [/rohmer/i, "MORALITY"],
+  [/rivette|ra[uú]l\s*ruiz/i, "LABYRINTH"],
+  [/jacques\s*demy/i, "ENCHANTMENT"],
+  [/resnais/i, "AMNESIA"],
+  [/duras/i, "ABSENCE"],
+  [/leos\s*carax/i, "FEVER"],
+  [/visconti/i, "DECADENCE"],
+  [/de\s*sica|rossellini/i, "NEOREALISM"],
+  [/bertolucci/i, "IDEOLOGY"],
+  [/elio\s*petri/i, "PARANOIA"],
+  [/b[eé]la\s*tarr|robert\s*smithson/i, "ENTROPY"],
+  [/kie[sś]lowski/i, "CHANCE"],
+  [/[zż]u[lł]awski/i, "HYSTERIA"],
+  [/milo[sš]\s*forman/i, "CONFORMITY"],
+  [/[sš]vankmajer/i, "TACTILITY"],
+  [/trnka|karel\s*zeman/i, "FABLE"],
+  [/v[ií]ctor\s*erice/i, "WONDER"],
+  [/carlos\s*saura/i, "MEMORY"],
+  [/lucrecia\s*martel/i, "STAGNATION"],
+  [/glauber\s*rocha/i, "UPRISING"],
+  [/patricio\s*guzm[aá]n/i, "REMEMBRANCE"],
+  [/satyajit\s*ray/i, "PASSAGE"],
+  [/ritwik\s*ghatak/i, "DISPLACEMENT"],
+  [/semb[eè]ne/i, "SOVEREIGNTY"],
+  [/mamb[eé]ty/i, "EXODUS"],
+  [/youssef\s*chahine/i, "FATE"],
+  [/makhmalbaf|panahi|alfredo\s*jaar/i, "WITNESS"],
+  [/michael\s*snow|harun\s*farocki/i, "APPARATUS"],
+  [/hollis\s*frampton/i, "STRUCTURE"],
+  [/paul\s*sharits/i, "FLICKER"],
+  [/harry\s*smith|jordan\s*belson|james\s*whitney/i, "COSMOS"],
+  [/shirley\s*clarke/i, "IMPROVISATION"],
+  [/barbara\s*hammer|schneemann/i, "EMBODIMENT"],
+  [/valie\s*export/i, "INTERVENTION"],
+  [/martha\s*rosler/i, "DOMESTICITY"],
+  [/joan\s*jonas/i, "REFLECTION"],
+  [/pipilotti\s*rist/i, "SENSORY"],
+  [/vito\s*acconci/i, "PROXIMITY"],
+  [/baldessari/i, "SEMIOTICS"],
+  [/matta-?clark/i, "ARCHITECTURE"],
+  [/richard\s*serra/i, "GRAVITY"],
+  [/matthew\s*barney/i, "MYTHOLOGY"],
+  [/steve\s*mcqueen/i, "GRAVITAS"],
+  [/isaac\s*julien/i, "DIASPORA"],
+  [/arthur\s*jafa/i, "CADENCE"],
+  [/hito\s*steyerl/i, "CIRCULATION"],
+  [/trecartin/i, "HYPERREALITY"],
+  [/gondry/i, "WHIMSY"],
+  [/spike\s*jonze/i, "EMPATHY"],
+  [/gaspar\s*no[eé]/i, "VERTIGO"],
+  [/refn/i, "NOCTURNE"],
+  [/mika\s*rottenberg/i, "LABOR"],
+  [/cao\s*fei|jon\s*rafman/i, "VIRTUALITY"],
+  [/camille\s*henrot/i, "TAXONOMY"],
+  [/ed\s*atkins/i, "ARTIFICE"],
+  [/wu\s*tsang/i, "BELONGING"],
+  [/korakrit/i, "SYNCRETISM"],
+  [/prouvost/i, "TRANSLATION"],
+  [/agnieszka\s*polska|pierre\s*huyghe/i, "ECOLOGY"],
+  [/c[eé]cile\s*b\.\s*evans/i, "POSTHUMAN"],
+  [/satterwhite/i, "UTOPIA"],
+  [/sadie\s*benning|su\s*friedrich/i, "DIARY"],
+  [/leslie\s*thornton|gary\s*hill/i, "LANGUAGE"],
+  [/peggy\s*ahwesh|garrett\s*bradley/i, "ARCHIVE"],
+  [/yvonne\s*rainer/i, "CHOREOGRAPHY"],
+  [/trinh\s*t\./i, "ETHNOGRAPHY"],
+  [/coco\s*fusco/i, "BORDER"],
+  [/ana\s*mendieta/i, "EARTHWORK"],
+  [/adrian\s*piper/i, "CONFRONTATION"],
+  [/dara\s*birnbaum/i, "DECONSTRUCTION"],
+  [/hershman\s*leeson/i, "PERSONA"],
+  [/peter\s*campus/i, "PRESENCE"],
+  [/tony\s*oursler/i, "PROJECTION"],
+  [/paul\s*mccarthy/i, "GROTESQUE"],
+  [/mike\s*kelley/i, "REGRESSION"],
+  [/sophie\s*calle/i, "VOYEURISM"],
+  [/francis\s*al[yÿ]s/i, "PARABLE"],
+  [/santiago\s*sierra/i, "EXPLOITATION"],
+  [/margolles/i, "AFTERMATH"],
+  [/martine\s*syms/i, "GESTURE"],
+  [/sondra\s*perry/i, "INTERFACE"],
+  [/kara\s*walker/i, "SILHOUETTE"],
+  [/carrie\s*mae\s*weems/i, "LINEAGE"],
+  [/theaster\s*gates/i, "RECLAMATION"],
+  [/ai\s*weiwei/i, "DISSENT"],
+  [/tino\s*sehgal/i, "ENCOUNTER"],
+  [/tacita\s*dean/i, "ANALOG"],
+  [/kentridge/i, "ERASURE"],
+  [/shirin\s*neshat/i, "EXILE"],
+  [/olafur\s*eliasson/i, "PHENOMENA"],
+  [/ottinger/i, "VOYAGE"],
+  [/schroeter/i, "OPERA"],
+  [/eustache/i, "CONFESSION"],
+  [/pialat/i, "FRICTION"]
+];
+
+const VIDEO_ART_FALLBACK_THEMES = ["SIGNAL", "TEXTURE", "OPTICS", "SURFACE", "FREQUENCY", "FORM", "MONTAGE"];
+const CINEMA_FALLBACK_THEMES = ["POETICS", "PRESENCE", "ATMOSPHERE", "SOLITUDE", "MEMORY", "PERCEPTION"];
+
+function hashString(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function classifyThemes(item) {
+  if (item.theme) return { canonicalTheme: item.theme, candidates: [item.theme] };
+  const titleText = String(item.title || "");
+  const subjectText = String(item.subjects || "");
+  const creatorText = String(item.creator || "");
+  const descText = String(item.description || "");
+  const fullText = `${titleText} ${subjectText} ${creatorText} ${descText}`;
+  const candidates = [];
+  const pushUnique = (word) => {
+    if (word && !candidates.includes(word)) candidates.push(word);
+  };
+
+  let canonicalTheme = null;
+  for (const [re, word] of TITLE_THEMES) {
+    if (re.test(`${titleText} ${item.id || ""}`)) {
+      canonicalTheme = word;
+      pushUnique(word);
+      break;
+    }
+  }
+
+  let auteurTheme = null;
+  for (const [re, word] of AUTEUR_THEMES) {
+    if (re.test(fullText)) {
+      auteurTheme = word;
+      break;
+    }
+  }
+
+  const titleLower = titleText.toLowerCase();
+  const subjectLower = subjectText.toLowerCase();
+  const descLower = descText.toLowerCase();
+  const scored = [];
+  for (const entry of THEME_LEXICON) {
+    let score = 0;
+    for (const term of entry.terms) {
+      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp(`\\b${escaped}\\b`, "i");
+      if (re.test(titleLower)) score += 4;
+      if (re.test(subjectLower)) score += 3;
+      if (re.test(descLower)) score += 1.5;
+    }
+    if (score > 0) scored.push({ theme: entry.theme, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+
+  // Strong textual signals (title or subject match, score >= 3) go first; otherwise trust the auteur signature before weak description mentions
+  for (const s of scored.filter((x) => x.score >= 3).slice(0, 3)) pushUnique(s.theme);
+  if (auteurTheme) pushUnique(auteurTheme);
+  for (const s of scored.filter((x) => x.score < 3).slice(0, 3)) pushUnique(s.theme);
+
+  const pool = item.sourceKind === "videoArt" ? VIDEO_ART_FALLBACK_THEMES : CINEMA_FALLBACK_THEMES;
+  const start = hashString(String(item.id || titleText)) % pool.length;
+  for (let i = 0; i < pool.length; i++) {
+    pushUnique(pool[(start + i) % pool.length]);
+  }
+  return { canonicalTheme, candidates };
+}
 
 const MP4_CACHE = new Map();
 
@@ -101,27 +455,32 @@ export async function onRequestGet({ request }) {
         `mediatype:movies AND format:"MPEG4" AND subject:"video art" AND NOT collection:prelinger AND NOT subject:("ai-generated" OR "ai art" OR "generative art" OR "porn" OR "porno" OR "hentai" OR "trailer" OR "review" OR "podcast")`
       );
       const [resArtist, resVideoArt] = await Promise.all([
-        fetch(`https://archive.org/advancedsearch.php?q=${qArtist}&fl[]=identifier&fl[]=title&fl[]=subject&rows=40&sort[]=downloads+desc&output=json`),
-        fetch(`https://archive.org/advancedsearch.php?q=${qVideoArt}&fl[]=identifier&fl[]=title&fl[]=subject&rows=40&page=${videoArtPage}&sort[]=downloads+desc&output=json`)
+        fetch(`https://archive.org/advancedsearch.php?q=${qArtist}&fl[]=identifier&fl[]=title&fl[]=subject&fl[]=description&fl[]=creator&rows=40&sort[]=downloads+desc&output=json`),
+        fetch(`https://archive.org/advancedsearch.php?q=${qVideoArt}&fl[]=identifier&fl[]=title&fl[]=subject&fl[]=description&fl[]=creator&rows=40&page=${videoArtPage}&sort[]=downloads+desc&output=json`)
       ]);
       const dataArtist = resArtist.ok ? await resArtist.json() : null;
       const dataVideoArt = resVideoArt.ok ? await resVideoArt.json() : null;
       const BLOCK_RE = /(\bai\b|ai-generated|ai art|generative|artificial intelligence|deepfake|midjourney|sora|runway|stable diffusion|kling|bobsgame|porn|porno|hentai|onlyfans|ポルノ|エロ|trailer|podcast|reaction|review|lecture|webinar|gameplay)/i;
 
-      const parseDocs = (docs) => (docs || [])
+      const flattenField = (val) => Array.isArray(val) ? val.join(" ") : String(val || "");
+      const parseDocs = (docs, sourceKind) => (docs || [])
         .filter((d) => {
           if (!d?.identifier || !d?.title || !/^[A-Za-z0-9._-]{2,100}$/.test(d.identifier)) return false;
-          const meta = `${d.title} ${Array.isArray(d.subject) ? d.subject.join(" ") : (d.subject || "")}`;
+          const meta = `${d.title} ${flattenField(d.subject)}`;
           return !BLOCK_RE.test(meta);
         })
         .map((d) => ({
           id: d.identifier,
-          title: String(d.title).replace(/\s+/g, " ").trim().toUpperCase().slice(0, 38)
+          title: String(d.title).replace(/\s+/g, " ").trim().toUpperCase().slice(0, 38),
+          subjects: flattenField(d.subject),
+          creator: flattenField(d.creator),
+          description: flattenField(d.description).replace(/<[^>]+>/g, " ").slice(0, 600),
+          sourceKind
         }));
 
       // Pre-resolve and verify that every returned channel actually has a playable MP4 file
-      const videoArtDocs = shuffle(parseDocs(dataVideoArt?.response?.docs)).slice(0, 8);
-      const artistDocs = shuffle(parseDocs(dataArtist?.response?.docs)).slice(0, 8);
+      const videoArtDocs = shuffle(parseDocs(dataVideoArt?.response?.docs, "videoArt")).slice(0, 8);
+      const artistDocs = shuffle(parseDocs(dataArtist?.response?.docs, "artist")).slice(0, 8);
       const candidates = shuffle([...videoArtDocs, ...artistDocs]);
       const resolvedPool = await Promise.all(
         candidates.slice(0, 14).map(async (item) => {
@@ -152,6 +511,23 @@ export async function onRequestGet({ request }) {
         addUnique(item);
       }
       const combined = shuffle(unique).slice(0, 12);
+      const classified = combined.map((c) => classifyThemes(c));
+      const usedThemes = new Set();
+      const assignedThemes = new Array(combined.length);
+      // Reserve canonical title themes first so iconic works always keep their exact theme
+      classified.forEach((info, idx) => {
+        if (info.canonicalTheme && !usedThemes.has(info.canonicalTheme)) {
+          assignedThemes[idx] = info.canonicalTheme;
+          usedThemes.add(info.canonicalTheme);
+        }
+      });
+      classified.forEach((info, idx) => {
+        if (assignedThemes[idx]) return;
+        const unused = info.candidates.find((w) => !usedThemes.has(w));
+        const chosen = unused || info.canonicalTheme || info.candidates[0] || "SIGNAL";
+        assignedThemes[idx] = chosen;
+        usedThemes.add(chosen);
+      });
 
       const channels = combined.map((c, idx) => {
         const num = String(idx + 1).padStart(2, "0");
@@ -159,6 +535,7 @@ export async function onRequestGet({ request }) {
         return {
           id: num,
           identifier: c.id,
+          theme: assignedThemes[idx],
           label: `CH.${num} / ${c.title}`,
           src: `/api/tv?id=${encodeURIComponent(c.id)}${fileParam}`
         };
@@ -175,7 +552,13 @@ export async function onRequestGet({ request }) {
     } catch {
       const channels = shuffle(FALLBACK_CHANNELS).map((c, idx) => {
         const num = String(idx + 1).padStart(2, "0");
-        return { id: c.id, num, label: `CH.${num} / ${c.title}`, src: `/api/tv?id=${encodeURIComponent(c.id)}` };
+        return {
+          id: num,
+          identifier: c.id,
+          theme: c.theme,
+          label: `CH.${num} / ${c.title}`,
+          src: `/api/tv?id=${encodeURIComponent(c.id)}`
+        };
       });
       return new Response(JSON.stringify({ channels }), {
         status: 200,

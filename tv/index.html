@@ -441,6 +441,10 @@
       top: 14px;
       left: 16px;
       z-index: 4;
+      max-width: calc(100% - 32px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       font-size: 10.5px;
       letter-spacing: .14em;
       text-transform: uppercase;
@@ -928,19 +932,25 @@
   <script src="../cirkular-3d-engine.js?v=13"></script>
   <script>
     let CHANNELS = [
-      { id: "01", label: "CH.01 / BUÑUEL & DALÍ — UN CHIEN ANDALOU", src: "/api/tv?ch=01" },
-      { id: "02", label: "CH.02 / MAYA DEREN — MESHES OF THE AFTERNOON", src: "/api/tv?ch=02" },
-      { id: "03", label: "CH.03 / MAN RAY & LÉGER — BALLET MÉCANIQUE", src: "/api/tv?ch=03" },
-      { id: "04", label: "CH.04 / JEAN COCTEAU — BLOOD OF A POET", src: "/api/tv?ch=04" },
-      { id: "05", label: "CH.05 / DZIGA VERTOV — MOVIE CAMERA", src: "/api/tv?ch=05" },
-      { id: "06", label: "CH.06 / PICABIA & SATIE — ENTR'ACTE", src: "/api/tv?ch=06" },
-      { id: "07", label: "CH.07 / MARCEL DUCHAMP — ANÉMIC CINÉMA", src: "/api/tv?ch=07" },
-      { id: "08", label: "CH.08 / HANS RICHTER — RHYTHMUS 21", src: "/api/tv?ch=08" },
-      { id: "09", label: "CH.09 / CARL DREYER — VAMPYR (1932)", src: "/api/tv?ch=09" },
-      { id: "10", label: "CH.10 / INDUSTRIAL DESIGN — 1958", src: "/api/tv?ch=10" },
-      { id: "11", label: "CH.11 / NYC 16MM — THIRD AVE EL", src: "/api/tv?ch=11" },
-      { id: "12", label: "CH.12 / GREENWICH VILLAGE — 1960", src: "/api/tv?ch=12" }
+      { id: "01", theme: "SUBCONSCIOUS", label: "CH.01 / BUÑUEL & DALÍ — UN CHIEN ANDALOU", src: "/api/tv?ch=01" },
+      { id: "02", theme: "DREAMSTATE", label: "CH.02 / MAYA DEREN — MESHES OF THE AFTERNOON", src: "/api/tv?ch=02" },
+      { id: "03", theme: "MECHANISM", label: "CH.03 / MAN RAY & LÉGER — BALLET MÉCANIQUE", src: "/api/tv?ch=03" },
+      { id: "04", theme: "MYTHOS", label: "CH.04 / JEAN COCTEAU — BLOOD OF A POET", src: "/api/tv?ch=04" },
+      { id: "05", theme: "METROPOLIS", label: "CH.05 / DZIGA VERTOV — MOVIE CAMERA", src: "/api/tv?ch=05" },
+      { id: "06", theme: "ABSURDITY", label: "CH.06 / PICABIA & SATIE — ENTR'ACTE", src: "/api/tv?ch=06" },
+      { id: "07", theme: "OPTICS", label: "CH.07 / MARCEL DUCHAMP — ANÉMIC CINÉMA", src: "/api/tv?ch=07" },
+      { id: "08", theme: "GEOMETRY", label: "CH.08 / HANS RICHTER — RHYTHMUS 21", src: "/api/tv?ch=08" },
+      { id: "09", theme: "LIMINALITY", label: "CH.09 / CARL DREYER — VAMPYR (1932)", src: "/api/tv?ch=09" },
+      { id: "10", theme: "DESIGN", label: "CH.10 / INDUSTRIAL DESIGN — 1958", src: "/api/tv?ch=10" },
+      { id: "11", theme: "TRANSIT", label: "CH.11 / NYC 16MM — THIRD AVE EL", src: "/api/tv?ch=11" },
+      { id: "12", theme: "BOHEMIA", label: "CH.12 / GREENWICH VILLAGE — 1960", src: "/api/tv?ch=12" }
     ];
+
+    function formatChannelStatus(ch) {
+      if (!ch) return "";
+      const theme = String(ch.theme || "").trim().toUpperCase();
+      return theme ? `CH.${ch.id} · ${theme}` : `CH.${ch.id}`;
+    }
 
     const MODES = ["green", "color", "raw"];
     const video = document.getElementById("tv-video");
@@ -1254,7 +1264,7 @@
       video.classList.toggle("is-hidden", !isRaw);
       canvas.style.display = isRaw ? "none" : "block";
       if (!video.paused) {
-        statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${mode.toUpperCase()}`;
+        statusEl.textContent = formatChannelStatus(CHANNELS[activeCh]);
       }
     }
 
@@ -1479,7 +1489,7 @@
       tapToPlay = needed;
       const title = channelsEl.querySelector('.ch-row[aria-pressed="true"] .ch-title');
       if (title) title.textContent = needed ? "TAP TO PLAY" : CHANNELS[activeCh].label;
-      if (needed) statusEl.textContent = `CH.${CHANNELS[activeCh].id}`;
+      if (needed) statusEl.textContent = formatChannelStatus(CHANNELS[activeCh]);
     }
 
     function advanceChannel() {
@@ -1808,7 +1818,7 @@
       setTapToPlay(false);
       retriedAfterPlayError = false;
       failedChannels.clear();
-      statusEl.textContent = `CH.${CHANNELS[activeCh].id} · ${renderMode.toUpperCase()}`;
+      statusEl.textContent = formatChannelStatus(CHANNELS[activeCh]);
     });
     video.addEventListener("ended", () => {
       if (stationActive && CHANNELS.length > 1) advanceChannel();
