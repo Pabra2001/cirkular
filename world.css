@@ -1522,4 +1522,7 @@ html.portfolio-embedded .art-dialog .art-controls {
     /* The first grid row already gives the artwork clearance above. */
     padding-block-start: 0 !important;
   }
+  html.portfolio-embedded .art-dialog :is(.art-image, .art-video) {
+    max-width: 100% !important;
+  }
 }
