@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="../transitions.css?rev=canvas-10">
   <script src="../cirkular-nav.js?rev=9"></script>
   <script defer src="https://prnce.pages.dev/cirkular-product/data/live_index.js"></script>
-  <script type="module" src="/marketplace/app.js?rev=seller-galleries"></script>
+  <script type="module" src="/marketplace/app.js?rev=seller-gallery-navigation"></script>
 <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-search.css?rev=matched-caret-inset">
 <script type="module" src="https://prnce.pages.dev/cirkular-search.js?rev=rotating-examples"></script>
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-gestures.css?rev=1">
@@ -643,18 +643,21 @@
   </template>
 <!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "09eef96fe7b44e15b57fe6b0170f31a6"}'></script><!-- Cloudflare Pages Analytics --><script>
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('.back-arrow, .back, [aria-label*="Back"]');
-  if (!b) return;
-  e.preventDefault();
-  e.stopImmediatePropagation();
-  try {
-    if (window.parent && window.parent !== window && window.parent.__ckShell) {
-      window.parent.__ckShell.goHome();
-      return;
-    }
-  } catch {}
-  window.__ckArmNav?.('../');
-  location.href = '../';
+  const b = e.target.closest('a.back-arrow');
+  if (!b || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const destination = new URL(b.href);
+  if (destination.origin !== location.origin || destination.pathname === location.pathname) return;
+  if (destination.pathname === '/') {
+    try {
+      if (window.parent !== window && window.parent.__ckShell) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.parent.__ckShell.goHome();
+        return;
+      }
+    } catch {}
+  }
+  window.__ckArmNav?.(b.href);
 }, true);
 
 // The dots already own slide selection, animation, and photo loading.
