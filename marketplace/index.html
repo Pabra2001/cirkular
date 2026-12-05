@@ -31,6 +31,33 @@
       pointer-events: auto !important;
     }
     .result-card { position: relative; }
+    .market-listing-arrow { display: none; }
+
+    @media (min-width: 1121px) and (hover: hover) and (pointer: fine) {
+      html:not(.mp-embedded) .listing-carousel:has(> .market-listing-arrow) {
+        --listing-arrow-gap: clamp(0px, calc((100vw - 1284px) / 4), 16px);
+        position: relative;
+      }
+
+      html:not(.mp-embedded) .market-listing-arrow {
+        position: absolute;
+        inset-block-start: 50%;
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 44px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--black);
+        transform: translateY(-50%);
+      }
+
+      .market-listing-arrow[data-step="previous"] { inset-inline-end: calc(100% + var(--listing-arrow-gap)); }
+      .market-listing-arrow[data-step="next"] { inset-inline-start: calc(100% + var(--listing-arrow-gap)); }
+      .market-listing-arrow[aria-disabled="true"] { cursor: default; opacity: .42; }
+    }
+
     .ck-market-reload {
       position: absolute;
       top: 12px;
@@ -604,6 +631,14 @@
     </div>
     <p class="screen-reader" id="market-status" role="status"></p>
   </main>
+  <template id="market-listing-arrows">
+    <button type="button" class="market-listing-arrow" data-step="previous" aria-label="Previous listing">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button type="button" class="market-listing-arrow" data-step="next" aria-label="Next listing">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </template>
 <!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "09eef96fe7b44e15b57fe6b0170f31a6"}'></script><!-- Cloudflare Pages Analytics --><script>
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.back-arrow, .back, [aria-label*="Back"]');
@@ -619,6 +654,43 @@ document.addEventListener('click', (e) => {
   window.__ckArmNav?.('../');
   location.href = '../';
 }, true);
+
+// The dots already own slide selection, animation, and photo loading.
+(() => {
+  if (document.documentElement.classList.contains('mp-embedded')) return;
+  const results = document.getElementById('marketplace-results');
+  const template = document.getElementById('market-listing-arrows');
+  const activeDot = dots => dots.querySelector('button[aria-current="true"]');
+  let current;
+  let selectionObserver;
+
+  new MutationObserver(() => {
+    const carousel = results.querySelector('.listing-carousel');
+    if (carousel === current) return;
+    current = carousel;
+    selectionObserver?.disconnect();
+    const dots = results.querySelector('.listing-dots');
+    if (!carousel || !dots) return;
+
+    const controls = template.content.cloneNode(true);
+    const [previous, next] = controls.children;
+    const neighbors = () => {
+      const dot = activeDot(dots);
+      return [dot?.previousElementSibling, dot?.nextElementSibling];
+    };
+    const sync = () => {
+      const [before, after] = neighbors();
+      previous.setAttribute('aria-disabled', String(!before));
+      next.setAttribute('aria-disabled', String(!after));
+    };
+    previous.addEventListener('click', () => neighbors()[0]?.click());
+    next.addEventListener('click', () => neighbors()[1]?.click());
+    carousel.append(controls);
+    sync();
+    selectionObserver = new MutationObserver(sync);
+    selectionObserver.observe(dots, { attributes: true, subtree: true, attributeFilter: ['aria-current'] });
+  }).observe(results, { childList: true });
+})();
 
 // Attach universal touch pinch-zoom & pan to Marketplace's dynamically created .photo-dialog
 (() => {
