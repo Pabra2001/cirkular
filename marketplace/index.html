@@ -35,7 +35,9 @@
 
     @media (min-width: 1121px) and (hover: hover) and (pointer: fine) {
       html:not(.mp-embedded) .listing-carousel:has(> .market-listing-arrow) {
-        --listing-arrow-gap: clamp(0px, calc((100vw - 1284px) / 4), 16px);
+        --listing-arrow-room: max(36px, calc((100vw - 1212px - 16px) / 2));
+        --listing-arrow-width: min(56px, var(--listing-arrow-room));
+        --listing-arrow-gap: min(16px, calc(var(--listing-arrow-room) - var(--listing-arrow-width)));
         position: relative;
       }
 
@@ -44,8 +46,8 @@
         inset-block-start: 50%;
         display: grid;
         place-items: center;
-        width: 36px;
-        height: 44px;
+        width: var(--listing-arrow-width);
+        height: 60px;
         padding: 0;
         border: 0;
         background: transparent;
@@ -633,10 +635,10 @@
   </main>
   <template id="market-listing-arrows">
     <button type="button" class="market-listing-arrow" data-step="previous" aria-label="Previous listing">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16.5 3.5 L7.5 12 L16.5 20.5" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
     <button type="button" class="market-listing-arrow" data-step="next" aria-label="Next listing">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7.5 3.5 L16.5 12 L7.5 20.5" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
   </template>
 <!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "09eef96fe7b44e15b57fe6b0170f31a6"}'></script><!-- Cloudflare Pages Analytics --><script>
