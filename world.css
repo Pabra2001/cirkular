@@ -1499,30 +1499,30 @@ html.portfolio-embedded .catalog-heading {
 html.portfolio-embedded .cirkular-back {
   display: none !important;
 }
-html.portfolio-embedded .art-dialog[open] {
+/* Keep artwork inset in the browser viewer, including the case-study embed. */
+html:not(.app-embedded) .art-dialog[open] {
   --viewer-inset: clamp(16px, 5dvh, 32px);
   box-sizing: border-box;
   padding: var(--viewer-inset) var(--viewer-inset) 0 !important;
 }
-html.portfolio-embedded .art-dialog[data-magnified="true"]::after,
-html.portfolio-embedded .art-dialog[data-touch-zoomed="true"]::after {
+html:not(.app-embedded) .art-dialog:is([data-magnified="true"], [data-touch-zoomed="true"])::after {
   /* Keep a black edge while the artwork pans beneath the controls. */
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 5;
   box-shadow: inset 0 0 0 var(--viewer-inset) #000;
   pointer-events: none;
 }
-html.portfolio-embedded .art-dialog .art-controls {
-  z-index: 2;
+html:not(.app-embedded) .art-dialog .art-controls {
+  z-index: 8 !important;
 }
 @media (max-width: 760px), (orientation: portrait) and (max-width: 1120px) {
-  html.portfolio-embedded .art-dialog[open] {
+  html:not(.app-embedded) .art-dialog[open] {
     /* The first grid row already gives the artwork clearance above. */
     padding-block-start: 0 !important;
   }
-  html.portfolio-embedded .art-dialog :is(.art-image, .art-video) {
+  html:not(.app-embedded) .art-dialog :is(.art-image, .art-video) {
     max-width: 100% !important;
   }
 }
