@@ -21,8 +21,13 @@ function evidence(text) {
   });
   const dimensions = text.match(/(\d{2})\s*x\s*(\d{2})/i);
   if (dimensions) measurements.push(`${dimensions[1]}″×${dimensions[2]}″`);
-  const disclosed = words => words.filter(word => new RegExp(`\\b${word}\\b`, 'i').test(text));
-  return {measurements, materials: {natural: disclosed(natural), synthetic: disclosed(synthetic)}};
+  const disclosed = (words, copy) => words.filter(word => new RegExp(`\\b${word}\\b`, 'i').test(copy));
+  const substituteLeather = /\b(?:(?:fau[xs]|vegan|synthetic|imitation|pu)[ -]leather|pleather)\b/i;
+  const naturalClaims = text.replace(new RegExp(substituteLeather.source, 'gi'), ' ');
+  const listedSynthetic = disclosed(synthetic, text);
+  const substitute = text.match(substituteLeather)?.[0].toLowerCase();
+  if (substitute && !listedSynthetic.includes(substitute)) listedSynthetic.push(substitute);
+  return {measurements, materials: {natural: disclosed(natural, naturalClaims), synthetic: listedSynthetic}};
 }
 function cleanQuery(query) {
   return query
@@ -214,15 +219,21 @@ async function ebay(query, retrievedAt, env, page) {
   const data = await (await request(url, {
     headers:{Authorization:`Bearer ${token}`,'X-EBAY-C-MARKETPLACE-ID':'EBAY_US'},
   })).json();
-  return (data.itemSummaries || []).filter(item => item.itemId && item.itemWebUrl && item.price?.currency === 'USD').map(item => ({
-    id:`ebay-${item.itemId}`,marketplace:'eBay',url:item.itemWebUrl,
-    title:cleanText(item.title),description:'',brand:'',size:'Unstated',department:'',
-    price:money(item.price.value),shippingEst:null,shippingNote:'See listing for shipping',
-    originalRetail:null,image:item.image?.imageUrl || '',colors:[],
-    images:[item.image, ...(item.additionalImages ?? [])].map(image => image?.imageUrl).filter(Boolean),
-    conditionTag:item.condition || '',retrievedAt,availability:'Active listing',
-    isAuction:!item.buyingOptions?.includes('FIXED_PRICE'),...evidence(item.title || ''),
-  }));
+  return (data.itemSummaries || []).filter(item => item.itemId && item.itemWebUrl && item.price?.currency === 'USD').map(item => {
+    const title = cleanText(item.title);
+    const aspects = Array.isArray(item.localizedAspects) ? item.localizedAspects : [];
+    const size = aspects.find(aspect => /^(?:shoe |us |eu |uk )?size$/i.test(aspect.name))?.value;
+    const color = aspects.find(aspect => /^(?:main )?colou?r$/i.test(aspect.name))?.value;
+    return {
+      id:`ebay-${item.itemId}`,marketplace:'eBay',url:item.itemWebUrl,
+      title,description:'',brand:'',size:cleanText(size) || 'Unstated',department:'',
+      price:money(item.price.value),shippingEst:null,shippingNote:'See listing for shipping',
+      originalRetail:null,image:item.image?.imageUrl || '',colors:color ? [cleanText(color)] : [],
+      images:[item.image, ...(item.additionalImages ?? [])].map(image => image?.imageUrl).filter(Boolean),
+      conditionTag:item.condition || '',retrievedAt,availability:'Active listing',
+      isAuction:!item.buyingOptions?.includes('FIXED_PRICE'),...evidence(title),
+    };
+  });
 }
 
 // Verified public galleries for these listings, used only if the seller is temporarily unavailable.

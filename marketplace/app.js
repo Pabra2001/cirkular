@@ -5,8 +5,11 @@ const STOP_WORDS = new Set([
   'no', 'match', 'matches', 'matching', 'item', 'items', 'listing', 'listings'
 ]);
 
-const COLORS = ['black', 'white', 'blue', 'indigo', 'navy', 'brown', 'tan', 'camel', 'beige', 'cream', 'green', 'olive', 'sage', 'grey', 'gray', 'charcoal', 'red', 'burgundy', 'pink', 'yellow', 'orange'];
+const COLORS = ['black', 'white', 'ivory', 'ecru', 'off-white', 'blue', 'indigo', 'navy', 'brown', 'tan', 'camel', 'beige', 'cream', 'green', 'olive', 'sage', 'grey', 'gray', 'charcoal', 'red', 'burgundy', 'pink', 'yellow', 'orange', 'silver', 'gold'];
 const MATERIALS = ['leather', 'suede', 'linen', 'cotton', 'denim', 'wool', 'merino', 'cashmere', 'silk', 'canvas', 'fleece', 'gore-tex', 'vibram', 'down', 'hemp', 'selvedge', 'latex', 'rubber', 'neoprene', 'polyester', 'nylon', 'spandex', 'viscose', 'acrylic'];
+const BAG_WORDS = /\b(?:bags?|handbags?|purses?|totes?|hobos?|satchels?|crossbod(?:y|ies)|backpacks?|clutch(?:es)?)\b/i;
+const FAUX_LEATHER = /\b(?:(?:fau[xs]|vegan|synthetic|imitation|pu)[ -]leather|pleather)\b/i;
+const INCIDENTAL_COLOR = /\b(?:black|white|blue|brown|red|silver|gold|grey|gray)\s+(?:(?:tone|toned|chain)\s+)?(?:hardware|trim|lining|stitching|zippers?|buckles?|buttons?)\b/gi;
 
 /**
  * Parse any natural-language shopping brief into structured constraints.
@@ -34,7 +37,9 @@ export function parseShoppingBrief(rawText) {
   const waistMatch = lower.match(/\b(?:waist|w)\s*(\d{2})\b/i) || lower.match(/\b(\d{2})\s*(?:\"|in|inch)\s*waist\b/i);
   const shoeMatch = lower.match(/\b(?:size|sz|us)\s*(\d{1,2}(?:\.5)?)\b/i);
   const dimMatch = lower.match(/\b(\d{2}x\d{2})\b/i);
-  const letterMatch = lower.match(/\b(x-small|extra\s+small|xs|small|medium|large|x-large|extra\s+large|xl|xxl|2xl)\b/i);
+  const letterSize = '(x-small|extra\\s+small|xxs|xs|small|medium|x-large|extra\\s+large|large|xl|xxl|2xl)';
+  const letterMatch = lower.match(new RegExp(`\\b(?:size|sz)\\s+${letterSize}\\b`, 'i')) ||
+    (!BAG_WORDS.test(lower) && lower.match(new RegExp(`\\b${letterSize}\\b`, 'i')));
   const shortLetterMatch = lower.match(/\b(?:men'?s|women'?s|size|sz)\s+(s|m|l)\b/i);
 
   if (waistMatch) size = waistMatch[1];
@@ -47,7 +52,8 @@ export function parseShoppingBrief(rawText) {
     size = shortLetterMatch[1].toUpperCase();
   }
 
-  const colors = COLORS.filter((c) => new RegExp(`\\b${c}\\b`, 'i').test(lower));
+  const colorBrief = lower.replace(INCIDENTAL_COLOR, ' ');
+  const colors = COLORS.filter((c) => new RegExp(`\\b${c}\\b`, 'i').test(colorBrief));
   const materials = MATERIALS.filter((m) => new RegExp(`\\b${m}\\b`, 'i').test(lower));
 
   const cleaned = lower
@@ -75,23 +81,29 @@ export function parseShoppingBrief(rawText) {
 function checkSizeMatch(listing, targetSize) {
   if (!targetSize) return { matches: true, exact: true, note: `Size ${listing.size}` };
   const ls = (listing.size || '').toUpperCase().trim();
-  const titleDesc = `${listing.title} ${listing.description}`.toUpperCase();
   const t = targetSize.toUpperCase();
 
   const aliases = {
-    XS: ['XS', 'EXTRA SMALL', 'X-SMALL', '0', '2'],
-    S: ['S', 'SMALL', 'SM', '4', '6', '34', '36'],
-    M: ['M', 'MEDIUM', 'MED', '8', '10', '38', '40'],
-    L: ['L', 'LARGE', 'LG', '12', '14', '42', '44'],
-    XL: ['XL', 'X-LARGE', 'EXTRA LARGE', '16', '46'],
+    XS: ['XS', 'EXTRA SMALL', 'X-SMALL'],
+    S: ['S', 'SMALL', 'SM'],
+    M: ['M', 'MEDIUM', 'MED'],
+    L: ['L', 'LARGE', 'LG'],
+    XL: ['XL', 'X-LARGE', 'EXTRA LARGE'],
+    '2XL': ['XXL', '2XL'],
   };
 
   const allowed = aliases[t] || [t];
-  const exactInSizeField = allowed.some((a) => ls === a || ls.includes(` ${a}`) || ls.startsWith(`${a} `) || ls.includes(`(${a})`));
-  const inTitle = allowed.some((a) => new RegExp(`\\b(?:SIZE|SZ|US|MENS|WOMENS|WAIST|W)?\\s*${a}\\b`, 'i').test(titleDesc));
+  const sizeField = ls.replace(/^SIZE\s*:?\s*/, '');
+  const exactInSizeField = sizeField.split(/\s*[/()]\s*/).some(token => allowed.includes(token.trim()));
+  const sizeUnstated = !ls || ls === 'SEE TITLE/DESC' || ls === 'UNSTATED';
+  const sizeEvidence = `${listing.title} ${listing.description || ''}`;
+  const inTitle = allowed.some(a => {
+    const escaped = a.replace('.', '\\.');
+    return new RegExp(`\\b(?:size|sz|waist)\\.?\\s*[:#-]?\\s*${escaped}(?=$|[\\s,;)])`, 'i').test(sizeEvidence);
+  });
 
   if (exactInSizeField) return { matches: true, exact: true, note: `Size ${listing.size}` };
-  if (inTitle && (ls === 'SEE TITLE/DESC' || ls === 'UNSTATED' || ls.includes(t))) {
+  if (sizeUnstated && inTitle) {
     return { matches: true, exact: false, note: `Size ${t} in listing` };
   }
   return { matches: false, exact: false, note: `Listed as ${listing.size}` };
@@ -159,8 +171,25 @@ export function evaluateListingWithKore(listing) {
 const listingWords = value => new Set(String(value || '').toLowerCase()
   .replace(/[’']/g, '')
   .replace(/\bt[\s-]?shirts?\b/g, 't-shirt')
-  .replace(/\b(shirts|jackets|coats|sweaters)\b/g, word => word.slice(0, -1))
+  .replace(/\b(shirts|jackets|coats|sweaters|skirts|hoodies)\b/g, word => word.endsWith('ies') ? word.slice(0, -3) + 'ie' : word.slice(0, -1))
+  .replace(/\bdresses\b/g, 'dress')
+  .replace(new RegExp(BAG_WORDS.source, 'gi'), 'bag')
   .match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) || []);
+
+const colorFamily = color => ({
+  cream: 'white', ivory: 'white', ecru: 'white', 'off-white': 'white',
+  indigo: 'blue', navy: 'blue', olive: 'green', sage: 'green',
+  grey: 'gray', charcoal: 'black', beige: 'tan', camel: 'tan', burgundy: 'red'
+})[color] || color;
+
+function listingMatchesColor(item, requestedColors) {
+  if (!requestedColors.length) return true;
+  const requested = new Set(requestedColors.map(colorFamily));
+  const statedColors = (item.colors || []).join(' ') || item.title;
+  const colorWords = String(statedColors || '').replace(INCIDENTAL_COLOR, ' ').toLowerCase()
+    .match(/\b(?:black|white|ivory|ecru|off-white|blue|indigo|navy|brown|tan|camel|beige|cream|green|olive|sage|grey|gray|charcoal|red|burgundy|pink|yellow|orange|silver|gold)\b/g) || [];
+  return colorWords.length > 0 && colorWords.every(color => requested.has(colorFamily(color)));
+}
 
 function listingHasLatex(item) {
   const title = String(item.title || '');
@@ -181,17 +210,25 @@ export function matchAndRankProducts(listings, brief) {
   const coreTerms = [...listingWords(brief.keywords.join(' '))].filter(
     (w) => !['men', 'mens', 'women', 'womens', 'small', 'medium', 'large', 'vintage'].includes(w)
   );
+  const categories = coreTerms.filter(term => ['t-shirt', 'shirt', 'jacket', 'coat', 'sweater', 'jeans', 'pants', 'dress', 'skirt', 'boots', 'shoes', 'sneakers', 'hoodie', 'bag'].includes(term));
+  const longSleeve = /\blong[- ]sleeves?\b/i.test(brief.raw);
+  const shoulderBag = /\bshoulder bags?\b/i.test(brief.raw);
+  const largeBag = categories.includes('bag') && /\b(?:large|oversized|maxi)\b/i.test(brief.raw);
 
   for (const item of listings) {
     if (/sold|reserved|unavailable|ended/i.test(item.availability || '')) continue;
     const hay = `${item.title} ${item.description || ''} ${item.brand || ''}`.toLowerCase();
     const words = listingWords(hay);
-    const titleWords = listingWords(item.title);
-    const categories = coreTerms.filter(term => ['t-shirt', 'shirt', 'jacket', 'coat', 'sweater', 'jeans', 'pants', 'dress', 'skirt', 'boots', 'shoes', 'sneakers', 'hoodie', 'bag'].includes(term));
+    const primaryTitle = String(item.title || '').split(/\b(?:pair(?:s)? with|styled with|shown with|wear with)\b/i)[0];
+    const titleWords = listingWords(primaryTitle);
     if (categories.includes('jeans') && !categories.some(term => ['shirt', 't-shirt', 'jacket', 'coat', 'sweater', 'hoodie'].includes(term)) &&
       /\b(?:shirts?|tees?|polos?|sweaters?|hoodies?|jackets?|short sleeves?)\b/i.test(item.title)) continue;
     if (categories.includes('t-shirt') && /\b(?:t[ -]?shirt\s+(?:bra|bralette|dress)|tank top|sleeveless)\b/i.test(item.title)) continue;
     if (categories.length && !categories.some(term => titleWords.has(term) || (term === 'shirt' && titleWords.has('t-shirt')))) continue;
+    if (coreTerms.includes('henley') && !titleWords.has('henley')) continue;
+    if (longSleeve && /\b(?:short[- ]sleeves?|sleeveless)\b/i.test(primaryTitle)) continue;
+    if (shoulderBag && /\b(?:backpack|clutch|wallet)\b/i.test(primaryTitle) && !/\bshoulder bag\b/i.test(primaryTitle)) continue;
+    if (largeBag && /\b(?:mini|micro|small)\b/i.test(primaryTitle)) continue;
 
     let matchedTerms = 0;
     for (const term of coreTerms) {
@@ -211,22 +248,24 @@ export function matchAndRankProducts(listings, brief) {
 
     if (brief.gender) {
       const dept = (item.department || '').toLowerCase();
-      if (brief.gender === 'Men' && dept === 'women') continue;
-      if (brief.gender === 'Women' && dept === 'men') continue;
+      if (brief.gender === 'Men' && (dept === 'women' || /\b(?:women['’]?s|ladies)\b/i.test(primaryTitle))) continue;
+      if (brief.gender === 'Women' && (dept === 'men' || /\bmen['’]?s\b/i.test(primaryTitle))) continue;
+      if (/\b(?:kids|boys|girls|youth|toddler)\b/i.test(`${dept} ${primaryTitle}`)) continue;
     }
 
     if (brief.materials.includes('latex') && !listingHasLatex(item)) continue;
+    if (brief.materials.includes('leather') && FAUX_LEATHER.test(hay) !== FAUX_LEATHER.test(brief.raw)) continue;
     const matMatched = brief.materials.length === 0 || brief.materials.every((m) => words.has(m));
     if (brief.materials.length > 0 && !matMatched) continue;
 
     if (relevanceRatio < 0.45) continue;
 
+    if (!listingMatchesColor(item, brief.colors)) continue;
     const kore = evaluateListingWithKore(item);
-    const colorMatched = brief.colors.length === 0 || brief.colors.some((c) => hay.includes(c) || (item.colors || []).some((ic) => ic.toLowerCase().includes(c)));
 
     let score = relevanceRatio * 55;
     if (sizeCheck.exact) score += 18;
-    if (colorMatched) score += 10;
+    score += 10;
     if (matMatched) score += 12;
     if (!item.isAuction) score += 8;
     if ((item.measurements || []).length > 0) score += 8;
@@ -776,8 +815,10 @@ async function fetchRankedListings(query, sequence) {
   const candidates = new Map();
   const rank = () => matchAndRankProducts([...candidates.values()], brief)
     .filter(item => item.image && item.url && safeUrl(item.image) && safeUrl(item.url));
-  async function fetchBatch(timeout) {
-    const response = await fetch(`/api/source?q=${encodeURIComponent(query)}`, {
+  async function fetchBatch(timeout, attempt = 0) {
+    const params = new URLSearchParams({ q: query });
+    if (attempt) params.set('attempt', String(attempt));
+    const response = await fetch(`/api/source?${params}`, {
       cache: 'no-store', signal: AbortSignal.timeout(timeout)
     });
     if (!response.ok) throw new Error('Live sourcing unavailable');
@@ -788,7 +829,7 @@ async function fetchRankedListings(query, sequence) {
   await fetchBatch(16000);
   if (sequence === searchSequence && rank().length < 2) {
     // A partial provider response can leave a usable result. Keep it if the retry fails.
-    await fetchBatch(7500).catch(() => {});
+    await fetchBatch(7500, 1).catch(() => {});
   }
   return rank();
 }
