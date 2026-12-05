@@ -18,18 +18,18 @@
     wire:        { x:  1.00, y:  1.00, bg: "#000000", publicHref: "/wire/",              shellSrc: "/wire/?shell=1",               open: "go-se",  back: "go-nw"  },
   };
 
-  // Exact Euclidean geometry for all 8 radial diagonal vectors with unified wide sweeping curved arc
-  // Every direction uses a constant-scale translating curved horizon moving in lockstep with the sheets,
-  // with clean separation so neither outgoing nor incoming rectangular corners ever poke or bite the arc.
+  // Exact Euclidean geometry for all 8 radial diagonal vectors with bold expanding rounded arc
+  // Every direction expands cleanly from its entry corner/edge with 10%+ corridor margin so
+  // the leading corner is unmistakably rounded from frame 1 and no rectangular sheet corner ever pokes or bites.
   const DIR_GEOM = {
-    "go-ne":  { outTo: "translate3d(-112%, 112%, 0)",     inFrom: "translate3d(112%, -112%, 0)",     planeFrom: "translate3d(155%, -155%, 0) scale(2.8, 2.8)",      planeTo: "translate3d(43%, -43%, 0) scale(2.8, 2.8)" },
-    "go-sw":  { outTo: "translate3d(112%, -112%, 0)",     inFrom: "translate3d(-112%, 112%, 0)",     planeFrom: "translate3d(-155%, 155%, 0) scale(2.8, 2.8)",      planeTo: "translate3d(-43%, 43%, 0) scale(2.8, 2.8)" },
-    "go-nw":  { outTo: "translate3d(112%, 112%, 0)",      inFrom: "translate3d(-112%, -112%, 0)",    planeFrom: "translate3d(-155%, -155%, 0) scale(2.8, 2.8)",     planeTo: "translate3d(-43%, -43%, 0) scale(2.8, 2.8)" },
-    "go-se":  { outTo: "translate3d(-112%, -112%, 0)",    inFrom: "translate3d(112%, 112%, 0)",      planeFrom: "translate3d(155%, 155%, 0) scale(2.8, 2.8)",       planeTo: "translate3d(43%, 43%, 0) scale(2.8, 2.8)" },
-    "go-nne": { outTo: "translate3d(-50%, 120.71%, 0)",   inFrom: "translate3d(50%, -120.71%, 0)",   planeFrom: "translate3d(60%, -170.71%, 0) scale(3, 2.2)",      planeTo: "translate3d(10%, -50%, 0) scale(3, 2.2)" },
-    "go-ssw": { outTo: "translate3d(50%, -120.71%, 0)",   inFrom: "translate3d(-50%, 120.71%, 0)",   planeFrom: "translate3d(-60%, 170.71%, 0) scale(3, 2.2)",      planeTo: "translate3d(-10%, 50%, 0) scale(3, 2.2)" },
-    "go-wnw": { outTo: "translate3d(120.71%, 50%, 0)",    inFrom: "translate3d(-120.71%, -50%, 0)",  planeFrom: "translate3d(-170.71%, -60%, 0) scale(2.2, 3)",     planeTo: "translate3d(-50%, -10%, 0) scale(2.2, 3)" },
-    "go-ese": { outTo: "translate3d(-120.71%, -50%, 0)",  inFrom: "translate3d(120.71%, 50%, 0)",    planeFrom: "translate3d(170.71%, 60%, 0) scale(2.2, 3)",       planeTo: "translate3d(50%, 10%, 0) scale(2.2, 3)" },
+    "go-ne":  { outTo: "translate3d(-112%, 112%, 0)",     inFrom: "translate3d(112%, -112%, 0)",     planeFrom: "translate3d(50%, -50%, 0) scale(0.001, 0.001)",    planeTo: "translate3d(50%, -50%, 0) scale(3.0, 3.0)" },
+    "go-sw":  { outTo: "translate3d(112%, -112%, 0)",     inFrom: "translate3d(-112%, 112%, 0)",     planeFrom: "translate3d(-50%, 50%, 0) scale(0.001, 0.001)",    planeTo: "translate3d(-50%, 50%, 0) scale(3.0, 3.0)" },
+    "go-nw":  { outTo: "translate3d(112%, 112%, 0)",      inFrom: "translate3d(-112%, -112%, 0)",    planeFrom: "translate3d(-50%, -50%, 0) scale(0.001, 0.001)",   planeTo: "translate3d(-50%, -50%, 0) scale(3.0, 3.0)" },
+    "go-se":  { outTo: "translate3d(-112%, -112%, 0)",    inFrom: "translate3d(112%, 112%, 0)",      planeFrom: "translate3d(50%, 50%, 0) scale(0.001, 0.001)",     planeTo: "translate3d(50%, 50%, 0) scale(3.0, 3.0)" },
+    "go-nne": { outTo: "translate3d(-50%, 120.71%, 0)",   inFrom: "translate3d(50%, -120.71%, 0)",   planeFrom: "translate3d(15%, -50%, 0) scale(0.001, 0.001)",    planeTo: "translate3d(15%, -50%, 0) scale(3.4, 2.3)" },
+    "go-ssw": { outTo: "translate3d(50%, -120.71%, 0)",   inFrom: "translate3d(-50%, 120.71%, 0)",   planeFrom: "translate3d(-15%, 50%, 0) scale(0.001, 0.001)",    planeTo: "translate3d(-15%, 50%, 0) scale(3.4, 2.3)" },
+    "go-wnw": { outTo: "translate3d(120.71%, 50%, 0)",    inFrom: "translate3d(-120.71%, -50%, 0)",  planeFrom: "translate3d(-50%, -15%, 0) scale(0.001, 0.001)",   planeTo: "translate3d(-50%, -15%, 0) scale(2.3, 3.4)" },
+    "go-ese": { outTo: "translate3d(-120.71%, -50%, 0)",  inFrom: "translate3d(120.71%, 50%, 0)",    planeFrom: "translate3d(50%, 15%, 0) scale(0.001, 0.001)",     planeTo: "translate3d(50%, 15%, 0) scale(2.3, 3.4)" },
   };
 
   const RADIAL_DIRS = [

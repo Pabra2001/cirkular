@@ -16,6 +16,10 @@
   const isMacWidget = Boolean(window.webkit?.messageHandlers?.haptic);
   const isApp = q.get('embed') === 'app' || isMacWidget;
   if (isApp) document.documentElement.classList.add('app-embedded');
+  if (isApp || location.hash === '#catalog-intro' || location.hash === '#history') {
+    document.documentElement.classList.add('is-archive-route');
+    document.documentElement.style.background = '#000';
+  }
   if (q.get('embed') === 'portfolio' && window.self !== window.top) {
     document.documentElement.classList.add('portfolio-embedded');
   }
@@ -25,7 +29,8 @@
   }
 })();
 </script>
-<link rel="stylesheet" href="./transitions.css?rev=canvas-11">
+<link rel="stylesheet" href="./transitions.css?rev=canvas-12">
+<style>html.is-archive-route, html.is-archive-route body { background: #000 !important; }</style>
 <script src="./cirkular-nav.js?rev=10"></script>
 <script src="./cirkular-touch-zoom.js?rev=1"></script>
 <script type="module" src="world.js?rev=spatial-color-2"></script>

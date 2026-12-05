@@ -106,6 +106,7 @@ body.ck-shell-home-exiting .ck-home-plane {
 
 body.ck-shell-home-entering .ck-home-plane {
   pointer-events: auto !important;
+  box-shadow: 0 0 0 2px var(--cirkular-green);
 }
 
 /* Keep .ck-home-plane invisible & non-interactive while settled on a subpage */
