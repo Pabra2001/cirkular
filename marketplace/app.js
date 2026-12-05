@@ -5,7 +5,15 @@ const STOP_WORDS = new Set([
   'no', 'match', 'matches', 'matching', 'item', 'items', 'listing', 'listings'
 ]);
 
-const COLORS = ['black', 'white', 'ivory', 'ecru', 'off-white', 'blue', 'indigo', 'navy', 'brown', 'tan', 'camel', 'beige', 'cream', 'green', 'olive', 'sage', 'grey', 'gray', 'charcoal', 'red', 'burgundy', 'pink', 'yellow', 'orange', 'silver', 'gold'];
+const COLOR_FAMILIES = {
+  black:['black','charcoal','noir'], white:['white','cream','ivory','ecru','off-white','blanc'],
+  blue:['blue','indigo','navy','bleu'], brown:['brown','brun'], tan:['tan','beige','camel'],
+  green:['green','olive','sage','vert'], gray:['gray','grey','gris'], red:['red','burgundy','rouge'],
+  pink:['pink'], yellow:['yellow'], orange:['orange'], purple:['purple','lilac','lavender'],
+  silver:['silver'], gold:['gold']
+};
+const colorAliases = new Map(Object.entries(COLOR_FAMILIES).flatMap(([family, names]) => names.map(name => [name, family])));
+const colorPattern = new RegExp('\\b(?:' + [...colorAliases.keys()].sort((a,b) => b.length - a.length).join('|') + ')\\b', 'gi');
 const MATERIALS = ['leather', 'suede', 'linen', 'cotton', 'denim', 'wool', 'merino', 'cashmere', 'silk', 'canvas', 'fleece', 'gore-tex', 'vibram', 'down', 'hemp', 'selvedge', 'latex', 'rubber', 'neoprene', 'polyester', 'nylon', 'spandex', 'viscose', 'acrylic'];
 const BAG_WORDS = /\b(?:bags?|handbags?|purses?|totes?|hobos?|satchels?|crossbod(?:y|ies)|backpacks?|clutch(?:es)?)\b/i;
 const FAUX_LEATHER = /\b(?:(?:fau[xs]|vegan|synthetic|imitation|pu)[ -]leather|pleather)\b/i;
@@ -16,7 +24,7 @@ const INCIDENTAL_COLOR = /\b(?:black|white|blue|brown|red|silver|gold|grey|gray)
  */
 export function parseShoppingBrief(rawText) {
   const text = (rawText || '').trim();
-  const lower = text.toLowerCase();
+  const lower = text.toLowerCase().replace(/[’‘]/g, "'");
 
   let maxBudget = 250;
   let hasExplicitBudget = false;
@@ -53,7 +61,7 @@ export function parseShoppingBrief(rawText) {
   }
 
   const colorBrief = lower.replace(INCIDENTAL_COLOR, ' ');
-  const colors = COLORS.filter((c) => new RegExp(`\\b${c}\\b`, 'i').test(colorBrief));
+  const colors = [...new Set(colorBrief.match(colorPattern) || [])];
   const materials = MATERIALS.filter((m) => new RegExp(`\\b${m}\\b`, 'i').test(lower));
 
   const cleaned = lower
@@ -176,19 +184,13 @@ const listingWords = value => new Set(String(value || '').toLowerCase()
   .replace(new RegExp(BAG_WORDS.source, 'gi'), 'bag')
   .match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) || []);
 
-const colorFamily = color => ({
-  cream: 'white', ivory: 'white', ecru: 'white', 'off-white': 'white',
-  indigo: 'blue', navy: 'blue', olive: 'green', sage: 'green',
-  grey: 'gray', charcoal: 'black', beige: 'tan', camel: 'tan', burgundy: 'red'
-})[color] || color;
-
 function listingMatchesColor(item, requestedColors) {
   if (!requestedColors.length) return true;
-  const requested = new Set(requestedColors.map(colorFamily));
+  const requested = new Set(requestedColors.map(color => colorAliases.get(color) || color));
   const statedColors = (item.colors || []).join(' ') || item.title;
   const colorWords = String(statedColors || '').replace(INCIDENTAL_COLOR, ' ').toLowerCase()
-    .match(/\b(?:black|white|ivory|ecru|off-white|blue|indigo|navy|brown|tan|camel|beige|cream|green|olive|sage|grey|gray|charcoal|red|burgundy|pink|yellow|orange|silver|gold)\b/g) || [];
-  return colorWords.length > 0 && colorWords.every(color => requested.has(colorFamily(color)));
+    .match(colorPattern) || [];
+  return colorWords.length > 0 && colorWords.every(color => requested.has(colorAliases.get(color)));
 }
 
 function listingHasLatex(item) {
