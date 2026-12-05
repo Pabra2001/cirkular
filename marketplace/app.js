@@ -205,6 +205,12 @@ function listingHasLatex(item) {
     !incompatibleMaterial.test(description);
 }
 
+function listingFitSummary(item) {
+  const details = [item.size && item.size !== 'Unstated' ? 'Size ' + item.size : 'Size unstated',
+    item.measurements?.[0] || item.materials?.natural?.[0]];
+  return details.filter(Boolean).join(' · ');
+}
+
 export function matchAndRankProducts(listings, brief) {
   const matched = [];
   const coreTerms = [...listingWords(brief.keywords.join(' '))].filter(
@@ -271,18 +277,10 @@ export function matchAndRankProducts(listings, brief) {
     if ((item.measurements || []).length > 0) score += 8;
     if (kore.quality.status === 'Verified') score += 10;
 
-    // Concise essential fit line for the product card
-    const fitParts = [`Size ${item.size}`];
-    if (item.measurements?.length) {
-      fitParts.push(item.measurements[0]);
-    } else if (item.materials?.natural?.length) {
-      fitParts.push(item.materials.natural[0]);
-    }
-
     matched.push({
       ...item,
       kore,
-      fitSummary: fitParts.join(' · '),
+      fitSummary: listingFitSummary(item),
       score: Math.round(score),
     });
   }
@@ -452,6 +450,8 @@ function installPhotoViewer() {
     button.addEventListener('click', () => {
       sourcePhoto = button.parentElement.querySelector('img');
       sourceStrip = button.closest('.result-card, .product-detail').querySelector('.result-thumbs');
+      const card = button.closest('.result-card, .product-detail');
+      card.dispatchEvent(new Event('retrylistingphotos'));
       dialog.showModal();
       loadFilmstrip();
     });
@@ -524,23 +524,31 @@ let listingGestures;
 async function loadPhotos(card, item) {
   if (card.dataset.photosLoaded) return;
   card.dataset.photosLoaded = 'true';
+  if (!card.dataset.galleryBound) {
+    card.addEventListener('retrylistingphotos', () => loadPhotos(card, item));
+    card.dataset.galleryBound = 'true';
+  }
+  showListingPhotos(card, item, []);
   if (!listingPhotos.has(item.id)) {
     const params = new URLSearchParams({photos: item.id, product: new URL(item.url, location.href).pathname.split('/').pop()});
-    listingPhotos.set(item.id, fetch(`/api/source?${params}`, {signal: AbortSignal.timeout(14500)})
-      .then(response => {
-        if (!response.ok) throw new Error('Listing photos unavailable');
-        return response.json();
-      })
-      .then(data => Array.isArray(data.images) ? data.images : [])
-      .catch(() => {
-        listingPhotos.delete(item.id);
-        return [];
-      }));
+    const pending = fetch(`/api/source?${params}`, {signal: AbortSignal.timeout(14500)})
+      .then(async response => {
+        if (!response.ok) return [];
+        const data = await response.json();
+        return Array.isArray(data.images) ? data.images : [];
+      }).catch(() => []);
+    listingPhotos.set(item.id, pending);
   }
-  const images = await listingPhotos.get(item.id);
+  const pending = listingPhotos.get(item.id);
+  const images = await pending;
+  if (!images.length && listingPhotos.get(item.id) === pending) listingPhotos.delete(item.id);
   if (!card.isConnected) return;
+  if (!images.length) delete card.dataset.photosLoaded;
+  showListingPhotos(card, item, images);
+}
+
+function showListingPhotos(card, item, images) {
   const photo = card.querySelector('.result-photo, .product-photo img');
-  if (!listingPhotos.has(item.id)) delete card.dataset.photosLoaded;
   const urls = [item.image, ...images, ...(item.images || [])];
   const unique = new Map();
   for (const url of urls) {
@@ -549,7 +557,8 @@ async function loadPhotos(card, item) {
     const shopifyFile = key.hostname === 'cdn.shopify.com' || key.pathname.startsWith('/cdn/shop/files/');
     const poshmarkPhoto = key.hostname === 'di2ponv0v5otw.cloudfront.net' &&
       key.pathname.match(/\/([a-f0-9]{24})\/[lsm]_(?:wp_)?([a-f0-9]{24})\./);
-    const identity = poshmarkPhoto ? poshmarkPhoto.slice(1).join('/') :
+    const ebayPhoto = key.hostname.endsWith('.ebayimg.com') && key.pathname.match(/\/images\/g\/([^/]+)\//);
+    const identity = ebayPhoto ? 'ebay:' + ebayPhoto[1] : poshmarkPhoto ? poshmarkPhoto.slice(1).join('/') :
       shopifyFile ? key.pathname.split('/').pop() : key.href;
     if (!unique.has(identity)) unique.set(identity, url);
   }
@@ -559,8 +568,9 @@ async function loadPhotos(card, item) {
     photo.src = photos[0];
   }
   if (photos.length < 2) return;
+  const active = Math.max(0, photos.indexOf(photo.src));
   const strip = card.querySelector('.result-thumbs');
-  strip.innerHTML = photos.map((url, index) => `<button type="button" aria-label="Photo ${index + 1}" aria-pressed="${index === 0}"><img src="${safeUrl(url)}" alt="" loading="lazy"></button>`).join('');
+  strip.innerHTML = photos.map((url, index) => `<button type="button" aria-label="Photo ${index + 1}" aria-pressed="${index === active}"><img src="${safeUrl(url)}" alt="" loading="lazy"></button>`).join('');
   strip.hidden = false;
   strip.onclick = event => {
     const button = event.target.closest('button');
@@ -841,7 +851,10 @@ async function renderLocation({ focus = false, refresh = false, motion = false }
   const query = (params.get('q') ?? '').trim().slice(0, input.maxLength);
   input.value = query;
   const sequence = ++searchSequence;
-  if (refresh || query !== loadedQuery) {
+  const itemId = params.get('item');
+  const directEbay = /^ebay-v1\|\d{9,15}\|\d{1,15}$/.test(itemId || '');
+  if ((refresh || query !== loadedQuery) && !directEbay) {
+    listingPhotos.clear();
     results.setAttribute('aria-busy', 'true');
     status.textContent = 'Finding secondhand listings…';
     let ranked;
@@ -857,7 +870,7 @@ async function renderLocation({ focus = false, refresh = false, motion = false }
         results.innerHTML = '<div class="empty-panel"><div class="empty-copy"><h2>Live search is temporarily unavailable.</h2><p>Try your search again in a moment.</p></div></div>';
         status.textContent = 'Live search is temporarily unavailable.';
         results.setAttribute('aria-busy', 'false');
-    results.scrollTop = 0;
+        results.scrollTop = 0;
       }, marketplace.hasAttribute('data-search-start') ? 'arrival' : null);
       return;
     }
@@ -870,19 +883,36 @@ async function renderLocation({ focus = false, refresh = false, motion = false }
     loadedQuery = query;
   }
 
-  const selected = products.find(item => item.id === params.get('item'));
+  let selected = products.find(item => item.id === itemId);
+  if (!selected && itemId?.startsWith('ebay-')) {
+    try {
+      const response = await fetch('/api/source?' + new URLSearchParams({listing:itemId}), {
+        cache:'no-store', signal:AbortSignal.timeout(12000)
+      });
+      if (response.ok) {
+        const {listing} = await response.json();
+        if (listing?.id === itemId && safeUrl(listing.url) && safeUrl(listing.image)) {
+          selected = {...listing, kore:evaluateListingWithKore(listing), fitSummary:listingFitSummary(listing)};
+        }
+      }
+    } catch { /* The unavailable state below keeps a stale link from opening a different item. */ }
+    if (sequence !== searchSequence) return;
+  }
   const inDetail = Boolean(selected);
   const direction = inDetail ? 'forward' : results.querySelector('.product-detail') ? 'back' : 'forward';
   changeResults(() => {
     if (sequence !== searchSequence) return;
-    back.href = inDetail ? searchUrl(query) : returnHref;
-    back.setAttribute('aria-label', inDetail ? 'Back to results' : returnLabel);
+    back.href = itemId ? searchUrl(query) : returnHref;
+    back.setAttribute('aria-label', itemId ? 'Back to results' : returnLabel);
     if (inDetail) {
       lastViewedListing = selected.id;
       results.innerHTML = renderListing(selected);
       installPhotoViewer();
       loadPhotos(results.querySelector('.product-detail'), selected);
       status.textContent = selected.title;
+    } else if (itemId) {
+      results.innerHTML = '<div class="empty-panel"><div class="empty-copy"><h2>This listing is unavailable.</h2><a href="' + escapeText(searchUrl(query)) + '">Back to results</a></div></div>';
+      status.textContent = 'Listing unavailable';
     } else if (products.length) {
       renderResults(query);
       status.textContent = `${products.length} secondhand listings`;

@@ -180,7 +180,7 @@ async function publicStoreSearch(name, origin, query, retrievedAt) {
 }
 
 let ebayTokenCache;
-async function getEbayToken(env) {
+export async function getEbayToken(env) {
   const {EBAY_CLIENT_ID: clientId, EBAY_CLIENT_SECRET: clientSecret} = env;
   if (ebayTokenCache?.clientId === clientId && ebayTokenCache.clientSecret === clientSecret &&
       ebayTokenCache.expiresAt > Date.now()) {
@@ -219,21 +219,23 @@ async function ebay(query, retrievedAt, env, page) {
   const data = await (await request(url, {
     headers:{Authorization:`Bearer ${token}`,'X-EBAY-C-MARKETPLACE-ID':'EBAY_US'},
   })).json();
-  return (data.itemSummaries || []).filter(item => item.itemId && item.itemWebUrl && item.price?.currency === 'USD').map(item => {
-    const title = cleanText(item.title);
-    const aspects = Array.isArray(item.localizedAspects) ? item.localizedAspects : [];
-    const size = aspects.find(aspect => /^(?:shoe |us |eu |uk )?size$/i.test(aspect.name))?.value;
-    const color = aspects.find(aspect => /^(?:main )?colou?r$/i.test(aspect.name))?.value;
-    return {
-      id:`ebay-${item.itemId}`,marketplace:'eBay',url:item.itemWebUrl,
-      title,description:'',brand:'',size:cleanText(size) || 'Unstated',department:'',
-      price:money(item.price.value),shippingEst:null,shippingNote:'See listing for shipping',
-      originalRetail:null,image:item.image?.imageUrl || '',colors:color ? [cleanText(color)] : [],
-      images:[item.image, ...(item.additionalImages ?? [])].map(image => image?.imageUrl).filter(Boolean),
-      conditionTag:item.condition || '',retrievedAt,availability:'Active listing',
-      isAuction:!item.buyingOptions?.includes('FIXED_PRICE'),...evidence(title),
-    };
-  });
+  return (data.itemSummaries || []).filter(item => item.itemId && item.itemWebUrl && item.price?.currency === 'USD').map(item => ebayListing(item, retrievedAt));
+}
+
+function ebayListing(item, retrievedAt) {
+  const title = cleanText(item.title);
+  const aspects = Array.isArray(item.localizedAspects) ? item.localizedAspects : [];
+  const size = aspects.find(aspect => /^(?:shoe |us |eu |uk )?size$/i.test(aspect.name))?.value;
+  const color = aspects.find(aspect => /^(?:main )?colou?r$/i.test(aspect.name))?.value;
+  return {
+    id:`ebay-${item.itemId}`,marketplace:'eBay',url:item.itemWebUrl,
+    title,description:cleanText(item.shortDescription),brand:cleanText(item.brand),size:cleanText(size) || 'Unstated',department:'',
+    price:money(item.price.value),shippingEst:null,shippingNote:'See listing for shipping',
+    originalRetail:null,image:item.image?.imageUrl || '',colors:color ? [cleanText(color)] : [],
+    images:[item.image, ...(item.additionalImages ?? [])].map(image => image?.imageUrl).filter(Boolean),
+    conditionTag:item.condition || '',retrievedAt,availability:'Active listing',
+    isAuction:!item.buyingOptions?.includes('FIXED_PRICE'),...evidence(title),
+  };
 }
 
 // Verified public galleries for these listings, used only if the seller is temporarily unavailable.
@@ -334,8 +336,28 @@ async function sellerPhotos(id, product) {
   throw new Error('Storefront photo gallery unavailable');
 }
 
-export async function onRequestGet({request, env = {}}) {
-  const params = new URL(request.url).searchParams;
+export async function onRequestGet({request: incoming, env = {}}) {
+  const params = new URL(incoming.url).searchParams;
+  const ebayId = params.get('listing') || params.get('photos') || '';
+  if (/^ebay-v1\|\d{9,15}\|\d{1,15}$/.test(ebayId)) {
+    const headers = {'Cache-Control':'no-store'};
+    try {
+      const token = await getEbayToken(env);
+      const id = ebayId.slice(5);
+      const url = 'https://api.ebay.com/buy/browse/v1/item/' + encodeURIComponent(id);
+      const response = await request(url, {headers:{
+        Authorization:`Bearer ${token}`, 'X-EBAY-C-MARKETPLACE-ID':'EBAY_US',
+      }});
+      const item = await response.json();
+      if (item.itemId !== id) throw new Error('Unmatched eBay item');
+      const listing = ebayListing(item, new Date().toISOString());
+      const images = [...new Set(listing.images)].filter(url => url.startsWith('https://'));
+      if (!images.length) throw new Error('Empty eBay gallery');
+      return Response.json(params.has('listing') ? {listing} : {images}, {headers});
+    } catch {
+      return Response.json({error:'eBay listing unavailable', images:[]}, {status:502, headers});
+    }
+  }
   if (params.has('photos')) {
     try {
       const photos = await sellerPhotos(params.get('photos'), params.get('product'));
@@ -368,7 +390,7 @@ export async function onRequestGet({request, env = {}}) {
   }));
   const rawListings = results.flatMap(result=>result.status==='fulfilled'?result.value:[]);
   const filtered = excludeSet.size ? rawListings.filter(item => !excludeSet.has(item.id)) : rawListings;
-  const listings = filtered.length > 0 ? filtered : rawListings;
+  const listings = filtered;
   const status = sources.some(source => source.status === 'live') ? 200 : 503;
   return Response.json({query,retrievedAt,sources,listings},{status,headers:{'Cache-Control':'no-store'}});
 }
