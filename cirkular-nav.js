@@ -180,8 +180,9 @@
 
     const fromNode = NODES[fromId];
     const toNode = NODES[toId];
-    const fromSurface = fromNode.surface;
-    const toSurface = toNode.surface;
+    // /app/ opens with a full-bleed #000000 "consume consciously" splash, then settles to lime
+    const fromSurface = fromId === "app" && window.__ckAppIntroActive ? "black" : fromNode.surface;
+    const toSurface = toId === "app" ? "black" : toNode.surface;
 
     if (fromId === "home" && toNode.open) return { dir: toNode.open, fromSurface, toSurface };
     if (toId === "home" && fromNode.back) return { dir: fromNode.back, fromSurface, toSurface };

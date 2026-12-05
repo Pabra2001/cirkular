@@ -122,6 +122,30 @@
       entry.iframe.src = meta.shellSrc;
     }
 
+    function isAppIntroActive(entry) {
+      // Fresh unmounted or loading /app/ always opens with the full-bleed #000000 "consume consciously" splash
+      if (!entry || !entry.loaded) return true;
+      try {
+        if (typeof entry.iframe?.contentWindow?.__ckAppIntroActive === "boolean") {
+          return entry.iframe.contentWindow.__ckAppIntroActive;
+        }
+        const intro = entry.iframe?.contentDocument?.getElementById("launch-intro");
+        if (intro) {
+          const cs = entry.iframe.contentWindow.getComputedStyle(intro);
+          return cs.visibility !== "hidden" && parseFloat(cs.opacity) > 0.05;
+        }
+      } catch {}
+      return false;
+    }
+
+    function effectiveBg(nodeId) {
+      if (nodeId === "app") {
+        const entry = sheets.get("app");
+        return isAppIntroActive(entry) ? "#000000" : "#acff07";
+      }
+      return NODES[nodeId]?.bg || "#acff07";
+    }
+
     function ensureSheet(nodeId) {
       if (nodeId === "home" || !NODES[nodeId]) return null;
       let entry = sheets.get(nodeId);
@@ -137,7 +161,7 @@
       const el = document.createElement("div");
       el.className = "ck-shell-sheet";
       el.dataset.node = nodeId;
-      el.style.background = meta.bg;
+      el.style.background = nodeId === "app" ? "#000000" : meta.bg;
 
       const iframe = document.createElement("iframe");
       iframe.className = "ck-shell-iframe";
@@ -271,21 +295,28 @@
         return true;
       }
 
-      const fromMeta = NODES[prevId];
-      const toMeta = NODES[targetId];
+      const fromBg = effectiveBg(prevId);
+      const toBg = effectiveBg(targetId);
       const dir = directionBetween(prevId, targetId);
       const geom = DIR_GEOM[dir] || DIR_GEOM["go-ne"];
-      const crossColor = fromMeta.bg !== toMeta.bg;
+      const crossColor = fromBg !== toBg;
+
+      if (targetEntry && targetId === "app") {
+        targetEntry.el.style.background = toBg;
+      }
+      if (prevEntry && prevId === "app") {
+        prevEntry.el.style.background = fromBg;
+      }
 
       // Prepare layers for pure-color GPU-composited diagonal glide
       stage.classList.add("is-visible");
       // Keep incoming target immediately clickable even mid-glide; never let exiting sheets occlude!
       stage.classList.toggle("is-interactive", targetId !== "home");
-      backdrop.style.background = fromMeta.bg;
+      backdrop.style.background = fromBg;
       backdrop.style.display = "block";
 
       if (crossColor) {
-        plane.style.background = toMeta.bg;
+        plane.style.background = toBg;
         plane.style.display = "block";
       } else {
         plane.style.display = "none";

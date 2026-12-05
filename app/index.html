@@ -14,7 +14,7 @@
     <title>CIRKULAR.app</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="stylesheet" href="../transitions.css?rev=canvas-12">
-  <script src="../cirkular-nav.js?rev=10"></script>
+  <script src="../cirkular-nav.js?rev=11"></script>
   <style>
     @font-face {
       font-family: "Cirkular Inter";
@@ -366,11 +366,14 @@
       const el = document.getElementById("launch-intro");
       if (!el) return;
       if (new URLSearchParams(location.search).get("embed") === "overview") {
+        window.__ckAppIntroActive = false;
         el.remove();
         return;
       }
+      window.__ckAppIntroActive = true;
       let started = false;
       const finish = () => {
+        window.__ckAppIntroActive = false;
         el.style.visibility = "hidden";
         el.style.opacity = "0";
       };
