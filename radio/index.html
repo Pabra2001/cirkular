@@ -952,8 +952,9 @@
 
       function updateOutput() {
         const shouldMute = Boolean((embedded || overviewEmbedded) && muted);
-        if (audioEl) audioEl.muted = shouldMute;
         if (output) output.gain.value = !isPlaying || shouldMute ? 0 : 1;
+        // Once routed through Web Audio, mute after the analyser so the visualizer still receives the stream.
+        if (audioEl) audioEl.muted = shouldMute && !(portfolioEmbedded && mediaSource);
       }
 
       function syncEngineActive(active) {
@@ -1033,9 +1034,16 @@
 
       function unlockAudioContext() {
         setPlaybackAudioSession();
-        if (ctx && ctx.state !== "running") {
-          ctx.resume().catch(() => {});
-        }
+        if (!ctx) return;
+        if (ctx.state === "running") connectPortfolioAudio();
+        else ctx.resume().then(connectPortfolioAudio).catch(() => {});
+      }
+
+      function connectPortfolioAudio() {
+        // Preserve native muted autoplay until the browser allows the graph to run.
+        if (!portfolioEmbedded || !audioEl || mediaSource) return;
+        connectMediaSource();
+        updateOutput();
       }
 
       const mobileAppAudio = appEmbedded && matchMedia("(pointer: coarse)").matches;
@@ -1075,6 +1083,7 @@
           if (portfolioEmbedded) portfolioMuteRequested = event.data.muted;
           muted = event.data.muted;
           updateOutput();
+          if (portfolioEmbedded) unlockAudioContext();
           if (portfolioEmbedded && !muted && !pausedByUser && !isPlaying && !pendingStart) startStream();
         });
 
@@ -1176,9 +1185,9 @@
       function initAudio() {
         setPlaybackAudioSession();
         setupMediaSession();
-        // The portfolio can start muted before a cross-origin frame has a user gesture.
-        if (portfolioEmbedded || nativeIosBackgroundAudio || ctx) return;
+        if (nativeIosBackgroundAudio || ctx) return;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
         ctx = new AudioCtx();
 
         // Clean, crisp full-spectrum broadcast chain (zero muddy cavern reverb)
@@ -1193,6 +1202,11 @@
         updateOutput();
         analyser.connect(output);
         output.connect(ctx.destination);
+      }
+
+      function connectMediaSource() {
+        mediaSource = ctx.createMediaElementSource(audioEl);
+        mediaSource.connect(analyser);
       }
 
       function ensureMediaElement() {
@@ -1215,10 +1229,7 @@
             if (!webAudioStreamActive && isPlaying && (audioEl.ended || audioEl.error)) setPlaying(false);
           });
         }
-        if (!nativeIosBackgroundAudio && ctx && analyser) {
-          mediaSource = ctx.createMediaElementSource(audioEl);
-          mediaSource.connect(analyser);
-        }
+        if (!portfolioEmbedded && analyser) connectMediaSource();
         return audioEl;
       }
 
@@ -1840,8 +1851,9 @@
         const dt = lastAudioFrame ? Math.min(0.05, Math.max(0.001, (now - lastAudioFrame) / 1000)) : 1 / 60;
         lastAudioFrame = now;
 
-        if (overviewEmbedded || (nativeIosBackgroundAudio && isPlaying)) {
-          // Organic procedural groove for Bird's-Eye View and iOS native AVPlayer background audio
+        const portfolioNativePlayback = portfolioEmbedded && !webAudioStreamActive && !mediaSource;
+        if (overviewEmbedded || ((nativeIosBackgroundAudio || portfolioNativePlayback) && isPlaying)) {
+          // Use the native playback animation while the browser has not unlocked the analyser.
           const t = now * 0.001;
           const bpm = 116;
           const beatPhase = (t * bpm) / 60;
@@ -1891,7 +1903,7 @@
         }
 
         let rawLow = 0, rawMid = 0, rawHigh = 0, rawVol = 0;
-        const canAnalyse = analyser && isPlaying && !(embedded && muted);
+        const canAnalyse = analyser && isPlaying && (portfolioEmbedded || !(embedded && muted));
         if (canAnalyse) {
           analyser.getByteFrequencyData(freqData);
           analyser.getByteTimeDomainData(byteTimeData);
