@@ -226,11 +226,13 @@ function ebayListing(item, retrievedAt) {
   const title = cleanText(item.title);
   const aspects = Array.isArray(item.localizedAspects) ? item.localizedAspects : [];
   const size = aspects.find(aspect => /^(?:shoe |us |eu |uk )?size$/i.test(aspect.name))?.value;
-  const color = aspects.find(aspect => /^(?:main )?colou?r$/i.test(aspect.name))?.value;
+  const color = aspects.find(aspect => /^(?:(?:main|exterior) )?colou?r$/i.test(aspect.name))?.value;
+  const shipping = item.shippingOptions?.[0]?.shippingCost;
+  const shippingEst = shipping?.currency === 'USD' && shipping.value != null && Number.isFinite(Number(shipping.value)) ? money(shipping.value) : null;
   return {
     id:`ebay-${item.itemId}`,marketplace:'eBay',url:item.itemWebUrl,
     title,description:cleanText(item.shortDescription),brand:cleanText(item.brand),size:cleanText(size) || 'Unstated',department:'',
-    price:money(item.price.value),shippingEst:null,shippingNote:'See listing for shipping',
+    price:money(item.price.value),shippingEst,shippingNote:shippingEst == null ? 'See listing for shipping' : shippingEst ? '$' + shippingEst.toFixed(2) : 'Free',
     originalRetail:null,image:item.image?.imageUrl || '',colors:color ? [cleanText(color)] : [],
     images:[item.image, ...(item.additionalImages ?? [])].map(image => image?.imageUrl).filter(Boolean),
     conditionTag:item.condition || '',retrievedAt,availability:'Active listing',
@@ -350,10 +352,13 @@ export async function onRequestGet({request: incoming, env = {}}) {
       }});
       const item = await response.json();
       if (item.itemId !== id) throw new Error('Unmatched eBay item');
+      if (item.estimatedAvailabilities?.length && item.estimatedAvailabilities.every(a => a.estimatedAvailabilityStatus === 'OUT_OF_STOCK')) {
+        return Response.json({error:'eBay listing ended', images:[]}, {status:404, headers});
+      }
       const listing = ebayListing(item, new Date().toISOString());
       const images = [...new Set(listing.images)].filter(url => url.startsWith('https://'));
       if (!images.length) throw new Error('Empty eBay gallery');
-      return Response.json(params.has('listing') ? {listing} : {images}, {headers});
+      return Response.json(params.has('listing') ? {listing} : {images, size:listing.size === 'Unstated' ? undefined : listing.size, shipping:listing.shippingEst == null ? undefined : listing.shippingNote}, {headers});
     } catch {
       return Response.json({error:'eBay listing unavailable', images:[]}, {status:502, headers});
     }

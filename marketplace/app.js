@@ -137,18 +137,18 @@ export function evaluateListingWithKore(listing) {
 
   let dStatus = 'Standard';
   let dText = 'Pre-owned piece in active circulation.';
-  if (/\b(?:leather|vibram|denim|canvas|wool|merino|gore-tex|carhartt|filson|dr\.?\s*martens|levi|pendleton|merrell)\b/i.test(fullText)) {
+  if (FAUX_LEATHER.test(fullText) || syn.includes('polyurethane') || syn.includes('pleather')) {
+    dStatus = 'Low';
+    dText = 'Coated synthetic material can peel over time.';
+  } else if (/\b(?:leather|vibram|denim|canvas|wool|merino|gore-tex|carhartt|filson|dr\.?\s*martens|levi|pendleton|merrell)\b/i.test(fullText)) {
     dStatus = 'High';
     dText = 'Multi-owner construction built for repeated wear and repair.';
-  } else if (syn.includes('faux leather') || syn.includes('polyurethane') || syn.includes('pleather')) {
-    dStatus = 'Low';
-    dText = 'Coated synthetic material prone to peeling over time.';
   }
 
   let tStatus = meas.length > 0 ? 'Disclosed' : 'Partial';
   let tText = meas.length > 0
     ? `Flat measurements disclosed (${meas.join(', ')}) alongside seller photos.`
-    : `Photos, brand (${listing.brand}), and tag size (${listing.size}) provided; flat measurements not listed.`;
+    : [listing.image && 'Seller photo available.', listing.brand && 'The seller lists ' + listing.brand + ' as the brand.', listing.size && listing.size !== 'Unstated' && 'The listed size is ' + listing.size + '.', 'Flat measurements unverified.'].filter(Boolean).join(' ');
 
   const uncertainties = [];
   if (meas.length === 0) {
@@ -489,7 +489,7 @@ function renderListing(item) {
       </div>
       <dl class="product-facts"><div><dt>Fit from the listing</dt><dd>${escapeText(item.fitSummary)}</dd></div>
         <div><dt>Seller marketplace</dt><dd>${escapeText(item.marketplace)}</dd></div>
-        <div><dt>Condition</dt><dd>${escapeText(listingConditions.get(String(item.conditionTag ?? '').trim().toLowerCase()) || 'Not stated by seller')}</dd></div>
+        <div><dt>Condition</dt><dd>${escapeText(listingConditions.get(String(item.conditionTag ?? '').trim().toLowerCase()) || item.conditionTag || 'Not stated by seller')}</dd></div>
         <div><dt>Listed materials</dt><dd>${escapeText(materials.join(', ') || 'Not stated by seller')}</dd></div></dl>
       <details class="product-analysis"${matchMedia('(min-width: 681px)').matches ? ' open' : ''}>
         <summary>KORE · Sustainability analysis</summary>
