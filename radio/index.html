@@ -1464,7 +1464,7 @@
       async function startElementPlayback(url) {
         const el = ensureMediaElement();
         if (!el.hasAttribute("src") || el.error || el.ended || url) {
-          el.src = url || `/api/radio?ch=${station}&t=${Date.now()}`;
+          el.src = url || `/api/radio?ch=${encodeURIComponent(station)}&t=${Date.now()}`;
         }
         unlockAudioContext();
         await el.play();
@@ -1484,9 +1484,107 @@
         updateOutput();
       }
 
-      const RADIO_DECK_KEY = "ck_radio_deck_v3";
+      const RADIO_DECK_KEY = "ck_radio_deck_v4";
+      const RADIO_SEEN_KEY = "ck_radio_seen_v1";
+      const RADIO_DISCOVERED_KEY = "ck_radio_discovered_v1";
       const visitHistory = [];
       let visitCursor = -1;
+      let discoveryInFlight = false;
+
+      // Restore recently discovered live station metadata so decks & back-navigation persist smoothly
+      try {
+        const cached = JSON.parse(localStorage.getItem(RADIO_DISCOVERED_KEY) || "[]");
+        if (Array.isArray(cached)) {
+          for (const s of cached) {
+            if (s?.id && !stationMeta.has(s.id)) {
+              stationMeta.set(s.id, { ...s, nowPlaying: null });
+              stations.push(s.id);
+            }
+          }
+        }
+      } catch {}
+
+      function readSeenRadioIds() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(RADIO_SEEN_KEY) || "[]");
+          return Array.isArray(raw) ? raw.filter((id) => typeof id === "string" && id) : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function recordSeenRadioId(id) {
+        if (!id) return;
+        try {
+          const prev = readSeenRadioIds().filter((x) => x !== id);
+          prev.push(id);
+          localStorage.setItem(RADIO_SEEN_KEY, JSON.stringify(prev.slice(-220)));
+        } catch {}
+      }
+
+      async function discoverFreshStations() {
+        if (discoveryInFlight || overviewEmbedded || portfolioEmbedded) return;
+        discoveryInFlight = true;
+        try {
+          const seen = readSeenRadioIds();
+          const exclude = seen.slice(-180).join(",");
+          const qs = exclude
+            ? `/api/radio?discover=1&exclude=${encodeURIComponent(exclude)}&t=${Date.now()}`
+            : `/api/radio?discover=1&t=${Date.now()}`;
+          const res = await fetch(qs, { cache: "no-store" });
+          if (!res.ok) return;
+          const data = await res.json();
+          const fresh = Array.isArray(data?.stations) ? data.stations : [];
+          if (!fresh.length) return;
+
+          const cachedDisc = [];
+          try {
+            const prev = JSON.parse(localStorage.getItem(RADIO_DISCOVERED_KEY) || "[]");
+            if (Array.isArray(prev)) cachedDisc.push(...prev);
+          } catch {}
+
+          const addedIds = [];
+          for (const s of fresh) {
+            if (!s?.id || !s?.name) continue;
+            stationMeta.set(s.id, { ...s, nowPlaying: null });
+            if (!stations.includes(s.id)) stations.push(s.id);
+            addedIds.push(s.id);
+            cachedDisc.push(s);
+          }
+          // Keep metadata cache bounded to last 90 discovered stations
+          const dedupedCache = [];
+          const seenCacheIds = new Set();
+          for (let i = cachedDisc.length - 1; i >= 0; i--) {
+            const item = cachedDisc[i];
+            if (!item?.id || seenCacheIds.has(item.id)) continue;
+            seenCacheIds.add(item.id);
+            dedupedCache.push(item);
+            if (dedupedCache.length >= 90) break;
+          }
+          try { localStorage.setItem(RADIO_DISCOVERED_KEY, JSON.stringify(dedupedCache.reverse())); } catch {}
+
+          // Prepend fresh live discoveries into the deck (interleaved with curated stations) so next jumps explore brand-new global stations!
+          if (addedIds.length) {
+            let deck = [];
+            try {
+              const raw = JSON.parse(localStorage.getItem(RADIO_DECK_KEY) || "[]");
+              if (Array.isArray(raw)) deck = raw.filter((id) => stationMeta.has(id) && !addedIds.includes(id));
+            } catch {}
+            const merged = [];
+            const discQueue = addedIds.slice();
+            const curQueue = deck.slice();
+            while (discQueue.length || curQueue.length) {
+              // 2 live-discovered stations for every 1 curated station so exploration always feels genuinely fresh
+              if (discQueue.length) merged.push(discQueue.shift());
+              if (discQueue.length) merged.push(discQueue.shift());
+              if (curQueue.length) merged.push(curQueue.shift());
+            }
+            try { localStorage.setItem(RADIO_DECK_KEY, JSON.stringify(merged.slice(0, 80))); } catch {}
+          }
+        } catch {} finally {
+          discoveryInFlight = false;
+        }
+      }
 
       function shuffleArr(arr) {
         const a = arr.slice();
@@ -1506,10 +1604,14 @@
       }
 
       // Build a globally balanced round-robin deck across all 7 world regions:
-      // never prioritizes one region and guarantees consecutive stations are from different countries & regions.
+      // prioritizes unseen stations & live discoveries so consecutive stations cross countries & regions without repeating.
       function buildFreshRadioDeck(avoidId) {
+        const seenSet = new Set(readSeenRadioIds());
         const byRegion = new Map();
-        for (const s of STATION_LIST) {
+        const allItems = [...stationMeta.values()];
+        const unseenFirst = allItems.filter((s) => !seenSet.has(s.id));
+        const pool = unseenFirst.length >= 12 ? unseenFirst : allItems;
+        for (const s of pool) {
           if (!byRegion.has(s.region)) byRegion.set(s.region, []);
           byRegion.get(s.region).push(s.id);
         }
@@ -1555,6 +1657,10 @@
         if (!deck.length) {
           deck = buildFreshRadioDeck(avoidId);
         }
+        // Top up with brand-new live global stations whenever deck gets low
+        if (deck.length < 8) {
+          discoverFreshStations();
+        }
         // Strictly prefer a DIFFERENT country AND a DIFFERENT global region every single jump
         let idx = deck.findIndex(
           (id) => id !== avoidId && stationCountry(id) !== avoidCountry && stationRegion(id) !== avoidRegion
@@ -1572,6 +1678,7 @@
         }
         const [picked] = deck.splice(idx, 1);
         try { localStorage.setItem(RADIO_DECK_KEY, JSON.stringify(deck)); } catch {}
+        if (picked) recordSeenRadioId(picked);
         return picked || stations[0];
       }
 
@@ -1644,7 +1751,7 @@
           unlockAudioContext();
           station ||= selectStation(0);
           updateStationHud();
-          const url = `/api/radio?ch=${station}&t=${Date.now()}`;
+          const url = `/api/radio?ch=${encodeURIComponent(station)}&t=${Date.now()}`;
           if (preferWebAudioStream) {
             await startWebAudioStream(url, attempt);
             failStreak = 0;
@@ -1661,7 +1768,7 @@
             audioEl?.pause();
             setPlaying(false);
             const blockedByAutoplay = err?.name === "NotAllowedError";
-            if (!blockedByAutoplay && !pausedByUser && failStreak < 2) {
+            if (!blockedByAutoplay && !pausedByUser && failStreak < 4) {
               failStreak++;
               pendingStart = null;
               station = selectStation(1);
@@ -1713,6 +1820,7 @@
       station = selectStation(0, initialStation);
       updateStationHud();
       refreshStationMetadata();
+      discoverFreshStations();
       setInterval(refreshStationMetadata, 60000);
 
       // Ensure iOS/mobile tap gestures always unlock AudioContext & start playback reliably

@@ -12,6 +12,8 @@ const UA = "CIRKULAR-WIRE/2.0 (https://cirkular.pages.dev)";
 const ALLOWED_IMG_HOSTS = [
   /^https:\/\/www\.artic\.edu\/iiif\/2\//i,
   /^https:\/\/openaccess-cdn\.clevelandart\.org\//i,
+  /^https:\/\/framemark\.vam\.ac\.uk\/collections\//i,
+  /^https:\/\/iip-thumb\.smk\.dk\//i,
   /^https:\/\/(upload|thumb)\.wikimedia\.org\//i,
 ];
 
@@ -31,6 +33,11 @@ const NOW_FEEDS = [
   { name: "LessWrong Curated", author: "LessWrong", url: "https://www.lesswrong.com/feed.xml?view=curated-rss", site: "https://www.lesswrong.com", isSubstack: false },
   { name: "The Conversation", author: "The Conversation", url: "https://theconversation.com/us/articles.atom", site: "https://theconversation.com", isSubstack: false },
   { name: "Jacobin", author: "Jacobin", url: "https://jacobin.com/feed/", site: "https://jacobin.com", isSubstack: false },
+  { name: "Rest of World", author: "Rest of World", url: "https://restofworld.org/feed/latest/", site: "https://restofworld.org", isSubstack: false },
+  { name: "Public Domain Review", author: "Public Domain Review", url: "https://publicdomainreview.org/rss.xml", site: "https://publicdomainreview.org", isSubstack: false },
+  { name: "Quanta Magazine", author: "Quanta Magazine", url: "https://www.quantamagazine.org/feed/", site: "https://www.quantamagazine.org", isSubstack: false },
+  { name: "n+1", author: "n+1", url: "https://www.nplusonemag.com/feed/", site: "https://www.nplusonemag.com", isSubstack: false },
+  { name: "Longreads", author: "Longreads", url: "https://longreads.com/feed/", site: "https://longreads.com", isSubstack: false },
 
   // Verified Full-Text Independent Essayists & Cultural Critics
   { name: "The Convivial Society", author: "L.M. Sacasas", url: "https://theconvivialsociety.substack.com/feed", site: "https://theconvivialsociety.substack.com", isSubstack: true },
@@ -1517,7 +1524,11 @@ function buildWikisourceQuery(nowItem, primaryDomain) {
   return domain.wikiQueries[Math.floor(Math.random() * domain.wikiQueries.length)];
 }
 
-async function fetchResonantArchivalEcho(nowItem, usedArchiveTitles) {
+function normalizeKey(s) {
+  return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 48);
+}
+
+async function fetchResonantArchivalEcho(nowItem, usedArchiveTitles, seenThenKeys) {
   const primaryDomain = nowItem.primaryDomain;
   const domain = primaryDomain.domain;
   const query = buildWikisourceQuery(nowItem, primaryDomain);
@@ -1535,7 +1546,8 @@ async function fetchResonantArchivalEcho(nowItem, usedArchiveTitles) {
   let bestLive = null;
 
   try {
-    const wsUrl = `https://en.wikisource.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srnamespace=0&srlimit=12&srprop=snippet|wordcount&format=json`;
+    const srOffset = Math.random() < 0.6 ? Math.floor(Math.random() * 10) : 0;
+    const wsUrl = `https://en.wikisource.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srnamespace=0&srlimit=16&sroffset=${srOffset}&srprop=snippet|wordcount&format=json`;
     const res = await fetch(wsUrl, {
       headers: { "User-Agent": UA },
       signal: AbortSignal.timeout(3000),
@@ -1551,7 +1563,7 @@ async function fetchResonantArchivalEcho(nowItem, usedArchiveTitles) {
         return !MODERN_RE.test(raw);
       });
 
-      // Score search hits BEFORE parsing — require concrete domain signal in title or strong snippet match
+      // Score search hits BEFORE parsing — require concrete domain signal & prefer unseen historical works
       const scoredHits = rawHits.map((hit) => {
         const cleaned = cleanWikisourceTitle(hit.title);
         const titleLower = ` ${cleaned.title.toLowerCase()} ${hit.title.toLowerCase()} `;
@@ -1570,13 +1582,16 @@ async function fetchResonantArchivalEcho(nowItem, usedArchiveTitles) {
           preScore += 4;
         }
         if (extractYearFromText(hit.title)) preScore += 3;
-        return { hit, preScore, titleDomainHits };
+        const isSeen = seenThenKeys.has(normalizeKey(cleaned.title)) || seenThenKeys.has(normalizeKey(hit.title));
+        return { hit, preScore, titleDomainHits, rank: preScore + (isSeen ? -80 : 12) + Math.random() * 10 };
       })
         .filter((x) => x.titleDomainHits >= 1 || x.preScore >= 16)
-        .sort((a, b) => b.preScore - a.preScore);
+        .sort((a, b) => b.rank - a.rank);
 
-      // Parse top highest-relevance candidate to stay comfortably under Cloudflare's 50-subrequest cap
-      const topCandidates = scoredHits.slice(0, 1).map((x) => x.hit);
+      // Parse one fresh high-relevance candidate from the top pool to keep subrequests low
+      const topPool = scoredHits.slice(0, 4);
+      const pickedHit = topPool.length ? topPool[Math.floor(Math.random() * Math.min(2, topPool.length))].hit : null;
+      const topCandidates = pickedHit ? [pickedHit] : [];
       const parsed = await Promise.all(
         topCandidates.map(async (hit) => {
           try {
@@ -1635,20 +1650,25 @@ async function fetchResonantArchivalEcho(nowItem, usedArchiveTitles) {
     return bestLive;
   }
 
-  // Domain-matched verified public-domain canon (ONLY eligible if it explicitly matches this exact concrete domain)
+  // Domain-matched verified public-domain canon (strongly prefer unseen titles)
   const matchingCanon = ARCHIVE_CANON
     .filter((c) => !usedArchiveTitles.has(c.title) && c.domains.includes(domain.id))
-    .map((c) => ({
-      ...c,
-      rawTitle: c.title,
-      cogencyScore: 28,
-      isLive: false,
-      resonance: computePairResonance(nowItem, { ...c, cogencyScore: 28, isLive: false }, primaryDomain) + 4,
-    }))
-    .sort((a, b) => b.resonance - a.resonance);
+    .map((c) => {
+      const isSeen = seenThenKeys.has(normalizeKey(c.title));
+      const resScore = computePairResonance(nowItem, { ...c, cogencyScore: 28, isLive: false }, primaryDomain) + 4;
+      return {
+        ...c,
+        rawTitle: c.title,
+        cogencyScore: 28,
+        isLive: false,
+        resonance: resScore,
+        rank: resScore + (isSeen ? -60 : 20) + Math.random() * 10,
+      };
+    })
+    .sort((a, b) => b.rank - a.rank);
 
   if (matchingCanon.length && matchingCanon[0].resonance >= 24) {
-    const topCanon = matchingCanon.filter((c) => c.resonance >= Math.max(24, matchingCanon[0].resonance - 8)).slice(0, 3);
+    const topCanon = matchingCanon.filter((c) => c.resonance >= 24).slice(0, 3);
     const chosenCanon = topCanon[Math.floor(Math.random() * topCanon.length)] || matchingCanon[0];
     usedArchiveTitles.add(chosenCanon.title);
     return chosenCanon;
@@ -1684,8 +1704,9 @@ function scoreArtworkRelevance(title, subjectsText, domain, concreteWords) {
   return score;
 }
 
-// Fetch a subject-matched fine-art plate with real museum title, artist, date & link
-async function fetchSubjectMatchedPlate(pair, usedPlateIds) {
+// Fetch a fresh, subject-matched fine-art plate across Cleveland Museum, V&A, and Wikimedia Commons
+// Rotates sources, randomizes pagination offsets, excludes recently seen plates, and samples from top matches.
+async function fetchSubjectMatchedPlate(pair, usedPlateIds, seenArtKeys) {
   const domain = pair.primaryDomain.domain;
   const concreteWords = [
     ...(pair.now.title.toLowerCase().match(/[a-z]{4,}/g) || []),
@@ -1693,168 +1714,144 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds) {
   ].filter((w) => domain.terms.includes(w) && !BANNED_GENERIC_THEMES.has(w));
 
   const queries = shuffle(domain.artQueries);
+  const query = queries[0];
+  const isPlateSeen = (pid, title) =>
+    usedPlateIds.has(pid) || seenArtKeys.has(pid.toLowerCase()) || seenArtKeys.has(normalizeKey(title));
 
-  // 1. Primary source: Art Institute of Chicago CC0 Fine Art (1 focused query per pair to stay within Workers subrequest budget)
-  for (const query of queries.slice(0, 1)) {
-    try {
-      const aicUrl =
-        `https://api.artic.edu/api/v1/artworks/search` +
-        `?q=${encodeURIComponent(query)}` +
-        `&fields=id,title,artist_title,date_display,image_id,artwork_type_title,subject_titles` +
-        `&limit=16` +
-        `&query[bool][must][0][term][is_public_domain]=true` +
-        `&query[bool][must][1][terms][artwork_type_id][0]=1` +
-        `&query[bool][must][1][terms][artwork_type_id][1]=2` +
-        `&query[bool][must][1][terms][artwork_type_id][2]=14` +
-        `&query[bool][must][1][terms][artwork_type_id][3]=18`;
-
-      const res = await fetch(aicUrl, {
-        headers: { "User-Agent": UA, Accept: "application/json" },
-        signal: AbortSignal.timeout(3200),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const scored = [];
-        for (const a of data?.data || []) {
-          const title = cleanArtworkTitle(a?.title);
-          if (!a?.image_id || !title || title.length < 3 || SKIP_ART_RE.test(title)) continue;
-          if (domain.id !== "RELIGION" && RELIGIOUS_ART_RE.test(title)) continue;
-          const pid = `aic:${a.id}`;
-          if (usedPlateIds.has(pid)) continue;
-          const subjectsText = Array.isArray(a.subject_titles) ? a.subject_titles.join(" ") : "";
-          const rel = scoreArtworkRelevance(title, subjectsText, domain, concreteWords);
-          if (rel < 8) continue;
-          scored.push({
-            id: pid,
-            rel,
-            title,
-            artist: (a.artist_title || "").trim(),
-            date: (a.date_display || "").trim(),
-            source: "Art Institute of Chicago",
-            url: `https://www.artic.edu/artworks/${a.id}`,
-            rawImg: `https://www.artic.edu/iiif/2/${a.image_id}/full/800,/0/default.jpg`,
-          });
-        }
-        scored.sort((a, b) => b.rel - a.rel);
-        if (scored.length) {
-          const topPool = scored.filter((s) => s.rel >= Math.max(8, scored[0].rel - 6)).slice(0, 5);
-          const winner = topPool[Math.floor(Math.random() * topPool.length)] || scored[0];
-          usedPlateIds.add(winner.id);
-          return {
-            src: `/api/wire?img=${encodeURIComponent(winner.rawImg)}`,
-            title: winner.title,
-            artist: winner.artist,
-            date: winner.date,
-            source: winner.source,
-            url: winner.url,
-          };
-        }
-      }
-    } catch {
-      // Try next query or secondary museum source
-    }
+  function pickFreshWinner(scored) {
+    if (!scored.length) return null;
+    scored.sort((a, b) => (b.rel + (b.seen ? -60 : 18) + Math.random() * 8) - (a.rel + (a.seen ? -60 : 18) + Math.random() * 8));
+    const unseen = scored.filter((s) => !s.seen);
+    const pool = (unseen.length ? unseen : scored).slice(0, 6);
+    const winner = pool[Math.floor(Math.random() * pool.length)] || scored[0];
+    usedPlateIds.add(winner.id);
+    return {
+      id: winner.id,
+      src: `/api/wire?img=${encodeURIComponent(winner.rawImg)}`,
+      title: winner.title,
+      artist: winner.artist || "",
+      date: winner.date || "",
+      source: winner.source,
+      url: winner.url,
+    };
   }
 
-  const query = queries[0];
-
-  // 2. Secondary source: Cleveland Museum of Art CC0 Open Access (strictly subject-scored)
-  try {
-    const cleUrl = `https://openaccess-api.clevelandart.org/api/artworks/?has_image=1&cc0=1&q=${encodeURIComponent(query)}&limit=12`;
+  async function tryCleveland() {
+    const skip = Math.floor(Math.random() * 14);
+    const cleUrl = `https://openaccess-api.clevelandart.org/api/artworks/?has_image=1&cc0=1&q=${encodeURIComponent(query)}&limit=20&skip=${skip}`;
     const res = await fetch(cleUrl, {
       headers: { "User-Agent": UA, Accept: "application/json" },
       signal: AbortSignal.timeout(3000),
     });
-    if (res.ok) {
-      const data = await res.json();
-      const scored = [];
-      for (const a of data?.data || []) {
-        const title = cleanArtworkTitle(a?.title);
-        const rawImg = a?.images?.web?.url;
-        const type = String(a?.type || "");
-        if (!rawImg || !title || SKIP_ART_RE.test(title) || !/(painting|print|drawing|photograph)/i.test(type)) continue;
-        if (domain.id !== "RELIGION" && RELIGIOUS_ART_RE.test(title)) continue;
-        const pid = `cle:${a.id}`;
-        if (usedPlateIds.has(pid)) continue;
-        const rel = scoreArtworkRelevance(title, type, domain, concreteWords);
-        if (rel < 8) continue;
-        scored.push({
-          id: pid,
-          rel,
-          title,
-          artist: (a.creators?.[0]?.description || "").replace(/\s*\([^)]*\)\s*/g, "").trim(),
-          date: (a.creation_date || "").trim(),
-          source: "Cleveland Museum of Art",
-          url: a.url || `https://www.clevelandart.org/art/${a.accession_number || a.id}`,
-          rawImg,
-        });
-      }
-      scored.sort((a, b) => b.rel - a.rel);
-      if (scored.length) {
-        const winner = scored[0];
-        usedPlateIds.add(winner.id);
-        return {
-          src: `/api/wire?img=${encodeURIComponent(winner.rawImg)}`,
-          title: winner.title,
-          artist: winner.artist,
-          date: winner.date,
-          source: winner.source,
-          url: winner.url,
-        };
-      }
+    if (!res.ok) return null;
+    const data = await res.json();
+    const scored = [];
+    for (const a of data?.data || []) {
+      const title = cleanArtworkTitle(a?.title);
+      const rawImg = a?.images?.web?.url;
+      const type = String(a?.type || "");
+      if (!rawImg || !title || SKIP_ART_RE.test(title) || !/(painting|print|drawing|photograph)/i.test(type)) continue;
+      if (domain.id !== "RELIGION" && RELIGIOUS_ART_RE.test(title)) continue;
+      const pid = `cle:${a.id}`;
+      if (usedPlateIds.has(pid)) continue;
+      const rel = scoreArtworkRelevance(title, type, domain, concreteWords);
+      if (rel < 6) continue;
+      scored.push({
+        id: pid,
+        rel,
+        seen: isPlateSeen(pid, title),
+        title,
+        artist: (a.creators?.[0]?.description || "").replace(/\s*\([^)]*\)\s*/g, "").trim(),
+        date: (a.creation_date || "").trim(),
+        source: "Cleveland Museum of Art",
+        url: a.url || `https://www.clevelandart.org/art/${a.accession_number || a.id}`,
+        rawImg,
+      });
     }
-  } catch {
-    // Fallback below
+    return pickFreshWinner(scored);
   }
 
-  // 3. Final fallback: Wikimedia Commons strictly subject-matched bitmap (NO generic "OR painting" that triggers Mona Lisa)
-  try {
+  async function tryVA() {
+    const page = 1 + Math.floor(Math.random() * 4);
+    const vaUrl = `https://api.vam.ac.uk/v2/objects/search?q=${encodeURIComponent(query)}&images_exist=1&page_size=20&page=${page}`;
+    const res = await fetch(vaUrl, {
+      headers: { "User-Agent": UA, Accept: "application/json" },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const scored = [];
+    for (const r of data?.records || []) {
+      const title = cleanArtworkTitle(r?._primaryTitle || "");
+      const imgId = r?._primaryImageId;
+      const objType = String(r?.objectType || "");
+      if (!imgId || !title || SKIP_ART_RE.test(title)) continue;
+      if (domain.id !== "RELIGION" && RELIGIOUS_ART_RE.test(title)) continue;
+      const pid = `va:${r.systemNumber}`;
+      if (usedPlateIds.has(pid)) continue;
+      const rel = scoreArtworkRelevance(title, objType, domain, concreteWords);
+      if (rel < 6) continue;
+      const maker = (r?._primaryMaker?.name || "").trim();
+      scored.push({
+        id: pid,
+        rel,
+        seen: isPlateSeen(pid, title),
+        title,
+        artist: maker && !/^unknown$/i.test(maker) ? maker : "",
+        date: (r?._primaryDate || "").trim(),
+        source: "Victoria & Albert Museum",
+        url: `https://collections.vam.ac.uk/item/${r.systemNumber}/`,
+        rawImg: `https://framemark.vam.ac.uk/collections/${imgId}/full/!800,800/0/default.jpg`,
+      });
+    }
+    return pickFreshWinner(scored);
+  }
+
+  async function tryWikimedia() {
+    const offset = Math.floor(Math.random() * 16);
     const wmQuery = `${query} filetype:bitmap`;
-    const wmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(wmQuery)}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url|descriptionurl&iiurlwidth=800&format=json`;
+    const wmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(wmQuery)}&gsrnamespace=6&gsrlimit=18&gsroffset=${offset}&prop=imageinfo&iiprop=url|descriptionurl&iiurlwidth=800&format=json`;
     const res = await fetch(wmUrl, {
       headers: { "User-Agent": UA },
       signal: AbortSignal.timeout(2800),
     });
-    if (res.ok) {
-      const data = await res.json();
-      const pages = Object.values(data?.query?.pages || []);
-      const scored = [];
-      for (const p of pages) {
-        const info = p?.imageinfo?.[0];
-        const rawImg = info?.thumburl || info?.url;
-        if (!rawImg || !/^https:\/\/(upload|thumb)\.wikimedia\.org\//i.test(rawImg)) continue;
-        if (!/\.(jpe?g|png|webp)(\?|$)/i.test(rawImg)) continue;
-        const cleanName = cleanArtworkTitle(p.title || "");
-        if (!cleanName || SKIP_ART_RE.test(cleanName)) continue;
-        if (domain.id !== "RELIGION" && RELIGIOUS_ART_RE.test(cleanName)) continue;
-        const pid = `wm:${p.pageid}`;
-        if (usedPlateIds.has(pid)) continue;
-        const rel = scoreArtworkRelevance(cleanName, "", domain, concreteWords);
-        if (rel < 8) continue;
-        scored.push({
-          id: pid,
-          rel,
-          title: cleanName.slice(0, 90),
-          url: info?.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(p.title || "")}`,
-          rawImg,
-        });
-      }
-      scored.sort((a, b) => b.rel - a.rel);
-      if (scored.length) {
-        const winner = scored[0];
-        usedPlateIds.add(winner.id);
-        return {
-          src: `/api/wire?img=${encodeURIComponent(winner.rawImg)}`,
-          title: winner.title,
-          artist: "",
-          date: "",
-          source: "Wikimedia Commons",
-          url: winner.url,
-        };
-      }
+    if (!res.ok) return null;
+    const data = await res.json();
+    const pages = Object.values(data?.query?.pages || []);
+    const scored = [];
+    for (const p of pages) {
+      const info = p?.imageinfo?.[0];
+      const rawImg = info?.thumburl || info?.url;
+      if (!rawImg || !/^https:\/\/(upload|thumb)\.wikimedia\.org\//i.test(rawImg)) continue;
+      if (!/\.(jpe?g|png|webp)(\?|$)/i.test(rawImg)) continue;
+      const cleanName = cleanArtworkTitle(p.title || "");
+      if (!cleanName || SKIP_ART_RE.test(cleanName)) continue;
+      if (domain.id !== "RELIGION" && RELIGIOUS_ART_RE.test(cleanName)) continue;
+      const pid = `wm:${p.pageid}`;
+      if (usedPlateIds.has(pid)) continue;
+      const rel = scoreArtworkRelevance(cleanName, "", domain, concreteWords);
+      if (rel < 6) continue;
+      scored.push({
+        id: pid,
+        rel,
+        seen: isPlateSeen(pid, cleanName),
+        title: cleanName.slice(0, 90),
+        artist: "",
+        date: "",
+        source: "Wikimedia Commons",
+        url: info?.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(p.title || "")}`,
+        rawImg,
+      });
     }
-  } catch {
-    // No plate available
+    return pickFreshWinner(scored);
+  }
+
+  const providers = shuffle([tryCleveland, tryVA, tryWikimedia]);
+  for (const provider of providers) {
+    try {
+      const plate = await provider();
+      if (plate) return plate;
+    } catch {}
   }
 
   return null;
@@ -1892,24 +1889,38 @@ export async function onRequestGet({ request }) {
     }
   }
 
-  // Client-supplied rolling history of recently seen story keys & themes so every refresh feels genuinely fresh
+  // Client-supplied rolling history of recently seen stories, historical texts, art plates & domains
   const seenKeys = new Set(
     (url.searchParams.get("seen") || "")
       .split(",")
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean)
-      .slice(0, 40)
+      .slice(0, 90)
+  );
+  const seenThenKeys = new Set(
+    (url.searchParams.get("seenThen") || "")
+      .split(",")
+      .map((s) => normalizeKey(s))
+      .filter(Boolean)
+      .slice(0, 60)
+  );
+  const seenArtKeys = new Set(
+    (url.searchParams.get("seenArt") || "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+      .slice(0, 90)
   );
   const avoidDomains = new Set(
     (url.searchParams.get("avoid") || "")
       .split(",")
       .map((s) => s.trim().toUpperCase())
       .filter(Boolean)
-      .slice(0, 12)
+      .slice(0, 14)
   );
 
-  // Sample 10 diverse full-text feeds (5 open-web + 5 independent) -> keeps total subrequests <= ~30 (well under CF's 50 limit)
-  const openWebFeeds = shuffle(NOW_FEEDS.filter((f) => !f.isSubstack)).slice(0, 5);
+  // Sample 11 diverse full-text feeds (6 open-web + 5 independent) -> well under CF's 50-subrequest limit
+  const openWebFeeds = shuffle(NOW_FEEDS.filter((f) => !f.isSubstack)).slice(0, 6);
   const substackFeeds = shuffle(NOW_FEEDS.filter((f) => f.isSubstack)).slice(0, 5);
   const sampledFeeds = shuffle([...openWebFeeds, ...substackFeeds]);
 
@@ -1932,33 +1943,32 @@ export async function onRequestGet({ request }) {
     return (item.url || item.title || "").toLowerCase().replace(/^https?:\/\/(www\.)?/, "").slice(0, 48);
   }
 
-  // Mine up to 6 full-text essays from each already-fetched feed (0 extra subrequests, 4x–6x richer pool!)
+  // Mine up to 12 full-text essays from each already-fetched feed (0 extra subrequests, deep archive rotation!)
   const candidatePool = [];
   for (const r of feedResults) {
     if (r.status === "fulfilled" && Array.isArray(r.value) && r.value.length > 0) {
-      const perFeed = shuffle(r.value.slice(0, 6));
+      const perFeed = shuffle(r.value.slice(0, 12));
       const feedDomains = new Set();
       let added = 0;
       for (const item of perFeed) {
         const domId = item.primaryDomain.domain.id;
-        if (feedDomains.has(domId) && added >= 2) continue;
+        if (feedDomains.has(domId) && added >= 3) continue;
         feedDomains.add(domId);
         candidatePool.push(item);
         added++;
-        if (added >= 4) break;
+        if (added >= 6) break;
       }
     }
   }
 
-  // Freshness-weighted stochastic ranking: penalize recently-seen stories & domains and add jitter
-  // so high-quality fresh stories & new topics rotate on every visit/refresh instead of repeating top winners
+  // Strictly prioritize unseen stories & fresh domains; seen stories only serve as last-resort fallback
   const scoredPool = candidatePool.map((item) => {
     const isSeen = seenKeys.has(storyKey(item));
     const domId = item.primaryDomain.domain.id;
     const isAvoidDom = avoidDomains.has(domId);
     const base = item.primaryDomain.score * 1.4 + item.cogencyScore;
-    const freshBonus = (isSeen ? -90 : 28) + (isAvoidDom ? -24 : 14) + Math.random() * 24;
-    return { item, rank: base + freshBonus };
+    const freshBonus = (isSeen ? -500 : 40) + (isAvoidDom ? -28 : 16) + Math.random() * 28;
+    return { item, isSeen, rank: base + freshBonus };
   });
   scoredPool.sort((a, b) => b.rank - a.rank);
 
@@ -1966,8 +1976,9 @@ export async function onRequestGet({ request }) {
   const usedDomains = new Set();
   const usedPubs = new Set();
 
-  // Pass 1: Fresh unseen stories across distinct concrete domains + distinct publications
-  for (const { item } of scoredPool) {
+  // Pass 1: Strictly UNSEEN stories across distinct concrete domains + distinct publications
+  for (const { item, isSeen } of scoredPool) {
+    if (isSeen) continue;
     const domId = item.primaryDomain.domain.id;
     if (usedDomains.has(domId) || usedPubs.has(item.publication)) continue;
     chosenNow.push(item);
@@ -1976,9 +1987,10 @@ export async function onRequestGet({ request }) {
     if (chosenNow.length >= 6) break;
   }
 
-  // Pass 2: Allow duplicate publication if needed to reach 6 distinct-domain candidates
+  // Pass 2: Unseen stories allowing duplicate publication to reach 6 distinct domains
   if (chosenNow.length < 6) {
-    for (const { item } of scoredPool) {
+    for (const { item, isSeen } of scoredPool) {
+      if (isSeen) continue;
       const domId = item.primaryDomain.domain.id;
       if (chosenNow.includes(item) || usedDomains.has(domId)) continue;
       chosenNow.push(item);
@@ -1987,7 +1999,7 @@ export async function onRequestGet({ request }) {
     }
   }
 
-  // Pass 3: Fill remaining slots from strongest remaining classified essays
+  // Pass 3: Remaining unseen stories, then seen fallback only if pool exhausted
   if (chosenNow.length < 6) {
     for (const { item } of scoredPool) {
       if (chosenNow.includes(item)) continue;
@@ -1996,12 +2008,12 @@ export async function onRequestGet({ request }) {
     }
   }
 
-  // Match each chosen NOW essay with a resonant historical counterpart
+  // Match each chosen NOW essay with a fresh resonant historical counterpart
   const usedArchiveTitles = new Set();
   const rawPairs = (
     await Promise.all(
       chosenNow.map(async (nowItem) => {
-        const thenItem = await fetchResonantArchivalEcho(nowItem, usedArchiveTitles);
+        const thenItem = await fetchResonantArchivalEcho(nowItem, usedArchiveTitles, seenThenKeys);
         if (!thenItem) return null;
         return {
           now: nowItem,
@@ -2014,14 +2026,14 @@ export async function onRequestGet({ request }) {
   ).filter(Boolean);
 
   // Rank with freshness jitter so Pair #1 (Featured Hero) rotates cleanly across high-resonance pairings
-  rawPairs.sort((a, b) => (b.resonance + Math.random() * 14) - (a.resonance + Math.random() * 14));
+  rawPairs.sort((a, b) => (b.resonance + Math.random() * 16) - (a.resonance + Math.random() * 16));
   const topPairs = rawPairs.slice(0, 5);
 
-  // Fetch a subject-matched museum artwork plate & sharpen NOW excerpt to converse directly with THEN
+  // Fetch a fresh subject-matched museum artwork plate & sharpen NOW excerpt to converse directly with THEN
   const usedPlateIds = new Set();
   const pairs = await Promise.all(
     topPairs.map(async (entry, idx) => {
-      const plate = await fetchSubjectMatchedPlate(entry, usedPlateIds);
+      const plate = await fetchSubjectMatchedPlate(entry, usedPlateIds, seenArtKeys);
       const deltaYears = Math.max(10, (entry.now.year || 2026) - (entry.then.year || 1900));
       const themes = extractConnectingThemes(entry.now, entry.then, entry.primaryDomain);
 

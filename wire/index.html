@@ -2108,11 +2108,15 @@
 
       function getWireHistoryParams() {
         try {
-          const seen = JSON.parse(localStorage.getItem("ck_wire_seen_v1") || "[]");
+          const seen = JSON.parse(localStorage.getItem("ck_wire_seen_v2") || localStorage.getItem("ck_wire_seen_v1") || "[]");
+          const seenThen = JSON.parse(localStorage.getItem("ck_wire_seen_then_v1") || "[]");
+          const seenArt = JSON.parse(localStorage.getItem("ck_wire_seen_art_v1") || "[]");
           const avoid = JSON.parse(localStorage.getItem("ck_wire_avoid_v1") || "[]");
           const qs = new URLSearchParams({ t: String(Date.now()) });
-          if (Array.isArray(seen) && seen.length) qs.set("seen", seen.slice(-25).join(","));
-          if (Array.isArray(avoid) && avoid.length) qs.set("avoid", avoid.slice(-5).join(","));
+          if (Array.isArray(seen) && seen.length) qs.set("seen", seen.slice(-60).join(","));
+          if (Array.isArray(seenThen) && seenThen.length) qs.set("seenThen", seenThen.slice(-40).join(","));
+          if (Array.isArray(seenArt) && seenArt.length) qs.set("seenArt", seenArt.slice(-60).join(","));
+          if (Array.isArray(avoid) && avoid.length) qs.set("avoid", avoid.slice(-8).join(","));
           return qs.toString();
         } catch {
           return `t=${Date.now()}`;
@@ -2121,14 +2125,31 @@
 
       function recordWireHistory(loadedPairs) {
         try {
-          const prevSeen = JSON.parse(localStorage.getItem("ck_wire_seen_v1") || "[]");
+          const prevSeen = JSON.parse(localStorage.getItem("ck_wire_seen_v2") || localStorage.getItem("ck_wire_seen_v1") || "[]");
           const newKeys = loadedPairs
             .map((p) => (p?.now?.url || p?.now?.title || "").toLowerCase().replace(/^https?:\/\/(www\.)?/, "").slice(0, 48))
             .filter(Boolean);
-          const mergedSeen = [...new Set([...(Array.isArray(prevSeen) ? prevSeen : []), ...newKeys])].slice(-30);
-          localStorage.setItem("ck_wire_seen_v1", JSON.stringify(mergedSeen));
+          const mergedSeen = [...new Set([...(Array.isArray(prevSeen) ? prevSeen : []), ...newKeys])].slice(-80);
+          localStorage.setItem("ck_wire_seen_v2", JSON.stringify(mergedSeen));
+
+          const prevThen = JSON.parse(localStorage.getItem("ck_wire_seen_then_v1") || "[]");
+          const newThen = loadedPairs
+            .map((p) => String(p?.then?.title || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 48))
+            .filter(Boolean);
+          const mergedThen = [...new Set([...(Array.isArray(prevThen) ? prevThen : []), ...newThen])].slice(-50);
+          localStorage.setItem("ck_wire_seen_then_v1", JSON.stringify(mergedThen));
+
+          const prevArt = JSON.parse(localStorage.getItem("ck_wire_seen_art_v1") || "[]");
+          const newArt = loadedPairs
+            .map((p) => String(p?.plate?.id || p?.plate?.title || "").toLowerCase().trim().slice(0, 48))
+            .filter(Boolean);
+          const mergedArt = [...new Set([...(Array.isArray(prevArt) ? prevArt : []), ...newArt])].slice(-80);
+          localStorage.setItem("ck_wire_seen_art_v1", JSON.stringify(mergedArt));
+
+          const prevAvoid = JSON.parse(localStorage.getItem("ck_wire_avoid_v1") || "[]");
           const latestDomains = loadedPairs.map((p) => String(p?.themes?.[0] || "").toUpperCase()).filter(Boolean);
-          localStorage.setItem("ck_wire_avoid_v1", JSON.stringify(latestDomains.slice(0, 5)));
+          const mergedAvoid = [...new Set([...(Array.isArray(prevAvoid) ? prevAvoid : []), ...latestDomains])].slice(-10);
+          localStorage.setItem("ck_wire_avoid_v1", JSON.stringify(mergedAvoid));
         } catch {}
       }
 
