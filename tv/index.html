@@ -641,14 +641,18 @@
       }
     }
     @media (max-width: 820px) and (pointer: coarse), (orientation: portrait) and (pointer: coarse) and (max-width: 1120px) {
-      html:not(.tv-embedded, .mac-widget) #tv-grid:not([data-drawer-resized]) .channels {
-        position: relative;
-        flex: 0 0 36px;
-        block-size: 36px;
+      html:not(.mac-widget, .portfolio-embedded):is(.app-embedded, :not(.tv-embedded)) #tv-grid:not([data-drawer-resized]) {
+        --mobile-channel-slot: 36px;
+        --sidebar-h: auto;
       }
-      html:not(.tv-embedded, .mac-widget) #tv-grid:not([data-drawer-resized]) .ch-row {
+      html:not(.mac-widget, .portfolio-embedded):is(.app-embedded, :not(.tv-embedded)) #tv-grid:not([data-drawer-resized]) .channels {
+        position: relative;
+        flex: 0 0 calc(3 * var(--mobile-channel-slot));
+        block-size: calc(3 * var(--mobile-channel-slot));
+      }
+      html:not(.mac-widget, .portfolio-embedded):is(.app-embedded, :not(.tv-embedded)) #tv-grid:not([data-drawer-resized]) .ch-row {
         box-sizing: border-box;
-        block-size: 36px;
+        block-size: var(--mobile-channel-slot);
       }
     }
 
@@ -1310,14 +1314,17 @@
         b.setAttribute("aria-pressed", String(i === idx));
       });
       if (initialTune) {
-        if (!canIntroduceChannels) {
+        channelIntroReady = true;
+        if (!channelIntroPending || reduceMotion) {
+          channelIntroPending = false;
           const position = selectedChannelPosition();
           if (position) channelsEl.scrollTop = position.landing;
+        } else {
+          startChannelIntro();
         }
       } else {
-        channelIntroRequested = false;
-        window.cirkularIntroduceChannels = undefined;
-        rollChannelList(true, fromTap);
+        channelIntroPending = false;
+        rollChannelList({ fromTap });
       }
       if (mobileAppAudio) {
         startMobileStream(fromTap);
@@ -1370,18 +1377,28 @@
       });
     }
 
-    const widgetChannelIntro = document.documentElement.classList.contains("mac-widget");
-    const mobileChannelIntro = document.documentElement.classList.contains("app-embedded")
-      && matchMedia("(max-width: 820px) and (pointer: coarse)").matches;
-    const canIntroduceChannels = (widgetChannelIntro || mobileChannelIntro)
-      && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let channelIntroRequested = false;
+    const embeddedInApp = document.documentElement.classList.contains("app-embedded") && window.parent !== window;
+    let appSplashFinished = !embeddedInApp;
+    let channelIntroReady = false;
+    let channelIntroPending = !document.documentElement.matches(".overview-embedded, .portfolio-embedded")
+      && (isAppEmbeddedTv || !document.documentElement.classList.contains("tv-embedded"));
     let channelIntroFrame = 0;
+    let channelRowAnimation;
 
     function stopChannelIntro() {
       if (channelIntroFrame) cancelAnimationFrame(channelIntroFrame);
       channelIntroFrame = 0;
+      channelRowAnimation?.cancel();
+      channelRowAnimation = undefined;
       channelsEl.classList.remove("is-introducing-channels");
+    }
+
+    function settleChannelIntro() {
+      if (channelIntroFrame) {
+        const position = selectedChannelPosition();
+        if (position) channelsEl.scrollTop = position.landing;
+      }
+      stopChannelIntro();
     }
 
     function selectedChannelPosition() {
@@ -1393,15 +1410,10 @@
       return { row, landing, maxScroll, travel: row.offsetHeight * 5 };
     }
 
-    function rollChannelList(channelChanged = false, fromTap = false) {
-      if (!channelChanged && !channelIntroRequested) return;
+    function rollChannelList({ startup = false, fromTap = false } = {}) {
       const position = selectedChannelPosition();
       if (!position) return;
-      channelIntroRequested = false;
-      const { row, landing } = position;
-      const start = channelsEl.scrollTop;
-      const distance = Math.abs(start - landing);
-      if (distance < 1) return;
+      const { row, landing, maxScroll, travel } = position;
       if (fromTap) {
         const item = row.getBoundingClientRect();
         const strip = channelsEl.getBoundingClientRect();
@@ -1411,12 +1423,25 @@
         channelsEl.scrollTop = landing;
         return;
       }
-      const duration = channelChanged
-        ? Math.min(850, 160 + 90 * distance / Math.max(1, row.offsetHeight))
-        : 850;
+      const start = startup
+        ? (landing >= maxScroll - landing ? Math.max(0, landing - travel) : Math.min(maxScroll, landing + travel))
+        : channelsEl.scrollTop;
+      const distance = Math.abs(start - landing);
+      if (distance < 1) {
+        if (startup) {
+          channelRowAnimation = row.animate([
+            { clipPath: "inset(100% 0 0 0)", transform: "translateY(100%)" },
+            { clipPath: "inset(0)", transform: "translateY(0)" },
+          ], { duration: 420, easing: "ease-out" });
+        }
+        return;
+      }
+      const duration = startup ? 850 : Math.min(850, 160 + 90 * distance / Math.max(1, row.offsetHeight));
       channelsEl.classList.add("is-introducing-channels");
-      const startedAt = performance.now();
+      channelsEl.scrollTop = start;
+      let startedAt;
       function step(now) {
+        startedAt ??= now;
         const progress = Math.min(1, (now - startedAt) / duration);
         channelsEl.scrollTop = landing + (start - landing) * (1 - progress) ** 3;
         if (progress < 1) channelIntroFrame = requestAnimationFrame(step);
@@ -1425,22 +1450,34 @@
       channelIntroFrame = requestAnimationFrame(step);
     }
 
-    if (canIntroduceChannels) {
+    function startChannelIntro() {
+      if (!channelIntroPending || !channelIntroReady || !appSplashFinished
+          || !shellVisible || !stationActive || document.hidden) return;
+      channelIntroPending = false;
+      rollChannelList({ startup: true });
+    }
+
+    if (embeddedInApp) {
       window.cirkularIntroduceChannels = () => {
-        window.cirkularIntroduceChannels = undefined;
-        channelIntroRequested = true;
-        rollChannelList();
+        appSplashFinished = true;
+        startChannelIntro();
       };
     }
     for (const event of ["pointerdown", "wheel", "keydown"]) {
       channelsEl.addEventListener(event, () => {
-        window.cirkularIntroduceChannels = undefined;
-        channelIntroRequested = false;
+        channelIntroPending = false;
         stopChannelIntro();
       }, { passive: true });
     }
 
     let pendingInitialTune = false;
+
+    function tunePendingChannel() {
+      if (!pendingInitialTune) return false;
+      pendingInitialTune = false;
+      tuneChannel(activeCh, false, true);
+      return true;
+    }
 
     async function bootChannels() {
       // Paint fallback channel buttons immediately so the sidebar is never blank during transition
@@ -1464,23 +1501,12 @@
       activeCh = startIdx;
       renderChannelButtons();
       // Never start streaming audio/video if the user already navigated away from TV!
-      if (!shellVisible || !stationActive) {
+      if (!shellVisible || !stationActive || document.hidden) {
         pendingInitialTune = true;
         return;
       }
       pendingInitialTune = false;
       tuneChannel(startIdx, false, true);
-      if (canIntroduceChannels && (window.cirkularIntroduceChannels || channelIntroRequested)) {
-        const position = selectedChannelPosition();
-        if (position) {
-          const { landing, maxScroll, travel } = position;
-          channelsEl.scrollTop = landing >= travel / 2
-            ? Math.max(0, landing - travel)
-            : Math.min(maxScroll, landing + travel);
-        }
-        if (widgetChannelIntro) window.cirkularIntroduceChannels?.();
-        else rollChannelList();
-      }
     }
 
     document.querySelectorAll(".fader-stop").forEach((b) => {
@@ -1663,6 +1689,8 @@
         }
         stationActive = active;
         if (active) {
+          if (tunePendingChannel() || !video.hasAttribute("src")) return;
+          startChannelIntro();
           if (failedChannels.size >= CHANNELS.length) {
             failedChannels.clear();
             tuneRandomChannel();
@@ -1676,8 +1704,7 @@
           }
         } else {
           tvLoaderEngine?.stop();
-          channelIntroRequested = false;
-          stopChannelIntro();
+          settleChannelIntro();
           clearTimeout(reconnectTimer);
           reconnectTimer = undefined;
           clearPlaybackWatch();
@@ -1693,12 +1720,15 @@
         if (stationActive === active) return;
         stationActive = active;
         if (active) {
+          if (tunePendingChannel() || !video.hasAttribute("src")) return;
+          startChannelIntro();
           if (!videoFrameReady && !reduceMotion) tvLoaderEngine?.start();
           if (video.ended && CHANNELS.length > 1) advanceChannel();
           else playWithSmartAudio();
           watchPlayback();
         } else {
           tvLoaderEngine?.stop();
+          settleChannelIntro();
           clearTimeout(reconnectTimer);
           reconnectTimer = undefined;
           clearPlaybackWatch();
@@ -1874,7 +1904,8 @@
       if (video.error) skipUnavailableChannel();
     });
 
-    let shellVisible = !isOverviewTv;
+    let shellVisible = !isOverviewTv
+      && !(window.parent !== window && new URLSearchParams(location.search).get("shell") === "1");
     let channelsBooted = false;
     let renderRaf = 0;
 
@@ -1913,6 +1944,7 @@
           }
         } else {
           tvLoaderEngine?.stop();
+          settleChannelIntro();
           clearTimeout(reconnectTimer);
           reconnectTimer = undefined;
           clearPlaybackWatch();
@@ -1932,9 +1964,12 @@
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         tvLoaderEngine?.stop();
+        settleChannelIntro();
         if (!video.paused) video.pause();
         syncTvRenderLoop();
       } else if (shellVisible && stationActive) {
+        if (tunePendingChannel()) return;
+        startChannelIntro();
         if (!videoFrameReady && !reduceMotion) tvLoaderEngine?.start();
         if (video.paused && video.hasAttribute("src")) playWithSmartAudio();
         syncTvRenderLoop();
@@ -2032,6 +2067,8 @@
       }
 
       handle.addEventListener("pointerdown", (e) => {
+        channelIntroPending = false;
+        settleChannelIntro();
         dragging = true;
         snapped = false;
         startY = e.clientY;
@@ -2063,13 +2100,12 @@
         }
 
         const openingCompactList = !grid.hasAttribute("data-drawer-resized")
-          && !document.documentElement.matches(".tv-embedded, .mac-widget")
-          && matchMedia("(max-width: 820px) and (pointer: coarse)").matches;
+          && getComputedStyle(grid).getPropertyValue("--mobile-channel-slot") !== "";
         grid.dataset.drawerResized = "";
         grid.style.setProperty("--sidebar-h", `${nextH}px`);
         if (openingCompactList) {
-          const active = channelsEl.querySelector('.ch-row[aria-pressed="true"]');
-          if (active) channelsEl.scrollTop = active.offsetTop;
+          const position = selectedChannelPosition();
+          if (position) channelsEl.scrollTop = position.landing;
         }
       });
 
