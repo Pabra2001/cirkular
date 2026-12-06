@@ -641,14 +641,17 @@
       }
     }
     @media (max-width: 820px) and (pointer: coarse), (orientation: portrait) and (pointer: coarse) and (max-width: 1120px) {
+      .app-embedded #tv-grid {
+        --mobile-channel-count: 3;
+      }
       html:not(.mac-widget, .portfolio-embedded):is(.app-embedded, :not(.tv-embedded)) #tv-grid:not([data-drawer-resized]) {
         --mobile-channel-slot: 36px;
         --sidebar-h: auto;
       }
       html:not(.mac-widget, .portfolio-embedded):is(.app-embedded, :not(.tv-embedded)) #tv-grid:not([data-drawer-resized]) .channels {
         position: relative;
-        flex: 0 0 calc(3 * var(--mobile-channel-slot));
-        block-size: calc(3 * var(--mobile-channel-slot));
+        flex: 0 0 calc(var(--mobile-channel-count, 1) * var(--mobile-channel-slot));
+        block-size: calc(var(--mobile-channel-count, 1) * var(--mobile-channel-slot));
       }
       html:not(.mac-widget, .portfolio-embedded):is(.app-embedded, :not(.tv-embedded)) #tv-grid:not([data-drawer-resized]) .ch-row {
         box-sizing: border-box;
