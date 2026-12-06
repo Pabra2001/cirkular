@@ -447,16 +447,27 @@ body[data-scene="upload"], html:has(body[data-scene="upload"]) { background: #00
  .catalog .catalog-strip > button:not([data-centered]) > :is(img, video) { transform:none; }
 }
 
-.art-dialog[data-magnify="true"] :is(.art-image,.art-video):not([hidden]),
-.art-dialog[data-magnified="true"] :is(.art-image,.art-video):not([hidden]) {
- position:absolute;
- inset:0;
- width:100%;
- height:100%;
- max-width:none;
- max-height:none;
- object-fit:cover;
- border-radius:0;
+.art-dialog .art-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.art-dialog .art-image {
+  cursor: zoom-in;
+  transform-origin: center center;
+  will-change: transform;
+}
+.art-dialog[data-magnified="true"] .art-image {
+  image-rendering: pixelated;
+  border-radius: 0 !important;
 }
 .art-dialog .art-caption {
  position: relative;
@@ -841,10 +852,14 @@ html.app-embedded .art-dialog .art-controls a {
     padding: 0 !important;
     background: #000 !important;
   }
-  html:not(.app-embedded) .art-dialog :is(.art-image, .art-video) {
+  html:not(.app-embedded) .art-dialog .art-stage {
     grid-row: 2 !important;
+    padding: 0 12px !important;
+    box-sizing: border-box !important;
+  }
+  html:not(.app-embedded) .art-dialog :is(.art-image, .art-video) {
     width: auto !important;
-    max-width: calc(100vw - 24px) !important;
+    max-width: 100% !important;
     height: auto !important;
     max-height: 100% !important;
     margin: auto !important;
@@ -1208,32 +1223,6 @@ html.app-embedded .art-dialog .art-controls > * {
   grid-row: auto !important;
   margin: 0 !important;
 }
-html:not(.app-embedded) .art-dialog .art-controls [data-art="fullview"],
-html.is-touch-device .art-dialog .art-controls [data-art="fullview"] {
-  display: none !important;
-}
-@media (pointer: coarse), (display-mode: standalone), (min-width: 520px) {
-  html.app-embedded:not(.mac-widget) .art-dialog .art-controls [data-art="fullview"] {
-    display: none !important;
-  }
-}
-@media (min-width: 520px) {
-  html.app-embedded:not(.mac-widget) .art-dialog .art-image,
-  html.app-embedded:not(.mac-widget) .art-dialog .art-video {
-    max-width: 92vw !important;
-    max-height: calc(100dvh - 132px) !important;
-  }
-}
-/* Touch pinch-to-zoom & pan inside Archive artwork inspector (zero layout jump) */
-.art-dialog[data-touch-zoomed="true"] :is(.art-image, .art-video):not([hidden]) {
-  position: relative;
-  z-index: 4;
-}
-.art-dialog[data-touch-zoomed="true"] .art-caption {
-  opacity: 0.14;
-  pointer-events: none;
-  transition: opacity .18s ease;
-}
 .art-dialog .art-controls {
   z-index: 8;
 }
@@ -1246,18 +1235,28 @@ html.app-embedded .art-dialog .art-controls [data-art="upload"] {
 }
 html.app-embedded .art-dialog .art-controls [data-art="invert"] { order: 1; }
 html.app-embedded .art-dialog .art-controls [data-art="download"] { order: 2; }
-html.app-embedded .art-dialog .art-controls [data-art="fullview"] { order: 3; }
-html.app-embedded .art-dialog[data-fullview="true"] .art-image,
-html.app-embedded .art-dialog[data-fullview="true"] .art-video {
-  max-height: calc(100dvh - 120px) !important;
-  max-width: 92vw !important;
+html.app-embedded .art-dialog .art-stage {
+  padding: 10px !important;
+  box-sizing: border-box !important;
 }
-html.mac-widget .art-dialog[data-fullview="true"] .art-image,
-html.mac-widget .art-dialog[data-fullview="true"] .art-video {
+html.app-embedded .art-dialog .art-image,
+html.app-embedded .art-dialog .art-video {
+  width: auto !important;
+  height: auto !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+  margin: auto !important;
+}
+html.mac-widget .art-dialog .art-stage {
+  padding: 6px !important;
+}
+html.mac-widget .art-dialog .art-image,
+html.mac-widget .art-dialog .art-video {
   width: 100% !important;
   height: 100% !important;
-  max-width: 100vw !important;
-  max-height: calc(100dvh - 96px) !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
   object-fit: contain !important;
 }
 html.app-embedded .art-dialog .art-close {
@@ -1274,12 +1273,6 @@ html.app-embedded .art-dialog .art-close {
   color: var(--cirkular-green) !important;
   background: transparent !important;
   z-index: 20 !important;
-}
-html.app-embedded .art-dialog .art-image,
-html.app-embedded .art-dialog .art-video {
-  max-height: calc(100dvh - 156px) !important;
-  max-width: 84vw !important;
-  margin: auto !important;
 }
 html.app-embedded .art-dialog .art-caption {
   padding: 8px 18px max(18px, env(safe-area-inset-bottom)) !important;
@@ -1318,9 +1311,14 @@ html.mac-widget .art-dialog[data-mini-art="true"][open] {
   background: #000 !important;
   overflow: hidden !important;
 }
-html.mac-widget .art-dialog[data-mini-art="true"] :is(.art-image, .art-video) {
+html.mac-widget .art-dialog[data-mini-art="true"] .art-stage {
   position: absolute !important;
   inset: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+html.mac-widget .art-dialog[data-mini-art="true"] :is(.art-image, .art-video) {
   width: 100% !important;
   height: 100% !important;
   max-width: none !important;

@@ -14,6 +14,7 @@ focusVideo.hidden = true;
 focusVideo.setAttribute('aria-hidden', 'true');
 focusVideo.addEventListener('playing', () => { focusVideo.hidden = false; });
 const dialog = document.querySelector('.art-dialog');
+const artStage = dialog.querySelector('.art-stage') || dialog;
 const artwork = dialog.querySelector('img');
 const artVideo = dialog.querySelector('video');
 const download = dialog.querySelector('[download]');
@@ -586,34 +587,16 @@ function inspect(itemIndex) {
   const keepInvert = wasOpen
     ? dialog.querySelector('button[data-art="invert"]')?.getAttribute('aria-pressed') === 'true'
     : true;
-  const keepMag = wasOpen && collection === 'history' && magActive;
-  const keepFullView = miniArt || (wasOpen && fullViewActive);
 
   const muteBtn = dialog.querySelector('button[data-art="mute"]');
   if (muteBtn) {
-    muteBtn.textContent = collection === 'history' ? (keepMag ? 'unmagnify' : 'magnify') : 'unmute';
-    muteBtn.setAttribute('aria-pressed', String(keepMag));
+    muteBtn.textContent = collection === 'history' ? 'magnify' : 'unmute';
+    muteBtn.setAttribute('aria-pressed', 'false');
   }
-  const fullViewBtn = dialog.querySelector('button[data-art="fullview"]');
-  if (fullViewBtn) {
-    fullViewBtn.textContent = 'fullscreen';
-    fullViewBtn.setAttribute('aria-pressed', String(keepFullView));
-  }
-  fullViewActive = keepFullView;
-  dialog.dataset.fullview = String(keepFullView);
   artTouchZoom?.reset(false);
-  if (keepMag) {
-    panX = 0;
-    panY = 0;
-    dragStart = null;
-    applyMagnify();
-  } else {
-    resetMagnify();
-  }
+  resetMagnify();
 
   for (const control of dialog.querySelectorAll('[aria-pressed]')) {
-    if (control.dataset.art === 'mute' && keepMag) continue;
-    if (control.dataset.art === 'fullview') continue;
     if (control.dataset.art === 'invert' && keepInvert) {
       control.setAttribute('aria-pressed', 'true');
       dialog.dataset.invert = 'false';
@@ -641,6 +624,7 @@ function inspect(itemIndex) {
     dialog.dataset[control.dataset.art] = 'false';
   }
   if (!dialog.open) dialog.showModal();
+  setFullView(true);
   if (miniArt) reportMiniArchiveArt(true);
 }
 function selectCollection(next, startIndex = 2) {
@@ -1036,10 +1020,28 @@ let lastTouchSwipe = -Infinity;
 const catalogReady = () => document.body.dataset.scene === 'catalog' && !strip.closest('.catalog').hidden && !dialog.open;
 
 window.addEventListener('wheel', event => {
-  if (event.ctrlKey) return;
   const inCatalog = catalogReady();
   const inDialog = dialog.open;
   if (!inCatalog && !inDialog) return;
+  if (inDialog) {
+    // Trackpad pinch-to-zoom (ctrlKey) on the opened artwork
+    if (event.ctrlKey && !artwork.hidden) {
+      event.preventDefault();
+      const factor = Math.exp(-event.deltaY * 0.012);
+      setArtworkZoom(zoomScale * factor, event.clientX, event.clientY, false);
+      return;
+    }
+    // When zoomed in, two-finger scroll pans the artwork smoothly within the container
+    if (magActive && !artwork.hidden) {
+      event.preventDefault();
+      const clamped = clampPan(zoomScale, panX - event.deltaX, panY - event.deltaY);
+      panX = clamped.x;
+      panY = clamped.y;
+      applyMagnify(false);
+      return;
+    }
+  }
+  if (event.ctrlKey) return;
   event.preventDefault();
   const axis = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
   if (Math.abs(axis) < 12) return;
@@ -1055,7 +1057,25 @@ window.addEventListener('wheel', event => {
 }, {passive:false});
 
 window.addEventListener('keydown', event => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (dialog.open && !artwork.hidden) {
+    if (event.key === '+' || event.key === '=') {
+      event.preventDefault();
+      setArtworkZoom(zoomScale * 1.35, null, null, true);
+      return;
+    }
+    if (event.key === '-') {
+      event.preventDefault();
+      setArtworkZoom(zoomScale / 1.35, null, null, true);
+      return;
+    }
+    if (event.key === '0') {
+      event.preventDefault();
+      resetMagnify(true);
+      return;
+    }
+  }
+  if (event.shiftKey) return;
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
   const dir = event.key === 'ArrowLeft' ? -1 : 1;
   if (dialog.open) {
@@ -1118,52 +1138,140 @@ dialog.addEventListener('touchend', (e) => {
   }
   void fsSwiping;
 }, {passive: true});
-// Magnify & drag-to-pan mode for History dithered artworks
+// Smooth zoom & drag-to-pan within the viewer container (click to zoom, pinch to zoom, drag to move)
+let zoomScale = 1;
 let magActive = false;
 let panX = 0, panY = 0;
 let dragStart = null;
+let didPanDrag = false;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 5;
+const CLICK_ZOOM = 2.4;
 
-function applyMagnify() {
+function clampPan(scale, x, y) {
+  if (scale <= 1.01) return { x: 0, y: 0 };
+  const stageW = artStage.clientWidth || window.innerWidth;
+  const stageH = artStage.clientHeight || window.innerHeight;
+  const baseW = artwork.offsetWidth || stageW;
+  const baseH = artwork.offsetHeight || stageH;
+  // Keep scaled image cleanly bounded inside the container on both axes
+  const maxX = Math.abs(baseW * scale - stageW) * 0.5;
+  const maxY = Math.abs(baseH * scale - stageH) * 0.5;
+  return {
+    x: Math.max(-maxX, Math.min(maxX, x)),
+    y: Math.max(-maxY, Math.min(maxY, y)),
+  };
+}
+
+function applyMagnify(animate = false) {
+  magActive = zoomScale > 1.01;
   dialog.dataset.magnified = String(magActive);
+  const muteBtn = dialog.querySelector('button[data-art="mute"]');
+  if (muteBtn && collection === 'history') {
+    muteBtn.setAttribute('aria-pressed', String(magActive));
+    muteBtn.textContent = magActive ? 'unmagnify' : 'magnify';
+  }
+  artwork.style.transition = animate && !reducedMotion.matches
+    ? 'transform 200ms cubic-bezier(.22, 1, .36, 1)'
+    : 'none';
   if (!magActive) {
     artwork.style.transform = '';
-    artwork.style.cursor = '';
+    artwork.style.cursor = 'zoom-in';
     artwork.style.imageRendering = '';
     return;
   }
   artwork.style.imageRendering = 'pixelated';
   artwork.style.cursor = dragStart ? 'grabbing' : 'grab';
-  artwork.style.transform = `translate(${panX}px, ${panY}px) scale(2.4)`;
+  artwork.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
 }
 
-function resetMagnify() {
+function setArtworkZoom(nextScale, clientX = null, clientY = null, animate = false) {
+  const clampedScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextScale));
+  if (clampedScale <= 1.01) {
+    zoomScale = 1;
+    panX = 0;
+    panY = 0;
+    applyMagnify(animate);
+    return;
+  }
+  let targetX = panX;
+  let targetY = panY;
+  if (clientX !== null && clientY !== null) {
+    const rect = artStage.getBoundingClientRect();
+    const cx = clientX - (rect.left + rect.width * 0.5);
+    const cy = clientY - (rect.top + rect.height * 0.5);
+    const ratio = clampedScale / zoomScale;
+    targetX = cx - (cx - panX) * ratio;
+    targetY = cy - (cy - panY) * ratio;
+  }
+  zoomScale = clampedScale;
+  const bounded = clampPan(zoomScale, targetX, targetY);
+  panX = bounded.x;
+  panY = bounded.y;
+  applyMagnify(animate);
+}
+
+function resetMagnify(animate = false) {
+  zoomScale = 1;
   magActive = false;
   panX = 0;
   panY = 0;
   dragStart = null;
-  applyMagnify();
+  didPanDrag = false;
+  applyMagnify(animate);
 }
 
 artwork.addEventListener('pointerdown', (e) => {
-  if (!magActive) return;
+  if (e.pointerType === 'touch' || (e.button && e.button !== 0) || artwork.hidden) return;
   e.preventDefault();
   artwork.setPointerCapture?.(e.pointerId);
-  dragStart = { x: e.clientX - panX, y: e.clientY - panY };
-  applyMagnify();
+  didPanDrag = false;
+  dragStart = {
+    startClientX: e.clientX,
+    startClientY: e.clientY,
+    originX: panX,
+    originY: panY,
+  };
+  if (magActive) applyMagnify(false);
 });
 artwork.addEventListener('pointermove', (e) => {
-  if (!magActive || !dragStart) return;
-  panX = Math.max(-420, Math.min(420, e.clientX - dragStart.x));
-  panY = Math.max(-420, Math.min(420, e.clientY - dragStart.y));
-  applyMagnify();
+  if (!dragStart || e.pointerType === 'touch') return;
+  const dx = e.clientX - dragStart.startClientX;
+  const dy = e.clientY - dragStart.startClientY;
+  if (!didPanDrag && Math.hypot(dx, dy) > 4) didPanDrag = true;
+  if (!magActive) return;
+  const bounded = clampPan(zoomScale, dragStart.originX + dx, dragStart.originY + dy);
+  panX = bounded.x;
+  panY = bounded.y;
+  applyMagnify(false);
 });
-const endDrag = () => {
+const endDrag = (e) => {
   if (!dragStart) return;
+  const wasDrag = didPanDrag;
+  const clientX = e?.clientX ?? null;
+  const clientY = e?.clientY ?? null;
   dragStart = null;
-  applyMagnify();
+  didPanDrag = false;
+  if (!wasDrag && e?.type === 'pointerup') {
+    if (magActive) {
+      resetMagnify(true);
+    } else {
+      setArtworkZoom(CLICK_ZOOM, clientX, clientY, true);
+    }
+    return;
+  }
+  applyMagnify(false);
 };
 artwork.addEventListener('pointerup', endDrag);
 artwork.addEventListener('pointercancel', endDrag);
+window.addEventListener('resize', () => {
+  if (dialog.open && magActive) {
+    const bounded = clampPan(zoomScale, panX, panY);
+    panX = bounded.x;
+    panY = bounded.y;
+    applyMagnify(false);
+  }
+});
 
 // Full view toggle for embedded desktop web app & Mac widget
 const isMacWidget = document.documentElement.classList.contains('mac-widget');
@@ -1202,11 +1310,6 @@ artVideo.addEventListener('loadedmetadata', () => {
 function setFullView(on, notifyParent = true) {
   fullViewActive = Boolean(on);
   dialog.dataset.fullview = String(fullViewActive);
-  const btn = dialog.querySelector('button[data-art="fullview"]');
-  if (btn) {
-    btn.setAttribute('aria-pressed', String(fullViewActive));
-    btn.textContent = 'fullscreen';
-  }
   if (notifyParent && window.self !== window.top) {
     try {
       window.parent.postMessage({ ckArchiveFullscreen: fullViewActive }, location.origin);
@@ -1216,36 +1319,20 @@ function setFullView(on, notifyParent = true) {
 
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin) return;
-  if (e.data?.ckExitArchiveFullscreen && fullViewActive) {
-    setFullView(false, false);
+  if (e.data?.ckExitArchiveFullscreen && dialog.open) {
+    dialog.close();
   }
 });
 
 dialog.querySelectorAll('button[data-art]').forEach(button => button.addEventListener('click', () => {
   if (button.dataset.art === 'close') {
-    if (magActive) {
-      resetMagnify();
-      const m = dialog.querySelector('button[data-art="mute"]');
-      if (m) {
-        m.setAttribute('aria-pressed', 'false');
-        m.textContent = 'magnify';
-      }
-      return;
-    }
     if (fullViewActive) setFullView(false);
     dialog.close();
     return;
   }
-  if (button.dataset.art === 'fullview') {
-    setFullView(!fullViewActive);
-    return;
-  }
   if (button.dataset.art === 'mute' && collection === 'history') {
-    magActive = !magActive;
-    if (!magActive) { panX = 0; panY = 0; }
-    button.setAttribute('aria-pressed', String(magActive));
-    button.textContent = magActive ? 'unmagnify' : 'magnify';
-    applyMagnify();
+    if (magActive) resetMagnify(true);
+    else setArtworkZoom(CLICK_ZOOM, null, null, true);
     return;
   }
   if (button.dataset.art === 'upload') {

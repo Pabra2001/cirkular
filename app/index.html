@@ -800,7 +800,7 @@
       }
       if (isArchive) {
         if (!archiveLoaded) {
-          frameArchive.src = "/world?embed=app&rev=spatial-color-1#history";
+          frameArchive.src = "/world?embed=app&rev=archive-zoom-1#history";
           archiveLoaded = true;
         } else if (prevMode !== "archive") {
           frameArchive.contentWindow?.cirkularRefreshArchive?.();

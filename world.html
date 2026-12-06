@@ -8,7 +8,7 @@
   <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./media/wordmark.svg" as="image">
 <link rel="stylesheet" href="./cirkular-back-arrow.css?rev=brand-green">
-<link rel="stylesheet" href="world.css?rev=archive-viewer-inset">
+<link rel="stylesheet" href="world.css?rev=archive-zoom-1">
 <link rel="stylesheet" href="./cirkular-pagination.css?rev=apple-bare">
 <script>
 (() => {
@@ -33,7 +33,7 @@
 <style>html.is-archive-route, html.is-archive-route body { background: #000 !important; }</style>
 <script src="./cirkular-nav.js?rev=10"></script>
 <script src="./cirkular-touch-zoom.js?rev=1"></script>
-<script type="module" src="world.js?rev=archive-batch-1"></script>
+<script type="module" src="world.js?rev=archive-zoom-1"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
   <link rel="stylesheet" href="./cirkular-gestures.css?rev=1">
@@ -107,10 +107,11 @@
         <button type="button" id="art-mute-btn" data-art="mute" aria-pressed="true">unmute</button>
         <button type="button" data-art="upload">upload</button>
         <a data-art="download" download>download</a>
-        <button type="button" data-art="fullview" aria-pressed="false">fullscreen</button>
       </div>
-      <img class="art-image" alt="">
-      <video class="art-video" muted loop playsinline aria-label="Archive moving artwork" hidden></video>
+      <div class="art-stage" id="art-stage">
+        <img class="art-image" alt="">
+        <video class="art-video" muted loop playsinline aria-label="Archive moving artwork" hidden></video>
+      </div>
       <div class="art-caption">
         <span>Archive</span>
       </div>
