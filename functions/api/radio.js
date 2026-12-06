@@ -541,6 +541,367 @@ const CHANNELS = {
       "https://stream0.wfmu.org/freeform-128k",
     ],
   },
+
+  // === EXPANDED CURATED INDEPENDENT, COMMUNITY & UNDERGROUND CULTURAL STATIONS ===
+  // AFRICA
+  afrobeat: {
+    id: "afrobeat",
+    name: "AFROBEAT RADIO",
+    city: "LAGOS / LONDON",
+    country: "NG",
+    region: "africa",
+    url: "https://zeno.fm/",
+    streams: ["https://stream.zeno.fm/0r0xa792kwzuv", "https://oroko-radio.radiocult.fm/stream"],
+  },
+  ahenfie: {
+    id: "ahenfie",
+    name: "AHENFIE HIGHLIFE",
+    city: "ACCRA, GHANA",
+    country: "GH",
+    region: "africa",
+    url: "https://radio.localstreamgh.com/",
+    streams: ["https://radio.localstreamgh.com/listen/ahenfie_radio_/radio.mp3", "https://oroko-radio.radiocult.fm/stream"],
+  },
+  // SWANA
+  omkalthom: {
+    id: "omkalthom",
+    name: "UMM KULTHUM ARCHIVE",
+    city: "CAIRO, EGYPT",
+    country: "EG",
+    region: "swana",
+    url: "https://en.wikipedia.org/wiki/Umm_Kulthum",
+    streams: ["https://stream.zeno.fm/zsgrfxg71s8uv", "https://radio.mosaiquefm.net/mosatarab"],
+  },
+  // ASIA
+  casiopea: {
+    id: "casiopea",
+    name: "NONSTOP CASIOPEA",
+    city: "TOKYO, JAPAN",
+    country: "JP",
+    region: "asia",
+    url: "https://en.wikipedia.org/wiki/Casiopea_(band)",
+    streams: ["https://nonstopcasiopea.radioca.st/;", "https://play.streamafrica.net/japancitypop"],
+  },
+  retroko: {
+    id: "retroko",
+    name: "RETRO-KO RADIO",
+    city: "TOKYO, JAPAN",
+    country: "JP",
+    region: "asia",
+    url: "https://radio.retroko.com/",
+    streams: ["https://radio.retroko.com/listen/retroko/radio.mp3", "https://play.streamafrica.net/japancitypop"],
+  },
+  somagoa: {
+    id: "somagoa",
+    name: "SUBURBS OF GOA",
+    city: "GOA / SF",
+    country: "IN",
+    region: "asia",
+    url: "https://somafm.com/suburbsofgoa/",
+    streams: ["https://ice1.somafm.com/suburbsofgoa-128-mp3", "https://azuracast.vibesounds.in:8010/radio.mp3"],
+  },
+  // LATIN AMERICA
+  unisinos: {
+    id: "unisinos",
+    name: "RÁDIO UNISINOS",
+    city: "PORTO ALEGRE, BRAZIL",
+    country: "BR",
+    region: "latam",
+    url: "https://www.unisinos.br/",
+    streams: ["https://servidor16-5.brlogic.com:7064/live", "https://stream-163.zeno.fm/mrutsyhkc3quv"],
+  },
+  nofm: {
+    id: "nofm",
+    name: "NOFM RADIO",
+    city: "MEXICO CITY, MEXICO",
+    country: "MX",
+    region: "latam",
+    url: "https://nofm-radio.com/",
+    streams: ["https://securestreams7.autopo.st/?uri=https://s2.voscast.com:8163/stream", "https://noasrv.caster.fm:10182/live"],
+  },
+  // EUROPE
+  nts2: {
+    id: "nts2",
+    name: "NTS 2",
+    city: "LONDON, UK",
+    country: "GB",
+    region: "europe",
+    url: "https://www.nts.live/",
+    ntsChannel: "2",
+    streams: ["https://stream-relay-geo.ntslive.net/stream2", "https://stream-relay-geo.ntslive.net/stream"],
+  },
+  kiosk: {
+    id: "kiosk",
+    name: "KIOSK RADIO",
+    city: "BRUSSELS, BELGIUM",
+    country: "BE",
+    region: "europe",
+    url: "https://kioskradio.com/",
+    streams: ["https://kioskradiobxl.out.airtime.pro/kioskradiobxl_a", "https://stream-relay-geo.ntslive.net/stream"],
+  },
+  lyl: {
+    id: "lyl",
+    name: "LYL RADIO",
+    city: "LYON, FRANCE",
+    country: "FR",
+    region: "europe",
+    url: "https://lyl.live/",
+    streams: ["https://icecast.lyl.live/live", "https://icecast.radiofrance.fr/fipworld-midfi.mp3?id=radiofrance"],
+  },
+  resonance: {
+    id: "resonance",
+    name: "RESONANCE 104.4FM",
+    city: "LONDON, UK",
+    country: "GB",
+    region: "europe",
+    url: "https://www.resonancefm.com/",
+    streams: ["https://stream.resonance.fm/resonance", "https://stream-relay-geo.ntslive.net/stream2"],
+  },
+  netil: {
+    id: "netil",
+    name: "NETIL RADIO",
+    city: "LONDON, UK",
+    country: "GB",
+    region: "europe",
+    url: "https://www.netilradio.com/",
+    streams: ["https://netilradio.out.airtime.pro/netilradio_a", "https://stream-relay-geo.ntslive.net/stream"],
+  },
+  clydebuilt: {
+    id: "clydebuilt",
+    name: "CLYDE BUILT RADIO",
+    city: "GLASGOW, SCOTLAND",
+    country: "GB",
+    region: "europe",
+    url: "https://clydebuiltradio.com/",
+    streams: ["https://clydebuiltradio.out.airtime.pro/clydebuiltradio_a", "https://stream.subcity.org/listen"],
+  },
+  radio80k: {
+    id: "radio80k",
+    name: "RADIO 80000",
+    city: "MUNICH, GERMANY",
+    country: "DE",
+    region: "europe",
+    url: "https://radio80k.de/",
+    streams: ["https://radio80k.out.airtime.pro/radio80k_a", "https://cashmereradio.out.airtime.pro/cashmereradio_b"],
+  },
+  bytefm: {
+    id: "bytefm",
+    name: "BYTEFM",
+    city: "HAMBURG, GERMANY",
+    country: "DE",
+    region: "europe",
+    url: "https://www.byte.fm/",
+    streams: ["https://bytefm.cast.addradio.de/bytefm/main/mid/stream", "https://cashmereradio.out.airtime.pro/cashmereradio_b"],
+  },
+  tilos: {
+    id: "tilos",
+    name: "TILOS RÁDIÓ 90.3",
+    city: "BUDAPEST, HUNGARY",
+    country: "HU",
+    region: "europe",
+    url: "https://tilos.hu/",
+    streams: ["https://stream.tilos.hu/tilos_128.mp3", "https://cashmereradio.out.airtime.pro/cashmereradio_b"],
+  },
+  neuradio: {
+    id: "neuradio",
+    name: "NEU RADIO",
+    city: "BOLOGNA, ITALY",
+    country: "IT",
+    region: "europe",
+    url: "https://www.neuradio.it/",
+    streams: ["https://nr9.newradio.it/proxy/ebaruffa?mp=/stream", "https://radioraheem.out.airtime.pro/radioraheem_a"],
+  },
+  radiomeuh: {
+    id: "radiomeuh",
+    name: "RADIO MEUH",
+    city: "LA CLUSAZ, FRANCE",
+    country: "FR",
+    region: "europe",
+    url: "https://www.radiomeuh.com/",
+    streams: ["https://radiomeuh.ice.infomaniak.ch/radiomeuh-128.mp3", "https://novazz.ice.infomaniak.ch/novazz-128.mp3"],
+  },
+  rinsefr: {
+    id: "rinsefr",
+    name: "RINSE FRANCE",
+    city: "PARIS, FRANCE",
+    country: "FR",
+    region: "europe",
+    url: "https://rinse.fr/",
+    streams: ["https://radio10.pro-fhi.net/flux-trmqtiat/stream", "https://icecast.radiofrance.fr/fipelectro-midfi.mp3?id=radiofrance"],
+  },
+  fipgroove: {
+    id: "fipgroove",
+    name: "FIP GROOVE",
+    city: "PARIS, FRANCE",
+    country: "FR",
+    region: "europe",
+    url: "https://www.radiofrance.fr/fip/radio-groove",
+    streams: ["https://icecast.radiofrance.fr/fipgroove-midfi.mp3?id=radiofrance", "https://icecast.radiofrance.fr/fipworld-midfi.mp3?id=radiofrance"],
+  },
+  fipjazz: {
+    id: "fipjazz",
+    name: "FIP JAZZ",
+    city: "PARIS, FRANCE",
+    country: "FR",
+    region: "europe",
+    url: "https://www.radiofrance.fr/fip/radio-jazz",
+    streams: ["https://icecast.radiofrance.fr/fipjazz-midfi.mp3?id=radiofrance", "https://icecast.radiofrance.fr/fipgroove-midfi.mp3?id=radiofrance"],
+  },
+  fipelectro: {
+    id: "fipelectro",
+    name: "FIP ELECTRO",
+    city: "PARIS, FRANCE",
+    country: "FR",
+    region: "europe",
+    url: "https://www.radiofrance.fr/fip/radio-electro",
+    streams: ["https://icecast.radiofrance.fr/fipelectro-midfi.mp3?id=radiofrance", "https://icecast.radiofrance.fr/fipworld-midfi.mp3?id=radiofrance"],
+  },
+  fipreggae: {
+    id: "fipreggae",
+    name: "FIP REGGAE",
+    city: "PARIS, FRANCE",
+    country: "FR",
+    region: "europe",
+    url: "https://www.radiofrance.fr/fip/radio-reggae",
+    streams: ["https://icecast.radiofrance.fr/fipreggae-midfi.mp3?id=radiofrance", "https://icecast.radiofrance.fr/fipworld-midfi.mp3?id=radiofrance"],
+  },
+  fiphiphop: {
+    id: "fiphiphop",
+    name: "FIP HIP-HOP",
+    city: "PARIS, FRANCE",
+    country: "FR",
+    region: "europe",
+    url: "https://www.radiofrance.fr/fip/radio-hip-hop",
+    streams: ["https://icecast.radiofrance.fr/fiphiphop-midfi.mp3?id=radiofrance", "https://icecast.radiofrance.fr/fipgroove-midfi.mp3?id=radiofrance"],
+  },
+  // OCEANIA
+  pbs: {
+    id: "pbs",
+    name: "PBS 106.7FM",
+    city: "MELBOURNE, AUSTRALIA",
+    country: "AU",
+    region: "oceania",
+    url: "https://www.pbsfm.org.au/",
+    streams: ["https://playerservices.streamtheworld.com/api/livestream-redirect/3PBS_FMAAC.aac", "https://streamer.fbiradio.com/stream"],
+  },
+  rtrfm: {
+    id: "rtrfm",
+    name: "RTRFM 92.1",
+    city: "PERTH, AUSTRALIA",
+    country: "AU",
+    region: "oceania",
+    url: "https://rtrfm.com.au/",
+    streams: ["https://live.rtrfm.com.au/stream1", "https://streamer.fbiradio.com/stream"],
+  },
+  bfm95: {
+    id: "bfm95",
+    name: "95BFM",
+    city: "AUCKLAND, NEW ZEALAND",
+    country: "NZ",
+    region: "oceania",
+    url: "https://95bfm.com/",
+    streams: ["https://streams.95bfm.com/stream128", "https://s2.radio.co/s2b2b68744/listen"],
+  },
+  // NORTH AMERICA
+  wkcr: {
+    id: "wkcr",
+    name: "WKCR 89.9",
+    city: "NEW YORK, USA",
+    country: "US",
+    region: "namerica",
+    url: "https://www.cc-seas.columbia.edu/wkcr/",
+    streams: ["https://wkcr.streamguys1.com/live", "https://stream0.wfmu.org/freeform-128k"],
+  },
+  wfmudrum: {
+    id: "wfmudrum",
+    name: "WFMU DRUMMER",
+    city: "NEW YORK, USA",
+    country: "US",
+    region: "namerica",
+    url: "https://wfmu.org/",
+    streams: ["https://stream0.wfmu.org/drummer", "https://stream0.wfmu.org/freeform-128k"],
+  },
+  wfmusheena: {
+    id: "wfmusheena",
+    name: "WFMU SHEENA'S",
+    city: "NEW YORK, USA",
+    country: "US",
+    region: "namerica",
+    url: "https://wfmu.org/",
+    streams: ["https://stream0.wfmu.org/sheena", "https://stream0.wfmu.org/freeform-128k"],
+  },
+  kxlu: {
+    id: "kxlu",
+    name: "KXLU 88.9",
+    city: "LOS ANGELES, USA",
+    country: "US",
+    region: "namerica",
+    url: "https://kxlu.com/",
+    streams: ["https://kxlu.streamguys1.com/kxlu-hi", "https://dublab.out.airtime.pro/dublab_a"],
+  },
+  kalx: {
+    id: "kalx",
+    name: "KALX 90.7",
+    city: "BERKELEY, USA",
+    country: "US",
+    region: "namerica",
+    url: "https://www.kalx.berkeley.edu/",
+    streams: ["https://stream.kalx.berkeley.edu:8443/kalx-128.mp3", "https://kexp-mp3-128.streamguys1.com/kexp128.mp3"],
+  },
+  wprb: {
+    id: "wprb",
+    name: "WPRB 103.3",
+    city: "PRINCETON, USA",
+    country: "US",
+    region: "namerica",
+    url: "https://wprb.com/",
+    streams: ["https://wprb.streamguys1.com/listen.mp3", "https://stream0.wfmu.org/freeform-128k"],
+  },
+  cjsw: {
+    id: "cjsw",
+    name: "CJSW 90.9",
+    city: "CALGARY, CANADA",
+    country: "CA",
+    region: "namerica",
+    url: "https://cjsw.com/",
+    streams: ["https://cjsw.leanstream.co/CJSWFM-MP3", "https://delray.ckut.ca:8001/ckut-live-128"],
+  },
+  n10as: {
+    id: "n10as",
+    name: "N10.AS RADIO",
+    city: "MONTREAL, CANADA",
+    country: "CA",
+    region: "namerica",
+    url: "https://n10.as/",
+    streams: ["https://n10as.radiocult.fm/stream", "https://delray.ckut.ca:8001/ckut-live-128"],
+  },
+  kcrw: {
+    id: "kcrw",
+    name: "KCRW ECLECTIC24",
+    city: "LOS ANGELES, USA",
+    country: "US",
+    region: "namerica",
+    url: "https://www.kcrw.com/",
+    streams: ["https://streams.kcrw.com/e24_mp3", "https://dublab.out.airtime.pro/dublab_a"],
+  },
+  somagroove: {
+    id: "somagroove",
+    name: "SOMAFM GROOVE",
+    city: "SAN FRANCISCO, USA",
+    country: "US",
+    region: "namerica",
+    url: "https://somafm.com/groovesalad/",
+    streams: ["https://ice1.somafm.com/groovesalad-128-mp3", "https://ice1.somafm.com/lush-128-mp3"],
+  },
+  somalush: {
+    id: "somalush",
+    name: "SOMAFM LUSH",
+    city: "SAN FRANCISCO, USA",
+    country: "US",
+    region: "namerica",
+    url: "https://somafm.com/lush/",
+    streams: ["https://ice1.somafm.com/lush-128-mp3", "https://ice1.somafm.com/groovesalad-128-mp3"],
+  },
 };
 
 const LEGACY_MAP = {
@@ -548,12 +909,6 @@ const LEGACY_MAP = {
   dub: "fyah",
   punk: "wfmu",
   jazz: "kosmos",
-  nts2: "nts1",
-  fipgroove: "fipmonde",
-  fipelectro: "nova",
-  fipjazz: "fipmonde",
-  fipreggae: "fyah",
-  fiphiphop: "nova",
   rap: "batida",
   club: "quantica",
   expansions: "kosmos",
@@ -561,15 +916,9 @@ const LEGACY_MAP = {
   poolside: "raheem",
   slowfocus: "alhara",
   islandtime: "fyah",
-  rinsefr: "nova",
-  bytefm: "cashmere",
-  tsfjazz: "nova",
-  somagroove: "dublab",
-  somalush: "kexp",
-  somagoa: "mumbai",
+  tsfjazz: "fipjazz",
   somasonic: "ubuntu",
-  wfmudrummer: "wfmu",
-  wfmusheena: "wfmu",
+  wfmudrummer: "wfmudrum",
 };
 
 const CORS_HEADERS = {
@@ -613,207 +962,12 @@ async function fetchNtsLiveShows() {
   }
 }
 
-const RADIO_BROWSER_HOSTS = [
-  "https://de1.api.radio-browser.info",
-  "https://fi1.api.radio-browser.info",
-  "https://at1.api.radio-browser.info",
-];
-
-const REGION_COUNTRIES = {
-  africa: ["GH", "SN", "ZA", "NG", "KE", "MA", "ET", "CI", "TZ", "CM", "UG", "CV", "ZW"],
-  swana: ["LB", "TN", "EG", "TR", "JO", "DZ", "AE", "MA", "GR"],
-  asia: ["JP", "KR", "TW", "TH", "ID", "IN", "VN", "PH", "MY", "SG", "HK"],
-  latam: ["BR", "MX", "CO", "AR", "PE", "CL", "JM", "DO", "PR", "UY", "EC", "BO"],
-  europe: ["PT", "IT", "GR", "FR", "DE", "GB", "SE", "NL", "ES", "BE", "PL", "IE", "DK", "NO", "CH", "AT", "FI"],
-  oceania: ["AU", "NZ"],
-  namerica: ["CA", "US"],
-};
-
-const COUNTRY_NAMES = {
-  GH: "GHANA", SN: "SENEGAL", ZA: "SOUTH AFRICA", NG: "NIGERIA", KE: "KENYA", MA: "MOROCCO",
-  ET: "ETHIOPIA", CI: "CÔTE D'IVOIRE", TZ: "TANZANIA", CM: "CAMEROON", UG: "UGANDA", CV: "CAPE VERDE", ZW: "ZIMBABWE",
-  LB: "LEBANON", PS: "PALESTINE", TN: "TUNISIA", EG: "EGYPT", TR: "TURKEY", JO: "JORDAN", DZ: "ALGERIA", AE: "UAE",
-  JP: "JAPAN", KR: "SOUTH KOREA", TW: "TAIWAN", TH: "THAILAND", ID: "INDONESIA", IN: "INDIA",
-  VN: "VIETNAM", PH: "PHILIPPINES", MY: "MALAYSIA", SG: "SINGAPORE", HK: "HONG KONG",
-  BR: "BRAZIL", MX: "MEXICO", CO: "COLOMBIA", AR: "ARGENTINA", PE: "PERU", CL: "CHILE",
-  JM: "JAMAICA", DO: "DOMINICAN REPUBLIC", PR: "PUERTO RICO", UY: "URUGUAY", EC: "ECUADOR", BO: "BOLIVIA",
-  PT: "PORTUGAL", IT: "ITALY", GR: "GREECE", FR: "FRANCE", DE: "GERMANY", GB: "UK", SE: "SWEDEN",
-  NL: "NETHERLANDS", ES: "SPAIN", BE: "BELGIUM", PL: "POLAND", IE: "IRELAND", DK: "DENMARK",
-  NO: "NORWAY", CH: "SWITZERLAND", AT: "AUSTRIA", FI: "FINLAND", AU: "AUSTRALIA", NZ: "NEW ZEALAND",
-  CA: "CANADA", US: "USA",
-};
-
-const SKIP_RADIO_RE = /\b(news|talk|sport|sports|bible|gospel|church|christian|quran|koran|islamic|sermon|prayer|jesus|christ|catholic|baptist|pentecostal|scanner|police|weather|traffic|airport|atc|test|silence|parliament|business|finance|stock|economy|comedy|audiobook|christmas|xmas|holiday|kids|children|lullaby|sleep|asmr)\b/i;
-
-function shuffleList(arr) {
-  const a = arr.slice();
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-function isSafePublicAudioUrl(raw) {
-  try {
-    const u = new URL(raw);
-    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
-    const h = u.hostname.toLowerCase();
-    if (!h || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal")) return false;
-    if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?|\[?fc|\[?fd|\[?fe80)/i.test(h)) return false;
-    if (/\.m3u8?(\?|$)|\.pls(\?|$)/i.test(u.pathname)) return false;
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function fetchRadioBrowser(path, timeoutMs = 3800) {
-  const hosts = shuffleList(RADIO_BROWSER_HOSTS);
-  for (const host of hosts) {
-    try {
-      const res = await fetch(`${host}${path}`, {
-        headers: { "User-Agent": "CIRKULAR-RADIO/3.0 (https://cirkular.pages.dev)", Accept: "application/json" },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (res.ok) return await res.json();
-    } catch {}
-  }
-  return null;
-}
-
-function formatDiscoveredStation(s, region) {
-  const uuid = String(s.stationuuid || "").trim().toLowerCase();
-  const rawName = decodeEntities(String(s.name || "")).replace(/\s+/g, " ").trim();
-  const name = rawName.length > 26 ? rawName.slice(0, 25).trimEnd() + "…" : rawName;
-  const cc = String(s.countrycode || "").toUpperCase();
-  const state = decodeEntities(String(s.state || "")).replace(/\s+/g, " ").trim();
-  const countryLabel = COUNTRY_NAMES[cc] || String(s.country || cc || region).toUpperCase();
-  const city = state && state.length <= 18 && state.toUpperCase() !== countryLabel
-    ? `${state.toUpperCase()}, ${countryLabel}`
-    : countryLabel;
-
-  const rawTags = String(s.tags || "")
-    .split(",")
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 3 && t.length <= 20 && !SKIP_RADIO_RE.test(t) && !/^\d+$/.test(t));
-  const uniqueTags = [];
-  const seenT = new Set();
-  for (const t of rawTags) {
-    const k = t.toLowerCase();
-    if (seenT.has(k)) continue;
-    seenT.add(k);
-    const label = t.replace(/\b\w/g, (m) => m.toUpperCase());
-    uniqueTags.push({
-      label,
-      url: `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(label + " music")}`,
-    });
-    if (uniqueTags.length >= 3) break;
-  }
-  if (!uniqueTags.length) {
-    uniqueTags.push(
-      { label: countryLabel.replace(/\b\w+/g, (w) => w[0] + w.slice(1).toLowerCase()), url: `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent("Music of " + countryLabel)}` },
-      { label: "Live Radio", url: "https://en.wikipedia.org/wiki/Internet_radio" }
-    );
-  }
-
-  let homepage = String(s.homepage || "").trim();
-  if (!/^https?:\/\//i.test(homepage)) {
-    homepage = `https://www.radio-browser.info/history/${uuid}`;
-  }
-
-  return {
-    id: `rb:${uuid}`,
-    name: name.toUpperCase(),
-    city,
-    country: cc || region.toUpperCase(),
-    region,
-    url: homepage,
-    tags: uniqueTags,
-    discovered: true,
-  };
-}
-
-async function discoverGlobalStations(excludeSet) {
-  const regions = shuffleList(Object.keys(REGION_COUNTRIES));
-  const perRegion = await Promise.all(
-    regions.map(async (region) => {
-      const ccList = shuffleList(REGION_COUNTRIES[region]);
-      // Pick 2 distinct countries per region (or all if only 2 like Oceania/North America)
-      const chosenCC = ccList.slice(0, 2);
-      const bucket = [];
-      for (const cc of chosenCC) {
-        const offset = Math.floor(Math.random() * 25);
-        const rows = await fetchRadioBrowser(
-          `/json/stations/search?countrycode=${cc}&hidebroken=true&is_https=true&order=clickcount&reverse=true&offset=${offset}&limit=16`
-        );
-        if (!Array.isArray(rows)) continue;
-        for (const s of shuffleList(rows)) {
-          const uuid = String(s?.stationuuid || "").trim().toLowerCase();
-          if (!/^[0-9a-f-]{36}$/.test(uuid)) continue;
-          if (excludeSet.has(`rb:${uuid}`) || excludeSet.has(uuid)) continue;
-          if (s.lastcheckok !== 1 || s.hls !== 0) continue;
-          const codec = String(s.codec || "").toUpperCase();
-          if (!/^(MP3|AAC|AAC\+)$/.test(codec)) continue;
-          if ((s.bitrate || 0) < 64) continue;
-          const stream = String(s.url_resolved || s.url || "").trim();
-          if (!isSafePublicAudioUrl(stream)) continue;
-          const checkText = `${s.name || ""} ${s.tags || ""}`;
-          if (!s.name || s.name.trim().length < 2 || SKIP_RADIO_RE.test(checkText)) continue;
-          bucket.push(formatDiscoveredStation(s, region));
-          if (bucket.length >= 3) break;
-        }
-        if (bucket.length >= 3) break;
-      }
-      return bucket;
-    })
-  );
-
-  // Interleave across all 7 regions so every consecutive jump crosses regions & countries
-  const interleaved = [];
-  const usedIds = new Set();
-  const usedNames = new Set();
-  let added = true;
-  while (interleaved.length < 21 && added) {
-    added = false;
-    for (const bucket of perRegion) {
-      while (bucket.length) {
-        const st = bucket.shift();
-        const nameKey = st.name.toLowerCase().slice(0, 20);
-        if (usedIds.has(st.id) || usedNames.has(nameKey)) continue;
-        usedIds.add(st.id);
-        usedNames.add(nameKey);
-        interleaved.push(st);
-        added = true;
-        break;
-      }
-      if (interleaved.length >= 21) break;
-    }
-  }
-  return interleaved;
-}
-
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
-
-  if (url.searchParams.get("discover") === "1") {
-    const excludeParam = url.searchParams.get("exclude") || "";
-    const excludeSet = new Set(
-      excludeParam.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean).slice(0, 250)
-    );
-    const discovered = await discoverGlobalStations(excludeSet);
-    return new Response(JSON.stringify({ stations: discovered }), {
-      headers: {
-        ...CORS_HEADERS,
-        "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "no-store",
-      },
-    });
-  }
 
   if (url.searchParams.get("meta") === "1") {
     const ntsShows = await fetchNtsLiveShows();
@@ -835,48 +989,6 @@ export async function onRequestGet(context) {
   }
 
   const rawKey = (url.searchParams.get("ch") || "oroko").toLowerCase();
-
-  // Proxy verified live-discovered Radio Browser station by UUID (no arbitrary open-proxy URLs!)
-  if (rawKey.startsWith("rb:")) {
-    const uuid = rawKey.slice(3);
-    if (!/^[0-9a-f-]{36}$/.test(uuid)) {
-      return new Response(JSON.stringify({ error: "Invalid station UUID" }), {
-        status: 400,
-        headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" },
-      });
-    }
-    const rows = await fetchRadioBrowser(`/json/stations/byuuid?uuids=${uuid}`, 3500);
-    const hit = Array.isArray(rows) ? rows[0] : null;
-    const streamUrl = String(hit?.url_resolved || hit?.url || "").trim();
-    if (streamUrl && isSafePublicAudioUrl(streamUrl)) {
-      try {
-        const upstream = await fetch(streamUrl, {
-          headers: {
-            "User-Agent": "CIRKULAR-RADIO/3.0",
-            Accept: "audio/mpeg, audio/*;q=0.9, */*;q=0.8",
-          },
-          redirect: "follow",
-        });
-        if (upstream.ok && upstream.body) {
-          const contentType = upstream.headers.get("content-type") || "audio/mpeg";
-          return new Response(upstream.body, {
-            status: 200,
-            headers: {
-              ...CORS_HEADERS,
-              "Content-Type": contentType,
-              "Cache-Control": "no-store, no-cache, must-revalidate",
-              "X-Cirkular-Channel": rawKey,
-            },
-          });
-        }
-      } catch {}
-    }
-    return new Response(JSON.stringify({ error: "Discovered station unavailable" }), {
-      status: 502,
-      headers: { ...CORS_HEADERS, "Content-Type": "application/json; charset=utf-8" },
-    });
-  }
-
   const chKey = LEGACY_MAP[rawKey] || rawKey;
   const channel = CHANNELS[chKey] || CHANNELS.oroko;
 
