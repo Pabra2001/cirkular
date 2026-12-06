@@ -286,6 +286,114 @@
       .cap-mobile { display: inline; }
     }
 
+    /* Mac widget install sheet (zero-friction DMG + Terminal install) */
+    .mac-dialog {
+      margin: auto;
+      padding: 0;
+      width: min(472px, calc(100vw - 32px));
+      border: 1px solid rgba(172, 255, 7, .38);
+      border-radius: 16px;
+      background: #060705;
+      color: #f4f7ef;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, .55);
+      overflow: hidden;
+    }
+    .mac-dialog::backdrop {
+      background: rgba(5, 6, 4, .72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .mac-dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px;
+      border-bottom: 1px solid rgba(172, 255, 7, .22);
+      font: 700 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: #acff07;
+    }
+    .mac-dialog-close {
+      background: transparent;
+      border: 0;
+      color: rgba(172, 255, 7, .7);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+    .mac-dialog-close:hover { color: #acff07; }
+    .mac-dialog-close:focus { outline: none; }
+    .mac-dialog-close:focus-visible { outline: 1px solid #acff07; border-radius: 6px; }
+    .mac-dialog-body {
+      padding: 18px 16px 16px;
+      display: grid;
+      gap: 14px;
+      font: 400 12.5px/1.5 "Cirkular Inter", sans-serif;
+      color: rgba(244, 247, 239, .82);
+    }
+    .mac-install-block {
+      display: grid;
+      gap: 7px;
+    }
+    .mac-install-label {
+      font: 600 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: #acff07;
+    }
+    .mac-cmd-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 10px;
+      border: 1px solid rgba(172, 255, 7, .26);
+      border-radius: 10px;
+      background: rgba(172, 255, 7, .05);
+    }
+    .mac-cmd-row code {
+      font: 500 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #f4f7ef;
+      overflow-x: auto;
+      white-space: nowrap;
+      scrollbar-width: none;
+    }
+    .mac-cmd-row code::-webkit-scrollbar { display: none; }
+    .mac-copy-btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 6px 11px;
+      background: #acff07;
+      color: #060705;
+      font: 700 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .mac-copy-btn:hover { filter: brightness(1.06); }
+    .mac-dialog-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(172, 255, 7, .16);
+      font-size: 11.5px;
+      color: rgba(244, 247, 239, .62);
+    }
+    .mac-dmg-link {
+      color: #acff07;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(172, 255, 7, .45);
+      font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .mac-dmg-link:hover { border-bottom-color: #acff07; }
+
     /* Fullscreen standalone mobile PWA mode — zero green frame, pure edge-to-edge app */
     @media (display-mode: standalone) {
       html, body { background: #000; overflow: hidden; }
@@ -376,6 +484,7 @@
         window.__ckAppIntroActive = false;
         el.style.visibility = "hidden";
         el.style.opacity = "0";
+        window.dispatchEvent(new Event("ck-app-intro-done"));
       };
       const start = () => {
         if (started) return;
@@ -453,7 +562,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=theme-badge-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=widget-fix-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
@@ -465,11 +574,32 @@
 
   <footer class="caption">
     <span class="cap-desktop">
-      <a href="../cirkular-mac.zip?rev=1.8.5" download>Download Mac widget <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
+      <a id="btn-download-mac" href="https://github.com/Pabra2001/cirkular/releases/download/v1.8.6/CIRKULAR-Mac-1.8.6.dmg">Download Mac widget <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
       &nbsp;·&nbsp; On phone, tap Share → Add to Home Screen
     </span>
     <span class="cap-mobile">Tap Share → Add to Home Screen to install as an app</span>
   </footer>
+
+  <dialog class="mac-dialog" id="mac-install-dialog" aria-labelledby="mac-dialog-title">
+    <div class="mac-dialog-head">
+      <span id="mac-dialog-title">CIRKULAR MAC WIDGET · v1.8.6</span>
+      <button class="mac-dialog-close" id="mac-dialog-close" type="button" aria-label="Close">&times;</button>
+    </div>
+    <div class="mac-dialog-body">
+      <div class="mac-install-block">
+        <span class="mac-install-label">Fastest Install (Terminal · No Gatekeeper Warning)</span>
+        <div class="mac-cmd-row">
+          <code id="mac-install-cmd">curl -fsSL https://cirkular.pages.dev/install-mac.sh | sh</code>
+          <button class="mac-copy-btn" id="mac-copy-btn" type="button">Copy</button>
+        </div>
+        <span>Paste into Mac Terminal — installs to Applications and opens automatically.</span>
+      </div>
+      <div class="mac-dialog-foot">
+        <span>Or open the DMG: drag to Applications, then System Settings → Privacy &amp; Security → Open Anyway.</span>
+        <a class="mac-dmg-link" href="https://github.com/Pabra2001/cirkular/releases/download/v1.8.6/CIRKULAR-Mac-1.8.6.dmg">DMG ↓</a>
+      </div>
+    </div>
+  </dialog>
 
   <script>
     const track = document.getElementById("track");
@@ -515,17 +645,46 @@
           frameTv.contentWindow.cirkularResumeFromTap?.();
         }
       });
+    }
+    {
       const intro = document.querySelector(".launch-intro");
       function introduceTvChannels() {
-        if (activeMode === "tv" && !document.hidden && getComputedStyle(intro).visibility === "hidden") {
+        const introHidden = !intro || !window.__ckAppIntroActive || getComputedStyle(intro).visibility === "hidden";
+        if (activeMode === "tv" && !document.hidden && introHidden) {
           frameTv.contentWindow.cirkularIntroduceChannels?.();
         }
       }
       frameTv.addEventListener("load", introduceTvChannels);
-      intro.addEventListener("animationend", event => {
+      window.addEventListener("ck-app-intro-done", () => {
+        retryVisibleTv();
+        introduceTvChannels();
+      });
+      intro?.addEventListener("animationend", event => {
         if (event.animationName !== "launch-reveal") return;
         retryVisibleTv();
         introduceTvChannels();
+      });
+    }
+
+    {
+      const dlBtn = document.getElementById("btn-download-mac");
+      const macDialog = document.getElementById("mac-install-dialog");
+      const macClose = document.getElementById("mac-dialog-close");
+      const macCopy = document.getElementById("mac-copy-btn");
+      const macCmd = document.getElementById("mac-install-cmd");
+      dlBtn?.addEventListener("click", () => {
+        if (macDialog && !macDialog.open) macDialog.showModal();
+      });
+      macClose?.addEventListener("click", () => macDialog?.close());
+      macDialog?.addEventListener("click", (e) => {
+        if (e.target === macDialog) macDialog.close();
+      });
+      macCopy?.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(macCmd.textContent.trim());
+          macCopy.textContent = "Copied";
+          setTimeout(() => { macCopy.textContent = "Copy"; }, 1800);
+        } catch {}
       });
     }
 

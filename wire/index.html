@@ -1170,74 +1170,48 @@
       html.app-embedded .pager-btn { padding: 10px 4px; }
     }
 
-    /* Stage 2: Compact widget (226px–300px wide or 256px–360px tall) */
-    @media (max-width: 300px), (max-height: 360px) {
-      html.app-embedded .axis-visual,
-      html.app-embedded .axis-plate,
-      html.app-embedded .plate-caption { display: none !important; }
-      html.app-embedded .top {
-        height: 30px;
-      }
-      html.app-embedded .wire-loader {
-        top: 30px;
-      }
-      html.app-embedded .shell {
-        padding-top: 30px;
-        grid-template-rows: minmax(0, 1fr);
-      }
-      html.app-embedded .widget-pager { display: none; }
-      html.app-embedded .wordmark-mask { height: 11px; }
-      html.app-embedded .dot-suffix { font-size: 10.5px; }
-      html.app-embedded .live-dot { width: 4px; height: 4px; transform: translateY(-6px); }
-      html.app-embedded .hero {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        padding: 12px 14px;
-        gap: 11px;
-      }
-      html.app-embedded .hero-now,
-      html.app-embedded .hero-then,
-      html.app-embedded .hero-axis {
-        padding: 0;
-        border: 0;
-        gap: 4px;
-      }
-      html.app-embedded .hero-axis {
-        padding-bottom: 8px;
-        border-bottom: 1px solid var(--rule-soft);
-      }
-      html.app-embedded .axis-top { font-size: 9.5px; }
-      html.app-embedded .axis-bottom { font-size: 9px; }
-      html.app-embedded .hero-now .kicker,
-      html.app-embedded .hero-now .copy,
-      html.app-embedded .hero-now .action-row,
-      html.app-embedded .hero-then .kicker,
-      html.app-embedded .hero-then .archive-copy,
-      html.app-embedded .hero-then .action-row {
-        display: none;
+    /* Narrow desktop/Mac widget reading fit (281px–340px wide): keep full 36px header, article, plate & pager */
+    @media (max-width: 340px) {
+      html.app-embedded .hero-now {
+        padding: 14px 15px 16px;
+        gap: 9px;
       }
       html.app-embedded .hero-now h1 {
-        margin-top: 0;
-        font-size: clamp(14px, 6.2vw, 18px);
-        line-height: 1.14;
-        -webkit-line-clamp: 3;
+        font-size: clamp(16px, 6vw, 19px);
+        line-height: 1.15;
+      }
+      html.app-embedded .hero-now .copy {
+        font-size: 12.5px;
+        line-height: 1.54;
+      }
+      html.app-embedded .hero-axis {
+        padding: 15px 15px;
+        gap: 9px;
+      }
+      html.app-embedded .axis-plate {
+        width: 144px;
+        height: 178px;
       }
       html.app-embedded .hero-then {
-        padding-top: 10px;
-        border-top: 1px solid var(--rule-soft);
+        padding: 14px 15px 18px;
+        gap: 9px;
       }
       html.app-embedded .hero-then h2 {
-        margin-top: 0;
-        font-size: clamp(12px, 5.2vw, 15px);
+        font-size: clamp(14.5px, 5.2vw, 17px);
         line-height: 1.18;
-        -webkit-line-clamp: 2;
+      }
+      html.app-embedded .hero-then .archive-copy {
+        font-size: 12px;
+        line-height: 1.54;
+      }
+      html.app-embedded .widget-pager {
+        padding: 0 15px;
       }
     }
 
-    /* Stage 3: Smallest mini square pill widget (<= 225px wide or <= 255px tall, down to 140x110)
+    /* Compact & mini square pill widget (<= 280px wide or <= 360px tall, aligned with TV/Radio/Archive)
        Editorial micro-card: color-dithered art atmosphere + NOW headline + THEN author/title + ‹ 1/5 › */
-    @media (max-width: 225px), (max-height: 255px) {
+    @media (max-width: 280px), (max-height: 360px) {
       html.app-embedded,
       html.app-embedded body {
         height: 100dvh;

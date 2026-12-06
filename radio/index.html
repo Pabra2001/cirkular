@@ -98,7 +98,9 @@
     }
 
     .top-bar a { pointer-events: auto; }
-    .radio-embedded .top-bar {
+    .radio-embedded .top-bar,
+    html.app-embedded .top-bar,
+    html.mac-widget .top-bar {
       justify-content: flex-end !important;
       height: 36px;
       padding: 0 16px;
@@ -383,7 +385,7 @@
 
     @media (max-width: 640px) {
       :root { --radio-page-gutter: 16px; }
-      .top-bar { padding: 14px var(--radio-page-gutter); }
+      html:not(.radio-embedded, .app-embedded, .mac-widget) .top-bar { padding: 14px var(--radio-page-gutter); }
     }
     html.app-embedded .top-bar,
     html.mac-widget .top-bar,
@@ -525,7 +527,7 @@
     </div>
     <div class="station-show" id="station-show">LIVE UNDERGROUND · LEFTFIELD · CLUB</div>
   </nav>
-  <a class="radio-get-app" id="btn-radio-app" href="../cirkular-mac.zip" download style="display:inline-flex;align-items:center;gap:5px;"><span id="btn-radio-app-label">WIDGET</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
+  <a class="radio-get-app" id="btn-radio-app" href="https://github.com/Pabra2001/cirkular/releases/download/v1.8.6/CIRKULAR-Mac-1.8.6.dmg" style="display:inline-flex;align-items:center;gap:5px;"><span id="btn-radio-app-label">WIDGET</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
 
   <script src="../cirkular-3d-engine.js?v=14"></script>
   <script>

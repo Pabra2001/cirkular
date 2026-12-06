@@ -712,7 +712,7 @@
     .tv-mini-color { display: none; }
 
     /* Progressive compact Mac widget modes for CIRKULAR.tv down to mini square pill */
-    @media (max-width: 290px), (max-height: 390px) {
+    @media (max-width: 280px), (max-height: 360px) {
       html.mac-widget body {
         grid-template-rows: minmax(0, 1fr) !important;
       }
@@ -904,7 +904,7 @@
             </svg>
           </button>
           <button class="util-btn" id="btn-fs" aria-pressed="false" type="button">FULLSCREEN</button>
-          <a class="util-btn tv-get-app" id="btn-tv-app" href="../cirkular-mac.zip" download style="text-decoration:none;margin-left:auto;display:inline-flex;align-items:center;gap:5px;"><span id="btn-tv-app-label">WIDGET</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
+          <a class="util-btn tv-get-app" id="btn-tv-app" href="https://github.com/Pabra2001/cirkular/releases/download/v1.8.6/CIRKULAR-Mac-1.8.6.dmg" style="text-decoration:none;margin-left:auto;display:inline-flex;align-items:center;gap:5px;"><span id="btn-tv-app-label">WIDGET</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
         </div>
       </div>
     </aside>
@@ -1310,14 +1310,16 @@
         b.setAttribute("aria-pressed", String(i === idx));
       });
       if (initialTune) {
-        if (!canIntroduceChannels) {
+        channelIntroReady = true;
+        if (!channelIntroPending) {
           const position = selectedChannelPosition();
           if (position) channelsEl.scrollTop = position.landing;
+        } else {
+          maybeStartChannelIntro();
         }
       } else {
-        channelIntroRequested = false;
-        window.cirkularIntroduceChannels = undefined;
-        rollChannelList(true, fromTap);
+        channelIntroPending = false;
+        rollChannelList({ startup: false, fromTap });
       }
       if (mobileAppAudio) {
         startMobileStream(fromTap);
@@ -1371,14 +1373,21 @@
     }
 
     const widgetChannelIntro = document.documentElement.classList.contains("mac-widget");
-    const mobileChannelIntro = document.documentElement.classList.contains("app-embedded")
-      && matchMedia("(max-width: 820px) and (pointer: coarse)").matches;
-    const canIntroduceChannels = (widgetChannelIntro || mobileChannelIntro)
+    const embeddedInAppFrame = document.documentElement.classList.contains("app-embedded")
+      && window.parent !== window;
+    const canIntroduceChannels = !document.documentElement.matches(".overview-embedded, .portfolio-embedded")
+      && (widgetChannelIntro || document.documentElement.classList.contains("app-embedded")
+        || !document.documentElement.classList.contains("tv-embedded"))
       && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let channelIntroRequested = false;
+    let channelIntroPending = canIntroduceChannels;
+    let channelIntroReady = false;
+    let appSplashFinished = !embeddedInAppFrame;
     let channelIntroFrame = 0;
+    let channelIntroTimer = 0;
 
     function stopChannelIntro() {
+      if (channelIntroTimer) clearTimeout(channelIntroTimer);
+      channelIntroTimer = 0;
       if (channelIntroFrame) cancelAnimationFrame(channelIntroFrame);
       channelIntroFrame = 0;
       channelsEl.classList.remove("is-introducing-channels");
@@ -1387,21 +1396,17 @@
     function selectedChannelPosition() {
       const row = channelsEl.querySelector('.ch-row[aria-pressed="true"]');
       if (!row) return null;
-      const maxScroll = channelsEl.scrollHeight - channelsEl.clientHeight;
+      const maxScroll = Math.max(0, channelsEl.scrollHeight - channelsEl.clientHeight);
       const landing = Math.max(0, Math.min(maxScroll, channelsEl.scrollTop
         + row.getBoundingClientRect().top - channelsEl.getBoundingClientRect().top));
       return { row, landing, maxScroll, travel: row.offsetHeight * 5 };
     }
 
-    function rollChannelList(channelChanged = false, fromTap = false) {
-      if (!channelChanged && !channelIntroRequested) return;
+    function rollChannelList({ startup = false, fromTap = false } = {}) {
+      stopChannelIntro();
       const position = selectedChannelPosition();
       if (!position) return;
-      channelIntroRequested = false;
-      const { row, landing } = position;
-      const start = channelsEl.scrollTop;
-      const distance = Math.abs(start - landing);
-      if (distance < 1) return;
+      const { row, landing, maxScroll, travel } = position;
       if (fromTap) {
         const item = row.getBoundingClientRect();
         const strip = channelsEl.getBoundingClientRect();
@@ -1411,34 +1416,67 @@
         channelsEl.scrollTop = landing;
         return;
       }
-      const duration = channelChanged
-        ? Math.min(850, 160 + 90 * distance / Math.max(1, row.offsetHeight))
-        : 850;
+      const start = startup
+        ? (landing >= maxScroll - landing
+          ? Math.max(0, landing - travel)
+          : Math.min(maxScroll, landing + travel))
+        : channelsEl.scrollTop;
+      const distance = Math.abs(start - landing);
+      if (distance < 1) {
+        channelsEl.scrollTop = landing;
+        return;
+      }
+      const duration = startup
+        ? 850
+        : Math.min(850, 160 + 90 * distance / Math.max(1, row.offsetHeight));
+      // Suspend scroll-snap BEFORE jumping to start so WebKit does not snap back before frame 1
       channelsEl.classList.add("is-introducing-channels");
-      const startedAt = performance.now();
+      channelsEl.scrollTop = start;
+      let startedAt;
       function step(now) {
+        if (startedAt === undefined) startedAt = now;
         const progress = Math.min(1, (now - startedAt) / duration);
         channelsEl.scrollTop = landing + (start - landing) * (1 - progress) ** 3;
-        if (progress < 1) channelIntroFrame = requestAnimationFrame(step);
-        else stopChannelIntro();
+        if (progress < 1) {
+          channelIntroFrame = requestAnimationFrame(step);
+        } else {
+          channelsEl.scrollTop = landing;
+          stopChannelIntro();
+        }
       }
       channelIntroFrame = requestAnimationFrame(step);
     }
 
+    function maybeStartChannelIntro() {
+      if (!channelIntroPending || !channelIntroReady || !appSplashFinished
+          || !shellVisible || !stationActive || document.hidden) return;
+      channelIntroPending = false;
+      const run = () => {
+        channelIntroTimer = 0;
+        rollChannelList({ startup: true });
+      };
+      if (widgetChannelIntro) {
+        channelIntroTimer = setTimeout(run, 140);
+      } else {
+        channelIntroFrame = requestAnimationFrame(run);
+      }
+    }
+
     if (canIntroduceChannels) {
       window.cirkularIntroduceChannels = () => {
-        window.cirkularIntroduceChannels = undefined;
-        channelIntroRequested = true;
-        rollChannelList();
+        appSplashFinished = true;
+        maybeStartChannelIntro();
       };
     }
     for (const event of ["pointerdown", "wheel", "keydown"]) {
       channelsEl.addEventListener(event, () => {
-        window.cirkularIntroduceChannels = undefined;
-        channelIntroRequested = false;
+        channelIntroPending = false;
         stopChannelIntro();
       }, { passive: true });
     }
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && channelIntroPending) maybeStartChannelIntro();
+    });
 
     let pendingInitialTune = false;
 
@@ -1470,17 +1508,6 @@
       }
       pendingInitialTune = false;
       tuneChannel(startIdx, false, true);
-      if (canIntroduceChannels && (window.cirkularIntroduceChannels || channelIntroRequested)) {
-        const position = selectedChannelPosition();
-        if (position) {
-          const { landing, maxScroll, travel } = position;
-          channelsEl.scrollTop = landing >= travel / 2
-            ? Math.max(0, landing - travel)
-            : Math.min(maxScroll, landing + travel);
-        }
-        if (widgetChannelIntro) window.cirkularIntroduceChannels?.();
-        else rollChannelList();
-      }
     }
 
     document.querySelectorAll(".fader-stop").forEach((b) => {
@@ -1674,6 +1701,7 @@
             playMobileTv(fromTap);
             watchPlayback();
           }
+          maybeStartChannelIntro();
         } else {
           tvLoaderEngine?.stop();
           channelIntroRequested = false;
@@ -1697,6 +1725,7 @@
           if (video.ended && CHANNELS.length > 1) advanceChannel();
           else playWithSmartAudio();
           watchPlayback();
+          maybeStartChannelIntro();
         } else {
           tvLoaderEngine?.stop();
           clearTimeout(reconnectTimer);
