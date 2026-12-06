@@ -373,11 +373,9 @@
       window.__ckAppIntroActive = true;
       let started = false;
       const finish = () => {
-        if (!window.__ckAppIntroActive) return;
         window.__ckAppIntroActive = false;
         el.style.visibility = "hidden";
         el.style.opacity = "0";
-        document.dispatchEvent(new Event("ck-app-intro-finished"));
       };
       const start = () => {
         if (started) return;
@@ -455,7 +453,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=channel-roll-3" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=theme-badge-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
@@ -517,22 +515,22 @@
           frameTv.contentWindow.cirkularResumeFromTap?.();
         }
       });
-    }
-
-    const appParams = new URLSearchParams(location.search);
-    const isOverviewApp = appParams.get("embed") === "overview";
-    let shellVisible = !isOverviewApp && !(window.parent !== window && appParams.get("shell") === "1");
-
-    function introduceTvChannels() {
-      if (!isOverviewApp && shellVisible && activeMode === "tv" && !document.hidden && !window.__ckAppIntroActive) {
-        frameTv.contentWindow.cirkularIntroduceChannels?.();
+      const intro = document.querySelector(".launch-intro");
+      function introduceTvChannels() {
+        if (activeMode === "tv" && !document.hidden && getComputedStyle(intro).visibility === "hidden") {
+          frameTv.contentWindow.cirkularIntroduceChannels?.();
+        }
       }
+      frameTv.addEventListener("load", introduceTvChannels);
+      intro.addEventListener("animationend", event => {
+        if (event.animationName !== "launch-reveal") return;
+        retryVisibleTv();
+        introduceTvChannels();
+      });
     }
 
-    document.addEventListener("ck-app-intro-finished", () => {
-      retryVisibleTv();
-      introduceTvChannels();
-    });
+    let shellVisible = new URLSearchParams(location.search).get("embed") !== "overview";
+    const isOverviewApp = new URLSearchParams(location.search).get("embed") === "overview";
 
     function syncStationAudio(visible, retuneRadio = false, activateTvAudio = false) {
       const effectiveVisible = visible && shellVisible;
@@ -544,10 +542,7 @@
         || (radioKeepAlive && (activeMode === "shop" || activeMode === "archive" || activeMode === "wire")));
       if (!tvActive) frameTv.contentWindow.cirkularSetActive?.(false);
       if (!radioAudio) frameRadio.contentWindow.cirkularSetActive?.(false, false, false);
-      if (tvActive) {
-        frameTv.contentWindow.cirkularSetActive?.(true, activateTvAudio);
-        introduceTvChannels();
-      }
+      if (tvActive) frameTv.contentWindow.cirkularSetActive?.(true, activateTvAudio);
       if (radioAudio) frameRadio.contentWindow.cirkularSetActive?.(true, retuneRadio, radioVisual);
       if (archiveLoaded) {
         try { frameArchive.contentWindow?.postMessage({ type: "ck-shell-state", visible: effectiveVisible && activeMode === "archive" }, location.origin); } catch {}
