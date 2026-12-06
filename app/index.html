@@ -562,7 +562,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=widget-fix-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=standalone-3strip-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
@@ -741,10 +741,14 @@
       frameRadio.contentWindow.cirkularSetVisualActive?.(false);
     });
 
+    const isStandaloneTouchApp = window.self === window.top
+      && (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true)
+      && (matchMedia("(pointer: coarse)").matches || matchMedia("(any-pointer: coarse)").matches);
+
     function bootAppFramesIfAwake() {
       if (!shellVisible && isOverviewApp) return;
       if (frameTv && frameTv.dataset.src && frameTv.getAttribute("src") === "about:blank") {
-        frameTv.src = frameTv.dataset.src;
+        frameTv.src = isStandaloneTouchApp ? `${frameTv.dataset.src}&standalone=1` : frameTv.dataset.src;
       }
       if (mobileAudio && !radioLoaded) {
         frameRadio.src = "/radio/?embed=app&rev=global-44-1";

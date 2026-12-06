@@ -677,6 +677,20 @@
     html.mac-widget .tv-get-app { display: none !important; }
     .app-embedded #tv-grid,
     .portfolio-embedded #tv-grid { --sidebar-h: 218px; }
+    @media (max-width: 820px) and (min-height: 500px), (orientation: portrait) and (max-width: 1120px) and (min-height: 500px) {
+      html.app-standalone-mobile:not(.mac-widget, .portfolio-embedded) #tv-grid:not([data-drawer-resized]) {
+        --sidebar-h: auto;
+        --standalone-ch-row: 45px;
+      }
+      html.app-standalone-mobile:not(.mac-widget, .portfolio-embedded) #tv-grid:not([data-drawer-resized]) .channels {
+        flex: 0 0 calc(3 * var(--standalone-ch-row));
+        block-size: calc(3 * var(--standalone-ch-row));
+      }
+      html.app-standalone-mobile:not(.mac-widget, .portfolio-embedded) #tv-grid:not([data-drawer-resized]) .ch-row {
+        box-sizing: border-box;
+        block-size: var(--standalone-ch-row);
+      }
+    }
     html.app-embedded body,
     html.mac-widget body,
     html.portfolio-embedded body {
@@ -831,6 +845,9 @@
       let embedded = !isOverview && !isShell && embed.has("embed");
       if (isOverview) document.documentElement.classList.add("overview-embedded");
       if (embed.get("embed") === "app") document.documentElement.classList.add("app-embedded");
+      if (embed.get("embed") === "app" && embed.get("standalone") === "1") {
+        document.documentElement.classList.add("app-standalone-mobile");
+      }
       if (window.webkit?.messageHandlers?.haptic) document.documentElement.classList.add("mac-widget");
       try { if (!isOverview && !isShell && window.self !== window.top) embedded = true; } catch { if (!isOverview && !isShell) embedded = true; }
       if (embedded) document.documentElement.classList.add("tv-embedded");
