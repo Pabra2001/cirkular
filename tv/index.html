@@ -727,64 +727,87 @@
     .tv-mini-color,
     .tv-mini-nav { display: none; }
 
-    /* Progressive compact Mac widget modes for CIRKULAR.tv down to mini square pill */
+    /* Progressive compact Mac widget modes for CIRKULAR.tv:
+       full-bleed video at rest, controls overlay smoothly on hover */
+    html.mac-widget body.is-tv-fs .stage-status,
+    html.mac-widget body.is-tv-fs .stage-timecode,
+    html.mac-widget body.is-tv-fs .stage-cc,
+    html.mac-widget body.is-tv-fs .fs-exit-btn {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .18s ease;
+    }
+    html.mac-widget:is(:hover, .mac-hover) body.is-tv-fs .tv-frame:not([data-loading]) :is(.stage-status, .stage-timecode, .stage-cc, .fs-exit-btn) {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    html.mac-widget:is(:hover, .mac-hover) body.is-tv-fs .tv-frame:not([data-loading]) :is(.stage-status, .stage-timecode) {
+      pointer-events: none;
+    }
+
     @media (max-width: 280px), (max-height: 360px) {
       html.mac-widget body {
         grid-template-rows: minmax(0, 1fr) !important;
       }
       html.mac-widget .top-bar,
       html.mac-widget .drawer-handle,
-      html.mac-widget .lower-quadrants {
-        display: none !important;
-      }
-      html.mac-widget #tv-grid {
-        --sidebar-h: auto !important;
-        grid-template-columns: 1fr !important;
-        grid-template-rows: minmax(0, 1fr) auto !important;
-      }
-      html.mac-widget .stage {
-        padding: 8px !important;
-      }
-      html.mac-widget .sidebar-lower {
-        padding: 6px 12px !important;
-        gap: 0 !important;
-      }
-      html.mac-widget .channels {
-        flex: 0 0 32px !important;
-        block-size: 32px !important;
-        max-height: 32px !important;
-      }
-      html.mac-widget .ch-row {
-        block-size: 32px !important;
-        padding: 6px 10px !important;
-        font-size: 10px !important;
-      }
-      html.mac-widget .stage-status,
-      html.mac-widget .stage-timecode {
-        font-size: 9px !important;
-      }
-    }
-    @media (max-width: 225px), (max-height: 255px) {
+      html.mac-widget .lower-quadrants,
       html.mac-widget .channels,
       html.mac-widget #btn-fs,
-      html.mac-widget .stage-status,
       html.mac-widget .stage-timecode,
       html.mac-widget .stage-caption {
         display: none !important;
       }
+      html.mac-widget #tv-grid {
+        --sidebar-h: 0px !important;
+        grid-template-columns: 1fr !important;
+        grid-template-rows: minmax(0, 1fr) !important;
+      }
       html.mac-widget .stage {
-        padding: 6px 6px 2px !important;
+        padding: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
       }
       html.mac-widget .tv-frame {
-        border-radius: 10px !important;
+        border-radius: 0 !important;
+      }
+      html.mac-widget .stage-status {
+        top: 6px !important;
+        left: 6px !important;
+        max-width: calc(100% - 12px) !important;
+        padding: 2px 6px !important;
+        border-radius: 4px !important;
+        font-size: 8.5px !important;
+        letter-spacing: .1em !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        transition: opacity .18s ease !important;
+      }
+      html.mac-widget:is(:hover, .mac-hover) .tv-frame:not([data-loading]) .stage-status {
+        opacity: 1 !important;
       }
       html.mac-widget .sidebar {
+        position: fixed !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        z-index: 30 !important;
         border-top: 0 !important;
-        background: transparent !important;
+        background: linear-gradient(180deg, transparent 0%, rgba(5, 6, 4, .76) 46%, rgba(5, 6, 4, .92) 100%) !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+        transform: translateY(4px);
+        transition: opacity .18s ease, transform .18s ease !important;
+      }
+      html.mac-widget:is(:hover, .mac-hover) .sidebar {
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        transform: translateY(0);
       }
       html.mac-widget .sidebar-lower {
         border-top: 0 !important;
-        padding: 3px 6px 6px !important;
+        padding: 16px 8px 7px !important;
+        gap: 0 !important;
       }
       html.mac-widget .util-row {
         justify-content: center !important;
@@ -805,7 +828,7 @@
         border: 0 !important;
         background: transparent !important;
         color: var(--lime) !important;
-        opacity: .72;
+        opacity: .84;
         transition: opacity .15s ease, transform .12s ease;
       }
       html.mac-widget .tv-mini-nav {
@@ -834,6 +857,14 @@
       html.mac-widget .tv-mini-color[aria-pressed="true"] .icon-mono,
       html.mac-widget .tv-mini-color[aria-pressed="false"] .icon-color {
         display: none !important;
+      }
+    }
+    @media (max-width: 170px), (max-height: 150px) {
+      html.mac-widget .stage-status {
+        display: none !important;
+      }
+      html.mac-widget .util-row {
+        gap: 10px !important;
       }
     }
   </style>

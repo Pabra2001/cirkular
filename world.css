@@ -1346,6 +1346,9 @@ html.mac-widget .art-dialog[data-mini-art="true"] .art-controls {
   border: 0 !important;
   background: transparent !important;
   z-index: 6 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity .18s ease !important;
 }
 html.mac-widget .art-dialog[data-mini-art="true"] .art-controls button[data-art="invert"] {
   display: inline-grid !important;
@@ -1394,10 +1397,17 @@ html.mac-widget .art-dialog[data-mini-art="true"] .art-close {
   font-size: 16px !important;
   line-height: 1 !important;
   color: var(--cirkular-green) !important;
-  opacity: .92 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity .18s ease !important;
   z-index: 6 !important;
 }
-html.mac-widget .art-dialog[data-mini-art="true"] .art-close:hover {
+html.mac-widget:is(:hover, .mac-hover) .art-dialog[data-mini-art="true"] .art-controls,
+html.mac-widget:is(:hover, .mac-hover) .art-dialog[data-mini-art="true"] .art-close {
+  opacity: .94 !important;
+  pointer-events: auto !important;
+}
+html.mac-widget:is(:hover, .mac-hover) .art-dialog[data-mini-art="true"] .art-close:hover {
   opacity: 1 !important;
 }
 
@@ -1437,8 +1447,13 @@ html.mac-widget .art-dialog[data-mini-art="true"] .art-close:hover {
     color: var(--cirkular-green) !important;
     font: 600 15px/1 ui-monospace, SFMono-Regular, Menlo, monospace !important;
     cursor: pointer !important;
-    opacity: .84 !important;
-    transition: opacity .14s ease, background .14s ease !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transition: opacity .18s ease, background .14s ease !important;
+  }
+  html.mac-widget:is(:hover, .mac-hover) .archive-mini-nav {
+    opacity: .88 !important;
+    pointer-events: auto !important;
   }
   html.mac-widget .archive-mini-nav:hover,
   html.mac-widget .archive-mini-nav:focus-visible {
@@ -1467,14 +1482,14 @@ html.mac-widget .art-dialog[data-mini-art="true"] .art-close:hover {
   }
   html.mac-widget .catalog-stage {
     gap: 0 !important;
-    padding: 8px 0 !important;
+    padding: 4px 0 !important;
   }
   html.mac-widget .catalog-stage::before,
   html.mac-widget .catalog-stage::after {
     width: 10px !important;
   }
   html.mac-widget .catalog-strip {
-    --slide-width: min(82vw, calc(100dvh - 16px)) !important;
+    --slide-width: min(88vw, calc(100dvh - 8px)) !important;
     gap: 8px !important;
   }
   html.mac-widget .catalog-strip img,
