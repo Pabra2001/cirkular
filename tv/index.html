@@ -641,12 +641,12 @@
       }
     }
     @media (max-width: 820px) and (pointer: coarse), (orientation: portrait) and (pointer: coarse) and (max-width: 1120px) {
-      .app-embedded #tv-grid {
-        --mobile-channel-count: 3;
-      }
       html:not(.mac-widget, .portfolio-embedded):is(.app-embedded, :not(.tv-embedded)) #tv-grid:not([data-drawer-resized]) {
         --mobile-channel-slot: 36px;
-        --sidebar-h: auto;
+      }
+      html.app-embedded:not(.mac-widget, .portfolio-embedded) #tv-grid:not([data-drawer-resized]) {
+        --mobile-channel-slot: 24px;
+        --mobile-channel-count: 3;
       }
       html:not(.mac-widget, .portfolio-embedded):is(.app-embedded, :not(.tv-embedded)) #tv-grid:not([data-drawer-resized]) .channels {
         position: relative;
@@ -656,6 +656,19 @@
       html:not(.mac-widget, .portfolio-embedded):is(.app-embedded, :not(.tv-embedded)) #tv-grid:not([data-drawer-resized]) .ch-row {
         box-sizing: border-box;
         block-size: var(--mobile-channel-slot);
+      }
+      html.app-embedded:not(.mac-widget, .portfolio-embedded) #tv-grid:not([data-drawer-resized]) .ch-row {
+        padding-block: 0;
+      }
+      html.app-embedded:not(.mac-widget, .portfolio-embedded) #tv-grid:not([data-drawer-resized]) .ch-source {
+        height: calc(var(--mobile-channel-slot) - 1px);
+      }
+      html.app-embedded:not(.mac-widget, .portfolio-embedded) #tv-grid:not([data-drawer-resized]) .sidebar-lower {
+        padding-block: 6px;
+        gap: 5px;
+      }
+      html.app-embedded:not(.mac-widget, .portfolio-embedded) #tv-grid:not([data-drawer-resized]) .util-row {
+        padding-top: 2px;
       }
     }
 
