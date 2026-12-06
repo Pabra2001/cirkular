@@ -798,6 +798,17 @@ const mainDotPill = createAppleDotPill(
   (dir) => stepArtwork(dir)
 );
 
+document.getElementById('archive-mini-prev')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  try { window.webkit?.messageHandlers?.haptic?.postMessage(null); } catch {}
+  stepArtwork(-1);
+});
+document.getElementById('archive-mini-next')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  try { window.webkit?.messageHandlers?.haptic?.postMessage(null); } catch {}
+  stepArtwork(1);
+});
+
 new ResizeObserver(() => {
   if (strip.clientWidth && strip.querySelector('[data-centered]')) centerSlide(selectedIndex, 'instant');
 }).observe(strip);

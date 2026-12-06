@@ -1401,6 +1401,10 @@ html.mac-widget .art-dialog[data-mini-art="true"] .art-close:hover {
   opacity: 1 !important;
 }
 
+.archive-mini-nav {
+  display: none;
+}
+
 /* Progressive compact Mac widget modes for CIRKULAR.archive down to mini square pill */
 @media (max-width: 280px), (max-height: 360px) {
   html.mac-widget .catalog {
@@ -1410,9 +1414,43 @@ html.mac-widget .art-dialog[data-mini-art="true"] .art-close:hover {
     display: none !important;
   }
   html.mac-widget .catalog-stage {
+    position: relative !important;
     align-content: center !important;
     gap: 8px !important;
     padding: 10px 0 8px !important;
+  }
+  html.mac-widget .archive-mini-nav {
+    position: absolute !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    z-index: 6 !important;
+    display: inline-grid !important;
+    place-items: center !important;
+    width: 26px !important;
+    height: 26px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: rgba(5, 6, 4, .76) !important;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    color: var(--cirkular-green) !important;
+    font: 600 15px/1 ui-monospace, SFMono-Regular, Menlo, monospace !important;
+    cursor: pointer !important;
+    opacity: .84 !important;
+    transition: opacity .14s ease, background .14s ease !important;
+  }
+  html.mac-widget .archive-mini-nav:hover,
+  html.mac-widget .archive-mini-nav:focus-visible {
+    opacity: 1 !important;
+    background: rgba(5, 6, 4, .94) !important;
+    outline: none !important;
+  }
+  html.mac-widget .archive-mini-prev {
+    left: 4px !important;
+  }
+  html.mac-widget .archive-mini-next {
+    right: 4px !important;
   }
   html.mac-widget .catalog-strip {
     --slide-width: min(72vw, calc((100dvh - 42px) * 0.6707)) !important;

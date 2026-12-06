@@ -673,7 +673,8 @@
     .tv-embedded .top-bar { justify-content: flex-end !important; }
     .tv-embedded .top-left,
     .tv-embedded .back-link,
-    .tv-embedded .tv-get-app { display: none !important; }
+    .tv-embedded .tv-get-app,
+    html.mac-widget .tv-get-app { display: none !important; }
     .app-embedded #tv-grid,
     .portfolio-embedded #tv-grid { --sidebar-h: 218px; }
     html.app-embedded body,
@@ -709,7 +710,8 @@
     .app-embedded #btn-fs,
     .mac-widget #btn-fs { margin-left: auto; }
     .mute-icons,
-    .tv-mini-color { display: none; }
+    .tv-mini-color,
+    .tv-mini-nav { display: none; }
 
     /* Progressive compact Mac widget modes for CIRKULAR.tv down to mini square pill */
     @media (max-width: 280px), (max-height: 360px) {
@@ -773,13 +775,14 @@
       html.mac-widget .util-row {
         justify-content: center !important;
         align-items: center !important;
-        gap: 18px !important;
+        gap: 14px !important;
         border-top: 0 !important;
         padding-top: 0 !important;
         margin-top: 0 !important;
       }
       html.mac-widget #btn-mute,
-      html.mac-widget .tv-mini-color {
+      html.mac-widget .tv-mini-color,
+      html.mac-widget .tv-mini-nav {
         display: inline-grid !important;
         place-items: center !important;
         width: 24px !important;
@@ -788,11 +791,16 @@
         border: 0 !important;
         background: transparent !important;
         color: var(--lime) !important;
-        opacity: .68;
+        opacity: .72;
         transition: opacity .15s ease, transform .12s ease;
+      }
+      html.mac-widget .tv-mini-nav {
+        font: 600 15px/1 ui-monospace, SFMono-Regular, Menlo, monospace !important;
+        letter-spacing: 0 !important;
       }
       html.mac-widget #btn-mute:hover,
       html.mac-widget .tv-mini-color:hover,
+      html.mac-widget .tv-mini-nav:hover,
       html.mac-widget #btn-mute[aria-pressed="true"],
       html.mac-widget .tv-mini-color[aria-pressed="true"] {
         opacity: 1 !important;
@@ -880,6 +888,7 @@
         </div>
 
         <div class="util-row">
+          <button class="util-btn tv-mini-nav" id="btn-mini-prev" aria-label="Previous channel" title="Previous channel" type="button">‹</button>
           <button class="util-btn" id="btn-mute" aria-pressed="false" aria-label="Unmute TV" type="button">
             <span class="mute-label">UNMUTE</span>
             <span class="mute-icons" aria-hidden="true">
@@ -903,6 +912,7 @@
               <circle cx="12" cy="12" r="9" fill="currentColor"/>
             </svg>
           </button>
+          <button class="util-btn tv-mini-nav" id="btn-mini-next" aria-label="Next channel" title="Next channel" type="button">›</button>
           <button class="util-btn" id="btn-fs" aria-pressed="false" type="button">FULLSCREEN</button>
           <a class="util-btn tv-get-app" id="btn-tv-app" href="https://github.com/Pabra2001/cirkular/releases/download/v1.8.6/CIRKULAR-Mac-1.8.6.dmg" style="text-decoration:none;margin-left:auto;display:inline-flex;align-items:center;gap:5px;"><span id="btn-tv-app-label">WIDGET</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
         </div>
@@ -1515,6 +1525,16 @@
     });
     miniColorBtn?.addEventListener("click", () => {
       setMode(renderMode === "color" ? "green" : "color");
+    });
+    document.getElementById("btn-mini-prev")?.addEventListener("click", () => {
+      if (CHANNELS.length < 2) return;
+      try { window.webkit?.messageHandlers?.haptic?.postMessage(null); } catch {}
+      tuneChannel((activeCh - 1 + CHANNELS.length) % CHANNELS.length, true);
+    });
+    document.getElementById("btn-mini-next")?.addEventListener("click", () => {
+      if (CHANNELS.length < 2) return;
+      try { window.webkit?.messageHandlers?.haptic?.postMessage(null); } catch {}
+      tuneChannel((activeCh + 1) % CHANNELS.length, true);
     });
     window.addEventListener("resize", () => {
       if (document.documentElement.classList.contains("mac-widget")
