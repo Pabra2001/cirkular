@@ -33,7 +33,7 @@
 <style>html.is-archive-route, html.is-archive-route body { background: #000 !important; }</style>
 <script src="./cirkular-nav.js?rev=10"></script>
 <script src="./cirkular-touch-zoom.js?rev=1"></script>
-<script type="module" src="world.js?rev=spatial-color-2"></script>
+<script type="module" src="world.js?rev=archive-batch-1"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
   <link rel="stylesheet" href="./cirkular-gestures.css?rev=1">
@@ -231,7 +231,7 @@
       if (reduce) loaderEngine.setPhase(0.48);
     };
     (window.__ckCanvasReady || Promise.resolve()).then(bootEngine);
-    loaderSafetyTimer = setTimeout(finishCatalogIntro, reduce ? 750 : 8500);
+    loaderSafetyTimer = setTimeout(finishCatalogIntro, reduce ? 750 : 12000);
   }
 
   seq?.addEventListener('click', (e) => {

@@ -54,7 +54,7 @@ function loadImageWithTimeout(url, timeoutMs = 4500) {
 }
 
 async function ditherMuseumImagePair(url) {
-  const img = await loadImageWithTimeout(url, 4500);
+  const img = await loadImageWithTimeout(url, 6000);
   if (!img) return null;
   try {
     const natW = img.naturalWidth || 300;
@@ -223,7 +223,27 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
     }
     if (gen !== archiveLoadGen) return;
 
-    const items = Array.isArray(data?.items) ? data.items.slice(0, 20) : [];
+    const rawItems = Array.isArray(data?.items) ? data.items : [];
+    // Strictly deduplicate incoming artworks by id, image src, and normalized title
+    const items = [];
+    const batchSeenIds = new Set();
+    const batchSeenSrcs = new Set();
+    const batchSeenTitles = new Set();
+    for (const item of rawItems) {
+      if (!item?.src) continue;
+      const idKey = item.id ? String(item.id) : '';
+      const srcKey = String(item.src);
+      const titleKey = (item.title || '').trim().toLowerCase().slice(0, 42);
+      if ((idKey && batchSeenIds.has(idKey)) || batchSeenSrcs.has(srcKey) || (titleKey && batchSeenTitles.has(titleKey))) {
+        continue;
+      }
+      if (idKey) batchSeenIds.add(idKey);
+      batchSeenSrcs.add(srcKey);
+      if (titleKey) batchSeenTitles.add(titleKey);
+      items.push(item);
+      if (items.length >= 24) break;
+    }
+
     if (!items.length) {
       if (!collections.history.length && document.body.dataset.scene === 'catalog' && collection === 'history') {
         // Fallback so Archive is never a dead pitch-black screen if the live museum API is unreachable
@@ -250,38 +270,51 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
       });
     };
 
-    // Phase 1: Pull artworks in chunks of 6 until we have at least 1 valid dithered artwork
-    // (guards against AIC 403s or slow image hosts emptying the initial batch)
-    let firstBatch = [];
-    let cursor = 0;
-    while (firstBatch.length < 3 && cursor < items.length) {
-      if (gen !== archiveLoadGen) return;
-      const slice = items.slice(cursor, cursor + 6);
-      cursor += slice.length;
-      const batch = (
-        await Promise.all(
-          slice.map(async (item) => {
-            const pair = await ditherMuseumImagePair(item.src);
-            if (!pair?.limeUrl) return null;
-            registerItem(item, pair.limeUrl, pair.colorUrl);
-            return pair.limeUrl;
-          })
-        )
-      ).filter(Boolean);
-      firstBatch = firstBatch.concat(batch);
+    // Load and dither the full gallery in a single parallel batch so every card arrives at once
+    // with zero partial 3-card flashes, zero late pop-ins, and zero repeated artworks.
+    const TARGET_CARDS = 20;
+    const CONCURRENCY = 10;
+    const results = new Array(items.length).fill(null);
+    let nextIdx = 0;
+    let readyCount = 0;
+
+    async function worker() {
+      while (nextIdx < items.length) {
+        if (gen !== archiveLoadGen || readyCount >= TARGET_CARDS) return;
+        const i = nextIdx++;
+        const item = items[i];
+        const pair = await ditherMuseumImagePair(item.src);
+        if (gen !== archiveLoadGen) return;
+        if (pair?.limeUrl) {
+          results[i] = { item, pair };
+          readyCount += 1;
+        }
+      }
     }
-    const restItems = items.slice(cursor);
+
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
     if (gen !== archiveLoadGen) return;
 
-    if (loadedIds.length) recordSeenIds(loadedIds.splice(0));
+    const fullBatch = [];
+    const seenLime = new Set();
+    for (const entry of results) {
+      if (!entry) continue;
+      if (seenLime.has(entry.pair.limeUrl)) continue;
+      seenLime.add(entry.pair.limeUrl);
+      registerItem(entry.item, entry.pair.limeUrl, entry.pair.colorUrl);
+      fullBatch.push(entry.pair.limeUrl);
+      if (fullBatch.length >= TARGET_CARDS) break;
+    }
 
-    if (firstBatch.length) {
-      collections.history = firstBatch;
+    if (loadedIds.length) recordSeenIds(loadedIds);
+
+    if (fullBatch.length) {
+      collections.history = fullBatch;
       if (document.body.dataset.scene === 'catalog' && collection === 'history') {
         renderCollection();
         requestAnimationFrame(() => requestAnimationFrame(() => {
           if (gen !== archiveLoadGen) return;
-          centerSlide(Math.min(2, firstBatch.length - 1), 'instant');
+          centerSlide(Math.min(2, fullBatch.length - 1), 'instant');
           markArchiveReady();
           if (!reducedMotion.matches && !hasExisting) {
             strip.animate(
@@ -302,39 +335,6 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
       }
       markArchiveReady();
     }
-
-    // Phase 2: Stream remaining artworks quietly in small chunks without blocking interactions
-    const appended = [];
-    for (let i = 0; i < restItems.length; i += 4) {
-      if (gen !== archiveLoadGen) return;
-      const chunk = restItems.slice(i, i + 4);
-      const chunkRes = (
-        await Promise.all(
-          chunk.map(async (item) => {
-            const pair = await ditherMuseumImagePair(item.src);
-            if (!pair?.limeUrl) return null;
-            registerItem(item, pair.limeUrl, pair.colorUrl);
-            return pair.limeUrl;
-          })
-        )
-      ).filter(Boolean);
-      appended.push(...chunkRes);
-      await new Promise((r) => setTimeout(r, 16));
-    }
-    if (gen !== archiveLoadGen) return;
-
-    if (appended.length) {
-      const keepIdx = Math.max(0, selectedIndex);
-      collections.history = [...collections.history, ...appended];
-      if (document.body.dataset.scene === 'catalog' && collection === 'history') {
-        renderCollection();
-        requestAnimationFrame(() => {
-          if (gen !== archiveLoadGen) return;
-          centerSlide(Math.min(keepIdx, collections.history.length - 1), 'instant');
-        });
-      }
-    }
-    if (loadedIds.length) recordSeenIds(loadedIds);
   } catch {
     if (gen === archiveLoadGen) markArchiveReady();
   } finally {
@@ -439,7 +439,10 @@ function renderCollection() {
     strip.replaceChildren();
     return;
   }
-  const positions = [-2, -1, ...items.keys(), items.length, items.length + 1];
+  // Only add wrap-around edge clones when the gallery has >= 5 unique items so small sets never repeat visible artworks
+  const positions = items.length >= 5
+    ? [-2, -1, ...items.keys(), items.length, items.length + 1]
+    : [...items.keys()];
   strip.replaceChildren(...positions.map(position => {
     const itemIndex = (position + items.length) % items.length;
     const isEdge = position < 0 || position >= items.length;

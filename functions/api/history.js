@@ -69,7 +69,7 @@ async function fetchAIC(typeId, maxPage, medium) {
     `&limit=18&page=${page}` +
     `&query[bool][must][0][term][is_public_domain]=true` +
     `&query[bool][must][1][term][artwork_type_id]=${typeId}`;
-  const data = await fetchJson(url);
+  const data = await fetchJson(url, 1800);
   if (!Array.isArray(data?.data)) return [];
   const out = [];
   for (const a of data.data) {
@@ -233,12 +233,13 @@ function buildCuratedSpread(buckets, seenSet, targetCount = 20) {
 
   const usedIds = new Set();
   const usedTitles = new Set();
+  const usedSrcs = new Set();
 
   const filterFresh = (list, honorSeen) =>
     shuffle(list).filter((item) => {
       if (!item?.id || !item?.src || !item?.title) return false;
       const tKey = item.title.toLowerCase().slice(0, 42);
-      if (usedIds.has(item.id) || usedTitles.has(tKey)) return false;
+      if (usedIds.has(item.id) || usedTitles.has(tKey) || usedSrcs.has(item.src)) return false;
       if (honorSeen && seenSet.has(item.id)) return false;
       return true;
     });
@@ -250,10 +251,11 @@ function buildCuratedSpread(buckets, seenSet, targetCount = 20) {
     for (const item of pool) {
       if (pickedByBucket[key].length >= count) break;
       const tKey = item.title.toLowerCase().slice(0, 42);
-      if (usedIds.has(item.id) || usedTitles.has(tKey)) continue;
+      if (usedIds.has(item.id) || usedTitles.has(tKey) || usedSrcs.has(item.src)) continue;
       pickedByBucket[key].push(item);
       usedIds.add(item.id);
       usedTitles.add(tKey);
+      usedSrcs.add(item.src);
     }
   }
 
@@ -281,10 +283,11 @@ function buildCuratedSpread(buckets, seenSet, targetCount = 20) {
     for (const item of filterFresh(extras, honorSeen)) {
       if (ordered.length >= targetCount) break;
       const tKey = item.title.toLowerCase().slice(0, 42);
-      if (usedIds.has(item.id) || usedTitles.has(tKey)) continue;
+      if (usedIds.has(item.id) || usedTitles.has(tKey) || usedSrcs.has(item.src)) continue;
       ordered.push(item);
       usedIds.add(item.id);
       usedTitles.add(tKey);
+      usedSrcs.add(item.src);
     }
   }
 
@@ -379,7 +382,7 @@ export async function onRequestGet({ request }) {
         sculpture: sculp,
       },
       seenSet,
-      20
+      24
     );
 
     return new Response(JSON.stringify({ items }), {
