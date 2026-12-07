@@ -1688,6 +1688,7 @@
     let nowLoaderStopTimer = 0;
     let feedBootDone = false;
     let mapTilesBootDone = false;
+    let heroVisualBootDone = false;
 
     function syncNowLoaderZoom() {
       if (!nowLoaderEngine?.setZoom || !nowLoaderCanvas) return;
@@ -1731,12 +1732,16 @@
     }
 
     function maybeFinishBootLoader() {
-      if (feedBootDone && mapTilesBootDone) hideNowLoader();
+      const tilesReady = mapTilesBootDone || (detailOpen && !isDesktopLayeredMode());
+      if (feedBootDone && tilesReady && heroVisualBootDone) {
+        // Wait 1 animation frame so the freshly painted basemap + flyer are already composited behind the loader
+        requestAnimationFrame(() => hideNowLoader());
+      }
     }
 
     if (nowLoaderVisible) {
       initNowLoader();
-      setTimeout(hideNowLoader, 1650);
+      setTimeout(hideNowLoader, 9000);
     } else {
       nowLoaderEl?.classList.add("is-ready");
     }
@@ -1991,10 +1996,6 @@
     let tileRebuildTimer = 0;
     function scheduleTileBasemapRefresh() {
       basemapDirty = true;
-      if (!mapTilesBootDone) {
-        mapTilesBootDone = true;
-        maybeFinishBootLoader();
-      }
       if (tileRebuildTimer) return;
       tileRebuildTimer = setTimeout(() => {
         tileRebuildTimer = 0;
@@ -2183,6 +2184,10 @@
       ctx.clearRect(0, 0, bmp.width, bmp.height);
       ctx.drawImage(bmp, 0, 0);
       canvas.style.opacity = "1";
+      if (!heroVisualBootDone && detailOpen && (canvas.id === "desktop-flyer-canvas" || canvas.id === "mobile-flyer-canvas")) {
+        heroVisualBootDone = true;
+        maybeFinishBootLoader();
+      }
     }
 
     function warmFlyerCache(ev, maxSide = 680) {
@@ -2432,6 +2437,10 @@
         ctx.imageSmoothingEnabled = false;
         ctx.clearRect(0, 0, S, S);
         ctx.drawImage(srcCanvas, 0, 0, S, S);
+        if (!heroVisualBootDone) {
+          heroVisualBootDone = true;
+          maybeFinishBootLoader();
+        }
       };
       const buildSquare = (drawFn) => {
         const sw = 96, sh = 96;
@@ -2661,6 +2670,10 @@
       basemapZoom = mapZoom;
       basemapDirty = false;
       lastBasemapBuild = performance.now();
+      if (!mapTilesBootDone && drawnAny && visibleTiles.length >= 1) {
+        mapTilesBootDone = true;
+        maybeFinishBootLoader();
+      }
     }
 
     function drawVectorGeography(ctx, W, H, dpr) {
@@ -3806,6 +3819,7 @@
         }
       }
       feedBootDone = true;
+      if (!visibleEvents.length) heroVisualBootDone = true;
       maybeFinishBootLoader();
     });
   })();
