@@ -3,7 +3,7 @@
 <head>
   <link rel="preconnect" href="https://prnce.pages.dev" crossorigin>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Find secondhand pieces with Cirkular Marketplace.">
   <title>Cirkular Marketplace</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
@@ -434,7 +434,7 @@
       }
       .mp-embedded .product-detail {
         /* The panel margin and the copy's 6px padding already clear part of the inset. */
-        padding-block-end: max(9px, calc(var(--shop-safe-bottom, 0px) - var(--market-top) - 6px));
+        padding-block-end: max(9px, calc(max(var(--shop-safe-bottom, 0px), var(--app-safe-bottom, 0px)) - var(--market-top) - 6px));
       }
       .mp-embedded .market-frame:has(.product-detail) {
         block-size: calc(100dvh - 2 * var(--market-top));

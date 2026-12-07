@@ -249,6 +249,20 @@
       border-radius: 0;
       grid-template-rows: minmax(0, 1fr);
     }
+    .safe-area-probe {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      visibility: hidden;
+      pointer-events: none;
+      padding:
+        max(env(safe-area-inset-top, 0px), var(--sim-safe-top, 0px))
+        max(env(safe-area-inset-right, 0px), var(--sim-safe-right, 0px))
+        max(env(safe-area-inset-bottom, 0px), var(--sim-safe-bottom, 0px))
+        max(env(safe-area-inset-left, 0px), var(--sim-safe-left, 0px));
+    }
     .deck {
       position: relative;
       width: 100%;
@@ -428,9 +442,9 @@
         height: 100dvh;
         border-radius: 0;
         box-shadow: none;
-        grid-template-rows: calc(40px + env(safe-area-inset-top)) minmax(0, 1fr);
+        grid-template-rows: calc(40px + max(env(safe-area-inset-top, 0px), var(--sim-safe-top, 0px))) minmax(0, 1fr);
       }
-      .app-bar { padding: env(safe-area-inset-top) 16px 0; }
+      .app-bar { padding: max(env(safe-area-inset-top, 0px), var(--sim-safe-top, 0px)) 16px 0; }
       .mode-pills { width: 100%; justify-content: space-between; gap: 0; }
       html:has(.track.is-shop) {
         --shop-safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -599,7 +613,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=standalone-3strip-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=safe-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
@@ -809,7 +823,7 @@
         frameTv.src = isStandaloneTouchApp ? `${frameTv.dataset.src}&standalone=1` : frameTv.dataset.src;
       }
       if (mobileAudio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=global-44-1";
+        frameRadio.src = "/radio/?embed=app&rev=safe-1";
         radioLoaded = true;
       }
     }
@@ -854,24 +868,24 @@
       }
       activeMode = mode;
       if (isRadio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=global-44-1";
+        frameRadio.src = "/radio/?embed=app&rev=safe-1";
         radioLoaded = true;
       }
       if (isNow) {
         if (!nowLoaded) {
-          frameNow.src = "/now/?embed=app&rev=now-1";
+          frameNow.src = "/now/?embed=app&rev=safe-1";
           nowLoaded = true;
         } else if (prevMode !== "now") {
           frameNow.contentWindow?.cirkularRefreshNow?.();
         }
       }
       if (isShop && !shopLoaded) {
-        frameShop.src = "/marketplace/?embed=1&rev=touch-zoom-1";
+        frameShop.src = "/marketplace/?embed=1&rev=safe-1";
         shopLoaded = true;
       }
       if (isArchive) {
         if (!archiveLoaded) {
-          frameArchive.src = "/world?embed=app&rev=archive-zoom-1#history";
+          frameArchive.src = "/world?embed=app&rev=safe-1#history";
           archiveLoaded = true;
         } else if (prevMode !== "archive") {
           frameArchive.contentWindow?.cirkularRefreshArchive?.();
@@ -879,7 +893,7 @@
       }
       if (isWire) {
         if (!wireLoaded) {
-          frameWire.src = "/wire/?embed=app&rev=fresh-iter-1";
+          frameWire.src = "/wire/?embed=app&rev=safe-1";
           wireLoaded = true;
         } else if (prevMode !== "wire") {
           frameWire.contentWindow?.cirkularRefreshWire?.();
@@ -898,6 +912,7 @@
       btnArchive.setAttribute("aria-pressed", String(isArchive));
       btnWire.setAttribute("aria-pressed", String(isWire));
       syncNowDetailCloseBtn();
+      syncAllFrameSafeAreas();
     }
     btnNow.addEventListener("click", () => setMode("now"));
     btnShop.addEventListener("click", () => setMode("shop"));
@@ -909,31 +924,78 @@
 
 
     const shell = document.querySelector(".widget-shell");
+    const safeAreaProbe = document.createElement("div");
+    safeAreaProbe.className = "safe-area-probe";
+    safeAreaProbe.setAttribute("aria-hidden", "true");
+    document.body.appendChild(safeAreaProbe);
 
-    function syncTvSafeArea() {
-      if (!shell.classList.contains("is-video-fs")) return;
-      const tvStyle = frameTv.contentDocument?.documentElement.style;
-      if (!tvStyle) return;
-      const shellStyle = getComputedStyle(shell);
-      for (const side of ["top", "right", "bottom", "left"]) {
-        const name = `--tv-safe-${side}`;
-        tvStyle.setProperty(name, shellStyle.getPropertyValue(name));
+    function readResolvedSafeAreas() {
+      const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+      const isCardFs = shell.classList.contains("is-fs")
+        || shell.classList.contains("is-archive-fs")
+        || shell.classList.contains("is-video-fs");
+      const hasSim = Boolean(getComputedStyle(document.documentElement).getPropertyValue("--sim-safe-top").trim()
+        || getComputedStyle(document.documentElement).getPropertyValue("--sim-safe-bottom").trim());
+      if (!standalone && !isCardFs && !hasSim) {
+        return { top: "0px", right: "0px", bottom: "0px", left: "0px" };
+      }
+      const cs = getComputedStyle(safeAreaProbe);
+      return {
+        top: cs.paddingTop || "0px",
+        right: cs.paddingRight || "0px",
+        bottom: cs.paddingBottom || "0px",
+        left: cs.paddingLeft || "0px",
+      };
+    }
+
+    function syncAllFrameSafeAreas() {
+      const insets = readResolvedSafeAreas();
+      const topHidden = shell.classList.contains("is-archive-fs") || shell.classList.contains("is-video-fs");
+      const frameTop = topHidden ? insets.top : "0px";
+      for (const frame of [frameTv, frameRadio, frameShop, frameArchive, frameWire, frameNow]) {
+        const style = frame?.contentDocument?.documentElement?.style;
+        if (!style) continue;
+        style.setProperty("--app-safe-top", frameTop);
+        style.setProperty("--app-safe-right", insets.right);
+        style.setProperty("--app-safe-bottom", insets.bottom);
+        style.setProperty("--app-safe-left", insets.left);
+      }
+      const shopStyle = frameShop.contentDocument?.documentElement?.style;
+      if (shopStyle) {
+        const shopInset = getComputedStyle(document.documentElement).getPropertyValue("--shop-safe-bottom").trim();
+        shopStyle.setProperty("--shop-safe-bottom", shopInset || insets.bottom);
+      }
+      if (shell.classList.contains("is-video-fs")) {
+        const tvStyle = frameTv.contentDocument?.documentElement?.style;
+        if (tvStyle) {
+          tvStyle.setProperty("--tv-safe-top", insets.top);
+          tvStyle.setProperty("--tv-safe-right", insets.right);
+          tvStyle.setProperty("--tv-safe-bottom", insets.bottom);
+          tvStyle.setProperty("--tv-safe-left", insets.left);
+        }
       }
     }
-    window.addEventListener("resize", syncTvSafeArea);
+    window.__ckSyncSafeAreas = syncAllFrameSafeAreas;
+    for (const frame of [frameTv, frameRadio, frameShop, frameArchive, frameWire, frameNow]) {
+      frame?.addEventListener("load", syncAllFrameSafeAreas);
+    }
+    window.addEventListener("resize", syncAllFrameSafeAreas);
+    window.addEventListener("orientationchange", syncAllFrameSafeAreas);
+    syncAllFrameSafeAreas();
 
     // Fullscreen request from TV or Archive inside the card (CSS fullscreen always, native fullscreen as a bonus)
     function setCardFullscreen(on, videoOnly = false, archiveFull = false) {
       shell.classList.toggle("is-fs", on);
       shell.classList.toggle("is-video-fs", on && videoOnly);
       shell.classList.toggle("is-archive-fs", on && archiveFull);
-      syncTvSafeArea();
+      syncAllFrameSafeAreas();
       if (on && !videoOnly && !archiveFull) { shell.requestFullscreen?.().catch(() => {}); }
       else if (!on && document.fullscreenElement) { document.exitFullscreen().catch(() => {}); }
     }
     document.addEventListener("fullscreenchange", () => {
       if (!document.fullscreenElement) {
         shell.classList.remove("is-fs", "is-archive-fs");
+        syncAllFrameSafeAreas();
         frameArchive.contentWindow?.postMessage({ ckExitArchiveFullscreen: true }, location.origin);
       }
     });

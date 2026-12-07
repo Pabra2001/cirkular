@@ -235,7 +235,7 @@
     .portfolio-embedded .radio-playback {
       display: grid;
       left: 50%;
-      bottom: calc(max(56px, calc(env(safe-area-inset-bottom) + 52px)) + var(--radio-lift));
+      bottom: calc(max(56px, calc(max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px)) + 54px)) + var(--radio-lift));
       transform: translateX(-50%);
       width: 36px;
       height: 36px;
@@ -349,7 +349,7 @@
     .app-embedded .station-hud,
     .mac-widget .station-hud,
     .portfolio-embedded .station-hud {
-      bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--radio-lift));
+      bottom: calc(max(14px, calc(max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px)) + 10px)) + var(--radio-lift));
       max-width: calc(100vw - 24px);
     }
     .app-embedded .station-show,

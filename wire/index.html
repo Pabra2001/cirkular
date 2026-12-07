@@ -412,7 +412,11 @@
       align-items: center;
       justify-content: center;
       gap: 16px;
-      padding: 40px 28px;
+      padding:
+        calc(40px + max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px)))
+        calc(28px + max(env(safe-area-inset-right, 0px), var(--app-safe-right, 0px)))
+        calc(28px + max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px)))
+        calc(28px + max(env(safe-area-inset-left, 0px), var(--app-safe-left, 0px)));
       background: rgba(5, 6, 4, 0.72);
       backdrop-filter: blur(22px);
       -webkit-backdrop-filter: blur(22px);
@@ -429,8 +433,8 @@
     }
     .plate-lightbox-close {
       position: fixed;
-      top: 20px;
-      right: 24px;
+      top: calc(16px + max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px)));
+      right: calc(20px + max(env(safe-area-inset-right, 0px), var(--app-safe-right, 0px)));
       z-index: 12;
       width: 34px;
       height: 34px;
@@ -763,10 +767,13 @@
         max-width: 100%;
       }
       .top {
-        height: 50px;
-        padding: 0 18px;
+        height: calc(50px + env(safe-area-inset-top, 0px));
+        padding: env(safe-area-inset-top, 0px) 18px 0;
       }
-      .wire-loader { top: 50px; }
+      .shell {
+        padding-top: calc(50px + env(safe-area-inset-top, 0px));
+      }
+      .wire-loader { top: calc(50px + env(safe-area-inset-top, 0px)); }
       .refresh-label { display: none; }
       .refresh-btn { padding: 6px; font-size: 15px; }
 
@@ -842,7 +849,7 @@
 
       .foot {
         grid-template-columns: 1fr auto;
-        padding: 12px 18px;
+        padding: 12px 18px max(12px, env(safe-area-inset-bottom, 0px));
       }
       .foot-l, .foot-r { padding: 0; }
       .foot-c { display: none; }
@@ -885,6 +892,7 @@
     /* Stage 1: ALL embedded app viewports (360px web widget, iPhone PWA, AND iPad 768–1024px PWA!) */
     html.app-embedded .top {
       height: 36px;
+      padding: 0 16px;
     }
     html.app-embedded .wire-loader {
       top: 36px;
@@ -893,10 +901,11 @@
       top: 0;
     }
     html.app-embedded .shell {
+      --wire-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px));
       height: 100dvh;
       min-height: 0;
       padding-top: 36px;
-      grid-template-rows: minmax(0, 1fr) 36px;
+      grid-template-rows: minmax(0, 1fr) calc(36px + var(--wire-safe-bottom));
       overflow: hidden;
     }
     html.app-embedded .wordmark-mask { height: 12px; }
@@ -1005,12 +1014,16 @@
 
     /* Compact lightbox fit inside the app shell */
     html.app-embedded .plate-lightbox {
-      padding: 36px 16px 24px;
+      padding:
+        calc(36px + max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px)))
+        calc(16px + max(env(safe-area-inset-right, 0px), var(--app-safe-right, 0px)))
+        calc(24px + max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px)))
+        calc(16px + max(env(safe-area-inset-left, 0px), var(--app-safe-left, 0px)));
       gap: 12px;
     }
     html.app-embedded .plate-lightbox-close {
-      top: 10px;
-      right: 12px;
+      top: calc(10px + max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px)));
+      right: calc(12px + max(env(safe-area-inset-right, 0px), var(--app-safe-right, 0px)));
       width: 28px;
       height: 28px;
       font-size: 16px;
@@ -1110,7 +1123,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 18px;
+      padding: 0 18px var(--wire-safe-bottom, 0px);
       border-top: 1px solid var(--rule-soft);
       background: var(--black);
     }

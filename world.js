@@ -1012,7 +1012,7 @@ let fsDotPill = null;
   const style = document.createElement('style');
   style.textContent = [
     '.fs-dots{height:20px!important;margin:0!important;pointer-events:auto;}',
-    '.art-dialog .art-caption{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 20px 14px!important;text-align:center;max-width:92vw;margin-inline:auto;z-index:5;}',
+    '.art-dialog .art-caption{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 20px max(14px, calc(12px + max(env(safe-area-inset-bottom,0px), var(--app-safe-bottom,0px))))!important;text-align:center;max-width:92vw;margin-inline:auto;z-index:5;}',
     '.art-caption span[data-clickable="true"]{display:inline-block;max-width:100%;padding:2px 4px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px/1.2 "Cirkular Inter",Inter,Arial,sans-serif;letter-spacing:.01em;text-decoration:none!important;opacity:.94;transition:opacity .15s ease;}',
     '.art-caption span[data-clickable="true"]:hover,.art-caption span[data-clickable="true"]:focus-visible,.art-caption span[data-clickable="true"]:active{opacity:1;text-decoration:underline!important;text-underline-offset:4px!important;text-decoration-thickness:1px!important;}',
     '.art-dialog .art-controls button,.art-dialog .art-controls a,.art-dialog .art-caption span{border:0!important;min-height:0!important;height:auto!important;line-height:1.15!important;border-radius:0!important;}',

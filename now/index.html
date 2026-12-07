@@ -1228,9 +1228,11 @@
 
     @media (max-width: 820px), (orientation: portrait) and (max-width: 1020px) {
       .now-shell {
-        grid-template-rows: 42px minmax(0, 1fr) 48px;
+        --now-safe-top: env(safe-area-inset-top, 0px);
+        --now-safe-bottom: env(safe-area-inset-bottom, 0px);
+        grid-template-rows: calc(42px + var(--now-safe-top)) minmax(0, 1fr) calc(48px + var(--now-safe-bottom));
       }
-      .now-loader { top: 42px; }
+      .now-loader { top: calc(42px + env(safe-area-inset-top, 0px)); }
       .stage-wrap {
         display: flex;
         flex-direction: column;
@@ -1251,7 +1253,7 @@
         box-shadow: none !important;
       }
       .now-shell.is-detail-open .lower-region { height: auto; }
-      .top-bar { padding: 0 16px; }
+      .top-bar { padding: env(safe-area-inset-top, 0px) 16px 0; }
       .map-zone-btn { top: 10px; left: 14px; font-size: 9px; }
       .map-locate-btn { bottom: 10px; left: 14px; font-size: 8.5px; }
       .map-zoom-ctrl { right: 12px; top: 50%; }
@@ -1282,12 +1284,12 @@
       }
       .mobile-list::-webkit-scrollbar { display: none; }
 
-      .foot-bar { padding: 0 16px; }
+      .foot-bar { padding: 0 16px var(--now-safe-bottom, 0px); }
       .seg { gap: 14px; font-size: 10px; }
 
       /* Mobile & Tablet Portrait Full Detail State — Smooth growing sheet overlay over persistent map! */
       .now-shell.is-detail-open {
-        grid-template-rows: 42px minmax(0, 1fr) 56px;
+        grid-template-rows: calc(42px + var(--now-safe-top, 0px)) minmax(0, 1fr) calc(56px + var(--now-safe-bottom, 0px));
       }
       .now-shell.is-detail-open .top-bar {
         position: relative;
@@ -1432,7 +1434,7 @@
       }
 
       /* Mobile detail footer CTA */
-      .now-shell.is-detail-open .foot-bar { padding: 8px 14px; background: var(--bg); }
+      .now-shell.is-detail-open .foot-bar { padding: 8px 14px calc(8px + var(--now-safe-bottom, 0px)); background: var(--bg); }
       .now-shell.is-detail-open .detail-pager,
       .now-shell.is-detail-open .post-pill { display: none; }
       .now-shell.is-detail-open .m-detail-foot { display: grid; }
@@ -1463,10 +1465,18 @@
 
     /* CIRKULAR.app Embedded Contract: ALWAYS centered CIRKULAR.now•, 36px bar, zero back button */
     html.app-embedded .now-shell {
-      grid-template-rows: 36px minmax(0, 1fr) 44px;
+      --now-safe-top: 0px;
+      --now-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px));
+      grid-template-rows: 36px minmax(0, 1fr) calc(44px + var(--now-safe-bottom));
     }
     html.app-embedded .now-shell.is-detail-open {
-      grid-template-rows: 36px minmax(0, 1fr) 54px;
+      grid-template-rows: 36px minmax(0, 1fr) calc(54px + var(--now-safe-bottom));
+    }
+    html.app-embedded .foot-bar {
+      padding: 0 16px var(--now-safe-bottom);
+    }
+    html.app-embedded .now-shell.is-detail-open .foot-bar {
+      padding: 8px 14px calc(8px + var(--now-safe-bottom));
     }
     html.app-embedded .now-loader { top: 36px; }
     html.app-embedded .stage-wrap { display: flex; flex-direction: column; }
@@ -1960,7 +1970,16 @@
     .post-submit-btn:active { transform: scale(.98); }
 
     @media (max-width: 680px) {
-      .ck-modal { padding: 12px; display: flex; align-items: center; justify-content: center; }
+      .ck-modal {
+        padding:
+          calc(12px + max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px)))
+          calc(12px + max(env(safe-area-inset-right, 0px), var(--app-safe-right, 0px)))
+          calc(12px + max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px)))
+          calc(12px + max(env(safe-area-inset-left, 0px), var(--app-safe-left, 0px)));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
       .ck-dialog { width: 100%; max-width: calc(100vw - 24px); max-height: 92dvh; }
       .post-split { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
       .post-flyer-pane { border-right: 0; border-bottom: 1px solid var(--rule); padding: 14px 16px; flex-shrink: 0; overflow: hidden; }
@@ -1981,7 +2000,11 @@
       -webkit-backdrop-filter: blur(12px);
       display: grid;
       place-items: center;
-      padding: 28px;
+      padding:
+        calc(28px + max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px)))
+        calc(28px + max(env(safe-area-inset-right, 0px), var(--app-safe-right, 0px)))
+        calc(28px + max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px)))
+        calc(28px + max(env(safe-area-inset-left, 0px), var(--app-safe-left, 0px)));
     }
     .flyer-lightbox canvas {
       max-width: min(88vw, 560px);
@@ -1994,8 +2017,8 @@
     }
     .lb-close {
       position: fixed;
-      top: 18px;
-      right: 22px;
+      top: calc(14px + max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px)));
+      right: calc(18px + max(env(safe-area-inset-right, 0px), var(--app-safe-right, 0px)));
       width: 40px;
       height: 40px;
       font-size: 26px;
