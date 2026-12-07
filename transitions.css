@@ -231,6 +231,27 @@ html[data-vt="go-ese"]::view-transition-new(root) {
   animation: ck-pan-in-ese var(--ck-canvas-dur) var(--ck-canvas-ease) both;
 }
 
+/* --- 09 Now (N: 0%, -120.71%) & return (S: 0%, +120.71%) --- */
+html[data-vt="go-n"]::view-transition-new(ck-plane) {
+  animation: ck-plane-n var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-n"]::view-transition-old(root) {
+  animation: ck-pan-out-s var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-n"]::view-transition-new(root) {
+  animation: ck-pan-in-n var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+
+html[data-vt="go-s"]::view-transition-new(ck-plane) {
+  animation: ck-plane-s var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-s"]::view-transition-old(root) {
+  animation: ck-pan-out-n var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+html[data-vt="go-s"]::view-transition-new(root) {
+  animation: ck-pan-in-s var(--ck-canvas-dur) var(--ck-canvas-ease) both;
+}
+
 /* --- GPU-composited sweeping curved arc keyframes (bold expanding rounded arc on all 8 vectors) --- */
 @keyframes ck-plane-ne {
   from { transform: translate3d(50%, -50%, 0) scale(0.001, 0.001); }
@@ -264,6 +285,14 @@ html[data-vt="go-ese"]::view-transition-new(root) {
   from { transform: translate3d(50%, 15%, 0) scale(0.001, 0.001); }
   to   { transform: translate3d(50%, 15%, 0) scale(2.3, 3.4); }
 }
+@keyframes ck-plane-n {
+  from { transform: translate3d(0%, -50%, 0) scale(0.001, 0.001); }
+  to   { transform: translate3d(0%, -50%, 0) scale(3.4, 2.4); }
+}
+@keyframes ck-plane-s {
+  from { transform: translate3d(0%, 50%, 0) scale(0.001, 0.001); }
+  to   { transform: translate3d(0%, 50%, 0) scale(3.4, 2.4); }
+}
 
 /* --- Rigid 2D canvas pan keyframes (pure translate3d, 100% opaque, zero fade) --- */
 @keyframes ck-pan-out-sw  { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-112%, 112%, 0); } }
@@ -289,6 +318,12 @@ html[data-vt="go-ese"]::view-transition-new(root) {
 
 @keyframes ck-pan-out-wnw { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-120.71%, -50%, 0); } }
 @keyframes ck-pan-in-ese  { from { transform: translate3d(120.71%, 50%, 0); } to { transform: translate3d(0, 0, 0); } }
+
+@keyframes ck-pan-out-s   { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0%, 120.71%, 0); } }
+@keyframes ck-pan-in-n    { from { transform: translate3d(0%, -120.71%, 0); } to { transform: translate3d(0, 0, 0); } }
+
+@keyframes ck-pan-out-n   { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0%, -120.71%, 0); } }
+@keyframes ck-pan-in-s    { from { transform: translate3d(0%, 120.71%, 0); } to { transform: translate3d(0, 0, 0); } }
 
 html {
   overflow-x: hidden;

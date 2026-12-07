@@ -182,10 +182,10 @@
     .mode-pills {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
     }
     .mode-btn {
-      width: 46px;
+      width: 40px;
       height: 21px;
       border-radius: 10.5px;
       border: 0;
@@ -246,15 +246,17 @@
       transition: transform .28s cubic-bezier(.4, 0, .2, 1);
     }
     .track.is-radio { transform: translateX(-100%); }
-    .track.is-archive { transform: translateX(-200%); }
-    .track.is-wire { transform: translateX(-300%); }
+    .track.is-now { transform: translateX(-200%); }
+    .track.is-archive { transform: translateX(-300%); }
+    .track.is-wire { transform: translateX(-400%); }
     @media (pointer: coarse) {
-      .mode-btn { width: 40px; }
+      .mode-btn { width: 35px; }
       .mode-shop { display: grid; }
       #frame-shop { display: block; border-radius: 18px 18px 0 0; }
-      .track.is-shop { transform: translateX(-200%); }
-      .track.is-archive { transform: translateX(-300%); }
-      .track.is-wire { transform: translateX(-400%); }
+      .track.is-now { transform: translateX(-200%); }
+      .track.is-shop { transform: translateX(-300%); }
+      .track.is-archive { transform: translateX(-400%); }
+      .track.is-wire { transform: translateX(-500%); }
       .widget-shell:has(.track.is-shop) .app-bar { border-bottom-color: transparent; }
     }
     .pane {
@@ -532,6 +534,13 @@
               <path d="M14 12h4M14 16h4"/>
             </svg>
           </button>
+          <button class="mode-btn" id="btn-now" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Now">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <circle cx="12" cy="12" r="4.5"/>
+              <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
           <button class="mode-btn mode-shop" id="btn-shop" type="button" role="tab" aria-pressed="false" aria-label="Shop CIRKULAR marketplace">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M5 8h14l-1 12H6L5 8z"/>
@@ -565,6 +574,7 @@
         <div class="track" id="track">
           <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=standalone-3strip-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
+          <iframe class="pane" id="frame-now" src="about:blank" title="CIRKULAR Now"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
           <iframe class="pane" id="frame-wire" src="about:blank" title="CIRKULAR Wire"></iframe>
@@ -612,6 +622,10 @@
     let radioLoaded = false;
     let radioVisited = false;
     let radioKeepAlive = false;
+
+    const btnNow = document.getElementById("btn-now");
+    const frameNow = document.getElementById("frame-now");
+    let nowLoaded = false;
 
     const btnShop = document.getElementById("btn-shop");
     const frameShop = document.getElementById("frame-shop");
@@ -699,11 +713,14 @@
       // Never kill Radio audio when iPad/iOS backgrounds or locks the screen!
       // Only stop Radio audio when switching back to TV (radioKeepAlive=false) or never opened.
       const radioAudio = !isOverviewApp && (activeMode === "radio"
-        || (radioKeepAlive && (activeMode === "shop" || activeMode === "archive" || activeMode === "wire")));
+        || (radioKeepAlive && (activeMode === "now" || activeMode === "shop" || activeMode === "archive" || activeMode === "wire")));
       if (!tvActive) frameTv.contentWindow.cirkularSetActive?.(false);
       if (!radioAudio) frameRadio.contentWindow.cirkularSetActive?.(false, false, false);
       if (tvActive) frameTv.contentWindow.cirkularSetActive?.(true, activateTvAudio);
       if (radioAudio) frameRadio.contentWindow.cirkularSetActive?.(true, retuneRadio, radioVisual);
+      if (nowLoaded) {
+        try { frameNow.contentWindow?.postMessage({ type: "ck-shell-state", visible: effectiveVisible && activeMode === "now" }, location.origin); } catch {}
+      }
       if (archiveLoaded) {
         try { frameArchive.contentWindow?.postMessage({ type: "ck-shell-state", visible: effectiveVisible && activeMode === "archive" }, location.origin); } catch {}
       }
@@ -782,10 +799,11 @@
     function setMode(mode, fromTap = false) {
       const prevMode = activeMode;
       const isRadio = mode === "radio";
+      const isNow = mode === "now";
       const isShop = mode === "shop";
       const isArchive = mode === "archive";
       const isWire = mode === "wire";
-      const isTv = !isRadio && !isShop && !isArchive && !isWire;
+      const isTv = !isRadio && !isNow && !isShop && !isArchive && !isWire;
       const radioActivelyPlaying = Boolean(frameRadio.contentWindow?.cirkularIsRadioPlaying?.());
       const retuneRadio = isRadio && radioVisited && prevMode !== "radio" && (!radioKeepAlive || !radioActivelyPlaying);
       if (isRadio) {
@@ -798,6 +816,14 @@
       if (isRadio && !radioLoaded) {
         frameRadio.src = "/radio/?embed=app&rev=global-44-1";
         radioLoaded = true;
+      }
+      if (isNow) {
+        if (!nowLoaded) {
+          frameNow.src = "/now/?embed=app&rev=now-1";
+          nowLoaded = true;
+        } else if (prevMode !== "now") {
+          frameNow.contentWindow?.cirkularRefreshNow?.();
+        }
       }
       if (isShop && !shopLoaded) {
         frameShop.src = "/marketplace/?embed=1&rev=touch-zoom-1";
@@ -821,15 +847,18 @@
       }
       syncStationAudio(!document.hidden, retuneRadio, fromTap && isTv);
       track.classList.toggle("is-radio", isRadio);
+      track.classList.toggle("is-now", isNow);
       track.classList.toggle("is-shop", isShop);
       track.classList.toggle("is-archive", isArchive);
       track.classList.toggle("is-wire", isWire);
       btnTv.setAttribute("aria-pressed", String(isTv));
       btnRadio.setAttribute("aria-pressed", String(isRadio));
+      btnNow.setAttribute("aria-pressed", String(isNow));
       btnShop.setAttribute("aria-pressed", String(isShop));
       btnArchive.setAttribute("aria-pressed", String(isArchive));
       btnWire.setAttribute("aria-pressed", String(isWire));
     }
+    btnNow.addEventListener("click", () => setMode("now"));
     btnShop.addEventListener("click", () => setMode("shop"));
     btnArchive.addEventListener("click", () => setMode("archive"));
     btnWire.addEventListener("click", () => setMode("wire"));

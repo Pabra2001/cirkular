@@ -110,36 +110,225 @@ body.ck-overview-entering .ck-home-plane {
   pointer-events: auto;
 }
 
-/* Single whisper-quiet minimal exit cue (bare text, no button chrome) */
-.ck-ov-esc {
+/* Whisper-quiet top-right controls (bare lowercase mono, no button chrome) */
+.ck-ov-hud {
   position: fixed;
   top: 22px;
   right: 28px;
   z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  opacity: 0;
+  transition: opacity 420ms ease 160ms;
+}
+
+.ck-overview.is-open .ck-ov-hud {
+  opacity: 1;
+}
+
+body.ck-overview-entering .ck-ov-hud {
+  opacity: 0 !important;
+  transition: opacity 180ms ease !important;
+}
+
+.ck-ov-esc,
+.ck-ov-inspect-btn {
   appearance: none;
   border: 0;
-  padding: 6px 8px;
+  padding: 6px 4px;
   background: transparent;
-  color: rgba(172, 255, 7, 0.44);
+  color: rgba(172, 255, 7, 0.56);
   font: 400 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
   letter-spacing: 0.14em;
   text-transform: lowercase;
   cursor: pointer;
-  opacity: 0;
-  transition: opacity 420ms ease 160ms, color 180ms ease;
+  transition: color 180ms ease;
 }
 
-.ck-overview.is-open .ck-ov-esc {
-  opacity: 1;
-}
-
-.ck-ov-esc:hover {
+.ck-ov-esc:hover,
+.ck-ov-inspect-btn:hover,
+.ck-ov-inspect-btn.is-active {
   color: var(--cirkular-green);
 }
 
-body.ck-overview-entering .ck-ov-esc {
+.ck-ov-inspect-btn.is-active {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Right-edge vertical graduated tick-line zoom slider (pure phosphor lines, zero box chrome) */
+.ck-ov-zoom-rail {
+  position: fixed;
+  right: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  transition: opacity 380ms ease 180ms;
+}
+
+.ck-overview.is-open .ck-ov-zoom-rail {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+body.ck-overview-entering .ck-ov-zoom-rail {
   opacity: 0 !important;
-  transition: opacity 180ms ease !important;
+  transition: opacity 160ms ease !important;
+}
+
+.ck-ov-zoom-step {
+  appearance: none;
+  border: 0;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  color: rgba(172, 255, 7, 0.58);
+  font: 400 14px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: color 150ms ease, transform 150ms ease;
+}
+
+.ck-ov-zoom-step:hover,
+.ck-ov-zoom-step:focus-visible {
+  color: var(--cirkular-green);
+  transform: scale(1.18);
+  outline: none;
+}
+
+.ck-ov-zoom-track {
+  position: relative;
+  width: 28px;
+  height: 184px;
+  cursor: ns-resize;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 4px 4px;
+}
+
+.ck-ov-zoom-track::before {
+  content: "";
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: rgba(172, 255, 7, 0.16);
+  pointer-events: none;
+}
+
+.ck-ov-zoom-tick {
+  display: block;
+  height: 1px;
+  width: 7px;
+  background: rgba(172, 255, 7, 0.34);
+  pointer-events: none;
+  transition: background 140ms ease, width 140ms ease;
+}
+
+.ck-ov-zoom-tick.is-major {
+  width: 13px;
+  background: rgba(172, 255, 7, 0.62);
+}
+
+.ck-ov-zoom-track:hover .ck-ov-zoom-tick {
+  background: rgba(172, 255, 7, 0.48);
+}
+
+.ck-ov-zoom-track:hover .ck-ov-zoom-tick.is-major {
+  background: rgba(172, 255, 7, 0.82);
+}
+
+.ck-ov-zoom-thumb {
+  position: absolute;
+  right: 1px;
+  top: 100%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 2px;
+  background: var(--cirkular-green);
+  box-shadow: 0 0 8px rgba(172, 255, 7, 0.65);
+  pointer-events: none;
+}
+
+.ck-ov-zoom-thumb::after {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--cirkular-green);
+}
+
+.ck-ov-zoom-readout {
+  font: 500 9.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.06em;
+  color: rgba(172, 255, 7, 0.66);
+  min-width: 28px;
+  text-align: center;
+}
+
+/* Whisper symbol legend + live cookie/storage summary — always visible in Bird's-Eye View */
+.ck-ov-legend {
+  position: fixed;
+  left: 28px;
+  right: 28px;
+  bottom: 18px;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font: 400 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.08em;
+  color: rgba(172, 255, 7, 0.52);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 320ms ease 180ms, transform 320ms ease 180ms;
+}
+
+.ck-overview.is-open .ck-ov-legend {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+body.ck-overview-entering .ck-ov-legend {
+  opacity: 0 !important;
+}
+
+.ck-ov-legend b {
+  color: var(--cirkular-green);
+  font-weight: 600;
+}
+
+.ck-ov-legend-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.ck-ov-legend-live {
+  pointer-events: auto;
+  color: rgba(172, 255, 7, 0.78);
 }
 
 /* =========================================================================
@@ -375,15 +564,346 @@ body.ck-overview-entering .ck-ov-board.is-entering {
   opacity: 1;
 }
 
+/* =========================================================================
+   OUTER TRANSPARENCY FIELD — DIRECT-ANCHORED GREEN TRACES & CANVAS INK
+   ========================================================================= */
+.ck-ov-trace-group {
+  opacity: 0.78;
+  transition: opacity 220ms ease;
+}
+
+.ck-ov-world.has-hover .ck-ov-trace-group:not(.is-active),
+.ck-ov-world.has-focus .ck-ov-trace-group:not(.is-active) {
+  opacity: 0.14;
+}
+
+.ck-ov-trace-group.is-active {
+  opacity: 1;
+}
+
+.ck-ov-trace-base {
+  fill: none;
+  stroke: rgba(172, 255, 7, 0.56);
+  stroke-width: 1.25;
+  transition: stroke 200ms ease, stroke-width 200ms ease;
+}
+
+.ck-ov-trace-group.is-active .ck-ov-trace-base {
+  stroke: #acff07;
+  stroke-width: 1.75;
+}
+
+.ck-ov-trace-pulse {
+  fill: none;
+  stroke: #e8ffa6;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-dasharray: 16 260;
+  opacity: 0;
+  animation: ck-trace-flow 2.4s linear infinite;
+  transition: opacity 200ms ease;
+}
+
+.ck-ov-trace-group.is-active .ck-ov-trace-pulse {
+  opacity: 0.92;
+}
+
+@keyframes ck-trace-flow {
+  from { stroke-dashoffset: 276; }
+  to   { stroke-dashoffset: 0; }
+}
+
+/* Welded outer inspect trigger on each board's perimeter */
+.ck-ov-inspect-dot {
+  position: absolute;
+  z-index: 50;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 320ms ease, transform 180ms ease;
+}
+
+.ck-overview.is-open .ck-ov-inspect-dot {
+  opacity: 0.88;
+}
+
+.ck-ov-inspect-dot::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #acff07;
+  box-shadow: 0 0 0 2px #050604;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.ck-ov-inspect-dot:hover,
+.ck-ov-inspect-dot:focus-visible,
+.ck-ov-inspect-dot.is-active {
+  opacity: 1;
+  outline: none;
+}
+
+.ck-ov-inspect-dot:hover::after,
+.ck-ov-inspect-dot.is-active::after {
+  transform: scale(1.42);
+  box-shadow: 0 0 0 2px #050604, 0 0 0 4px rgba(172, 255, 7, 0.55);
+}
+
+body.ck-overview-entering .ck-ov-inspect-dot,
+body.ck-overview-entering .ck-ov-tnode {
+  opacity: 0 !important;
+  transition: opacity 160ms ease !important;
+}
+
+/* Boxless direct-on-canvas green node annotation cluster */
+.ck-ov-tnode {
+  position: absolute;
+  z-index: 35;
+  width: 356px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--cirkular-green);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  text-align: left;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 240ms ease;
+}
+
+.ck-overview.is-open .ck-ov-tnode {
+  opacity: 0.9;
+  pointer-events: auto;
+}
+
+.ck-ov-world.has-hover .ck-ov-tnode:not(.is-active),
+.ck-ov-world.has-focus .ck-ov-tnode:not(.is-active) {
+  opacity: 0.14;
+}
+
+.ck-ov-tnode.is-active,
+.ck-ov-tnode:hover {
+  opacity: 1 !important;
+  z-index: 48;
+}
+
+.ck-ov-tnode-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-left: 20px;
+}
+
+.ck-ov-tnode-title {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(172, 255, 7, 0.62);
+}
+
+.ck-ov-tnode-title b {
+  color: var(--cirkular-green);
+  font-weight: 600;
+}
+
+.ck-ov-tbranch {
+  position: relative;
+  margin-bottom: 11px;
+  padding-left: 20px;
+}
+
+.ck-ov-tbranch:last-child {
+  margin-bottom: 0;
+}
+
+/* Exact SVG socket anchor positioned inline with each branch kicker */
+.ck-ov-tanchor {
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+}
+
+/* West-facing nodes mirror anchors to the RIGHT edge facing their board so zero lines cross text */
+.ck-ov-tnode[data-side="west"] {
+  text-align: right;
+}
+
+.ck-ov-tnode[data-side="west"] .ck-ov-tnode-head {
+  padding-left: 0;
+  padding-right: 20px;
+  justify-content: flex-end;
+}
+
+.ck-ov-tnode[data-side="west"] .ck-ov-tbranch {
+  padding-left: 0;
+  padding-right: 20px;
+}
+
+.ck-ov-tnode[data-side="west"] .ck-ov-tanchor {
+  left: auto;
+  right: 0;
+}
+
+.ck-ov-tnode[data-side="west"] .ck-ov-tkicker {
+  justify-content: flex-end;
+}
+
+.ck-ov-tnode[data-side="west"] .ck-ov-tlinks {
+  justify-content: flex-end;
+}
+
+.ck-ov-tkicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 9.5px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgba(172, 255, 7, 0.56);
+  margin-bottom: 3px;
+}
+
+.ck-ov-tlive {
+  display: inline-block;
+  padding: 1px 5px;
+  background: var(--cirkular-green);
+  color: #050604;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.ck-ov-tcopy {
+  font-size: 11.5px;
+  line-height: 1.44;
+  color: #acff07;
+}
+
+.ck-ov-tsub {
+  margin-top: 3px;
+  font-size: 10.5px;
+  line-height: 1.42;
+  color: rgba(172, 255, 7, 0.68);
+}
+
+.ck-ov-tlinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin-top: 4px;
+}
+
+.ck-ov-tlink {
+  appearance: none;
+  border: 0;
+  padding: 1px 0;
+  background: transparent;
+  color: #dcff88;
+  font: 400 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-decoration: underline;
+  text-decoration-color: rgba(172, 255, 7, 0.42);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, padding 140ms ease;
+}
+
+.ck-ov-tlink:hover,
+.ck-ov-tlink:focus-visible {
+  background: #acff07;
+  color: #050604;
+  padding: 1px 5px;
+  text-decoration: none;
+  outline: none;
+}
+
+.ck-ov-tkeys {
+  margin-top: 4px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: #e6ffad;
+  word-break: break-word;
+}
+
+.ck-ov-tclear {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin-left: 6px;
+  background: transparent;
+  color: var(--cirkular-green);
+  font: 500 10.5px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ck-ov-tclear:hover,
+.ck-ov-tclear:focus-visible {
+  background: #acff07;
+  color: #050604;
+  padding: 0 4px;
+  text-decoration: none;
+  outline: none;
+}
+
+/* Focus state on boards mirrors hover isolation */
+.ck-ov-world.has-focus .ck-ov-board:not(.is-focused) {
+  opacity: 0.24;
+}
+
+.ck-ov-world.has-focus .ck-ov-board.is-focused {
+  z-index: 46;
+  opacity: 1;
+  border-color: var(--cirkular-green);
+  box-shadow:
+    0 0 0 1px rgba(172, 255, 7, 0.85),
+    0 28px 72px rgba(0, 0, 0, 0.84);
+}
+
+.ck-ov-world.has-focus .ck-ov-board.is-focused .ck-ov-board-label {
+  opacity: 0.96;
+  transform: translateY(0);
+}
+
 @media (max-width: 820px) {
   .ck-home-plane {
     padding: 20px;
     gap: 24px;
     grid-template-rows: 1fr auto;
   }
-  .ck-ov-esc {
+  .ck-ov-hud {
     top: 14px;
     right: 16px;
+    gap: 14px;
+  }
+  .ck-ov-zoom-rail {
+    right: 10px;
+  }
+  .ck-ov-zoom-track {
+    height: 144px;
+  }
+  .ck-ov-legend {
+    left: 16px;
+    right: 16px;
+    bottom: 12px;
+    font-size: 9px;
+  }
+  .ck-ov-legend-hint {
+    display: none;
   }
 }
 
@@ -392,7 +912,8 @@ body.ck-overview-entering .ck-ov-board.is-entering {
   .ck-overview,
   .ck-ov-world,
   .ck-ov-board,
-  .ck-ov-tether-pulse {
+  .ck-ov-tether-pulse,
+  .ck-ov-trace-pulse {
     transition-duration: 0.01ms !important;
     animation: none !important;
   }

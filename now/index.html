@@ -1,0 +1,2852 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050604">
+  <title>CIRKULAR.now</title>
+  <link rel="stylesheet" href="/cirkular-brand.css">
+  <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-13">
+  <script src="../cirkular-nav.js?rev=12"></script>
+  <script>
+    (() => {
+      const q = new URLSearchParams(location.search);
+      const isMacWidget = Boolean(window.webkit?.messageHandlers?.haptic);
+      if (q.get("embed") === "app" || isMacWidget) document.documentElement.classList.add("app-embedded");
+      if (isMacWidget) document.documentElement.classList.add("mac-widget");
+      if (q.get("embed") === "overview") document.documentElement.classList.add("overview-embedded");
+      if (q.get("shell") === "1") document.documentElement.classList.add("shell-embedded");
+    })();
+  </script>
+  <style>
+    @font-face {
+      font-family: "Cirkular Inter";
+      src: url("../assets/inter.woff2") format("woff2");
+      font-weight: 100 900;
+      font-display: block;
+    }
+
+    :root {
+      --lime: var(--cirkular-green, #ACFF07);
+      --bg: #050604;
+      --black: #000000;
+      --rule: rgb(var(--cirkular-green-rgb, 172 255 7) / .34);
+      --rule-soft: rgb(var(--cirkular-green-rgb, 172 255 7) / .16);
+      --rule-strong: rgb(var(--cirkular-green-rgb, 172 255 7) / .50);
+      --sans: "Cirkular Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      min-height: 100dvh;
+      background: var(--black);
+      color: var(--lime);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    [hidden] { display: none !important; }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+    }
+    button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 1px solid var(--lime);
+      outline-offset: 2px;
+    }
+
+    /* =========================================================================
+       DESKTOP WIDE HORIZON SHELL (48px Header · Full-Width Map · 5-Col Strip · 44px Footer)
+       ========================================================================= */
+    .now-shell {
+      width: 100%;
+      height: 100dvh;
+      display: grid;
+      grid-template-rows: 48px minmax(0, 1fr) 224px 44px;
+      background: var(--black);
+      transition: grid-template-rows .36s cubic-bezier(.22, 1, .36, 1);
+    }
+    .now-shell.is-detail-open {
+      grid-template-rows: 48px minmax(160px, 31vh) minmax(0, 1fr) 44px;
+    }
+
+    /* Top Bar — Desktop: ← left, CIRKULAR.now• right */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 26px;
+      background: var(--black);
+      border-bottom: 1px solid var(--rule-strong);
+      z-index: 20;
+    }
+    .back-link {
+      color: var(--lime);
+      display: inline-grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      text-decoration: none;
+      transition: transform .15s ease;
+    }
+    .back-link:hover { transform: translateX(-2px); }
+
+    .brand-lockup {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 1px;
+      text-decoration: none;
+      color: var(--lime);
+    }
+    .wordmark-mask {
+      display: block;
+      height: 16px;
+      aspect-ratio: 1283 / 110;
+      background: var(--lime);
+      -webkit-mask: url("../media/wordmark.svg") left center / contain no-repeat;
+      mask: url("../media/wordmark.svg") left center / contain no-repeat;
+    }
+    .dot-wrap {
+      display: inline-flex;
+      align-items: baseline;
+      position: relative;
+    }
+    .dot-suffix {
+      font: 700 14px/1 var(--sans);
+      letter-spacing: -.01em;
+      text-transform: lowercase;
+      color: var(--lime);
+    }
+    .live-dot {
+      display: inline-block;
+      width: 5.5px;
+      height: 5.5px;
+      border-radius: 50%;
+      background: var(--lime);
+      box-shadow: 0 0 6px rgb(var(--cirkular-green-rgb, 172 255 7) / .7);
+      margin-left: 3px;
+      transform: translateY(-9px);
+      animation: now-blink 1.5s ease-in-out infinite;
+    }
+    @keyframes now-blink { 0%, 100% { opacity: 1; } 50% { opacity: .18; } }
+
+    /* Map Stage */
+    .map-stage {
+      position: relative;
+      background: var(--black);
+      overflow: hidden;
+      min-height: 0;
+    }
+    #now-map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    #now-map.is-dragging { cursor: grabbing; }
+
+    /* Single focused event anchor: clear luminous dot at brightest point + label popping directly out of the dot */
+    .map-focus-anchor {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 10;
+      pointer-events: none;
+      transform: translate(0, 0);
+    }
+    .map-focus-dot {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 32%, #FFFFFF 0%, #F5FFD6 48%, #ACFF07 100%);
+      box-shadow:
+        0 0 0 2.5px rgba(5, 6, 4, .58),
+        0 0 0 4.5px rgba(172, 255, 7, .55),
+        0 0 18px 4px rgba(172, 255, 7, .85),
+        0 0 6px 1px #FFFFFF;
+      transform: translate(-50%, -50%) scale(0);
+      opacity: 0;
+      transition:
+        transform .34s cubic-bezier(.34, 1.56, .64, 1),
+        opacity .20s ease;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .map-focus-anchor.is-visible .map-focus-dot {
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 1;
+    }
+    .map-focus-stem {
+      position: absolute;
+      left: 0;
+      bottom: 6px;
+      width: 1px;
+      height: 14px;
+      background: linear-gradient(to top, rgba(255, 255, 255, .92), rgba(172, 255, 7, .92));
+      transform: translateX(-50%) scaleY(0);
+      transform-origin: bottom center;
+      opacity: 0;
+      transition:
+        transform .24s cubic-bezier(.22, 1, .36, 1) .08s,
+        opacity .18s ease .08s;
+    }
+    .map-focus-anchor.is-visible .map-focus-stem {
+      transform: translateX(-50%) scaleY(1);
+      opacity: 1;
+    }
+    .map-focus-pop {
+      position: absolute;
+      left: 0;
+      bottom: 20px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 5px 4px 11px;
+      background: var(--lime);
+      border: 1px solid #050604;
+      color: #050604;
+      font: 700 11px/1.1 var(--sans);
+      letter-spacing: -.01em;
+      white-space: nowrap;
+      pointer-events: auto;
+      opacity: 0;
+      transform-origin: bottom center;
+      transform: translateX(-50%) translateY(10px) scale(.76);
+      transition:
+        opacity .24s cubic-bezier(.22, 1, .36, 1) .10s,
+        transform .34s cubic-bezier(.22, 1.28, .36, 1) .10s;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, .72);
+    }
+    .map-focus-anchor.is-visible .map-focus-pop {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+    .map-focus-pop-dist {
+      font: 600 9.5px/1 var(--mono);
+      letter-spacing: .08em;
+      color: #FFFFFF;
+      background: #050604;
+      padding: 4px 6px;
+    }
+
+    .map-zone-btn {
+      position: absolute;
+      top: 16px;
+      left: 26px;
+      z-index: 6;
+      font: 500 10px/1 var(--mono);
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .72);
+      background: rgba(0, 0, 0, .58);
+      padding: 5px 8px 5px 0;
+      transition: color .15s ease;
+    }
+    .map-zone-btn:hover { color: var(--lime); }
+
+    .map-locate-btn {
+      position: absolute;
+      bottom: 14px;
+      left: 26px;
+      z-index: 6;
+      font: 500 9.5px/1 var(--mono);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .52);
+      background: rgba(0, 0, 0, .62);
+      padding: 5px 8px 5px 0;
+      transition: color .15s ease;
+    }
+    .map-locate-btn:hover,
+    .map-locate-btn.is-active { color: var(--lime); }
+
+    .map-whisper {
+      position: absolute;
+      bottom: 14px;
+      right: 26px;
+      z-index: 5;
+      font: 500 9.5px/1 var(--mono);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .42);
+      background: rgba(0, 0, 0, .52);
+      padding: 4px 0 4px 8px;
+      pointer-events: none;
+    }
+    .close-detail-btn {
+      position: absolute;
+      top: 14px;
+      right: 26px;
+      z-index: 8;
+      display: none;
+      font: 600 10px/1 var(--mono);
+      letter-spacing: .13em;
+      text-transform: uppercase;
+      color: var(--lime);
+      background: rgba(5, 6, 4, .88);
+      border: 1px solid var(--rule);
+      padding: 7px 12px;
+      transition: background .14s ease, color .14s ease;
+    }
+    .close-detail-btn:hover { background: var(--lime); color: #050604; }
+    .now-shell.is-detail-open .close-detail-btn { display: inline-flex; align-items: center; gap: 6px; }
+    .now-shell.is-detail-open .map-whisper,
+    .now-shell.is-detail-open .map-locate-btn { display: none; }
+
+    /* Lower Region: Switches cleanly between 5-Col Horizon Strip and 3-Col Expanded Detail */
+    .lower-region {
+      position: relative;
+      min-height: 0;
+      background: var(--bg);
+      border-top: 1px solid var(--rule-strong);
+      overflow: hidden;
+    }
+    .now-shell.is-detail-open .lower-region {
+      border-top-color: var(--lime);
+      background: var(--black);
+    }
+
+    /* 5-Column Horizontal Proximity Strip (Desktop Default) */
+    .horizon-rail {
+      height: 100%;
+      display: grid;
+      grid-template-rows: 32px minmax(0, 1fr);
+    }
+    .now-shell.is-detail-open .horizon-rail { display: none; }
+
+    .rail-bands {
+      display: grid;
+      grid-template-columns: 3fr 2fr;
+      border-bottom: 1px solid var(--rule-soft);
+      padding: 0 26px;
+      align-items: center;
+      font: 600 9.5px/1 var(--mono);
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .52);
+    }
+    .rail-cols {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      min-height: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .rail-cols::-webkit-scrollbar { display: none; }
+
+    .rail-empty {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 26px;
+      font: 500 11px/1.4 var(--mono);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .68);
+    }
+    .rail-empty button {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      color: var(--lime);
+      font-weight: 700;
+    }
+
+    .ev-col {
+      text-align: left;
+      padding: 18px 22px;
+      border-right: 1px solid var(--rule-soft);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: transparent;
+      color: var(--lime);
+      transition: background .16s ease, color .16s ease;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .ev-col:last-child { border-right: 0; }
+    .ev-col:hover { background: rgb(var(--cirkular-green-rgb, 172 255 7) / .08); }
+    .ev-col.is-active {
+      background: var(--lime);
+      color: #050604;
+    }
+    .ev-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font: 600 10px/1 var(--mono);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .ev-status-wrap { display: inline-flex; align-items: center; gap: 7px; }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgb(var(--cirkular-green-rgb, 172 255 7) / .82);
+      flex-shrink: 0;
+    }
+    .dot.mid { background: rgb(var(--cirkular-green-rgb, 172 255 7) / .48); }
+    .dot.far { background: transparent; border: 1px solid rgb(var(--cirkular-green-rgb, 172 255 7) / .42); }
+    .ev-col.is-active .dot,
+    .m-row.is-active .dot { background: #050604; border-color: #050604; }
+
+    .ev-title {
+      font: 700 18px/1.15 var(--sans);
+      letter-spacing: -.025em;
+      color: #FFFFFF;
+      margin: 10px 0 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ev-col.is-active .ev-title { color: #050604; }
+    .ev-loc {
+      font: 400 12px/1.35 var(--sans);
+      color: rgba(255, 255, 255, .54);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ev-col.is-active .ev-loc { color: rgba(5, 6, 4, .82); font-weight: 500; }
+    .ev-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 10px;
+      border-top: 1px solid var(--rule-soft);
+      font: 600 10px/1 var(--mono);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .65);
+    }
+    .ev-col.is-active .ev-foot {
+      border-top-color: rgba(5, 6, 4, .2);
+      color: #050604;
+      font-weight: 700;
+    }
+    .ev-details-btn {
+      font: 700 10px/1 var(--mono);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: inherit;
+      text-decoration: underline;
+      text-underline-offset: 3.5px;
+      text-decoration-thickness: 1.4px;
+      padding: 2px 0;
+    }
+    .ev-details-btn:hover { opacity: .72; }
+
+    /* Desktop 3-Column Wire-Style Expanded Event Detail Sheet */
+    .detail-sheet {
+      display: none;
+      height: 100%;
+      grid-template-columns: 336px minmax(0, 1fr) 348px;
+      background: var(--black);
+      min-height: 0;
+    }
+    .now-shell.is-detail-open .detail-sheet { display: grid; }
+
+    .flyer-col {
+      border-right: 1px solid var(--rule);
+      padding: 24px 26px;
+      background: var(--bg);
+      display: grid;
+      place-items: center;
+      min-height: 0;
+      min-width: 0;
+    }
+    .flyer-btn {
+      width: auto;
+      height: auto;
+      max-width: 100%;
+      max-height: 100%;
+      border: 1px solid var(--rule);
+      background: #020301;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      padding: 0;
+    }
+    .flyer-btn canvas {
+      display: block;
+      width: auto;
+      height: auto;
+      max-width: 100%;
+      max-height: calc(64dvh - 110px);
+      image-rendering: pixelated;
+    }
+
+    .editorial-col {
+      padding: 28px 38px 24px 36px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .ed-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font: 600 10.5px/1 var(--mono);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--lime);
+    }
+    .ed-title {
+      font: 700 clamp(26px, 2.5vw, 36px)/1.03 var(--sans);
+      letter-spacing: -.04em;
+      color: #FFFFFF;
+      margin-top: 16px;
+    }
+    .ed-copy {
+      margin-top: 16px;
+      font: 400 15px/1.62 var(--sans);
+      color: rgba(255, 255, 255, .78);
+      max-width: 54ch;
+    }
+    .ed-lower {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .ed-dist {
+      font: 600 10.5px/1 var(--mono);
+      letter-spacing: .13em;
+      text-transform: uppercase;
+      color: var(--lime);
+    }
+    .ed-facts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px 26px;
+      padding-top: 16px;
+      border-top: 1px solid var(--rule-soft);
+    }
+    .fact { display: flex; flex-direction: column; gap: 4px; }
+    .fact b {
+      font: 600 9.5px/1 var(--mono);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .68);
+    }
+    .fact span { font: 500 13.5px/1.3 var(--sans); color: #FFFFFF; }
+
+    .action-col {
+      border-left: 1px solid var(--rule);
+      padding: 28px 26px 24px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 0;
+    }
+    .entry-box { display: flex; flex-direction: column; gap: 12px; }
+    .entry-kicker {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font: 600 10px/1 var(--mono);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .72);
+    }
+    .price-line {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 14px 0;
+      border-top: 1px solid var(--rule-soft);
+      border-bottom: 1px solid var(--rule-soft);
+    }
+    .price-big {
+      font: 700 22px/1.1 var(--sans);
+      letter-spacing: -.025em;
+      color: var(--lime);
+    }
+    .price-sub {
+      font: 500 10px/1.3 var(--mono);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, .66);
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 14px 18px;
+      border-radius: 99px;
+      background: var(--lime);
+      color: #050604;
+      text-align: center;
+      font: 700 11px/1 var(--mono);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      text-decoration: none;
+      display: block;
+      transition: filter .15s ease;
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-outline {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 99px;
+      border: 1px solid var(--rule-strong);
+      color: var(--lime);
+      text-align: center;
+      font: 600 10.5px/1 var(--mono);
+      letter-spacing: .13em;
+      text-transform: uppercase;
+      text-decoration: none;
+      display: block;
+      transition: background .14s ease, color .14s ease;
+    }
+    .btn-outline:hover { background: var(--lime); color: #050604; }
+    .action-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .action-foot {
+      padding-top: 14px;
+      border-top: 1px solid var(--rule-soft);
+      font: 500 9.5px/1.5 var(--mono);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .50);
+    }
+
+    /* Bottom Footer (44px hairline — NOW SOON LATER left, + POST right) */
+    .foot-bar {
+      border-top: 1px solid var(--rule);
+      padding: 0 26px;
+      background: var(--black);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 20;
+    }
+    .seg {
+      display: inline-flex;
+      gap: 22px;
+      font: 600 10.5px/1 var(--mono);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    .seg button {
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .42);
+      padding: 4px 0 3px;
+      border-bottom: 1.5px solid transparent;
+      transition: color .14s ease, border-color .14s ease;
+    }
+    .seg button[aria-pressed="true"] {
+      color: var(--lime);
+      border-bottom-color: var(--lime);
+    }
+    .detail-pager {
+      display: none;
+      align-items: center;
+      gap: 16px;
+      font: 600 10.5px/1 var(--mono);
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .detail-pager button:hover { text-decoration: underline; text-underline-offset: 4px; }
+    .now-shell.is-detail-open .seg { display: none; }
+    .now-shell.is-detail-open .detail-pager { display: inline-flex; }
+
+    .post-pill {
+      padding: 7px 14px;
+      border-radius: 99px;
+      background: var(--lime);
+      color: #050604;
+      font: 700 10px/1 var(--mono);
+      letter-spacing: .13em;
+      text-transform: uppercase;
+      transition: filter .15s ease;
+    }
+    .post-pill:hover { filter: brightness(1.08); }
+
+    /* =========================================================================
+       MOBILE & CIRKULAR.APP EMBEDDED LAYOUT
+       ========================================================================= */
+    .mobile-list { display: none; }
+    .mobile-detail { display: none; }
+    .m-detail-foot { display: none; width: 100%; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+
+    @media (max-width: 820px), (orientation: portrait) and (max-width: 1020px) {
+      .now-shell {
+        grid-template-rows: 42px 236px minmax(0, 1fr) 48px;
+      }
+      .top-bar { padding: 0 16px; }
+      .map-zone-btn { top: 10px; left: 14px; font-size: 9px; }
+      .map-locate-btn { bottom: 10px; left: 14px; font-size: 8.5px; }
+      .map-whisper { display: none; }
+      .map-focus-pop { font-size: 10px; padding: 5px 9px; }
+      .horizon-rail { display: none !important; }
+      .detail-sheet { display: none !important; }
+      .lower-region { border-top: 1px solid var(--rule); background: var(--black); }
+
+      .mobile-list {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        overflow-y: auto;
+        scrollbar-width: none;
+      }
+      .mobile-list::-webkit-scrollbar { display: none; }
+      .m-band {
+        font: 600 9px/1 var(--mono);
+        letter-spacing: .16em;
+        text-transform: uppercase;
+        color: rgb(var(--cirkular-green-rgb, 172 255 7) / .48);
+        padding: 11px 16px 6px;
+      }
+      .m-row {
+        width: 100%;
+        text-align: left;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--rule-soft);
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .m-row.is-active {
+        background: var(--lime);
+        color: #050604;
+        border-bottom-color: var(--lime);
+      }
+      .m-row-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .m-row-l {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+      }
+      .m-row-t {
+        font: 600 13.5px/1.15 var(--sans);
+        letter-spacing: -.015em;
+        color: #FFFFFF;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .m-row.is-active .m-row-t { color: #050604; font-weight: 700; }
+      .m-row-d {
+        font: 700 10.5px/1 var(--mono);
+        letter-spacing: .06em;
+        color: var(--lime);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .m-row.is-active .m-row-d { color: #050604; }
+
+      .foot-bar { padding: 0 16px; }
+      .seg { gap: 14px; font-size: 10px; }
+
+      /* Mobile Full Detail State */
+      .now-shell.is-detail-open {
+        grid-template-rows: 42px minmax(0, 1fr) 56px;
+      }
+      .now-shell.is-detail-open .map-stage { display: none; }
+      .now-shell.is-detail-open .mobile-list { display: none; }
+      .now-shell.is-detail-open .lower-region { border-top: 0; }
+      .now-shell.is-detail-open .mobile-detail {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-height: 0;
+        background: var(--black);
+      }
+      .m-flyer-zone {
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--rule);
+        background: var(--bg);
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+      }
+      .m-flyer {
+        width: auto;
+        height: auto;
+        max-width: 100%;
+        max-height: 220px;
+        border: 1px solid var(--rule-soft);
+        overflow: hidden;
+        background: #020301;
+        display: grid;
+        place-items: center;
+      }
+      .m-flyer canvas {
+        display: block;
+        width: auto;
+        height: auto;
+        max-width: 100%;
+        max-height: 218px;
+        image-rendering: pixelated;
+      }
+      .m-content {
+        flex: 1;
+        padding: 18px 18px 16px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 0;
+        overflow-y: auto;
+      }
+      .m-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font: 600 9.5px/1 var(--mono);
+        letter-spacing: .13em;
+        text-transform: uppercase;
+        color: var(--lime);
+        margin-bottom: 14px;
+      }
+      .m-title {
+        font: 700 22px/1.08 var(--sans);
+        letter-spacing: -.03em;
+        color: #FFFFFF;
+        margin-bottom: 10px;
+      }
+      .m-copy {
+        font: 400 12.5px/1.52 var(--sans);
+        color: rgba(255, 255, 255, .76);
+      }
+      .m-lower {
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+        margin-top: 18px;
+      }
+      .m-dist {
+        font: 600 9.5px/1 var(--mono);
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: var(--lime);
+      }
+      .m-meta {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--rule-soft);
+        font: 500 9px/1.35 var(--mono);
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        color: rgb(var(--cirkular-green-rgb, 172 255 7) / .68);
+      }
+      .m-meta strong {
+        display: block;
+        color: #FFFFFF;
+        font-family: var(--sans);
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+        margin-top: 2px;
+      }
+
+      /* Mobile detail footer CTA */
+      .now-shell.is-detail-open .foot-bar { padding: 8px 14px; background: var(--bg); }
+      .now-shell.is-detail-open .detail-pager,
+      .now-shell.is-detail-open .post-pill { display: none; }
+      .now-shell.is-detail-open .m-detail-foot { display: grid; }
+      .m-cta {
+        padding: 11px 14px;
+        border-radius: 99px;
+        background: var(--lime);
+        color: #050604;
+        text-align: center;
+        font: 700 10px/1 var(--mono);
+        letter-spacing: .13em;
+        text-transform: uppercase;
+        text-decoration: none;
+        display: block;
+      }
+      .m-dir {
+        padding: 11px 12px;
+        border-radius: 99px;
+        border: 1px solid var(--rule-strong);
+        font: 600 10px/1 var(--mono);
+        letter-spacing: .11em;
+        text-transform: uppercase;
+        color: var(--lime);
+        text-decoration: none;
+        display: block;
+      }
+    }
+
+    /* CIRKULAR.app Embedded Contract: ALWAYS centered CIRKULAR.now•, 36px bar, zero back button */
+    html.app-embedded .now-shell {
+      grid-template-rows: 36px 226px minmax(0, 1fr) 44px;
+    }
+    html.app-embedded .now-shell.is-detail-open {
+      grid-template-rows: 36px minmax(0, 1fr) 54px;
+    }
+    html.app-embedded .top-bar {
+      justify-content: center;
+      padding: 0 14px;
+      border-bottom: 1px solid rgb(var(--cirkular-green-rgb, 172 255 7) / .24);
+    }
+    html.app-embedded .back-link { display: none !important; }
+    html.app-embedded .wordmark-mask { height: 12px; }
+    html.app-embedded .dot-suffix { font-size: 11px; }
+    html.app-embedded .live-dot { width: 4.5px; height: 4.5px; transform: translateY(-7px); }
+    html.app-embedded .brand-lockup { cursor: pointer; }
+    html.app-embedded .horizon-rail,
+    html.app-embedded .detail-sheet { display: none !important; }
+    html.app-embedded .mobile-list { display: flex; flex-direction: column; height: 100%; overflow-y: auto; scrollbar-width: none; }
+    html.app-embedded .mobile-list::-webkit-scrollbar { display: none; }
+    html.app-embedded .now-shell.is-detail-open .map-stage,
+    html.app-embedded .now-shell.is-detail-open .mobile-list { display: none; }
+    html.app-embedded .now-shell.is-detail-open .mobile-detail { display: flex; flex-direction: column; height: 100%; }
+    html.app-embedded .now-shell.is-detail-open .detail-pager,
+    html.app-embedded .now-shell.is-detail-open .post-pill { display: none; }
+    html.app-embedded .now-shell.is-detail-open .m-detail-foot { display: grid; }
+    html.app-embedded .map-zone-btn { top: 8px; left: 12px; font-size: 8.5px; }
+    html.app-embedded .map-locate-btn { bottom: 8px; left: 12px; font-size: 8.5px; }
+    html.app-embedded .m-flyer-zone { padding: 12px 14px; display: grid; place-items: center; }
+    html.app-embedded .m-flyer { width: auto; height: auto; max-width: 100%; max-height: 176px; }
+    html.app-embedded .m-flyer canvas { width: auto; height: auto; max-width: 100%; max-height: 174px; }
+    html.app-embedded .m-content { padding: 14px 16px 12px; }
+    html.app-embedded .m-kicker { margin-bottom: 10px; }
+    html.app-embedded .m-title { font-size: 19px; margin-bottom: 7px; }
+    html.app-embedded .m-copy {
+      font-size: 12px;
+      line-height: 1.46;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    html.app-embedded .m-lower { margin-top: 12px; gap: 8px; }
+    html.app-embedded .m-meta { padding-top: 10px; gap: 8px 10px; }
+
+    /* =========================================================================
+       RESTORED ORIGINAL MAC MICRO-PILL (<= 240px width — Bayer-dot pulse card)
+       ========================================================================= */
+    .mac-mini-pill { display: none; }
+    @media (max-width: 240px) {
+      .now-shell { display: none !important; }
+      .mac-mini-pill {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        position: fixed;
+        inset: 0;
+        background: #050604;
+        padding: 12px;
+        overflow: hidden;
+      }
+      .mac-mini-pill canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: .40;
+      }
+      .mac-mini-pill > *:not(canvas) { position: relative; z-index: 2; }
+      .mmp-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font: 700 9.5px/1 var(--mono);
+        letter-spacing: .12em;
+        color: var(--lime);
+      }
+      .mmp-nav { display: inline-flex; align-items: center; gap: 6px; }
+      .mmp-nav button { font-size: 13px; padding: 0 2px; color: var(--lime); }
+      .mmp-dist { font: 700 9.5px/1 var(--mono); letter-spacing: .11em; color: var(--lime); }
+      .mmp-title { font: 700 14.5px/1.15 var(--sans); letter-spacing: -.02em; color: #FFFFFF; margin-top: 4px; }
+      .mmp-foot {
+        font: 600 8.5px/1.2 var(--mono);
+        letter-spacing: .08em;
+        color: rgb(var(--cirkular-green-rgb, 172 255 7) / .85);
+        padding-top: 7px;
+        border-top: 1px solid rgb(var(--cirkular-green-rgb, 172 255 7) / .25);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-decoration: none;
+      }
+    }
+
+    /* =========================================================================
+       MODALS: + POST & FLYER LIGHTBOX (NO IN-APP PAYMENTS)
+       ========================================================================= */
+    .ck-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: rgba(0, 0, 0, .78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: grid;
+      place-items: center;
+      padding: 18px;
+    }
+    .ck-dialog {
+      width: min(468px, 100%);
+      max-height: min(92dvh, 720px);
+      overflow-y: auto;
+      background: #000000;
+      border: 1px solid var(--rule-strong);
+      display: flex;
+      flex-direction: column;
+    }
+    .ck-dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--rule);
+      font: 700 10.5px/1 var(--mono);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--lime);
+    }
+    .ck-dialog-close { font-size: 18px; line-height: 1; padding: 2px 6px; }
+    .ck-dialog-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label {
+      font: 600 9.5px/1 var(--mono);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .72);
+    }
+    .field input, .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      background: rgb(var(--cirkular-green-rgb, 172 255 7) / .03);
+      border: 1px solid var(--rule);
+      color: #FFFFFF;
+      font: 400 13px/1.35 var(--sans);
+    }
+    .field textarea { resize: vertical; min-height: 62px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .choice-pill {
+      padding: 6px 10px;
+      border: 1px solid var(--rule);
+      border-radius: 99px;
+      font: 600 9.5px/1 var(--mono);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .75);
+    }
+    .choice-pill[aria-pressed="true"] {
+      background: var(--lime);
+      color: #050604;
+      border-color: var(--lime);
+      font-weight: 700;
+    }
+    .dialog-note {
+      font: 500 9.5px/1.45 var(--mono);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .55);
+      text-align: center;
+    }
+
+    /* Fullscreen Flyer Lightbox */
+    .flyer-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 950;
+      background: rgba(0, 0, 0, .86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: grid;
+      place-items: center;
+      padding: 28px;
+    }
+    .flyer-lightbox canvas {
+      max-width: min(88vw, 560px);
+      max-height: 82dvh;
+      width: auto;
+      height: auto;
+      border: 1px solid var(--rule-strong);
+      image-rendering: pixelated;
+    }
+    .lb-close {
+      position: fixed;
+      top: 18px;
+      right: 22px;
+      width: 40px;
+      height: 40px;
+      font-size: 26px;
+      color: var(--lime);
+    }
+  </style>
+</head>
+<body>
+  <div class="now-shell" id="now-shell">
+    <header class="top-bar">
+      <a class="back-link" id="back-link" href="../" aria-label="Back to CIRKULAR">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M21 12H4M11 5L4 12l7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/>
+        </svg>
+      </a>
+      <a class="brand-lockup" id="brand-lockup" href="../" aria-label="CIRKULAR.now">
+        <span class="wordmark-mask" role="img" aria-label="CIRKULAR"></span>
+        <span class="dot-wrap"><span class="dot-suffix">.now</span><span class="live-dot" aria-hidden="true"></span></span>
+      </a>
+    </header>
+
+    <section class="map-stage" id="map-stage" aria-label="Live cultural activity map">
+      <canvas id="now-map"></canvas>
+      <div class="map-focus-anchor" id="map-focus-anchor" hidden>
+        <button type="button" class="map-focus-pop" id="map-focus-pop">
+          <span id="map-pop-title"></span>
+          <span class="map-focus-pop-dist" id="map-pop-dist"></span>
+        </button>
+        <span class="map-focus-stem" aria-hidden="true"></span>
+        <button type="button" class="map-focus-dot" id="map-focus-dot" aria-label="Open selected event details"></button>
+      </div>
+      <button type="button" class="map-zone-btn" id="zone-btn" title="Switch city node">BROOKLYN · NYC</button>
+      <button type="button" class="map-locate-btn" id="locate-btn" title="Find public activity near your current location">⌖ NEAR ME</button>
+      <button type="button" class="close-detail-btn" id="close-detail-btn">CLOSE DETAILS ×</button>
+      <div class="map-whisper">PUBLIC ACTIVITY ONLY · ZERO DATA COLLECTED</div>
+    </section>
+
+    <section class="lower-region" id="lower-region">
+      <!-- Desktop 5-Column Proximity Strip -->
+      <div class="horizon-rail" id="horizon-rail">
+        <div class="rail-bands">
+          <span id="band-left-label">NEAREST ACTIVITY</span>
+          <span id="band-right-label" style="padding-left:22px;">AROUND BROOKLYN</span>
+        </div>
+        <div class="rail-cols" id="rail-cols" role="list"></div>
+      </div>
+
+      <!-- Desktop 3-Column Wire-Style Expanded Detail Sheet -->
+      <div class="detail-sheet" id="detail-sheet" aria-live="polite">
+        <div class="flyer-col">
+          <button type="button" class="flyer-btn" id="desktop-flyer-btn" aria-label="Expand dithered event flyer">
+            <canvas id="desktop-flyer-canvas" width="284" height="428"></canvas>
+          </button>
+        </div>
+
+        <div class="editorial-col">
+          <div>
+            <div class="ed-kicker"><span class="dot"></span><span id="ed-kicker-text">LIVE NOW</span></div>
+            <h1 class="ed-title" id="ed-title"></h1>
+            <p class="ed-copy" id="ed-copy"></p>
+          </div>
+          <div class="ed-lower">
+            <div class="ed-dist" id="ed-dist"></div>
+            <div class="ed-facts">
+              <div class="fact"><b>PLACE</b><span id="ed-place"></span></div>
+              <div class="fact"><b>WINDOW</b><span id="ed-window"></span></div>
+              <div class="fact"><b>HOST</b><span id="ed-host"></span></div>
+              <div class="fact"><b>PARTICIPATION</b><span id="ed-part"></span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="action-col">
+          <div class="entry-box">
+            <div class="entry-kicker">
+              <span id="ac-label">OPEN ACCESS</span>
+              <span id="ac-source">LIVE FEED</span>
+            </div>
+            <div class="price-line">
+              <span class="price-big" id="ac-price"></span>
+              <span class="price-sub" id="ac-price-sub"></span>
+            </div>
+            <a class="btn-primary" id="ac-primary-btn" href="#" target="_blank" rel="noopener noreferrer">GET TICKETS ↗</a>
+            <div class="action-pair">
+              <a class="btn-outline" id="ac-dir-btn" href="#" target="_blank" rel="noopener noreferrer">DIRECTIONS ↗</a>
+              <button type="button" class="btn-outline" id="ac-share-btn">SHARE</button>
+            </div>
+          </div>
+          <div class="action-foot" id="ac-foot">
+            DIRECT VENUE LINK · NO PAYMENTS ON CIRKULAR<br>
+            PUBLIC ACTIVITY ONLY · ZERO TRACKING
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile & CIRKULAR.app Banded List -->
+      <div class="mobile-list" id="mobile-list" role="list"></div>
+
+      <!-- Mobile & CIRKULAR.app Detail View (TV-style hairline below flyer, left distance) -->
+      <div class="mobile-detail" id="mobile-detail">
+        <div class="m-flyer-zone">
+          <button type="button" class="m-flyer" id="mobile-flyer-btn" aria-label="Return to map">
+            <canvas id="mobile-flyer-canvas" width="332" height="204"></canvas>
+          </button>
+        </div>
+        <div class="m-content">
+          <div>
+            <div class="m-kicker"><span class="dot"></span><span id="m-kicker-text"></span></div>
+            <h2 class="m-title" id="m-title"></h2>
+            <p class="m-copy" id="m-copy"></p>
+          </div>
+          <div class="m-lower">
+            <div class="m-dist" id="m-dist"></div>
+            <div class="m-meta">
+              <div>PLACE<strong id="m-place"></strong></div>
+              <div>WINDOW<strong id="m-window"></strong></div>
+              <div>ENTRY<strong id="m-entry"></strong></div>
+              <div>SOURCE<strong id="m-source"></strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot-bar">
+      <div class="seg" role="group" aria-label="Time horizon">
+        <button type="button" data-horizon="now" aria-pressed="true">NOW</button>
+        <button type="button" data-horizon="soon" aria-pressed="false">SOON</button>
+        <button type="button" data-horizon="later" aria-pressed="false">LATER</button>
+      </div>
+      <div class="detail-pager">
+        <button type="button" id="btn-prev-event">← PREV EVENT</button>
+        <span style="opacity:.38">|</span>
+        <button type="button" id="btn-next-event">NEXT EVENT →</button>
+      </div>
+      <button type="button" class="post-pill" id="btn-open-post">+ POST</button>
+
+      <div class="m-detail-foot">
+        <a class="m-cta" id="m-cta-btn" href="#" target="_blank" rel="noopener noreferrer">GET TICKETS ↗</a>
+        <a class="m-dir" id="m-dir-btn" href="#" target="_blank" rel="noopener noreferrer">WALK ↗</a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Restored Original Mac Micro-Pill (<= 240px width) -->
+  <div class="mac-mini-pill" id="mac-mini-pill" aria-label="CIRKULAR.now nearby activity">
+    <canvas id="mmp-canvas" width="212" height="212" aria-hidden="true"></canvas>
+    <div class="mmp-top">
+      <span>NOW ●</span>
+      <div class="mmp-nav">
+        <button type="button" id="mmp-prev" aria-label="Previous event">‹</button>
+        <span id="mmp-count">—</span>
+        <button type="button" id="mmp-next" aria-label="Next event">›</button>
+      </div>
+    </div>
+    <div>
+      <div class="mmp-dist" id="mmp-dist">SCANNING LIVE…</div>
+      <div class="mmp-title" id="mmp-title">CIRKULAR.now</div>
+    </div>
+    <a class="mmp-foot" id="mmp-foot" href="/now/" target="_blank" rel="noopener noreferrer">PUBLIC ACTIVITY ↗</a>
+  </div>
+
+  <!-- + POST Public Activity Modal (Works in ANY City · External Links Only) -->
+  <div class="ck-modal" id="post-modal" hidden role="dialog" aria-modal="true" aria-label="Post public activity">
+    <form class="ck-dialog" id="post-form">
+      <div class="ck-dialog-head">
+        <span id="post-head-label">+ POST PUBLIC ACTIVITY</span>
+        <button type="button" class="ck-dialog-close" data-close-modal="post-modal" aria-label="Close">×</button>
+      </div>
+      <div class="ck-dialog-body">
+        <div class="field">
+          <label for="post-title">ACTIVITY TITLE</label>
+          <input id="post-title" required maxlength="90" placeholder="Late-Night 16mm Test Reel + Vinyl Listening">
+        </div>
+        <div class="field">
+          <label>CULTURAL FORMAT</label>
+          <div class="pill-row" id="post-pillar-pills">
+            <button type="button" class="choice-pill" data-pillar="SCREENING" aria-pressed="true">SCREENING</button>
+            <button type="button" class="choice-pill" data-pillar="OPEN STUDIO" aria-pressed="false">OPEN STUDIO</button>
+            <button type="button" class="choice-pill" data-pillar="EXCHANGE" aria-pressed="false">EXCHANGE</button>
+            <button type="button" class="choice-pill" data-pillar="LISTENING" aria-pressed="false">LISTENING</button>
+            <button type="button" class="choice-pill" data-pillar="PUBLIC TALK" aria-pressed="false">TALK</button>
+            <button type="button" class="choice-pill" data-pillar="CULTURE" aria-pressed="false">CULTURE</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>TIMING (AUTO-EXPIRES AFTER END)</label>
+          <div class="pill-row" id="post-horizon-pills">
+            <button type="button" class="choice-pill" data-ph="now" aria-pressed="true">NOW</button>
+            <button type="button" class="choice-pill" data-ph="soon" aria-pressed="false">SOON</button>
+            <button type="button" class="choice-pill" data-ph="later" aria-pressed="false">LATER</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="post-place">VENUE / ADDRESS (NO USER GPS STORED)</label>
+          <input id="post-place" required maxlength="90" placeholder="159 Pioneer St, Red Hook">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="field">
+            <label for="post-window">WINDOW</label>
+            <input id="post-window" maxlength="60" placeholder="Open now — 01:00">
+          </div>
+          <div class="field">
+            <label for="post-entry">ENTRY NOTE</label>
+            <input id="post-entry" maxlength="40" placeholder="FREE · or $10 AT DOOR">
+          </div>
+        </div>
+        <div class="field">
+          <label for="post-ticket-url">EXTERNAL TICKET / RSVP LINK (OPTIONAL)</label>
+          <input id="post-ticket-url" type="url" maxlength="240" placeholder="https://venue-or-host-link.com/tickets">
+        </div>
+        <div class="field">
+          <label for="post-desc">DETAILS &amp; PARTICIPATION NOTE</label>
+          <textarea id="post-desc" maxlength="320" placeholder="Side door unlocked. Bring one record or print to swap."></textarea>
+        </div>
+        <div class="field">
+          <label for="post-flyer">OPTIONAL FLYER ART (AUTO-DITHERED · ADAPTIVE RATIO)</label>
+          <input id="post-flyer" type="file" accept="image/*" style="padding:7px 10px;font-size:11px;">
+        </div>
+        <button type="submit" class="btn-primary">PUBLISH TO MAP ↗</button>
+        <div class="dialog-note">NO LOGIN · ZERO USER TRACKING · EXTERNAL TICKET LINKS ONLY</div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Fullscreen Dithered Flyer Lightbox -->
+  <div class="flyer-lightbox" id="flyer-lightbox" hidden role="dialog" aria-modal="true" aria-label="Full screen dithered event flyer">
+    <button type="button" class="lb-close" id="lb-close" aria-label="Close">×</button>
+    <canvas id="lb-canvas" width="440" height="620"></canvas>
+  </div>
+
+  <script>
+  (() => {
+    const isAppEmbedded = document.documentElement.classList.contains("app-embedded");
+    const isOverview = document.documentElement.classList.contains("overview-embedded");
+
+    // -----------------------------------------------------------------------
+    // 1. CITY PRESETS (100% REAL LIVE EVENTS ONLY — ZERO FAKE BASELINES)
+    // -----------------------------------------------------------------------
+    const PRESET_ORDER = ["brooklyn", "ithaca", "london", "berlin"];
+    const PRESET_ZONES = {
+      brooklyn: { id: "brooklyn", label: "BROOKLYN · NYC", shortLabel: "BROOKLYN", units: "imperial", center: [40.6950, -73.9780], zoom: 12.4 },
+      ithaca:   { id: "ithaca",   label: "ITHACA · NY",    shortLabel: "ITHACA",   units: "imperial", center: [42.4471, -76.4845], zoom: 14.0 },
+      london:   { id: "london",   label: "LONDON · UK",    shortLabel: "LONDON",   units: "metric",   center: [51.5280, -0.0820],  zoom: 12.6 },
+      berlin:   { id: "berlin",   label: "BERLIN · DE",    shortLabel: "BERLIN",   units: "metric",   center: [52.5250, 13.3880],  zoom: 12.6 },
+    };
+
+    // -----------------------------------------------------------------------
+    // 2. SPATIAL & FORMAT HELPERS
+    // -----------------------------------------------------------------------
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function enrichEventFromPoint(ev, ref) {
+      if (!Number.isFinite(ev.lat) || !Number.isFinite(ev.lng) || !ref) return ev;
+      const meters = haversineMeters(ref[0], ref[1], ev.lat, ev.lng);
+      const feet = Math.max(150, Math.round(meters * 3.28084));
+      const walkMin = Math.max(1, Math.round(feet / 260));
+      return { ...ev, distanceFeet: feet, walkMin };
+    }
+
+    function formatDistance(feet, units = currentZone.units) {
+      const f = Number(feet) || 600;
+      if (units === "metric") {
+        const m = Math.round((f * 0.3048) / 10) * 10;
+        return m >= 1000 ? `${(m / 1000).toFixed(1)} KM` : `${m} M`;
+      }
+      if (f < 1200) return `${Math.round(f / 50) * 50}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + " FT";
+      return `${Math.max(0.2, f / 5280).toFixed(1)} MI`;
+    }
+
+    function formatWalkTime(min) {
+      const m = Math.max(1, Math.round(Number(min) || 3));
+      if (m < 60) return `${m} MIN WALK`;
+      return `${Math.max(5, Math.round(m / 4))} MIN TRANSIT`;
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. STATE & BUTTERY CAMERA INTERPOLATION
+    // -----------------------------------------------------------------------
+    let currentZone = PRESET_ZONES.brooklyn;
+    let currentHorizon = "now";
+    let allZoneEvents = [];
+    let visibleEvents = [];
+    let isLoading = true;
+    let selectedId = null;
+    let hasUserFocused = false; // Map shows PURE living color fields with ZERO labels until user selects an activity!
+    let detailOpen = false;
+    let shellVisible = !isOverview;
+    let rafId = 0;
+    let pulsePhase = 0;
+    let lastFrameTime = performance.now();
+    let pendingFlyerDataUrl = null;
+    let pendingFlyerAspect = null;
+
+    let localUserCoords = null;
+    let cfCenterCoords = null;
+
+    // Live camera vs smooth target camera (buttery glide on card/field click!)
+    let mapCenter = [...currentZone.center];
+    let mapZoom = currentZone.zoom || 12.4;
+    let targetCenter = [...currentZone.center];
+    let targetZoom = mapZoom;
+    let cameraAnimating = false;
+    let focusIntensity = 0; // Smoothly fades 0 -> 1 when a field is highlighted
+
+    function getReferenceCoords() {
+      return localUserCoords || cfCenterCoords || currentZone.center;
+    }
+
+    function glideCameraTo(lat, lng, zoom = null) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      targetCenter = [lat, lng];
+      if (Number.isFinite(zoom)) targetZoom = zoom;
+      cameraAnimating = true;
+    }
+
+    function snapCameraTo(lat, lng, zoom) {
+      mapCenter = [lat, lng];
+      targetCenter = [lat, lng];
+      if (Number.isFinite(zoom)) {
+        mapZoom = zoom;
+        targetZoom = zoom;
+      }
+      cameraAnimating = false;
+    }
+
+    function readLocalPosts(zoneId) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(`ck_now_posts_${zoneId}`) || "[]");
+        const now = Date.now();
+        return Array.isArray(raw) ? raw.filter((e) => !e.expiresAt || e.expiresAt > now) : [];
+      } catch { return []; }
+    }
+
+    function saveLocalPost(zoneId, ev) {
+      try {
+        const cur = readLocalPosts(zoneId);
+        localStorage.setItem(`ck_now_posts_${zoneId}`, JSON.stringify([ev, ...cur].slice(0, 20)));
+      } catch {}
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. OPENFREEMAP ZERO-TRACKING PLANET VECTOR TILE ENGINE (WEB MERCATOR + MVT)
+    // -----------------------------------------------------------------------
+    let ofmTileTemplate = "https://tiles.openfreemap.org/planet/20261122_124456_pt/{z}/{x}/{y}.pbf";
+    const tileCache = new Map();
+    const tileInflight = new Set();
+
+    fetch("https://tiles.openfreemap.org/planet")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (j?.tiles?.[0]) {
+          ofmTileTemplate = j.tiles[0];
+          requestVisibleTiles();
+        }
+      })
+      .catch(() => {});
+
+    function lngToWorldX(lng, z) {
+      return ((lng + 180) / 360) * 256 * Math.pow(2, z);
+    }
+    function latToWorldY(lat, z) {
+      const s = Math.sin((lat * Math.PI) / 180);
+      const y = 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+      return y * 256 * Math.pow(2, z);
+    }
+    function worldToLatLng(wx, wy, z) {
+      const scale = 256 * Math.pow(2, z);
+      const lng = (wx / scale) * 360 - 180;
+      const n = Math.PI - (2 * Math.PI * wy) / scale;
+      const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+      return [lat, lng];
+    }
+
+    function decodeMVT(arrayBuffer) {
+      const bytes = new Uint8Array(arrayBuffer);
+      const lenAll = bytes.length;
+      let pos = 0;
+      const td = new TextDecoder();
+      const rv = () => {
+        let v = 0, s = 0;
+        while (pos < lenAll) {
+          const b = bytes[pos++];
+          v += (b & 0x7f) * (2 ** s);
+          if (!(b & 0x80)) break;
+          s += 7;
+        }
+        return v;
+      };
+      const skip = (wt) => {
+        if (wt === 0) rv();
+        else if (wt === 1) pos += 8;
+        else if (wt === 2) { const n = rv(); pos += n; }
+        else if (wt === 5) pos += 4;
+        else pos = lenAll;
+      };
+
+      const wanted = new Set(["water", "waterway", "park", "transportation"]);
+      const result = { water: [], waterway: [], park: [], transportation: [] };
+
+      while (pos < lenAll) {
+        const tag = rv();
+        const field = Math.floor(tag / 8), wt = tag & 7;
+        if (field === 3 && wt === 2) {
+          const lLen = rv();
+          const lEnd = Math.min(lenAll, pos + lLen);
+          let name = "", extent = 4096;
+          const rawFeats = [];
+          while (pos < lEnd) {
+            const lt = rv();
+            const lf = Math.floor(lt / 8), lwt = lt & 7;
+            if (lf === 1 && lwt === 2) {
+              const n = rv();
+              name = td.decode(bytes.subarray(pos, pos + n));
+              pos += n;
+            } else if (lf === 5 && lwt === 0) {
+              extent = rv() || 4096;
+            } else if (lf === 2 && lwt === 2) {
+              const fLen = rv();
+              const fEnd = Math.min(lEnd, pos + fLen);
+              let gtype = 0, geom = null;
+              while (pos < fEnd) {
+                const ft = rv();
+                const ff = Math.floor(ft / 8), fwt = ft & 7;
+                if (ff === 3 && fwt === 0) gtype = rv();
+                else if (ff === 4 && fwt === 2) {
+                  const gLen = rv();
+                  const gEnd = Math.min(fEnd, pos + gLen);
+                  geom = [];
+                  while (pos < gEnd) geom.push(rv());
+                } else skip(fwt);
+              }
+              if (geom && (gtype === 2 || gtype === 3)) rawFeats.push({ gtype, geom });
+            } else skip(lwt);
+          }
+          if (wanted.has(name)) {
+            const inv = 1 / extent;
+            const outLayer = result[name];
+            for (const rf of rawFeats) {
+              let x = 0, y = 0, i = 0, cur = null;
+              const g = rf.geom;
+              while (i < g.length) {
+                const ci = g[i++], cmd = ci & 7, cnt = ci >>> 3;
+                if (cmd === 1 || cmd === 2) {
+                  for (let c = 0; c < cnt; c++) {
+                    const dx = g[i++], dy = g[i++];
+                    x += (dx >>> 1) ^ -(dx & 1);
+                    y += (dy >>> 1) ^ -(dy & 1);
+                    if (cmd === 1) {
+                      cur = [x * inv, y * inv];
+                      outLayer.push({ closed: rf.gtype === 3, pts: cur });
+                    } else if (cur) {
+                      cur.push(x * inv, y * inv);
+                    }
+                  }
+                } else if (cmd === 7 && cur) {
+                  cur.closed = true;
+                }
+              }
+            }
+          }
+        } else skip(wt);
+      }
+      return result;
+    }
+
+    function requestVisibleTiles() {
+      const rect = mapCanvas.parentElement.getBoundingClientRect();
+      const cw = rect.width, ch = rect.height;
+      if (cw < 10 || ch < 10) return;
+      const zTile = Math.max(10, Math.min(14, Math.floor(mapZoom)));
+      const cx = lngToWorldX(mapCenter[1], zTile);
+      const cy = latToWorldY(mapCenter[0], zTile);
+      const scaleRatio = Math.pow(2, mapZoom - zTile);
+      const halfW = (cw / 2) / scaleRatio;
+      const halfH = (ch / 2) / scaleRatio;
+      const maxT = Math.pow(2, zTile);
+      const x0 = Math.floor((cx - halfW) / 256);
+      const x1 = Math.floor((cx + halfW) / 256);
+      const y0 = Math.max(0, Math.floor((cy - halfH) / 256));
+      const y1 = Math.min(maxT - 1, Math.floor((cy + halfH) / 256));
+
+      for (let ty = y0; ty <= y1; ty++) {
+        for (let txRaw = x0; txRaw <= x1; txRaw++) {
+          const tx = ((txRaw % maxT) + maxT) % maxT;
+          const key = `${zTile}/${tx}/${ty}`;
+          if (tileCache.has(key) || tileInflight.has(key)) continue;
+          tileInflight.add(key);
+          const url = ofmTileTemplate.replace("{z}", zTile).replace("{x}", tx).replace("{y}", ty);
+          fetch(url)
+            .then((r) => (r.ok ? r.arrayBuffer() : null))
+            .then((buf) => {
+              if (!buf) return;
+              const decoded = decodeMVT(buf);
+              if (tileCache.size > 56) {
+                const firstKey = tileCache.keys().next().value;
+                tileCache.delete(firstKey);
+              }
+              tileCache.set(key, decoded);
+              drawOrganicMap(pulsePhase);
+            })
+            .catch(() => {})
+            .finally(() => tileInflight.delete(key));
+        }
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. FLOYD-STEINBERG DITHER ENGINE (ADAPTIVE ASPECT RATIO)
+    // -----------------------------------------------------------------------
+    const BAYER4 = [
+      [0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5],
+    ];
+
+    function applyFloydSteinberg(oCtx, sw, sh, mode = "color") {
+      const img = oCtx.getImageData(0, 0, sw, sh);
+      const d = img.data;
+      if (mode === "color") {
+        const rgb = new Float32Array(sw * sh * 3);
+        for (let i = 0; i < sw * sh; i++) {
+          rgb[i * 3] = d[i * 4] / 255;
+          rgb[i * 3 + 1] = d[i * 4 + 1] / 255;
+          rgb[i * 3 + 2] = d[i * 4 + 2] / 255;
+        }
+        for (let y = 0; y < sh; y++) {
+          for (let x = 0; x < sw; x++) {
+            const px = y * sw + x;
+            for (let ch = 0; ch < 3; ch++) {
+              const idx = px * 3 + ch;
+              const lvl = Math.round(Math.min(1, Math.max(0, rgb[idx])) * 4) / 4;
+              const err = rgb[idx] - lvl;
+              if (x + 1 < sw) rgb[idx + 3] += err * 7 / 16;
+              if (y + 1 < sh) {
+                const b = idx + sw * 3;
+                if (x > 0) rgb[b - 3] += err * 3 / 16;
+                rgb[b] += err * 5 / 16;
+                if (x + 1 < sw) rgb[b + 3] += err / 16;
+              }
+              d[px * 4 + ch] = lvl * 255;
+            }
+          }
+        }
+      } else {
+        const lum = new Float32Array(sw * sh);
+        for (let i = 0; i < sw * sh; i++) {
+          const p = i * 4;
+          const g = (d[p] * 0.2126 + d[p + 1] * 0.7152 + d[p + 2] * 0.0722) / 255;
+          lum[i] = Math.min(1, Math.max(0, (g - 0.05) * 1.15));
+        }
+        for (let y = 0; y < sh; y++) {
+          for (let x = 0; x < sw; x++) {
+            const i = y * sw + x;
+            const old = lum[i];
+            const on = old > 0.44 ? 1 : 0;
+            const err = old - on;
+            if (x + 1 < sw) lum[i + 1] += err * 7 / 16;
+            if (y + 1 < sh) {
+              if (x > 0) lum[i + sw - 1] += err * 3 / 16;
+              lum[i + sw] += err * 5 / 16;
+              if (x + 1 < sw) lum[i + sw + 1] += err / 16;
+            }
+            const p = i * 4;
+            if (on) { d[p] = 172; d[p + 1] = 255; d[p + 2] = 7; }
+            else { d[p] = 2; d[p + 1] = 3; d[p + 2] = 1; }
+            d[p + 3] = 255;
+          }
+        }
+      }
+      oCtx.putImageData(img, 0, 0);
+    }
+
+    function renderDitheredFlyer(canvas, ev, mode = "color", maxSide = 400) {
+      if (!canvas || !ev) return;
+      const defaultAspects = { touki: 0.72, riso: 1.32, exchange: 1.0, sound: 1.0, talk: 0.76 };
+      const applySizeAndDraw = (aspect, drawSource) => {
+        const clamped = Math.min(2.2, Math.max(0.45, Number(aspect) || 0.75));
+        const W = clamped >= 1 ? Math.round(maxSide) : Math.max(64, Math.round(maxSide * clamped));
+        const H = clamped >= 1 ? Math.max(64, Math.round(maxSide / clamped)) : Math.round(maxSide);
+        if (canvas.width !== W || canvas.height !== H) {
+          canvas.width = W;
+          canvas.height = H;
+        }
+        canvas.style.aspectRatio = `${W} / ${H}`;
+        const sw = Math.max(48, Math.round(W / 2));
+        const sh = Math.max(48, Math.round(H / 2));
+        const off = document.createElement("canvas");
+        off.width = sw; off.height = sh;
+        const o = off.getContext("2d", { willReadFrequently: true });
+        drawSource(o, sw, sh);
+        applyFloydSteinberg(o, sw, sh, mode);
+        const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, W, H);
+        ctx.drawImage(off, 0, 0, W, H);
+      };
+
+      const renderFallback = () => {
+        const a = ev.flyerAspect || defaultAspects[ev.flyerTheme] || 0.75;
+        applySizeAndDraw(a, (o, sw, sh) => drawProceduralPoster(o, sw, sh, ev));
+      };
+
+      const imgSrc = ev.flyerDataUrl
+        ? ev.flyerDataUrl
+        : ev.imageUrl
+          ? `/api/now?img=${encodeURIComponent(ev.imageUrl)}`
+          : null;
+
+      if (imgSrc) {
+        renderFallback();
+        const reqId = `${ev.id}:${imgSrc}`;
+        canvas.dataset.flyerReq = reqId;
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          if (canvas.dataset.flyerReq !== reqId) return;
+          const naturalAspect = (img.naturalWidth || img.width || 3) / (img.naturalHeight || img.height || 4);
+          try {
+            applySizeAndDraw(naturalAspect, (o, sw, sh) => o.drawImage(img, 0, 0, sw, sh));
+          } catch {
+            renderFallback();
+          }
+        };
+        img.onerror = () => {};
+        img.src = imgSrc;
+        return;
+      }
+
+      renderFallback();
+    }
+
+    function drawProceduralPoster(o, sw, sh, ev) {
+      const theme = ev.flyerTheme || "touki";
+      const lines = ev.flyerLines || [ev.shortTitle.slice(0, 8).toUpperCase(), "NOW", ev.pillar, ev.shortWindow];
+      const palettes = {
+        touki:    ["#142640", "#b64827", "#e89c32", "#160f0c"],
+        riso:     ["#0f2419", "#1e6e48", "#c2f24d", "#070c08"],
+        exchange: ["#2b1629", "#9e3b52", "#f2b880", "#110a10"],
+        sound:    ["#0c162b", "#1d4a7a", "#78d6c6", "#050912"],
+        talk:     ["#1f1c16", "#6e5c3e", "#e6d2a2", "#0c0a08"],
+      };
+      const pal = palettes[theme] || palettes.touki;
+      const bg = o.createLinearGradient(0, 0, 0, sh);
+      bg.addColorStop(0, pal[0]); bg.addColorStop(0.45, pal[1]);
+      bg.addColorStop(0.75, pal[2]); bg.addColorStop(1, pal[3]);
+      o.fillStyle = bg; o.fillRect(0, 0, sw, sh);
+
+      const orb = o.createRadialGradient(sw * 0.52, sh * 0.44, 4, sw * 0.52, sh * 0.44, sw * 0.36);
+      orb.addColorStop(0, "#fff4c2"); orb.addColorStop(0.45, pal[2]); orb.addColorStop(1, "rgba(0,0,0,0)");
+      o.fillStyle = orb; o.beginPath(); o.arc(sw * 0.52, sh * 0.44, sw * 0.36, 0, Math.PI * 2); o.fill();
+
+      o.fillStyle = pal[3];
+      o.beginPath();
+      o.moveTo(0, sh * 0.64);
+      o.quadraticCurveTo(sw * 0.32, sh * 0.56, sw * 0.62, sh * 0.63);
+      o.quadraticCurveTo(sw * 0.85, sh * 0.67, sw, sh * 0.59);
+      o.lineTo(sw, sh); o.lineTo(0, sh); o.closePath(); o.fill();
+
+      const u = Math.min(sw, sh);
+      o.fillStyle = "#fff7df";
+      o.font = `800 ${Math.round(u * 0.145)}px "Cirkular Inter", sans-serif`;
+      o.fillText(lines[0] || "", sw * 0.07, sh * 0.21);
+      o.fillText(lines[1] || "", sw * 0.07, sh * 0.35);
+      o.fillStyle = "#ACFF07";
+      o.font = `700 ${Math.round(u * 0.055)}px ui-monospace, Menlo, monospace`;
+      o.fillText(lines[2] || "", sw * 0.07, sh * 0.84);
+      o.fillStyle = "rgba(255,247,223,0.85)";
+      o.fillText(lines[3] || "", sw * 0.07, sh * 0.92);
+
+      o.fillStyle = "#050604";
+      o.fillRect(sw - 12, 0, 12, sh);
+      o.fillStyle = "#f4e8c1";
+      for (let y = 6; y < sh; y += 16) o.fillRect(sw - 9, y, 6, 8);
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. CIRKULAR FROSTED METABALL COLOR FIELDS + REAL OPENFREEMAP STREETS
+    //    Zero concentric rings, zero hard dots, zero cluttered map labels.
+    //    Inspired directly by CIRKULAR's 3D Optical Metaball Logo & Frosted Plasma.
+    // -----------------------------------------------------------------------
+    const mapCanvas = document.getElementById("now-map");
+    const mapCtx = mapCanvas.getContext("2d");
+    const focusAnchorEl = document.getElementById("map-focus-anchor");
+    const focusPopEl = document.getElementById("map-focus-pop");
+    const focusDotEl = document.getElementById("map-focus-dot");
+    const focusPopTitleEl = document.getElementById("map-pop-title");
+    const focusPopDistEl = document.getElementById("map-pop-dist");
+
+    // Offscreen low-res metaball field buffer for buttery frosted-plasma color fields
+    const fieldCanvas = document.createElement("canvas");
+    const fieldCtx = fieldCanvas.getContext("2d");
+    let fieldImg = null;
+    let renderedFields = [];
+
+    function resizeMapCanvas() {
+      const rect = mapCanvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.max(1, Math.round(rect.width * dpr));
+      const h = Math.max(1, Math.round(rect.height * dpr));
+      if (mapCanvas.width !== w || mapCanvas.height !== h) {
+        mapCanvas.width = w;
+        mapCanvas.height = h;
+      }
+      const fw = Math.max(120, Math.min(220, Math.round(rect.width / 6.5)));
+      const fh = Math.max(70, Math.min(130, Math.round(rect.height / 6.5)));
+      if (fieldCanvas.width !== fw || fieldCanvas.height !== fh) {
+        fieldCanvas.width = fw;
+        fieldCanvas.height = fh;
+        fieldImg = fieldCtx.createImageData(fw, fh);
+      }
+      requestVisibleTiles();
+      drawOrganicMap(pulsePhase);
+    }
+
+    function latLngToScreen(lat, lng, W, H, dpr) {
+      const cx = lngToWorldX(mapCenter[1], mapZoom);
+      const cy = latToWorldY(mapCenter[0], mapZoom);
+      const px = (lngToWorldX(lng, mapZoom) - cx) * dpr + W / 2;
+      const py = (latToWorldY(lat, mapZoom) - cy) * dpr + H / 2;
+      return [px, py];
+    }
+
+    function drawVectorGeography(ctx, W, H, dpr) {
+      const zTile = Math.max(10, Math.min(14, Math.floor(mapZoom)));
+      const scaleRatio = Math.pow(2, mapZoom - zTile);
+      const tilePx = 256 * scaleRatio * dpr;
+      const centerWorldX = lngToWorldX(mapCenter[1], zTile);
+      const centerWorldY = latToWorldY(mapCenter[0], zTile);
+      const cw = W / dpr, ch = H / dpr;
+      const halfW = (cw / 2) / scaleRatio;
+      const halfH = (ch / 2) / scaleRatio;
+      const maxT = Math.pow(2, zTile);
+      const x0 = Math.floor((centerWorldX - halfW) / 256);
+      const x1 = Math.floor((centerWorldX + halfW) / 256);
+      const y0 = Math.max(0, Math.floor((centerWorldY - halfH) / 256));
+      const y1 = Math.min(maxT - 1, Math.floor((centerWorldY + halfH) / 256));
+
+      let drawnAny = false;
+      const visibleTiles = [];
+      for (let ty = y0; ty <= y1; ty++) {
+        for (let txRaw = x0; txRaw <= x1; txRaw++) {
+          const tx = ((txRaw % maxT) + maxT) % maxT;
+          const tile = tileCache.get(`${zTile}/${tx}/${ty}`);
+          if (!tile) continue;
+          drawnAny = true;
+          const ox = (txRaw * 256 - centerWorldX) * scaleRatio * dpr + W / 2;
+          const oy = (ty * 256 - centerWorldY) * scaleRatio * dpr + H / 2;
+          visibleTiles.push({ tile, ox, oy });
+        }
+      }
+
+      if (!drawnAny) {
+        ctx.strokeStyle = "rgba(172, 255, 7, 0.035)";
+        ctx.lineWidth = 1;
+        const g = Math.round(72 * dpr);
+        for (let x = g; x < W; x += g) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = g; y < H; y += g) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+        return;
+      }
+
+      const traceLayer = (layerName, fillStyle, strokeStyle, lineWidth) => {
+        ctx.beginPath();
+        for (const { tile, ox, oy } of visibleTiles) {
+          const items = tile[layerName];
+          if (!items || !items.length) continue;
+          for (let i = 0; i < items.length; i++) {
+            const pts = items[i].pts;
+            if (pts.length < 4) continue;
+            ctx.moveTo(ox + pts[0] * tilePx, oy + pts[1] * tilePx);
+            for (let j = 2; j < pts.length; j += 2) {
+              ctx.lineTo(ox + pts[j] * tilePx, oy + pts[j + 1] * tilePx);
+            }
+            if (items[i].closed) ctx.closePath();
+          }
+        }
+        if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
+        if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineWidth * dpr; ctx.stroke(); }
+      };
+
+      // Water, waterways, parks, and crisp quiet streets on pure #000000
+      traceLayer("water", "rgba(172, 255, 7, 0.036)", "rgba(172, 255, 7, 0.14)", 0.85);
+      traceLayer("waterway", null, "rgba(172, 255, 7, 0.11)", 0.85);
+      traceLayer("park", "rgba(172, 255, 7, 0.026)", "rgba(172, 255, 7, 0.07)", 0.65);
+      traceLayer("transportation", null, "rgba(172, 255, 7, 0.082)", 0.70);
+    }
+
+    function drawOrganicMap(t = 0) {
+      const W = mapCanvas.width, H = mapCanvas.height;
+      if (!W || !H) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const ctx = mapCtx;
+
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, W, H);
+
+      // 1. Real OpenFreeMap Street & Coastline Geography
+      drawVectorGeography(ctx, W, H, dpr);
+
+      // 2. True Translucent Thermal Heat Map in Cirkular Green
+      //    Smooth continuous thermal density ramp: deep dark forest -> emerald -> #ACFF07 -> hot electric yellow-lime core.
+      //    Closer & denser areas burn hotter with a gentle living thermal pulse. Zero 3D shadow blobs, zero rings.
+      const fw = fieldCanvas.width, fh = fieldCanvas.height;
+      const sx = fw / W, sy = fh / H;
+      const baseScale = Math.min(fw, fh);
+      renderedFields = [];
+
+      const mapEvents = visibleEvents.slice(0, 18);
+      const heatSources = [];
+      let activeScreenPos = null;
+
+      for (let idx = 0; idx < mapEvents.length; idx++) {
+        const ev = mapEvents[idx];
+        if (!Number.isFinite(ev.lat) || !Number.isFinite(ev.lng)) continue;
+        const [px, py] = latLngToScreen(ev.lat, ev.lng, W, H, dpr);
+        const isSelected = hasUserFocused && ev.id === selectedId;
+        if (isSelected) activeScreenPos = { ev, px: px / dpr, py: py / dpr };
+        if (px < -W * 0.25 || px > W * 1.25 || py < -H * 0.25 || py > H * 1.25) continue;
+
+        renderedFields.push({ id: ev.id, px: px / dpr, py: py / dpr, r: 46 });
+
+        const fx = px * sx, fy = py * sy;
+        const distMi = Math.max(0.05, (ev.distanceFeet || 3000) / 5280);
+        // Proximity + live intensity: closer & busier areas reach higher thermal temperatures
+        const proxHeat = Math.max(0.26, Math.min(1.0, 1.05 - Math.log1p(distMi) * 0.40));
+        const liveHeat = ev.horizon === "now" ? 0.22 : ev.horizon === "soon" ? 0.10 : 0;
+
+        const existing = heatSources.find((c) => Math.hypot(c.fx - fx, c.fy - fy) < baseScale * 0.045);
+        if (existing) {
+          existing.count += 1;
+          existing.heat = Math.min(1.45, existing.heat + 0.22);
+          if (isSelected) { existing.isSelected = true; existing.ev = ev; existing.fx = fx; existing.fy = fy; }
+        } else {
+          heatSources.push({
+            ev, fx, fy, idx, count: 1, isSelected,
+            heat: Math.min(1.15, proxHeat + liveHeat),
+          });
+        }
+      }
+
+      if (heatSources.length && fieldImg) {
+        const d = fieldImg.data;
+        d.fill(0);
+        const total = fw * fh;
+        const heatField = new Float32Array(total);
+
+        // Splat smooth multi-scale Gaussian-like thermal kernels (wide soft atmospheric base + tighter hot core)
+        for (let i = 0; i < heatSources.length; i++) {
+          const hs = heatSources[i];
+          const phase = hs.idx * 1.43 + (hs.ev.lat || 0) * 17;
+          const pulse = 1 + Math.sin(t * (1.25 + hs.heat * 0.35) + phase) * 0.085;
+          const densityScale = Math.min(1.38, 0.88 + hs.heat * 0.28 + (hs.count - 1) * 0.09);
+          const selBoost = hs.isSelected ? (1.18 + focusIntensity * 0.22) : 1.0;
+
+          // Subtle organic heat plume drift (keeps it natural like a real city heat map, not rigid geometric circles)
+          const driftX = Math.sin(t * 0.55 + phase) * baseScale * 0.012;
+          const driftY = Math.cos(t * 0.48 + phase) * baseScale * 0.010;
+
+          const layers = [
+            // Smooth outer thermal haze (blends organically across nearby blocks)
+            { x: hs.fx + driftX, y: hs.fy + driftY, r: baseScale * 0.145 * densityScale * pulse, w: 0.46 * hs.heat * selBoost },
+            // Hot concentrated inner core (brightest point right at event coordinates)
+            { x: hs.fx, y: hs.fy, r: baseScale * (hs.isSelected ? 0.064 : 0.052) * densityScale * pulse, w: (hs.isSelected ? 1.15 : 0.72) * hs.heat * selBoost },
+          ];
+
+          for (let l = 0; l < layers.length; l++) {
+            const ly = layers[l];
+            const invR2 = 1 / (ly.r * ly.r);
+            const x0 = Math.max(0, Math.floor(ly.x - ly.r));
+            const x1 = Math.min(fw - 1, Math.ceil(ly.x + ly.r));
+            const y0 = Math.max(0, Math.floor(ly.y - ly.r));
+            const y1 = Math.min(fh - 1, Math.ceil(ly.y + ly.r));
+            for (let y = y0; y <= y1; y++) {
+              const dy = y - ly.y;
+              const dy2 = dy * dy;
+              const row = y * fw;
+              for (let x = x0; x <= x1; x++) {
+                const dx = x - ly.x;
+                const u = 1 - (dx * dx + dy2) * invR2;
+                if (u <= 0) continue;
+                const u2 = u * u;
+                heatField[row + x] += ly.w * u2 * u; // smooth C2 cubic falloff
+              }
+            }
+          }
+        }
+
+        // True Thermal Color Ramp (Cirkular Green Spectrum):
+        //   0.00 -> 0.18 : transparent -> deep cool emerald-pine mist   (10,  78,  34)
+        //   0.18 -> 0.52 : deep emerald -> vivid botanical green        (74, 196,  14)
+        //   0.52 -> 0.82 : botanical -> electric Cirkular #ACFF07      (172, 255,   7)
+        //   0.82 -> 1.00 : #ACFF07 -> incandescent hot yellow-lime core (238, 255, 148)
+        for (let idx = 0; idx < total; idx++) {
+          const raw = heatField[idx];
+          if (raw < 0.025) continue;
+          const hVal = Math.min(1, raw / 1.48);
+          let r, g, b, a;
+          if (hVal < 0.28) {
+            const k = hVal / 0.28;
+            r = 10 + 36 * k;
+            g = 72 + 86 * k;
+            b = 34 - 16 * k;
+            a = k * 0.34;
+          } else if (hVal < 0.62) {
+            const k = (hVal - 0.28) / 0.34;
+            r = 46 + 126 * k;
+            g = 158 + 97 * k;
+            b = 18 - 11 * k;
+            a = 0.34 + k * 0.32;
+          } else if (hVal < 0.86) {
+            const k = (hVal - 0.62) / 0.24;
+            r = 172 + 48 * k;
+            g = 255;
+            b = 7 + 72 * k;
+            a = 0.66 + k * 0.16;
+          } else {
+            const k = (hVal - 0.86) / 0.14;
+            r = 220 + 28 * k;
+            g = 255;
+            b = 79 + 96 * k;
+            a = 0.82 + k * 0.10;
+          }
+          const p = idx * 4;
+          d[p]     = Math.round(r);
+          d[p + 1] = Math.round(g);
+          d[p + 2] = Math.round(b);
+          d[p + 3] = Math.round(a * 255);
+        }
+        fieldCtx.putImageData(fieldImg, 0, 0);
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.globalCompositeOperation = "screen";
+        ctx.drawImage(fieldCanvas, 0, 0, W, H);
+        ctx.restore();
+      }
+
+      // 3. Position the SINGLE focused clear dot + pop-out label right at the brightest point (ONLY on click/selection!)
+      if (hasUserFocused && activeScreenPos && !isOverview) {
+        const cw = W / dpr, ch = H / dpr;
+        const dx = Math.max(24, Math.min(cw - 24, activeScreenPos.px));
+        const dy = Math.max(66, Math.min(ch - 22, activeScreenPos.py));
+        focusPopTitleEl.textContent = activeScreenPos.ev.shortTitle;
+        focusPopDistEl.textContent = formatDistance(activeScreenPos.ev.distanceFeet);
+        focusAnchorEl.style.left = `${dx}px`;
+        focusAnchorEl.style.top = `${dy}px`;
+        // Keep pop-up horizontally inside viewport even when dot sits near left/right edge
+        const popShift = dx < 120 ? 120 - dx : dx > cw - 120 ? (cw - 120) - dx : 0;
+        focusPopEl.style.marginLeft = `${popShift}px`;
+        focusAnchorEl.hidden = false;
+        focusAnchorEl.classList.add("is-visible");
+      } else {
+        focusAnchorEl.classList.remove("is-visible");
+        focusAnchorEl.hidden = true;
+      }
+
+      ctx.restore();
+    }
+
+    // Restored Original Mac Micro-Pill Bayer Pulse Canvas
+    function drawMacMicroPillBg() {
+      const c = document.getElementById("mmp-canvas");
+      if (!c) return;
+      const ctx = c.getContext("2d");
+      const W = c.width, H = c.height;
+      ctx.fillStyle = "#050604"; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = "rgba(172,255,7,0.10)"; ctx.lineWidth = 1;
+      for (let x = 28; x < W; x += 28) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 28; y < H; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      const pts = [
+        { x: W * 0.52, y: H * 0.50, r: W * 0.42, w: 0.90, active: true },
+        { x: W * 0.76, y: H * 0.74, r: W * 0.24, w: 0.62 },
+      ];
+      const step = 3;
+      for (let y = 0; y < H; y += step) {
+        for (let x = 0; x < W; x += step) {
+          let v = 0;
+          for (const p of pts) {
+            const d = Math.hypot(x - p.x, y - p.y);
+            if (d < p.r) { const tt = 1 - d / p.r; v += p.w * tt * tt; }
+          }
+          if (v > 0.05) {
+            const th = (BAYER4[(y / step) & 3][(x / step) & 3] + 0.5) / 16;
+            if (v > th) { ctx.fillStyle = "rgba(172,255,7,0.84)"; ctx.fillRect(x, y, 2.2, 2.2); }
+          }
+        }
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. RENDER LISTS, DETAILS (EXTERNAL LINKS ONLY), MAC MICRO-PILL
+    // -----------------------------------------------------------------------
+    const shellEl = document.getElementById("now-shell");
+    const railColsEl = document.getElementById("rail-cols");
+    const mobileListEl = document.getElementById("mobile-list");
+
+    function getSelectedEvent() {
+      return visibleEvents.find((e) => e.id === selectedId) || visibleEvents[0] || null;
+    }
+
+    function mapsUrlFor(ev) {
+      if (Number.isFinite(ev.lat) && Number.isFinite(ev.lng)) {
+        return `https://www.google.com/maps/dir/?api=1&destination=${ev.lat},${ev.lng}&travelmode=walking`;
+      }
+      return `https://maps.google.com/?q=${encodeURIComponent(`${ev.place}, ${currentZone.label}`)}`;
+    }
+
+    function externalActionFor(ev) {
+      const extUrl = ev.ticketUrl || ev.sourceUrl;
+      if (extUrl && !ev.isFree) {
+        return { hasExternal: true, label: "GET TICKETS ↗", mobileLabel: "GET TICKETS ↗", href: extUrl, sub: "HOSTED EXTERNALLY BY VENUE" };
+      }
+      if (extUrl && ev.isFree) {
+        return { hasExternal: true, label: "EVENT LINK / RSVP ↗", mobileLabel: "EVENT LINK ↗", href: extUrl, sub: "FREE · OFFICIAL EVENT PAGE" };
+      }
+      return { hasExternal: false, label: "WALK DIRECTIONS ↗", mobileLabel: "OPEN DOOR · WALK ↗", href: mapsUrlFor(ev), sub: "WALK-IN · NO RSVP NEEDED" };
+    }
+
+    function filterEventsForHorizon() {
+      const ref = getReferenceCoords();
+      const enriched = allZoneEvents.map((e) => enrichEventFromPoint(e, ref));
+      const list = enriched.filter((e) => {
+        if (currentHorizon === "now") return e.horizon === "now" || e.horizon === "soon";
+        if (currentHorizon === "soon") return e.horizon === "soon" || e.horizon === "later";
+        return e.horizon === "later" || e.horizon === "soon";
+      });
+      visibleEvents = (list.length ? list : enriched).slice().sort((a, b) => (a.distanceFeet || 0) - (b.distanceFeet || 0));
+      if (!visibleEvents.some((e) => e.id === selectedId)) {
+        selectedId = visibleEvents[0]?.id || null;
+      }
+    }
+
+    function selectAndGlide(ev, openDetailDirectly = false) {
+      if (!ev) return;
+      const changed = selectedId !== ev.id || !hasUserFocused;
+      selectedId = ev.id;
+      hasUserFocused = true;
+      focusIntensity = 0.25;
+      if (changed) {
+        focusAnchorEl.classList.remove("is-visible");
+        void focusAnchorEl.offsetWidth;
+      }
+      glideCameraTo(ev.lat, ev.lng, Math.max(currentZone.zoom || 12.6, 13.2));
+      if (openDetailDirectly) {
+        setDetailOpen(true);
+      }
+      renderUI();
+    }
+
+    function renderUI() {
+      filterEventsForHorizon();
+      document.getElementById("zone-btn").textContent = currentZone.label;
+      document.getElementById("post-head-label").textContent = `+ POST PUBLIC ACTIVITY · ${currentZone.shortLabel || currentZone.label}`;
+
+      const closestWalk = visibleEvents[0]?.walkMin || 10;
+      document.getElementById("band-left-label").textContent = closestWalk <= 10 ? "NEAREST · WALKABLE" : "NEAREST ACTIVITY";
+      document.getElementById("band-right-label").textContent = `AROUND ${currentZone.shortLabel || "THE CITY"}`;
+
+      // 1. Desktop 5-Column Proximity Strip
+      railColsEl.innerHTML = "";
+      if (isLoading && !visibleEvents.length) {
+        const empty = document.createElement("div");
+        empty.className = "rail-empty";
+        empty.innerHTML = `<span>SCANNING LIVE PUBLIC ACTIVITY IN ${currentZone.shortLabel || currentZone.label}…</span>`;
+        railColsEl.appendChild(empty);
+      } else if (!visibleEvents.length) {
+        const empty = document.createElement("div");
+        empty.className = "rail-empty";
+        empty.innerHTML = `<span>NO PUBLIC ACTIVITY LISTED IN ${currentZone.label} YET</span><button type="button" id="rail-empty-post">+ POST FIRST ACTIVITY</button>`;
+        railColsEl.appendChild(empty);
+        empty.querySelector("#rail-empty-post").addEventListener("click", () => {
+          pendingFlyerDataUrl = null; pendingFlyerAspect = null; postModal.hidden = false;
+        });
+      } else {
+        for (const ev of visibleEvents.slice(0, 5)) {
+          const active = hasUserFocused && ev.id === selectedId;
+          const dotCls = ev.horizon === "now" ? (ev.walkMin <= 10 ? "" : "mid") : "far";
+          const col = document.createElement("div");
+          col.className = `ev-col${active ? " is-active" : ""}`;
+          col.setAttribute("role", "listitem");
+          col.setAttribute("tabindex", "0");
+          col.innerHTML = `
+            <div>
+              <div class="ev-top">
+                <span class="ev-status-wrap"><span class="dot ${dotCls}"></span><span>${ev.statusLabel}</span></span>
+                <span>${formatDistance(ev.distanceFeet)}</span>
+              </div>
+              <div class="ev-title">${ev.shortTitle}</div>
+              <div class="ev-loc">${ev.shortPlace}</div>
+            </div>
+            <div class="ev-foot">
+              <span>${formatWalkTime(ev.walkMin)}</span>
+              ${active
+                ? `<button type="button" class="ev-details-btn">DETAILS</button>`
+                : `<span>${ev.shortEntry}</span>`}
+            </div>
+          `;
+          const detBtn = col.querySelector(".ev-details-btn");
+          if (detBtn) {
+            detBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              setDetailOpen(true);
+            });
+          }
+          col.addEventListener("click", () => {
+            if (hasUserFocused && selectedId === ev.id) {
+              setDetailOpen(true);
+            } else {
+              selectAndGlide(ev, false);
+            }
+          });
+          col.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              if (hasUserFocused && selectedId === ev.id) setDetailOpen(true);
+              else selectAndGlide(ev, false);
+            }
+          });
+          railColsEl.appendChild(col);
+        }
+      }
+
+      // 2. Mobile / CIRKULAR.app Banded List
+      mobileListEl.innerHTML = "";
+      if (isLoading && !visibleEvents.length) {
+        const msg = document.createElement("div");
+        msg.className = "m-band";
+        msg.style.padding = "20px 16px";
+        msg.textContent = `SCANNING LIVE ACTIVITY…`;
+        mobileListEl.appendChild(msg);
+      } else if (!visibleEvents.length) {
+        const msg = document.createElement("div");
+        msg.className = "m-band";
+        msg.style.padding = "20px 16px";
+        msg.textContent = `NO PUBLIC ACTIVITY IN ${currentZone.shortLabel || "AREA"} YET · TAP + POST`;
+        mobileListEl.appendChild(msg);
+      } else {
+        const closeEvs = visibleEvents.filter((e) => e.walkMin <= 18);
+        const nearEvs = visibleEvents.filter((e) => e.walkMin > 18);
+        const renderBand = (label, items) => {
+          if (!items.length) return;
+          const b = document.createElement("div");
+          b.className = "m-band";
+          b.textContent = label;
+          mobileListEl.appendChild(b);
+          for (const ev of items) {
+            const active = hasUserFocused && ev.id === selectedId;
+            const dotCls = ev.horizon === "now" ? (ev.walkMin <= 10 ? "" : "mid") : "far";
+            const row = document.createElement("button");
+            row.type = "button";
+            row.className = `m-row${active ? " is-active" : ""}`;
+            row.innerHTML = `
+              <div class="m-row-top">
+                <div class="m-row-l"><span class="dot ${dotCls}"></span><span class="m-row-t">${ev.shortTitle}</span></div>
+                <span class="m-row-d">${formatDistance(ev.distanceFeet)}</span>
+              </div>
+            `;
+            row.addEventListener("click", () => {
+              if (hasUserFocused && selectedId === ev.id) {
+                setDetailOpen(true);
+              } else {
+                selectAndGlide(ev, false);
+              }
+            });
+            mobileListEl.appendChild(row);
+          }
+        };
+        if (closeEvs.length && nearEvs.length) {
+          renderBand("NEAREST", closeEvs);
+          renderBand(`AROUND ${currentZone.shortLabel || "CITY"}`, nearEvs);
+        } else {
+          renderBand("NEAREST ACTIVITY", visibleEvents);
+        }
+      }
+
+      // 3. Populate Desktop & Mobile Detail Views + Mac Micro-Pill
+      const ev = getSelectedEvent();
+      if (ev) {
+        const distWalk = `${formatDistance(ev.distanceFeet)} · ${formatWalkTime(ev.walkMin)}`;
+        const act = externalActionFor(ev);
+
+        document.getElementById("ed-kicker-text").textContent = `${ev.statusLabel} · ${ev.pillar}`;
+        document.getElementById("ed-title").textContent = ev.title;
+        document.getElementById("ed-copy").textContent = ev.description;
+        document.getElementById("ed-dist").textContent = distWalk;
+        document.getElementById("ed-place").textContent = ev.place;
+        document.getElementById("ed-window").textContent = ev.window;
+        document.getElementById("ed-host").textContent = ev.host;
+        document.getElementById("ed-part").textContent = ev.participation;
+
+        document.getElementById("ac-label").textContent = ev.isFree ? "OPEN ACCESS" : "EXTERNAL TICKETS";
+        document.getElementById("ac-source").textContent = ev.sourceName || "LIVE FEED";
+        document.getElementById("ac-price").textContent = ev.priceLabel || (ev.isFree ? "FREE" : "TICKETS");
+        document.getElementById("ac-price-sub").textContent = act.sub;
+
+        const primaryBtn = document.getElementById("ac-primary-btn");
+        primaryBtn.textContent = act.label;
+        primaryBtn.href = act.href;
+        const dirBtn = document.getElementById("ac-dir-btn");
+        dirBtn.href = mapsUrlFor(ev);
+        dirBtn.hidden = !act.hasExternal;
+        dirBtn.parentElement.style.gridTemplateColumns = act.hasExternal ? "1fr 1fr" : "1fr";
+
+        // Mobile Detail
+        document.getElementById("m-kicker-text").textContent = `${ev.statusLabel} · ${ev.pillar}`;
+        document.getElementById("m-title").textContent = ev.title;
+        document.getElementById("m-copy").textContent = ev.description;
+        document.getElementById("m-dist").textContent = distWalk;
+        document.getElementById("m-place").textContent = ev.shortPlace;
+        document.getElementById("m-window").textContent = ev.shortWindow;
+        document.getElementById("m-entry").textContent = ev.priceLabel || "FREE";
+        document.getElementById("m-source").textContent = ev.sourceName || "Live feed";
+
+        const mCta = document.getElementById("m-cta-btn");
+        mCta.textContent = act.mobileLabel;
+        mCta.href = act.href;
+        const mDir = document.getElementById("m-dir-btn");
+        mDir.href = mapsUrlFor(ev);
+        mDir.hidden = !act.hasExternal;
+        mDir.parentElement.style.gridTemplateColumns = act.hasExternal ? "1fr auto" : "1fr";
+
+        // Next/Prev footer labels
+        const idx = visibleEvents.findIndex((e) => e.id === ev.id);
+        const nextEv = visibleEvents[(idx + 1) % visibleEvents.length];
+        document.getElementById("btn-next-event").textContent = nextEv ? `NEXT: ${nextEv.shortTitle.toUpperCase()} →` : "NEXT →";
+
+        // Mac Micro-Pill
+        document.getElementById("mmp-count").textContent = `${idx + 1}/${visibleEvents.length}`;
+        document.getElementById("mmp-dist").textContent = `${formatDistance(ev.distanceFeet)} · ${ev.statusLabel}`;
+        document.getElementById("mmp-title").textContent = ev.shortTitle;
+        document.getElementById("mmp-foot").textContent = `${ev.sourceName || ev.pillar} · ${ev.shortEntry} ↗`;
+
+        renderDitheredFlyer(document.getElementById("desktop-flyer-canvas"), ev, "color", 420);
+        renderDitheredFlyer(document.getElementById("mobile-flyer-canvas"), ev, "color", 320);
+      }
+
+      drawOrganicMap(pulsePhase);
+    }
+
+    function setDetailOpen(open) {
+      detailOpen = Boolean(open);
+      shellEl.classList.toggle("is-detail-open", detailOpen);
+      if (detailOpen) {
+        const ev = getSelectedEvent();
+        if (ev) {
+          hasUserFocused = true;
+          glideCameraTo(ev.lat, ev.lng, Math.max(currentZone.zoom || 12.6, 13.3));
+        }
+      }
+      setTimeout(resizeMapCanvas, 380);
+      requestAnimationFrame(resizeMapCanvas);
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. INTERACTIONS: PAN/ZOOM/CLICK, FOCUS POP-UP, NEAR ME, CITY SWITCH, + POST
+    // -----------------------------------------------------------------------
+    let dragState = null;
+    let didDrag = false;
+
+    mapCanvas.addEventListener("pointerdown", (e) => {
+      cameraAnimating = false;
+      dragState = {
+        id: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startWorldX: lngToWorldX(mapCenter[1], mapZoom),
+        startWorldY: latToWorldY(mapCenter[0], mapZoom),
+      };
+      didDrag = false;
+      mapCanvas.classList.add("is-dragging");
+      try { mapCanvas.setPointerCapture(e.pointerId); } catch {}
+    });
+
+    mapCanvas.addEventListener("pointermove", (e) => {
+      if (!dragState || e.pointerId !== dragState.id) return;
+      const dx = e.clientX - dragState.startX;
+      const dy = e.clientY - dragState.startY;
+      if (Math.hypot(dx, dy) > 4) didDrag = true;
+      if (!didDrag) return;
+      mapCenter = worldToLatLng(dragState.startWorldX - dx, dragState.startWorldY - dy, mapZoom);
+      targetCenter = [...mapCenter];
+      requestVisibleTiles();
+      drawOrganicMap(pulsePhase);
+    });
+
+    const endDrag = (e) => {
+      if (!dragState || e.pointerId !== dragState.id) return;
+      dragState = null;
+      mapCanvas.classList.remove("is-dragging");
+    };
+    mapCanvas.addEventListener("pointerup", endDrag);
+    mapCanvas.addEventListener("pointercancel", endDrag);
+
+    mapCanvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      cameraAnimating = false;
+      const delta = -Math.sign(e.deltaY) * 0.35;
+      mapZoom = Math.min(15.2, Math.max(10.8, mapZoom + delta));
+      targetZoom = mapZoom;
+      requestVisibleTiles();
+      drawOrganicMap(pulsePhase);
+    }, { passive: false });
+
+    mapCanvas.addEventListener("click", (e) => {
+      if (didDrag) return;
+      const rect = mapCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      let hit = null, best = 52;
+      for (const n of renderedFields) {
+        const d = Math.hypot(x - n.px, y - n.py);
+        if (d < best) { best = d; hit = n; }
+      }
+      if (hit) {
+        const ev = visibleEvents.find((item) => item.id === hit.id);
+        if (hasUserFocused && selectedId === hit.id) setDetailOpen(!detailOpen);
+        else if (ev) selectAndGlide(ev, false);
+      } else if (detailOpen) {
+        setDetailOpen(false);
+      } else if (hasUserFocused) {
+        hasUserFocused = false;
+        renderUI();
+      }
+    });
+
+    // Clicking the focused pop-up badge OR the clear focal dot opens full details
+    focusPopEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setDetailOpen(true);
+    });
+    focusDotEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setDetailOpen(true);
+    });
+
+    // Dynamic Any-City NEAR ME (rounds to ~1.1 km only for public feed query, keeps exact coords in browser RAM)
+    const locateBtn = document.getElementById("locate-btn");
+    locateBtn.addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        locateBtn.textContent = "⌖ UNAVAILABLE";
+        return;
+      }
+      locateBtn.textContent = "⌖ LOCATING…";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          localUserCoords = [lat, lng];
+          locateBtn.textContent = "⌖ LOCAL";
+          locateBtn.classList.add("is-active");
+          const rLat = (Math.round(lat * 100) / 100).toFixed(2);
+          const rLng = (Math.round(lng * 100) / 100).toFixed(2);
+          loadLiveFeed(`/api/now?lat=${rLat}&lng=${rLng}`, true);
+        },
+        () => {
+          locateBtn.textContent = "⌖ NEAR ME";
+        },
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 120000 }
+      );
+    });
+
+    document.getElementById("close-detail-btn").addEventListener("click", () => setDetailOpen(false));
+
+    // In CIRKULAR.app, tapping the centered CIRKULAR.now• wordmark returns from detail to map
+    document.getElementById("brand-lockup").addEventListener("click", (e) => {
+      if (isAppEmbedded) {
+        e.preventDefault();
+        if (detailOpen) setDetailOpen(false);
+      }
+    });
+    if (isAppEmbedded) {
+      document.getElementById("brand-lockup").removeAttribute("href");
+    }
+
+    // Back-arrow handoff inside Persistent Shell
+    document.getElementById("back-link").addEventListener("click", (e) => {
+      if (window.parent && window.parent !== window && window.parent.__ckShell) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.parent.__ckShell.openNode("home");
+      }
+    }, true);
+
+    // Horizon tabs
+    document.querySelectorAll(".seg button[data-horizon]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentHorizon = btn.dataset.horizon;
+        document.querySelectorAll(".seg button[data-horizon]").forEach((b) =>
+          b.setAttribute("aria-pressed", String(b === btn))
+        );
+        hasUserFocused = false;
+        renderUI();
+      });
+    });
+
+    // Prev / Next in desktop detail & Mac micro-pill
+    function stepEvent(delta) {
+      if (!visibleEvents.length) return;
+      const idx = visibleEvents.findIndex((e) => e.id === selectedId);
+      const next = (idx + delta + visibleEvents.length) % visibleEvents.length;
+      selectAndGlide(visibleEvents[next], detailOpen);
+    }
+    document.getElementById("btn-prev-event").addEventListener("click", () => stepEvent(-1));
+    document.getElementById("btn-next-event").addEventListener("click", () => stepEvent(1));
+    document.getElementById("mmp-prev").addEventListener("click", () => stepEvent(-1));
+    document.getElementById("mmp-next").addEventListener("click", () => stepEvent(1));
+
+    // Fetch live public activity (supports Any-City auto-detect via Cloudflare request.cf, preset zones, or local coords)
+    async function loadLiveFeed(apiUrl = "/api/now", glide = false) {
+      isLoading = true;
+      renderUI();
+      try {
+        const res = await fetch(apiUrl);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.zone) {
+            currentZone = data.zone;
+            cfCenterCoords = Array.isArray(data.cfCenter) ? data.cfCenter : null;
+            const c = localUserCoords || cfCenterCoords || currentZone.center;
+            const z = currentZone.zoom || 12.5;
+            if (glide) glideCameraTo(c[0], c[1], z);
+            else snapCameraTo(c[0], c[1], z);
+          }
+          const localPosts = readLocalPosts(currentZone.id);
+          const serverEvents = Array.isArray(data.events) ? data.events : [];
+          const seen = new Set(serverEvents.map((e) => e.id));
+          allZoneEvents = [...localPosts.filter((e) => !seen.has(e.id)), ...serverEvents];
+        }
+      } catch {
+        allZoneEvents = readLocalPosts(currentZone.id);
+      }
+      isLoading = false;
+      requestVisibleTiles();
+      renderUI();
+    }
+
+    document.getElementById("zone-btn").addEventListener("click", () => {
+      localUserCoords = null;
+      locateBtn.textContent = "⌖ NEAR ME";
+      locateBtn.classList.remove("is-active");
+      hasUserFocused = false;
+      setDetailOpen(false);
+      const idx = PRESET_ORDER.indexOf(currentZone.id);
+      const nextZone = PRESET_ORDER[(idx + 1) % PRESET_ORDER.length];
+      currentZone = PRESET_ZONES[nextZone];
+      snapCameraTo(currentZone.center[0], currentZone.center[1], currentZone.zoom);
+      loadLiveFeed(`/api/now?zone=${encodeURIComponent(nextZone)}`, false);
+    });
+
+    // Share button
+    document.getElementById("ac-share-btn").addEventListener("click", async (e) => {
+      const ev = getSelectedEvent();
+      if (!ev) return;
+      const url = `${location.origin}/now/?zone=${currentZone.id}#${ev.id}`;
+      try {
+        if (navigator.share) await navigator.share({ title: ev.title, text: `${ev.place} — ${ev.window}`, url });
+        else await navigator.clipboard.writeText(url);
+        e.target.textContent = "COPIED ✓";
+        setTimeout(() => { e.target.textContent = "SHARE"; }, 1600);
+      } catch {}
+    });
+
+    // Flyer Lightbox
+    const lightbox = document.getElementById("flyer-lightbox");
+    function openLightbox() {
+      const ev = getSelectedEvent();
+      if (!ev) return;
+      renderDitheredFlyer(document.getElementById("lb-canvas"), ev, "color", 560);
+      lightbox.hidden = false;
+    }
+    document.getElementById("desktop-flyer-btn").addEventListener("click", openLightbox);
+    document.getElementById("mobile-flyer-btn").addEventListener("click", () => setDetailOpen(false));
+    document.getElementById("lb-close").addEventListener("click", () => { lightbox.hidden = true; });
+    lightbox.addEventListener("click", (e) => { if (e.target === lightbox) lightbox.hidden = true; });
+
+    // + POST Public Activity Modal
+    const postModal = document.getElementById("post-modal");
+    let postPillar = "SCREENING";
+    let postHorizon = "now";
+
+    document.getElementById("btn-open-post").addEventListener("click", () => {
+      pendingFlyerDataUrl = null;
+      pendingFlyerAspect = null;
+      postModal.hidden = false;
+    });
+
+    document.querySelectorAll("#post-pillar-pills .choice-pill").forEach((b) => {
+      b.addEventListener("click", () => {
+        postPillar = b.dataset.pillar;
+        document.querySelectorAll("#post-pillar-pills .choice-pill").forEach((x) =>
+          x.setAttribute("aria-pressed", String(x === b))
+        );
+      });
+    });
+    document.querySelectorAll("#post-horizon-pills .choice-pill").forEach((b) => {
+      b.addEventListener("click", () => {
+        postHorizon = b.dataset.ph;
+        document.querySelectorAll("#post-horizon-pills .choice-pill").forEach((x) =>
+          x.setAttribute("aria-pressed", String(x === b))
+        );
+      });
+    });
+
+    document.getElementById("post-flyer").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) { pendingFlyerDataUrl = null; pendingFlyerAspect = null; return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 360;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const c = document.createElement("canvas");
+          c.width = Math.max(48, Math.round(img.width * scale));
+          c.height = Math.max(48, Math.round(img.height * scale));
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          pendingFlyerDataUrl = c.toDataURL("image/jpeg", 0.78);
+          pendingFlyerAspect = img.width / img.height;
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("post-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = document.getElementById("post-title").value.trim();
+      const place = document.getElementById("post-place").value.trim();
+      if (!title || !place) return;
+      const win = document.getElementById("post-window").value.trim() || "Open now · Ends in 2h";
+      const entryNote = document.getElementById("post-entry").value.trim();
+      const ticketUrl = document.getElementById("post-ticket-url").value.trim() || null;
+      const description = document.getElementById("post-desc").value.trim() || "Public cultural gathering shared on CIRKULAR.now.";
+      const themeMap = { SCREENING: "touki", "OPEN STUDIO": "riso", EXCHANGE: "exchange", LISTENING: "sound", "PUBLIC TALK": "talk", CULTURE: "riso" };
+
+      const pinLat = mapCenter[0] + (Math.random() - 0.5) * 0.005;
+      const pinLng = mapCenter[1] + (Math.random() - 0.5) * 0.007;
+
+      const payload = {
+        zone: currentZone.id,
+        title,
+        place,
+        pillar: postPillar,
+        horizon: postHorizon,
+        window: win,
+        entryNote,
+        ticketUrl,
+        description,
+        lat: pinLat,
+        lng: pinLng,
+        flyerTheme: themeMap[postPillar] || "riso",
+        flyerDataUrl: pendingFlyerDataUrl,
+        flyerAspect: pendingFlyerAspect,
+      };
+
+      let created = null;
+      try {
+        const res = await fetch("/api/now", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          created = data.event;
+        }
+      } catch {}
+
+      if (!created) {
+        const isFree = !entryNote || /^free/i.test(entryNote) || /^\$?0\b/.test(entryNote);
+        created = enrichEventFromPoint({
+          id: `local-${Date.now().toString(36)}`,
+          ...payload,
+          shortTitle: title.length > 26 ? `${title.slice(0, 24)}…` : title,
+          shortPlace: place.length > 34 ? `${place.slice(0, 32)}…` : place,
+          shortWindow: win.slice(0, 18),
+          statusLabel: postHorizon === "now" ? "LIVE NOW" : postHorizon === "soon" ? "SOON" : "UPCOMING",
+          host: "Community Host",
+          intensity: 0.94,
+          isFree,
+          priceLabel: entryNote || (ticketUrl ? "TICKETS · EXTERNAL LINK" : "FREE · OPEN DOOR"),
+          shortEntry: entryNote ? entryNote.slice(0, 12) : ticketUrl ? "TICKETS" : "FREE",
+          sourceUrl: ticketUrl,
+          participation: ticketUrl ? "Tickets / RSVP via external host link" : "Open door · All welcome",
+          flyerLines: [title.split(/\s+/)[0].toUpperCase().slice(0, 8), (title.split(/\s+/)[1] || "NOW").toUpperCase().slice(0, 8), postPillar, place.toUpperCase().slice(0, 20)],
+          sourceName: "COMMUNITY POST",
+          expiresAt: Date.now() + 6 * 3600 * 1000,
+        }, getReferenceCoords());
+      }
+
+      saveLocalPost(currentZone.id, created);
+      allZoneEvents = [created, ...allZoneEvents];
+      currentHorizon = created.horizon;
+      document.querySelectorAll(".seg button[data-horizon]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(b.dataset.horizon === currentHorizon))
+      );
+      postModal.hidden = true;
+      e.target.reset();
+      selectAndGlide(created, false);
+    });
+
+    // Modal close handlers + Escape key
+    document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById(btn.dataset.closeModal).hidden = true;
+      });
+    });
+    postModal.addEventListener("click", (e) => { if (e.target === postModal) postModal.hidden = true; });
+    window.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (!lightbox.hidden) lightbox.hidden = true;
+      else if (!postModal.hidden) postModal.hidden = true;
+      else if (detailOpen) setDetailOpen(false);
+      else if (hasUserFocused) { hasUserFocused = false; renderUI(); }
+    });
+
+    // -----------------------------------------------------------------------
+    // 9. 60FPS BUTTERY CAMERA GLIDE + BREATHING COLOR FIELDS (0% OFF-SCREEN GPU)
+    // -----------------------------------------------------------------------
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let lastTileReq = 0;
+
+    let lastDrawTime = 0;
+
+    function tick(now) {
+      rafId = 0;
+      if (!shellVisible || document.hidden || isOverview) return;
+      const elapsed = now - lastDrawTime;
+      if (!cameraAnimating && elapsed < 42) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      lastDrawTime = now;
+      const dt = Math.min(0.05, Math.max(0.008, (now - lastFrameTime) / 1000));
+      lastFrameTime = now;
+
+      if (!reduceMotion) pulsePhase += dt * 1.15;
+
+      // Buttery critically-damped camera glide toward selected area
+      if (cameraAnimating) {
+        const k = reduceMotion ? 1 : 1 - Math.exp(-dt * 6.8);
+        mapCenter[0] += (targetCenter[0] - mapCenter[0]) * k;
+        mapCenter[1] += (targetCenter[1] - mapCenter[1]) * k;
+        mapZoom += (targetZoom - mapZoom) * k;
+
+        if (now - lastTileReq > 140) {
+          lastTileReq = now;
+          requestVisibleTiles();
+        }
+        if (
+          Math.abs(targetCenter[0] - mapCenter[0]) < 0.00004 &&
+          Math.abs(targetCenter[1] - mapCenter[1]) < 0.00004 &&
+          Math.abs(targetZoom - mapZoom) < 0.005
+        ) {
+          mapCenter = [...targetCenter];
+          mapZoom = targetZoom;
+          cameraAnimating = false;
+          requestVisibleTiles();
+        }
+      }
+
+      // Smooth highlight bloom on focused field
+      const targetFocus = hasUserFocused ? 1 : 0;
+      focusIntensity += (targetFocus - focusIntensity) * (1 - Math.exp(-dt * 7.5));
+
+      drawOrganicMap(pulsePhase);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function syncLoop() {
+      if (shellVisible && !document.hidden && !isOverview) {
+        lastFrameTime = performance.now();
+        if (!rafId) rafId = requestAnimationFrame(tick);
+      } else if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    window.addEventListener("message", (e) => {
+      if (e.origin !== location.origin || e.data?.type !== "ck-shell-state") return;
+      shellVisible = Boolean(e.data.visible);
+      if (shellVisible) {
+        resizeMapCanvas();
+        drawOrganicMap(pulsePhase);
+      }
+      syncLoop();
+    });
+
+    document.addEventListener("visibilitychange", syncLoop);
+    window.addEventListener("resize", resizeMapCanvas);
+    window.cirkularRefreshNow = () => loadLiveFeed(
+      localUserCoords
+        ? `/api/now?lat=${localUserCoords[0].toFixed(2)}&lng=${localUserCoords[1].toFixed(2)}`
+        : `/api/now?zone=${encodeURIComponent(currentZone.id)}`,
+      false
+    );
+
+    // Boot (respect ?zone= or ?focus=<id> or #<id>, else auto-detect via Cloudflare request.cf)
+    drawMacMicroPillBg();
+    const qs = new URLSearchParams(location.search);
+    const reqZone = (qs.get("zone") || "").toLowerCase();
+    const reqFocus = qs.get("focus") || "";
+    const initialHash = location.hash.replace(/^#/, "");
+
+    resizeMapCanvas();
+    syncLoop();
+
+    const bootUrl = PRESET_ZONES[reqZone] ? `/api/now?zone=${encodeURIComponent(reqZone)}` : "/api/now";
+    loadLiveFeed(bootUrl, false).then(() => {
+      if (initialHash) {
+        const match = allZoneEvents.find((e) => e.id === initialHash);
+        if (match) {
+          currentHorizon = match.horizon || currentHorizon;
+          document.querySelectorAll(".seg button[data-horizon]").forEach((b) =>
+            b.setAttribute("aria-pressed", String(b.dataset.horizon === currentHorizon))
+          );
+          hasUserFocused = true;
+          selectedId = match.id;
+          detailOpen = true;
+          shellEl.classList.add("is-detail-open");
+          snapCameraTo(match.lat, match.lng, Math.max(currentZone.zoom || 12.6, 13.3));
+          requestVisibleTiles();
+          renderUI();
+        }
+      } else if (reqFocus) {
+        const match = allZoneEvents.find((e) => e.id === reqFocus) || visibleEvents[0];
+        if (match) {
+          currentHorizon = match.horizon || currentHorizon;
+          document.querySelectorAll(".seg button[data-horizon]").forEach((b) =>
+            b.setAttribute("aria-pressed", String(b.dataset.horizon === currentHorizon))
+          );
+          hasUserFocused = true;
+          selectedId = match.id;
+          focusIntensity = 1;
+          snapCameraTo(match.lat, match.lng, Math.max(currentZone.zoom || 12.6, 13.3));
+          requestVisibleTiles();
+          renderUI();
+        }
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

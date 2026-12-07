@@ -16,6 +16,7 @@
     radio:       { x: -1.00, y:  1.00, bg: "#050604", publicHref: "/radio/",             shellSrc: "/radio/?shell=1",              open: "go-sw",  back: "go-ne"  },
     app:         { x: -1.00, y: -1.00, bg: "#acff07", publicHref: "/app/",               shellSrc: "/app/?shell=1",                open: "go-nw",  back: "go-se"  },
     wire:        { x:  1.00, y:  1.00, bg: "#000000", publicHref: "/wire/",              shellSrc: "/wire/?shell=1",               open: "go-se",  back: "go-nw"  },
+    now:         { x:  0.00, y: -1.24, bg: "#050604", publicHref: "/now/",               shellSrc: "/now/?shell=1",                open: "go-n",   back: "go-s"   },
   };
 
   // Exact Euclidean geometry for all 8 radial diagonal vectors with bold expanding rounded arc
@@ -30,6 +31,8 @@
     "go-ssw": { outTo: "translate3d(50%, -120.71%, 0)",   inFrom: "translate3d(-50%, 120.71%, 0)",   planeFrom: "translate3d(-15%, 50%, 0) scale(0.001, 0.001)",    planeTo: "translate3d(-15%, 50%, 0) scale(3.4, 2.3)" },
     "go-wnw": { outTo: "translate3d(120.71%, 50%, 0)",    inFrom: "translate3d(-120.71%, -50%, 0)",  planeFrom: "translate3d(-50%, -15%, 0) scale(0.001, 0.001)",   planeTo: "translate3d(-50%, -15%, 0) scale(2.3, 3.4)" },
     "go-ese": { outTo: "translate3d(-120.71%, -50%, 0)",  inFrom: "translate3d(120.71%, 50%, 0)",    planeFrom: "translate3d(50%, 15%, 0) scale(0.001, 0.001)",     planeTo: "translate3d(50%, 15%, 0) scale(2.3, 3.4)" },
+    "go-n":   { outTo: "translate3d(0%, 120.71%, 0)",     inFrom: "translate3d(0%, -120.71%, 0)",    planeFrom: "translate3d(0%, -50%, 0) scale(0.001, 0.001)",     planeTo: "translate3d(0%, -50%, 0) scale(3.4, 2.4)" },
+    "go-s":   { outTo: "translate3d(0%, -120.71%, 0)",    inFrom: "translate3d(0%, 120.71%, 0)",     planeFrom: "translate3d(0%, 50%, 0) scale(0.001, 0.001)",      planeTo: "translate3d(0%, 50%, 0) scale(3.4, 2.4)" },
   };
 
   const RADIAL_DIRS = [
@@ -39,6 +42,8 @@
     { token: "go-sw",  x: -1.00, y:  1.00 },
     { token: "go-wnw", x: -1.21, y: -0.50 },
     { token: "go-nw",  x: -1.00, y: -1.00 },
+    { token: "go-n",   x:  0.00, y: -1.24 },
+    { token: "go-s",   x:  0.00, y:  1.24 },
     { token: "go-nne", x:  0.50, y: -1.21 },
     { token: "go-ne",  x:  1.00, y: -1.00 },
   ].map((d) => {

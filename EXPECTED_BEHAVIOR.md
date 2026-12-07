@@ -39,6 +39,17 @@ Non-negotiable product & engineering contracts for `cirkular.pages.dev`. Every f
 - Reading order inside `CIRKULAR.app` is always `NOW` → visual bridge → `THEN` with sticky bottom pager.
 - `/api/wire` stays within Cloudflare Workers' subrequest budget so all 5 pairs resolve unique museum artworks.
 
-## 6. Homepage (`index.html`)
+## 6. `CIRKULAR.now` (`/now/`, `/api/now`)
+- **Zero user tracking & 100% real events:** No synthetic/fake baseline events. Serves live public cultural feeds + KV community `+ POST` listings only. Cloudflare `request.cf` detects any city on Earth transiently in Worker RAM (never stored or logged); `⌖ NEAR ME` rounds coordinates to ~1.1 km only when querying nearby public feeds while computing exact distances in browser RAM.
+- **Global Option B feed engine:** Aggregates high-taste regional cultural feeds (NYC/Brooklyn: Pioneer Works, Film Forum, The Skint, NYC Parks, NYU; Ithaca: Cornell Localist; London: Cafe OTO; Berlin: silent green) plus optional global Ticketmaster Discovery API (`env.TICKETMASTER_API_KEY`) with 15-minute Cloudflare Edge caching per geo-cell and allowlisted same-origin poster proxy (`/api/now?img=...`).
+- **Cirkular green thermal heat map (no rings, no cluttered labels):** Renders live OpenFreeMap OSM `.pbf` vector geography on `#000000` with a smooth translucent thermal density heat map (deep forest-emerald → botanical green → electric `#ACFF07` → hot yellow-lime core) scaled by proximity and activity density with a calm living pulse. Zero dots or labels appear on the map by default; clicking any activity glides the camera smoothly to that area, heats the focal point, pops a clear luminous dot at the brightest center, and pops a single clean label (`Title  Distance`, zero arrows) directly out of that dot. Active card shows underlined `DETAILS` (no upward arrow), and countdowns use plain English (`LIVE NOW`, `TODAY`, `TOMORROW`, `IN 2 DAYS`).
+- **External ticket links only (no in-app payments):** Paid or RSVP listings link directly out to the venue/host URL (`target="_blank" rel="noopener noreferrer"`).
+- **Desktop vs. App layout contracts:**
+  - Desktop (`/now/`): Wide Horizon (`CIRKULAR.now•` pinned right in the `48px` bar, active city top-left on map under `←`, `⌖ NEAR ME` bottom-left, `PUBLIC ACTIVITY ONLY · ZERO DATA COLLECTED` bottom-right, 5-column proximity strip below, `NOW / SOON / LATER` left and `+ POST` right in the footer).
+  - Embedded app (`/app/` & mobile): Always centers `CIRKULAR.now•` with zero back button, adaptive-ratio dithered posters with zero captions underneath, and a full-bleed TV-style hairline below the flyer in detail view.
+  - Smallest Mac widget pill (`<= 240px`): Bayer-dot pulse micro-card with `‹ / ›` stepping.
+- **0% off-screen GPU & Radio coexistence:** `/now/` pauses its canvas loop immediately on `ck-shell-state` `visible: false` or `document.hidden`, and keeps `CIRKULAR.radio` audio playing continuously when browsed inside the shell or `/app/`.
+
+## 7. Homepage (`index.html`)
 - Footer desktop tagline is `A PRACTICE · A MINDSET · A PEOPLE` (uppercase via `.meta`).
 - `plugin` nav item stays hidden on touch/mobile viewports.

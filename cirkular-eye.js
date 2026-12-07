@@ -12,6 +12,7 @@
     { id: "radio",       x: -1.00, y:  1.00 },
     { id: "app",         x: -1.00, y: -1.00 },
     { id: "wire",        x:  1.00, y:  1.00 },
+    { id: "now",         x:  0.00, y: -1.00 },
   ].map((n) => {
     const len = Math.hypot(n.x, n.y) || 1;
     return { ...n, ux: n.x / len, uy: n.y / len };

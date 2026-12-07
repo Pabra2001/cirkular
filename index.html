@@ -9,16 +9,16 @@
   <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./media/mark.svg" as="image">
   <link rel="preload" href="./media/wordmark.svg" as="image">
-  <link rel="stylesheet" href="/transitions.css?rev=canvas-12">
-  <link rel="stylesheet" href="/cirkular-overview.css?rev=7">
+  <link rel="stylesheet" href="/transitions.css?rev=canvas-13">
+  <link rel="stylesheet" href="/cirkular-overview.css?rev=9">
   <link rel="stylesheet" href="/cirkular-shell.css?rev=5">
-  <script src="/cirkular-nav.js?rev=11"></script>
+  <script src="/cirkular-nav.js?rev=12"></script>
   <script type="speculationrules">
     {
       "prefetch": [
         {
           "source": "list",
-          "urls": ["/world", "/marketplace/", "/cirkular-plugin/", "/tv/", "/radio/", "/app/", "/wire/"],
+          "urls": ["/world", "/marketplace/", "/cirkular-plugin/", "/tv/", "/radio/", "/app/", "/wire/", "/now/"],
           "eagerness": "eager"
         }
       ]
@@ -296,6 +296,7 @@
           <a href="/radio/" id="home-radio" data-node="radio"><span>radio</span><span class="n" aria-hidden="true"></span></a>
           <a href="/app/" data-node="app"><span>app</span><span class="n" aria-hidden="true"></span></a>
           <a href="/wire/" data-node="wire"><span>wire</span><span class="n" aria-hidden="true"></span></a>
+          <a href="/now/" data-node="now"><span>now</span><span class="n" aria-hidden="true"></span></a>
         </nav>
       </div>
       <div class="oval" id="cirkular-eye-oval" role="button" tabindex="0" aria-label="Open CIRKULAR Bird's-Eye View of all pages">
@@ -313,7 +314,7 @@
     (() => {
       const el = document.getElementById("rotating-live");
       if (!el) return;
-      const labels = ["KORE · Live", "RADIO · Live", "TV · Live", "ARCHIVE · Live", "WIRE · Live", "LOCAL · Zero Tracking"];
+      const labels = ["KORE · Live", "RADIO · Live", "TV · Live", "ARCHIVE · Live", "WIRE · Live", "NOW · Live", "LOCAL · Zero Tracking"];
       const prev = parseInt(localStorage.getItem("ck_visit_label_idx") || "-1", 10);
       const next = (Number.isFinite(prev) ? prev + 1 : 0) % labels.length;
       localStorage.setItem("ck_visit_label_idx", String(next));
@@ -321,9 +322,9 @@
     })();
   </script>
 
-  <script src="/cirkular-eye.js?rev=10"></script>
-  <script src="/cirkular-shell.js?rev=7"></script>
-  <script src="/cirkular-overview.js?rev=12"></script>
+  <script src="/cirkular-eye.js?rev=11"></script>
+  <script src="/cirkular-shell.js?rev=8"></script>
+  <script src="/cirkular-overview.js?rev=15"></script>
   <script>
     (() => {
       const canvas = document.getElementById("halftone");

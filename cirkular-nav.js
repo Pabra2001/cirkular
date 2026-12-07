@@ -142,6 +142,7 @@
     radio:       { x: -1.00, y:  1.00, surface: "obsidian", open: "go-sw",  back: "go-ne"  },
     app:         { x: -1.00, y: -1.00, surface: "lime",     open: "go-nw",  back: "go-se"  },
     wire:        { x:  1.00, y:  1.00, surface: "black",    open: "go-se",  back: "go-nw"  },
+    now:         { x:  0.00, y: -1.24, surface: "obsidian", open: "go-n",   back: "go-s"   },
   };
 
   const RADIAL_DIRS = [
@@ -151,6 +152,8 @@
     { token: "go-sw",  x: -1.00, y:  1.00 },
     { token: "go-wnw", x: -1.21, y: -0.50 },
     { token: "go-nw",  x: -1.00, y: -1.00 },
+    { token: "go-n",   x:  0.00, y: -1.24 },
+    { token: "go-s",   x:  0.00, y:  1.24 },
     { token: "go-nne", x:  0.50, y: -1.21 },
     { token: "go-ne",  x:  1.00, y: -1.00 },
   ].map((d) => {
@@ -170,6 +173,7 @@
     if (p.startsWith("/radio")) return "radio";
     if (p.startsWith("/app")) return "app";
     if (p.startsWith("/wire")) return "wire";
+    if (p.startsWith("/now")) return "now";
     return null;
   }
 
