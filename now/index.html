@@ -3792,10 +3792,10 @@
         };
         const formatMobileDayHeading = (ev, groupKey, isFirstSection) => {
           if (currentHorizon === "now") {
-            if (isFirstSection) return "NOW";
-            if (groupKey === "LIVE") return "NOW";
+            if (isFirstSection) return "TODAY";
+            if (groupKey === "LIVE") return "LIVE NOW";
             if (groupKey === "MORNING" || groupKey === "AFTERNOON" || groupKey === "NIGHT") return groupKey;
-            return "NOW";
+            return "TODAY";
           }
           const d = Number.isFinite(ev.startMs) ? new Date(ev.startMs) : new Date();
           const wk = d.toLocaleString("en-US", { weekday: "long", timeZone: tz }).toUpperCase();
