@@ -201,6 +201,26 @@
       color: var(--cirkular-green);
     }
     .win-controls { display: flex; align-items: center; gap: 4px; }
+    .app-bar.has-now-detail .win-controls { display: none; }
+    .now-detail-close {
+      width: 26px;
+      height: 26px;
+      border: 0;
+      border-radius: 999px;
+      padding: 0;
+      background: rgb(var(--cirkular-green-rgb) / .14);
+      color: var(--cirkular-green);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background .16s ease, color .16s ease, transform .16s ease;
+    }
+    .now-detail-close:hover {
+      background: var(--cirkular-green);
+      color: #060705;
+    }
+    .now-detail-close[hidden] { display: none; }
     .win-btn {
       width: 18px;
       height: 18px;
@@ -246,17 +266,17 @@
       transition: transform .28s cubic-bezier(.4, 0, .2, 1);
     }
     .track.is-radio { transform: translateX(-100%); }
-    .track.is-now { transform: translateX(-200%); }
-    .track.is-archive { transform: translateX(-300%); }
-    .track.is-wire { transform: translateX(-400%); }
+    .track.is-archive { transform: translateX(-200%); }
+    .track.is-wire { transform: translateX(-300%); }
+    .track.is-now { transform: translateX(-400%); }
     @media (pointer: coarse) {
       .mode-btn { width: 35px; }
       .mode-shop { display: grid; }
       #frame-shop { display: block; border-radius: 18px 18px 0 0; }
-      .track.is-now { transform: translateX(-200%); }
-      .track.is-shop { transform: translateX(-300%); }
-      .track.is-archive { transform: translateX(-400%); }
-      .track.is-wire { transform: translateX(-500%); }
+      .track.is-shop { transform: translateX(-200%); }
+      .track.is-archive { transform: translateX(-300%); }
+      .track.is-wire { transform: translateX(-400%); }
+      .track.is-now { transform: translateX(-500%); }
       .widget-shell:has(.track.is-shop) .app-bar { border-bottom-color: transparent; }
     }
     .pane {
@@ -518,7 +538,7 @@
 
   <main class="center-stage">
     <div class="widget-shell">
-      <div class="app-bar">
+      <div class="app-bar" id="app-bar">
         <div class="mode-pills" role="tablist" aria-label="CIRKULAR mode">
           <button class="mode-btn" id="btn-tv" type="button" role="tab" aria-pressed="true" aria-label="CIRKULAR TV">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -532,13 +552,6 @@
               <path d="M7 8l10-4"/>
               <circle cx="8.5" cy="14" r="2"/>
               <path d="M14 12h4M14 16h4"/>
-            </svg>
-          </button>
-          <button class="mode-btn" id="btn-now" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Now">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="9"/>
-              <circle cx="12" cy="12" r="4.5"/>
-              <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>
             </svg>
           </button>
           <button class="mode-btn mode-shop" id="btn-shop" type="button" role="tab" aria-pressed="false" aria-label="Shop CIRKULAR marketplace">
@@ -561,7 +574,19 @@
               <path d="M8 8h8M8 12h8M8 16h5"/>
             </svg>
           </button>
+          <button class="mode-btn" id="btn-now" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Now">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <circle cx="12" cy="12" r="4.5"/>
+              <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
         </div>
+        <button class="now-detail-close" id="btn-now-detail-close" type="button" aria-label="Close event details" hidden>
+          <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"/>
+          </svg>
+        </button>
         <div class="win-controls" id="win-controls">
           <button class="win-btn" id="btn-pin" type="button" aria-label="Pin on top" disabled>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 3h9v2h-1.4l.8 6.2H18v2H6v-2h1.1l.8-6.2H7.5z"/><path d="M11.2 13.4h1.6V21l-.8 1.2-.8-1.2z"/></svg>
@@ -574,10 +599,10 @@
         <div class="track" id="track">
           <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=standalone-3strip-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
-          <iframe class="pane" id="frame-now" src="about:blank" title="CIRKULAR Now"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
           <iframe class="pane" id="frame-wire" src="about:blank" title="CIRKULAR Wire"></iframe>
+          <iframe class="pane" id="frame-now" src="about:blank" title="CIRKULAR Now"></iframe>
         </div>
       </div>
     </div>
@@ -585,7 +610,7 @@
 
   <footer class="caption">
     <span class="cap-desktop">
-      <a id="btn-download-mac" href="https://github.com/Pabra2001/cirkular/releases/download/v1.8.6/CIRKULAR-Mac-1.8.6.dmg">Download Mac widget <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
+      <a id="btn-download-mac" href="https://github.com/Pabra2001/cirkular/releases/download/v1.9.0/CIRKULAR-Mac-1.9.0.dmg">Download Mac widget <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
       &nbsp;·&nbsp; On phone, tap Share → Add to Home Screen
     </span>
     <span class="cap-mobile">Tap Share → Add to Home Screen to install as an app</span>
@@ -593,7 +618,7 @@
 
   <dialog class="mac-dialog" id="mac-install-dialog" aria-labelledby="mac-dialog-title">
     <div class="mac-dialog-head">
-      <span id="mac-dialog-title">CIRKULAR MAC WIDGET · v1.8.6</span>
+      <span id="mac-dialog-title">CIRKULAR MAC WIDGET · v1.9.0</span>
       <button class="mac-dialog-close" id="mac-dialog-close" type="button" aria-label="Close">&times;</button>
     </div>
     <div class="mac-dialog-body">
@@ -607,7 +632,7 @@
       </div>
       <div class="mac-dialog-foot">
         <span>Or open the DMG: drag to Applications, then System Settings → Privacy &amp; Security → Open Anyway.</span>
-        <a class="mac-dmg-link" href="https://github.com/Pabra2001/cirkular/releases/download/v1.8.6/CIRKULAR-Mac-1.8.6.dmg">DMG ↓</a>
+        <a class="mac-dmg-link" href="https://github.com/Pabra2001/cirkular/releases/download/v1.9.0/CIRKULAR-Mac-1.9.0.dmg">DMG ↓</a>
       </div>
     </div>
   </dialog>
@@ -623,9 +648,22 @@
     let radioVisited = false;
     let radioKeepAlive = false;
 
+    const appBar = document.getElementById("app-bar");
+    const btnNowDetailClose = document.getElementById("btn-now-detail-close");
     const btnNow = document.getElementById("btn-now");
     const frameNow = document.getElementById("frame-now");
     let nowLoaded = false;
+    let nowDetailOpen = false;
+
+    function syncNowDetailCloseBtn() {
+      const show = activeMode === "now" && nowDetailOpen;
+      if (btnNowDetailClose) btnNowDetailClose.hidden = !show;
+      if (appBar) appBar.classList.toggle("has-now-detail", show);
+    }
+
+    btnNowDetailClose?.addEventListener("click", () => {
+      try { frameNow.contentWindow?.postMessage({ type: "ck-now-close-detail" }, location.origin); } catch {}
+    });
 
     const btnShop = document.getElementById("btn-shop");
     const frameShop = document.getElementById("frame-shop");
@@ -857,6 +895,7 @@
       btnShop.setAttribute("aria-pressed", String(isShop));
       btnArchive.setAttribute("aria-pressed", String(isArchive));
       btnWire.setAttribute("aria-pressed", String(isWire));
+      syncNowDetailCloseBtn();
     }
     btnNow.addEventListener("click", () => setMode("now"));
     btnShop.addEventListener("click", () => setMode("shop"));
@@ -908,6 +947,11 @@
     });
     window.addEventListener("message", (e) => {
       if (e.origin !== location.origin) return;
+      if (e.source === frameNow.contentWindow && e.data?.type === "ck-now-detail") {
+        nowDetailOpen = Boolean(e.data.open);
+        syncNowDetailCloseBtn();
+        return;
+      }
       if (e.source === frameArchive.contentWindow && typeof e.data?.ckArchiveFullscreen === "boolean") {
         setCardFullscreen(e.data.ckArchiveFullscreen, false, e.data.ckArchiveFullscreen);
         return;

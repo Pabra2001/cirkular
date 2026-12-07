@@ -1,12 +1,12 @@
 #!/bin/sh
 set -eu
 
-RELEASE_ZIP="https://github.com/Pabra2001/cirkular/releases/download/v1.8.6/cirkular-mac.zip"
-FALLBACK_ZIP="https://cirkular.pages.dev/cirkular-mac.zip?rev=1.8.6"
+RELEASE_ZIP="https://github.com/Pabra2001/cirkular/releases/download/v1.9.0/cirkular-mac.zip"
+FALLBACK_ZIP="https://cirkular.pages.dev/cirkular-mac.zip?rev=1.9.0"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-echo "Downloading CIRKULAR Mac widget (v1.8.6)..."
+echo "Downloading CIRKULAR Mac widget (v1.9.0)..."
 if ! curl -fsSL "$RELEASE_ZIP" -o "$TMP_DIR/cirkular-mac.zip"; then
   curl -fsSL "$FALLBACK_ZIP" -o "$TMP_DIR/cirkular-mac.zip"
 fi
