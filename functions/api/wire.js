@@ -1531,7 +1531,7 @@ const PHRASE_NOISE = new Set([
   "musk", "elon", "google", "apple", "meta", "amazon", "openai", "microsoft", "tiktok", "twitter"
 ]);
 
-const WIKI_CAT_JUNK_RE = /\b(articles|pages|wikipedia|commons|stubs|cs1|wikidata|webarchive|short description|use [a-z]+ english|all |redirects|lists of|by country|by region|by year|by decade|by century|by nationality|by location|by type|by field|by topic|people|births|deaths|alumni|founders|recipients|awards|organizations|companies|brands|products|software|websites|films|books|novels|albums|songs|television|characters|events|incidents|controversies|(18|19|20)\d{2}s?|\d{2}th century|centuries)\b/i;
+const WIKI_CAT_JUNK_RE = /\b(articles|pages|wikipedia|commons|stubs|cs1|wikidata|webarchive|short description|use [a-z]+ english|all |redirects|lists of|by country|by region|by year|by decade|by century|by nationality|by location|by type|by field|by topic|people|births|deaths|alumni|founders|recipients|awards|organizations|companies|brands|products|software|websites|films|books|novels|albums|songs|television|serials|episodes|franchise|comics|manga|anime|fictional|dragons|doctor who|star wars|star trek|marvel|dc comics|video games|characters|events|incidents|controversies|(18|19|20)\d{2}s?|\d{2}th century|centuries)\b/i;
 
 const LEADING_VERB_NOISE = new Set([
   "prevent", "preventing", "stop", "stopping", "start", "starting", "build", "building", "cut", "cutting",
@@ -1664,10 +1664,12 @@ function sharesRoot(a, b) {
 }
 
 // Edge-cached zero-AI Wikipedia category lookup to resolve higher-order human-cataloged concept frames
-async function lookupWikipediaConceptFrame(queryPhrase, excludeLabel) {
+async function lookupWikipediaConceptFrame(queryPhrase, excludeLabel, domainHint = "") {
   const cleanQ = String(queryPhrase || "").trim().slice(0, 56);
   if (cleanQ.length < 4) return "";
-  const cacheUrl = `https://cirkular.internal/wp-wire-concept/v1/${encodeURIComponent(cleanQ.toLowerCase())}`;
+  const hint = String(domainHint || "").trim().toLowerCase();
+  const searchStr = hint && !cleanQ.toLowerCase().includes(hint) ? `${cleanQ} ${hint}` : cleanQ;
+  const cacheUrl = `https://cirkular.internal/wp-wire-concept/v2/${encodeURIComponent(searchStr.toLowerCase())}`;
   try {
     const cache = typeof caches !== "undefined" ? caches.default : null;
     let cats = null;
@@ -1678,7 +1680,7 @@ async function lookupWikipediaConceptFrame(queryPhrase, excludeLabel) {
     if (!Array.isArray(cats)) {
       const wpUrl =
         `https://en.wikipedia.org/w/api.php?action=query&generator=search` +
-        `&gsrsearch=${encodeURIComponent(cleanQ)}&gsrlimit=1` +
+        `&gsrsearch=${encodeURIComponent(searchStr)}&gsrlimit=1` +
         `&prop=categories&cllimit=16&clshow=!hidden&format=json`;
       const res = await fetch(wpUrl, {
         headers: { "User-Agent": UA, Accept: "application/json" },
@@ -1730,7 +1732,7 @@ async function extractConnectingThemesAsync(nowItem, thenItem, primaryDomain) {
   const lookupQuery = extracted.phrases[0]?.raw || extracted.words[0]?.raw || domain.label.toLowerCase();
 
   // Tag 2: Human-cataloged higher-order conceptual frame from Wikipedia's category graph (zero AI!)
-  const wikiFrame = await lookupWikipediaConceptFrame(lookupQuery, primary);
+  const wikiFrame = await lookupWikipediaConceptFrame(lookupQuery, primary, domain.label);
   if (wikiFrame && !sharesRoot(primary, wikiFrame)) {
     return { themes: [primary, wikiFrame], openSubject: lookupQuery };
   }
