@@ -2109,11 +2109,6 @@
                 <div class="fact"><b>HOST</b><span id="ed-host"></span></div>
                 <div class="fact"><b>PARTICIPATION</b><span id="ed-part"></span></div>
               </div>
-              <div class="ctx-thread" id="ed-ctx" hidden>
-                <div class="ctx-kicker" id="ed-ctx-kicker"></div>
-                <p class="ctx-body" id="ed-ctx-body"></p>
-                <div class="ctx-links" id="ed-ctx-links"></div>
-              </div>
             </div>
           </div>
 
@@ -2166,11 +2161,6 @@
               <div>WINDOW<strong id="m-window"></strong></div>
               <div>ENTRY<strong id="m-entry"></strong></div>
               <div>SOURCE<strong id="m-source"></strong></div>
-            </div>
-            <div class="ctx-thread" id="m-ctx" hidden>
-              <div class="ctx-kicker" id="m-ctx-kicker"></div>
-              <p class="ctx-body" id="m-ctx-body"></p>
-              <div class="ctx-links" id="m-ctx-links"></div>
             </div>
           </div>
         </div>
@@ -2530,6 +2520,7 @@
       };
       targetCenter = [lat, lng];
       targetZoom = toZoom;
+      targetOffsetY = computeTargetOffsetY();
       cameraAnimating = true;
       // Pre-fetch destination tiles immediately so they are ready BEFORE the camera arrives!
       requestTilesForPoint(lat, lng, toZoom);
@@ -2545,6 +2536,8 @@
         mapZoom = zoom;
         targetZoom = zoom;
       }
+      targetOffsetY = computeTargetOffsetY();
+      mapOffsetY = targetOffsetY;
       cameraAnimating = false;
     }
 
@@ -3301,12 +3294,13 @@
     }
 
     function computeTargetOffsetY() {
-      if (!isDesktopLayeredMode()) return 0;
-      const stageH = mapCanvas.parentElement?.getBoundingClientRect().height || 700;
+      const stageH = mapCanvas.parentElement?.getBoundingClientRect().height || 236;
+      const popCenterBias = (hasUserFocused && !detailOpen) ? Math.round(Math.min(44, stageH * 0.175)) : 0;
+      if (!isDesktopLayeredMode()) return popCenterBias;
       const drawerH = detailOpen
         ? Math.max(390, Math.min(stageH * 0.67, stageH - 172))
         : 224;
-      return -drawerH / 2;
+      return -drawerH / 2 + popCenterBias;
     }
 
     function resizeMapCanvas() {
@@ -3796,21 +3790,20 @@
           if (hr < 17) return "AFTERNOON";
           return "NIGHT";
         };
-        const formatMobileDayHeading = (ev, groupKey) => {
-          if (groupKey === "LIVE") return "LIVE NOW";
+        const formatMobileDayHeading = (ev, groupKey, isFirstSection) => {
+          const d = Number.isFinite(ev.startMs) ? new Date(ev.startMs) : new Date();
+          const wk = d.toLocaleString("en-US", { weekday: "long", timeZone: tz }).toUpperCase();
+          const md = d.toLocaleString("en-US", { month: "short", day: "numeric", timeZone: tz }).toUpperCase();
+          if (groupKey === "LIVE") {
+            return isFirstSection ? `${wk}, ${md} · LIVE NOW` : "LIVE NOW";
+          }
           if (groupKey === "MORNING" || groupKey === "AFTERNOON" || groupKey === "NIGHT") {
-            const md = Number.isFinite(ev.startMs)
-              ? new Date(ev.startMs).toLocaleString("en-US", { month: "short", day: "numeric", timeZone: tz }).toUpperCase()
-              : "";
-            return md ? `TODAY · ${groupKey} · ${md}` : `TODAY · ${groupKey}`;
+            return isFirstSection ? `${wk}, ${md} · ${groupKey}` : groupKey;
           }
           if (Number.isFinite(ev.startMs)) {
-            const d = new Date(ev.startMs);
-            const wk = d.toLocaleString("en-US", { weekday: "long", timeZone: tz }).toUpperCase();
-            const md = d.toLocaleString("en-US", { month: "short", day: "numeric", timeZone: tz }).toUpperCase();
-            return currentHorizon === "now" ? `TODAY · ${wk} · ${md}` : `${wk} · ${md}`;
+            return `${wk}, ${md}`;
           }
-          return currentHorizon === "now" ? "TODAY" : currentHorizon === "soon" ? "UPCOMING" : "LATER";
+          return currentHorizon === "now" ? `${wk}, ${md}` : currentHorizon === "soon" ? "UPCOMING" : "LATER";
         };
         const formatMobileRowTime = (ev, hasDayHeader) => {
           const raw = String(ev.statusLabel || "").trim();
@@ -3848,6 +3841,7 @@
         }
 
         let lastGroupKey = null;
+        let sectionIndex = 0;
         for (const ev of visibleEvents) {
           const gk = groupKeyFor(ev);
           if (gk !== lastGroupKey) {
@@ -3855,7 +3849,8 @@
             const head = document.createElement("div");
             head.className = "m-day-head";
             const cnt = groupCounts.get(gk) || 1;
-            head.innerHTML = `<span>${formatMobileDayHeading(ev, gk)}</span><span class="m-day-count">${cnt} ${cnt === 1 ? "EVENT" : "EVENTS"}</span>`;
+            head.innerHTML = `<span>${formatMobileDayHeading(ev, gk, sectionIndex === 0)}</span><span class="m-day-count">${cnt} ${cnt === 1 ? "EVENT" : "EVENTS"}</span>`;
+            sectionIndex += 1;
             mobileListEl.appendChild(head);
           }
           const active = hasUserFocused && ev.id === selectedId;
@@ -3938,7 +3933,6 @@
         document.getElementById("m-window").textContent = ev.shortWindow;
         document.getElementById("m-entry").textContent = ev.shortEntry || (ev.isFree ? "FREE" : "TICKETS");
         document.getElementById("m-source").textContent = ev.sourceName || "Live feed";
-        if (detailOpen) syncCulturalContext(ev);
 
         const mCta = document.getElementById("m-cta-btn");
         mCta.textContent = act.mobileLabel;
@@ -3982,58 +3976,6 @@
       try { window.webkit?.messageHandlers?.widgetNowDetail?.postMessage({ open: detailOpen }); } catch {}
     }
 
-    const contextCache = new Map();
-    let activeCtxId = "";
-
-    function applyContextUI(ctx) {
-      const pairs = [
-        { box: document.getElementById("ed-ctx"), kicker: document.getElementById("ed-ctx-kicker"), body: document.getElementById("ed-ctx-body"), links: document.getElementById("ed-ctx-links") },
-        { box: document.getElementById("m-ctx"), kicker: document.getElementById("m-ctx-kicker"), body: document.getElementById("m-ctx-body"), links: document.getElementById("m-ctx-links") },
-      ];
-      if (!ctx || (!ctx.wiki && !ctx.archiveItem)) {
-        for (const p of pairs) if (p.box) p.box.hidden = true;
-        return;
-      }
-      const subject = ctx.wiki?.subject || ctx.archiveItem?.title || "CULTURAL THREAD";
-      const summary = ctx.wiki?.summary || (ctx.archiveItem ? `Related public archive item (${ctx.archiveItem.mediaType}${ctx.archiveItem.year ? ` · ${ctx.archiveItem.year}` : ""}): ${ctx.archiveItem.title}.` : "");
-      const linkHtml = [
-        ctx.wiki?.url ? `<a href="${ctx.wiki.url}" target="_blank" rel="noopener noreferrer">WIKIPEDIA</a>` : "",
-        ctx.archiveItem?.url ? `<a href="${ctx.archiveItem.url}" target="_blank" rel="noopener noreferrer">INTERNET ARCHIVE</a>` : "",
-        `<a href="../wire/" target="_blank" rel="noopener noreferrer">CIRKULAR WIRE</a>`,
-      ].filter(Boolean).join("");
-      for (const p of pairs) {
-        if (!p.box) continue;
-        p.kicker.textContent = `GO DEEPER · ${subject}`;
-        p.body.textContent = summary;
-        p.links.innerHTML = linkHtml;
-        p.box.hidden = false;
-      }
-    }
-
-    async function syncCulturalContext(ev) {
-      if (!ev) { applyContextUI(null); return; }
-      const reqId = ev.id;
-      activeCtxId = reqId;
-      if (contextCache.has(reqId)) {
-        applyContextUI(contextCache.get(reqId));
-        return;
-      }
-      applyContextUI(null);
-      try {
-        const qs = new URLSearchParams({
-          context: ev.title || "",
-          host: ev.host || "",
-          pillar: ev.pillar || "",
-          themes: (ev.themes || []).join(","),
-        });
-        const res = await fetch(`/api/now?${qs.toString()}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        contextCache.set(reqId, data.context || null);
-        if (activeCtxId === reqId && detailOpen) applyContextUI(data.context || null);
-      } catch {}
-    }
-
     function setDetailOpen(open) {
       detailOpen = Boolean(open);
       shellEl.classList.toggle("is-detail-open", detailOpen);
@@ -4045,7 +3987,6 @@
         if (ev) {
           hasUserFocused = true;
           glideCameraTo(ev.lat, ev.lng, Math.max(currentZone.zoom || 12.6, 13.3));
-          syncCulturalContext(ev);
         }
       }
       drawOrganicMap(pulsePhase);
@@ -4816,7 +4757,6 @@
           snapCameraTo(match.lat, match.lng, Math.max(currentZone.zoom || 12.6, 13.3));
           requestVisibleTiles();
           renderUI();
-          syncCulturalContext(match);
         }
       } else if (reqFocus) {
         const match = allZoneEvents.find((e) => e.id === reqFocus) || visibleEvents[0];
@@ -4831,7 +4771,6 @@
           snapCameraTo(match.lat, match.lng, Math.max(currentZone.zoom || 12.6, 13.3));
           requestVisibleTiles();
           renderUI();
-          syncCulturalContext(match);
         }
       }
       feedBootDone = true;
