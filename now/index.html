@@ -2414,7 +2414,11 @@
     }
 
     function popMetaFor(ev) {
-      const raw = String(ev.statusLabel || "").replace(/^TODAY\s*·\s*/i, "").replace(/^TOMORROW\s*·\s*/i, "TOM · ");
+      let raw = String(ev.statusLabel || "").replace(/^TODAY\s*·\s*/i, "");
+      if (/^TOMORROW\b/i.test(raw) && Number.isFinite(ev.startMs)) {
+        const wk = new Date(ev.startMs).toLocaleString("en-US", { weekday: "short", timeZone: currentZone?.tz || "America/New_York" }).toUpperCase();
+        raw = raw.replace(/^TOMORROW/i, wk);
+      }
       const dist = formatDistance(ev.distanceFeet);
       return raw ? `${raw} · ${dist}` : dist;
     }
@@ -2983,18 +2987,34 @@
       return { hasExternal: false, label: "DIRECTIONS", mobileLabel: "DIRECTIONS", href: mapsUrlFor(ev), sub: "OPEN DOOR · NO RSVP" };
     }
 
+    function eventDayKey(ev) {
+      if (ev.dayKey) return ev.dayKey;
+      if (Number.isFinite(ev.startMs)) {
+        try {
+          return new Date(ev.startMs).toLocaleDateString("en-CA", { timeZone: currentZone?.tz || "America/New_York" });
+        } catch {
+          return new Date(ev.startMs).toISOString().slice(0, 10);
+        }
+      }
+      return "9999-99-99";
+    }
+
     function filterEventsForHorizon() {
       const ref = getReferenceCoords();
       const enriched = allZoneEvents.map((e) => enrichEventFromPoint(e, ref));
-      // Strict tab isolation: NOW = live & today ONLY, SOON = next 1-2 days ONLY, LATER = 3+ days ONLY
+      // Strict tab isolation: NOW = live & today ONLY, SOON = next 2 days ONLY, LATER = 3+ days ONLY
       const list = enriched.filter((e) => e.horizon === currentHorizon);
-      // Distance-first order matching NEAR ME -> AROUND <CITY>:
+      // Day-first, then distance-first (closest -> farther), then earliest time:
       // 1) LIVE NOW right this moment always first (closest -> farther)
-      // 2) Remaining events in this tab strictly closest -> farther (earliest time wins equal distance)
+      // 2) Earlier calendar day first (e.g. TUE before WED in SOON; THU -> FRI -> SAT -> SUN in LATER)
+      // 3) Within the same day, strictly closest distance -> farther (earliest time tiebreak)
       visibleEvents = list.slice().sort((a, b) => {
         const liveA = statusUrgencyRank(a) === 0 ? 0 : 1;
         const liveB = statusUrgencyRank(b) === 0 ? 0 : 1;
         if (liveA !== liveB) return liveA - liveB;
+        const dayA = eventDayKey(a);
+        const dayB = eventDayKey(b);
+        if (dayA !== dayB) return dayA.localeCompare(dayB);
         const distDiff = (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
         if (Math.abs(distDiff) > 260) return distDiff;
         const tA = Number.isFinite(a.startMs) ? a.startMs : 9e15;
@@ -3738,6 +3758,13 @@
     drawMacMicroPillBg();
     const qs = new URLSearchParams(location.search);
     const reqZone = (qs.get("zone") || "").toLowerCase();
+    const reqTab = (qs.get("tab") || "").toLowerCase();
+    if (reqTab === "soon" || reqTab === "later") {
+      currentHorizon = reqTab;
+      document.querySelectorAll(".seg button[data-horizon]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(b.dataset.horizon === currentHorizon))
+      );
+    }
     const reqFocus = qs.get("focus") || "";
     const initialHash = location.hash.replace(/^#/, "");
 

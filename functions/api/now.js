@@ -318,23 +318,19 @@ function classifyRealTime(startMs, endMs, nowMs, tz = "America/New_York") {
   const clk = formatClock(startMs, tz);
   const todayStr = localDayKey(nowMs, tz);
   const startDayStr = localDayKey(startMs, tz);
-  const tomorrowStr = localDayKey(nowMs + 86400000, tz);
+  const wk = formatWeekday(startMs, tz);
 
   if (startDayStr === todayStr) {
-    return { horizon: "now", statusLabel: clk ? `TODAY · ${clk}` : "TODAY", urgency: 2 };
+    return { horizon: "now", statusLabel: clk ? `TODAY · ${clk}` : "TODAY", urgency: 2, dayKey: startDayStr };
   }
-  if (startDayStr === tomorrowStr) {
-    return { horizon: "soon", statusLabel: clk ? `TOMORROW · ${clk}` : "TOMORROW", urgency: 3 };
+  const dayDiff = Math.round((Date.parse(`${startDayStr}T12:00:00Z`) - Date.parse(`${todayStr}T12:00:00Z`)) / 86400000);
+  if (dayDiff <= 2) {
+    return { horizon: "soon", statusLabel: clk ? `${wk} · ${clk}` : wk, urgency: 2 + Math.max(1, dayDiff), dayKey: startDayStr };
   }
-  const days = Math.max(2, Math.round((startMs - nowMs) / 86400000));
-  const wk = formatWeekday(startMs, tz);
-  if (days <= 3) {
-    return { horizon: "soon", statusLabel: clk ? `${wk} · ${clk}` : `IN ${days} DAYS`, urgency: 4 };
+  if (dayDiff <= 6) {
+    return { horizon: "later", statusLabel: clk ? `${wk} · ${clk}` : wk, urgency: 2 + dayDiff, dayKey: startDayStr };
   }
-  if (days <= 6) {
-    return { horizon: "later", statusLabel: clk ? `${wk} · ${clk}` : `IN ${days} DAYS`, urgency: 5 };
-  }
-  return { horizon: "later", statusLabel: formatDateAndTime(startMs, tz), urgency: 6 };
+  return { horizon: "later", statusLabel: formatDateAndTime(startMs, tz), urgency: 10, dayKey: startDayStr };
 }
 
 // ---------------------------------------------------------------------------
@@ -399,11 +395,13 @@ async function fetchLumaCity(slug, nowMs, tz) {
 
       const lumaUrl = ev.url ? `https://lu.ma/${ev.url}` : `https://lu.ma/${slug}`;
       const imageUrl = sanitizeHttpUrl(ev.cover_url || ev.social_image_url);
+      if (!imageUrl) continue;
 
       out.push({
         id: `luma-${ev.api_id || ev.url || out.length}`,
         horizon: timing.horizon,
         urgency: timing.urgency,
+        dayKey: timing.dayKey || localDayKey(startMs, evTz),
         startMs,
         title,
         shortTitle: truncate(title, 36),
@@ -538,12 +536,14 @@ async function fetchEventbriteCategory(ebSlug, categoryPath, nowMs, tz) {
       const fullPlace = decodeHtml([locName, addr.streetAddress, addr.addressLocality].filter(Boolean).join(" · "));
       const pillar = inferPillar(`${title} ${ev.description || ""}`);
       const imageUrl = sanitizeHttpUrl(ev.image);
+      if (!imageUrl) continue;
       const isFree = /free/i.test(`${title} ${ev.description || ""}`);
 
       out.push({
         id: `eb-${ebId || out.length}-${slugifyCity(title).slice(0, 14)}`,
         horizon: timing.horizon,
         urgency: timing.urgency,
+        dayKey: timing.dayKey || localDayKey(startMs, tz),
         startMs,
         title,
         shortTitle: truncate(title, 36),
@@ -1100,14 +1100,16 @@ async function fetchLiveFeedsForZone(zone, refCenter, env) {
   if (ebSlug) {
     tasks.push(
       fetchEventbriteCategory(ebSlug, "events--today", nowMs, tz),
+      fetchEventbriteCategory(ebSlug, "events--tomorrow", nowMs, tz),
       fetchEventbriteCategory(ebSlug, "arts--events--this-week", nowMs, tz),
-      fetchEventbriteCategory(ebSlug, "community--events--this-week", nowMs, tz)
+      fetchEventbriteCategory(ebSlug, "community--events--this-week", nowMs, tz),
+      fetchEventbriteCategory(ebSlug, "music--events--this-week", nowMs, tz)
     );
   }
 
-  // Local high-taste venue & community supplements (strictly capped per venue so zero duplicates!)
+  // Local high-taste venue supplements with verified real poster artwork (capped per venue!)
   if (haversineMeters(lat, lng, 40.70, -73.97) < 38000) {
-    tasks.push(fetchNycParksCommunity(nowMs, tz), fetchFilmForumFeatured(nowMs, tz), fetchPioneerWorksSoonest(nowMs, tz));
+    tasks.push(fetchFilmForumFeatured(nowMs, tz), fetchPioneerWorksSoonest(nowMs, tz));
   } else if (haversineMeters(lat, lng, 42.447, -76.484) < 38000) {
     tasks.push(fetchIthacaLive(nowMs, tz));
   } else if (haversineMeters(lat, lng, 51.515, -0.09) < 38000) {
@@ -1130,7 +1132,7 @@ async function getCachedLiveFeeds(zone, refCenter, env) {
   const cellLng = Math.round(refCenter[1] * 50) / 50;
   const hasTm = Boolean(env?.TICKETMASTER_API_KEY);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v6/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
+  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v7/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -1246,6 +1248,11 @@ export async function onRequestGet({ request, env }) {
     const liveA = a.urgency === 0 ? 0 : 1;
     const liveB = b.urgency === 0 ? 0 : 1;
     if (liveA !== liveB) return liveA - liveB;
+    // Across multi-day tabs (SOON / LATER), strictly order earlier calendar day first (TUE before WED, THU before FRI/SAT/SUN)
+    const dayA = a.dayKey || (Number.isFinite(a.startMs) ? localDayKey(a.startMs, zone.tz || "America/New_York") : "9999-99-99");
+    const dayB = b.dayKey || (Number.isFinite(b.startMs) ? localDayKey(b.startMs, zone.tz || "America/New_York") : "9999-99-99");
+    if (dayA !== dayB) return dayA.localeCompare(dayB);
+    // Within the same day, strictly closest distance first, then earliest time
     const distDiff = (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
     if (Math.abs(distDiff) > 260) return distDiff;
     const tA = Number.isFinite(a.startMs) ? a.startMs : 9e15;
