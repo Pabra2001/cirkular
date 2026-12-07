@@ -16,6 +16,7 @@
       if (q.get("embed") === "app" || isMacWidget) document.documentElement.classList.add("app-embedded");
       if (isMacWidget) document.documentElement.classList.add("mac-widget");
       if (q.get("embed") === "overview") document.documentElement.classList.add("overview-embedded");
+      if (q.get("embed") === "portfolio") document.documentElement.classList.add("portfolio-embedded");
       if (q.get("shell") === "1") document.documentElement.classList.add("shell-embedded");
     })();
   </script>
@@ -110,12 +111,12 @@
       background: var(--black);
     }
 
-    /* Top Bar — Desktop: ← left, CIRKULAR.now• right */
+    /* Center the wordmark independently of the event-detail control. */
     .top-bar {
       position: relative;
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       padding: 0 26px;
       background: var(--black);
       border-bottom: 1px solid var(--rule-strong);
@@ -134,22 +135,10 @@
       z-index: 5;
     }
     .mobile-close-btn:hover { opacity: .72; }
-    .back-link {
-      color: var(--lime);
-      display: inline-grid;
-      place-items: center;
-      width: 30px;
-      height: 30px;
-      text-decoration: none;
-      transition: transform .15s ease;
-    }
-    .back-link:hover { transform: translateX(-2px); }
-
     .brand-lockup {
       display: inline-flex;
       align-items: baseline;
       gap: 1px;
-      text-decoration: none;
       color: var(--lime);
     }
     .wordmark-mask {
@@ -1291,14 +1280,7 @@
       .now-shell.is-detail-open {
         grid-template-rows: calc(42px + var(--now-safe-top, 0px)) minmax(0, 1fr) calc(56px + var(--now-safe-bottom, 0px));
       }
-      .now-shell.is-detail-open .top-bar {
-        position: relative;
-        justify-content: space-between;
-      }
-      .now-shell.is-detail-open .back-link {
-        position: static;
-      }
-      .now-shell.is-detail-open .mobile-close-btn { display: none; }
+      .now-shell.is-detail-open .mobile-close-btn { display: grid; }
       .mobile-detail {
         display: flex;
         flex-direction: column;
@@ -1488,17 +1470,15 @@
       padding: 0 14px;
       border-bottom: 1px solid rgb(var(--cirkular-green-rgb, 172 255 7) / .24);
     }
-    html.app-embedded .back-link { display: none !important; }
     html.app-embedded .wordmark-mask { height: 12px; }
     html.app-embedded .dot-suffix { font-size: 11px; }
     html.app-embedded .live-dot { width: 4.5px; height: 4.5px; transform: translateY(-7px); }
-    html.app-embedded .brand-lockup { cursor: pointer; }
     html.app-embedded .horizon-rail,
     html.app-embedded .detail-sheet { display: none !important; }
     html.app-embedded .mobile-list { display: flex; flex-direction: column; height: 100%; overflow-y: auto; scrollbar-width: none; }
     html.app-embedded .mobile-list::-webkit-scrollbar { display: none; }
     html.app-embedded .now-shell.is-detail-open .top-bar { justify-content: center; gap: 0; }
-    html.app-embedded .now-shell.is-detail-open .mobile-close-btn { display: none !important; }
+    html:is(.app-embedded, .portfolio-embedded) .now-shell.is-detail-open .mobile-close-btn { display: none !important; }
     html.app-embedded .mobile-detail {
       display: flex;
       flex-direction: column;
@@ -1527,7 +1507,7 @@
     html.app-embedded .map-zoom-ctrl { right: 10px; }
     html.app-embedded .map-zoom-btn { width: 25px; height: 25px; font-size: 13px; }
     html.app-embedded .m-flyer-zone { position: relative; flex: 1 1 0%; min-height: 140px; padding: 14px 16px; display: flex; align-items: center; justify-content: center; }
-    html.app-embedded .m-detail-close { display: grid; }
+    html:is(.app-embedded, .portfolio-embedded) .m-detail-close { display: grid; }
     html.app-embedded .m-flyer { width: 100%; height: 100%; }
     html.app-embedded .m-flyer canvas { width: 100%; height: 100%; object-fit: contain; }
     html.app-embedded .m-content { flex: 0 0 auto; max-height: 56%; padding: 14px 16px 12px; gap: 10px; }
@@ -2029,15 +2009,10 @@
 <body>
   <div class="now-shell" id="now-shell">
     <header class="top-bar">
-      <a class="back-link" id="back-link" href="../" aria-label="Back to CIRKULAR">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M21 12H4M11 5L4 12l7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/>
-        </svg>
-      </a>
-      <a class="brand-lockup" id="brand-lockup" href="../" aria-label="CIRKULAR.now">
-        <span class="wordmark-mask" role="img" aria-label="CIRKULAR"></span>
-        <span class="dot-wrap"><span class="dot-suffix">.now</span><span class="live-dot" aria-hidden="true"></span></span>
-      </a>
+      <span class="brand-lockup" role="img" aria-label="CIRKULAR.now">
+        <span class="wordmark-mask" aria-hidden="true"></span>
+        <span class="dot-wrap" aria-hidden="true"><span class="dot-suffix">.now</span><span class="live-dot"></span></span>
+      </span>
       <button type="button" class="mobile-close-btn" id="mobile-close-btn" aria-label="Close details">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
           <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
@@ -4154,32 +4129,6 @@
     document.getElementById("close-detail-btn").addEventListener("click", () => setDetailOpen(false));
     document.getElementById("mobile-close-btn").addEventListener("click", () => setDetailOpen(false));
     document.getElementById("m-detail-close").addEventListener("click", () => setDetailOpen(false));
-
-    // In CIRKULAR.app, tapping the centered CIRKULAR.now• wordmark returns from detail to map
-    document.getElementById("brand-lockup").addEventListener("click", (e) => {
-      if (isAppEmbedded) {
-        e.preventDefault();
-        if (detailOpen) setDetailOpen(false);
-      }
-    });
-    if (isAppEmbedded) {
-      document.getElementById("brand-lockup").removeAttribute("href");
-    }
-
-    // Back-arrow: returns to map from full detail view first; otherwise hands off to Persistent Shell or home
-    document.getElementById("back-link").addEventListener("click", (e) => {
-      if (detailOpen) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        setDetailOpen(false);
-        return;
-      }
-      if (window.parent && window.parent !== window && window.parent.__ckShell) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        window.parent.__ckShell.openNode("home");
-      }
-    }, true);
 
     // Horizon tabs — always select the #1 nearest activity in the chosen tab
     document.querySelectorAll(".seg button[data-horizon]").forEach((btn) => {
