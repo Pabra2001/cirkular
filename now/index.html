@@ -1322,84 +1322,303 @@
     }
 
     /* =========================================================================
-       MODALS: + POST & FLYER LIGHTBOX (NO IN-APP PAYMENTS)
+       + POST EDITORIAL SPLIT-SHEET COMPOSER (ZERO FORM SLOP · LIVE FLYER PREVIEW)
        ========================================================================= */
     .ck-modal {
       position: fixed;
       inset: 0;
       z-index: 900;
-      background: rgba(0, 0, 0, .78);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: rgba(0, 0, 0, .82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       place-items: center;
-      padding: 18px;
+      padding: 24px;
     }
     .ck-dialog {
-      width: min(468px, 100%);
-      max-height: min(92dvh, 720px);
-      overflow-y: auto;
+      width: 100%;
+      max-width: 760px;
+      min-width: 0;
+      max-height: min(90dvh, 590px);
       background: #000000;
       border: 1px solid var(--rule-strong);
       display: flex;
       flex-direction: column;
+      overflow: hidden;
+      animation: ck-sheet-in .28s cubic-bezier(.22, 1, .36, 1) both;
+    }
+    @keyframes ck-sheet-in {
+      from { opacity: 0; transform: translateY(14px) scale(.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
     }
     .ck-dialog-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 14px 18px;
+      height: 44px;
+      padding: 0 22px;
       border-bottom: 1px solid var(--rule);
-      font: 700 10.5px/1 var(--mono);
-      letter-spacing: .14em;
+      font: 600 10px/1 var(--mono);
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: var(--lime);
+      flex-shrink: 0;
+    }
+    .ck-dialog-close {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      color: var(--lime);
+      margin-right: -6px;
+      transition: opacity .15s ease;
+    }
+    .ck-dialog-close:hover { opacity: .65; }
+
+    .post-split {
+      display: grid;
+      grid-template-columns: 272px minmax(0, 1fr);
+      min-height: 0;
+      flex: 1;
+    }
+    .post-flyer-pane {
+      position: relative;
+      background: var(--bg);
+      border-right: 1px solid var(--rule);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+    }
+    .post-dropzone {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 290px;
+      border: 1px dashed rgb(var(--cirkular-green-rgb, 172 255 7) / .26);
+      background: rgba(172, 255, 7, .018);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      cursor: pointer;
+      overflow: hidden;
+      transition: border-color .18s ease, background-color .18s ease;
+    }
+    .post-dropzone:hover,
+    .post-dropzone.is-dragover {
+      border-color: var(--lime);
+      background: rgba(172, 255, 7, .05);
+    }
+    .post-dropzone.has-flyer {
+      border-style: solid;
+      border-color: var(--rule);
+      background: #020301;
+    }
+    .post-dropzone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+    .post-drop-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .65);
+    }
+    .post-dropzone.has-flyer .post-drop-placeholder { display: none; }
+    .post-drop-label {
+      font: 600 9.5px/1 var(--mono);
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .post-preview-canvas {
+      display: none;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
+    .post-dropzone.has-flyer .post-preview-canvas { display: block; }
+    .post-clear-flyer {
+      display: none;
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      z-index: 3;
+      padding: 4px 8px;
+      background: rgba(5, 6, 4, .88);
+      border: 1px solid var(--rule);
+      font: 600 8.5px/1 var(--mono);
+      letter-spacing: .12em;
       text-transform: uppercase;
       color: var(--lime);
     }
-    .ck-dialog-close { font-size: 18px; line-height: 1; padding: 2px 6px; }
-    .ck-dialog-body {
-      padding: 18px;
+    .post-dropzone.has-flyer ~ .post-clear-flyer { display: block; }
+
+    .post-fields-pane {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      justify-content: space-between;
+      padding: 22px 28px 20px;
+      overflow-y: auto;
+      gap: 18px;
+      min-width: 0;
     }
-    .field { display: flex; flex-direction: column; gap: 6px; }
-    .field label {
-      font: 600 9.5px/1 var(--mono);
+    .post-top-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--rule-soft);
+    }
+    .post-tabs {
+      display: inline-flex;
+      gap: 18px;
+    }
+    .post-tab {
+      font: 600 10px/1 var(--mono);
       letter-spacing: .14em;
       text-transform: uppercase;
-      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .72);
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .42);
+      padding: 4px 0 5px;
+      border-bottom: 1.5px solid transparent;
+      transition: color .15s ease, border-color .15s ease;
     }
-    .field input, .field textarea {
-      width: 100%;
-      padding: 10px 12px;
-      background: rgb(var(--cirkular-green-rgb, 172 255 7) / .03);
-      border: 1px solid var(--rule);
-      color: #FFFFFF;
-      font: 400 13px/1.35 var(--sans);
+    .post-tab[aria-pressed="true"] {
+      color: var(--lime);
+      border-bottom-color: var(--lime);
     }
-    .field textarea { resize: vertical; min-height: 62px; }
-    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .choice-pill {
-      padding: 6px 10px;
-      border: 1px solid var(--rule);
-      border-radius: 99px;
-      font: 600 9.5px/1 var(--mono);
-      letter-spacing: .12em;
+    .post-select-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .post-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent;
+      border: 0;
+      padding: 4px 16px 4px 0;
+      font: 600 10px/1 var(--mono);
+      letter-spacing: .14em;
       text-transform: uppercase;
-      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .75);
+      color: var(--lime);
+      cursor: pointer;
     }
-    .choice-pill[aria-pressed="true"] {
+    .post-select option { background: #050604; color: #FFFFFF; }
+    .post-select-caret {
+      position: absolute;
+      right: 0;
+      pointer-events: none;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .65);
+      font-size: 9px;
+    }
+
+    .post-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .post-title-input {
+      width: 100%;
+      background: transparent;
+      border: 0;
+      border-bottom: 1px solid var(--rule-soft);
+      padding: 2px 0 11px;
+      color: #FFFFFF;
+      font: 700 22px/1.18 var(--sans);
+      letter-spacing: -.028em;
+      transition: border-color .16s ease;
+    }
+    .post-title-input::placeholder { color: rgba(255, 255, 255, .28); }
+    .post-title-input:focus { outline: none; border-bottom-color: var(--lime); }
+
+    .post-line-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+    }
+    .post-line {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+      border-bottom: 1px solid var(--rule-soft);
+      padding-bottom: 7px;
+      transition: border-color .16s ease;
+    }
+    .post-stack > .post-line:last-child { border-bottom: 0; padding-bottom: 0; }
+    .post-line:focus-within { border-bottom-color: var(--lime); }
+    .post-line label {
+      font: 600 8.5px/1 var(--mono);
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .56);
+    }
+    .post-line input,
+    .post-line textarea {
+      width: 100%;
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: #FFFFFF;
+      font: 400 13.5px/1.38 var(--sans);
+      resize: none;
+    }
+    .post-line input::placeholder,
+    .post-line textarea::placeholder { color: rgba(255, 255, 255, .28); }
+    .post-line input:focus,
+    .post-line textarea:focus { outline: none; }
+
+    .post-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--rule-soft);
+    }
+    .post-whisper {
+      font: 500 9px/1.3 var(--mono);
+      letter-spacing: .13em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .45);
+    }
+    .post-submit-btn {
+      padding: 11px 26px;
+      border-radius: 99px;
       background: var(--lime);
       color: #050604;
-      border-color: var(--lime);
-      font-weight: 700;
-    }
-    .dialog-note {
-      font: 500 9.5px/1.45 var(--mono);
-      letter-spacing: .1em;
+      font: 700 10.5px/1 var(--mono);
+      letter-spacing: .14em;
       text-transform: uppercase;
-      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .55);
-      text-align: center;
+      transition: filter .15s ease, transform .15s ease;
+    }
+    .post-submit-btn:hover { filter: brightness(1.06); }
+    .post-submit-btn:active { transform: scale(.98); }
+
+    @media (max-width: 680px) {
+      .ck-modal { padding: 12px; display: flex; align-items: center; justify-content: center; }
+      .ck-dialog { width: 100%; max-width: calc(100vw - 24px); max-height: 92dvh; }
+      .post-split { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+      .post-flyer-pane { border-right: 0; border-bottom: 1px solid var(--rule); padding: 14px 16px; flex-shrink: 0; overflow: hidden; }
+      .post-dropzone { height: 96px; min-height: 96px; max-height: 168px; }
+      .post-fields-pane { padding: 16px 16px 18px; overflow-y: visible; }
+      .post-title-input { font-size: 19px; }
+      .post-line-row { gap: 14px; }
+      .post-line input, .post-line textarea { min-width: 0; }
     }
 
     /* Fullscreen Flyer Lightbox */
@@ -1606,65 +1825,89 @@
     <a class="mmp-foot" id="mmp-foot" href="/now/" target="_blank" rel="noopener noreferrer">PUBLIC ACTIVITY ↗</a>
   </div>
 
-  <!-- + POST Public Activity Modal (Works in ANY City · External Links Only) -->
+  <!-- + POST Editorial Split-Sheet Composer -->
   <div class="ck-modal" id="post-modal" hidden role="dialog" aria-modal="true" aria-label="Post public activity">
     <form class="ck-dialog" id="post-form">
       <div class="ck-dialog-head">
-        <span id="post-head-label">+ POST PUBLIC ACTIVITY</span>
-        <button type="button" class="ck-dialog-close" data-close-modal="post-modal" aria-label="Close">×</button>
+        <span id="post-head-label">POST · BROOKLYN</span>
+        <button type="button" class="ck-dialog-close" data-close-modal="post-modal" aria-label="Close">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/>
+          </svg>
+        </button>
       </div>
-      <div class="ck-dialog-body">
-        <div class="field">
-          <label for="post-title">ACTIVITY TITLE</label>
-          <input id="post-title" required maxlength="90" placeholder="Late-Night 16mm Test Reel + Vinyl Listening">
+      <div class="post-split">
+        <div class="post-flyer-pane">
+          <div class="post-dropzone" id="post-dropzone">
+            <input id="post-flyer" type="file" accept="image/*" aria-label="Add event flyer image">
+            <div class="post-drop-placeholder">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M10 3V17M3 10H17" stroke="currentColor" stroke-width="1.5"/>
+              </svg>
+              <span class="post-drop-label">ADD FLYER</span>
+            </div>
+            <canvas class="post-preview-canvas" id="post-preview-canvas"></canvas>
+          </div>
+          <button type="button" class="post-clear-flyer" id="post-clear-flyer">CLEAR</button>
         </div>
-        <div class="field">
-          <label>CULTURAL FORMAT</label>
-          <div class="pill-row" id="post-pillar-pills">
-            <button type="button" class="choice-pill" data-pillar="SCREENING" aria-pressed="true">SCREENING</button>
-            <button type="button" class="choice-pill" data-pillar="OPEN STUDIO" aria-pressed="false">OPEN STUDIO</button>
-            <button type="button" class="choice-pill" data-pillar="EXCHANGE" aria-pressed="false">EXCHANGE</button>
-            <button type="button" class="choice-pill" data-pillar="LISTENING" aria-pressed="false">LISTENING</button>
-            <button type="button" class="choice-pill" data-pillar="PUBLIC TALK" aria-pressed="false">TALK</button>
-            <button type="button" class="choice-pill" data-pillar="CULTURE" aria-pressed="false">CULTURE</button>
+
+        <div class="post-fields-pane">
+          <div class="post-stack">
+            <div class="post-top-controls">
+              <div class="post-tabs" id="post-horizon-pills" role="group" aria-label="Timing">
+                <button type="button" class="post-tab" data-ph="now" aria-pressed="true">NOW</button>
+                <button type="button" class="post-tab" data-ph="soon" aria-pressed="false">SOON</button>
+                <button type="button" class="post-tab" data-ph="later" aria-pressed="false">LATER</button>
+              </div>
+              <div class="post-select-wrap">
+                <select class="post-select" id="post-pillar-select" aria-label="Category">
+                  <option value="SCREENING">SCREENING</option>
+                  <option value="OPEN STUDIO">OPEN STUDIO</option>
+                  <option value="EXCHANGE">EXCHANGE</option>
+                  <option value="LISTENING">LISTENING</option>
+                  <option value="PUBLIC TALK">PUBLIC TALK</option>
+                  <option value="CULTURE">CULTURE</option>
+                </select>
+                <svg class="post-select-caret" width="9" height="6" viewBox="0 0 9 6" fill="none" aria-hidden="true">
+                  <path d="M1 1L4.5 4.5L8 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/>
+                </svg>
+              </div>
+            </div>
+
+            <input class="post-title-input" id="post-title" required maxlength="90" placeholder="What’s happening" aria-label="Event title">
+
+            <div class="post-line">
+              <label for="post-place">WHERE</label>
+              <input id="post-place" required maxlength="90" placeholder="Venue or street address">
+            </div>
+
+            <div class="post-line-row">
+              <div class="post-line">
+                <label for="post-window">TIME</label>
+                <input id="post-window" maxlength="60" placeholder="Tonight, 8:00 PM">
+              </div>
+              <div class="post-line">
+                <label for="post-entry">ENTRY</label>
+                <input id="post-entry" maxlength="40" placeholder="Free or $10">
+              </div>
+            </div>
+
+            <div class="post-line">
+              <label for="post-ticket-url">LINK</label>
+              <input id="post-ticket-url" type="url" maxlength="240" placeholder="Ticket or RSVP page (optional)">
+            </div>
+
+            <div class="post-line">
+              <label for="post-desc">NOTE</label>
+              <textarea id="post-desc" rows="2" maxlength="320" placeholder="Short details or door note"></textarea>
+            </div>
+          </div>
+
+          <div class="post-foot">
+            <span class="post-whisper">PUBLIC · AUTO-EXPIRES</span>
+            <button type="submit" class="post-submit-btn">PUBLISH</button>
           </div>
         </div>
-        <div class="field">
-          <label>TIMING (AUTO-EXPIRES AFTER END)</label>
-          <div class="pill-row" id="post-horizon-pills">
-            <button type="button" class="choice-pill" data-ph="now" aria-pressed="true">NOW</button>
-            <button type="button" class="choice-pill" data-ph="soon" aria-pressed="false">SOON</button>
-            <button type="button" class="choice-pill" data-ph="later" aria-pressed="false">LATER</button>
-          </div>
-        </div>
-        <div class="field">
-          <label for="post-place">VENUE / ADDRESS (NO USER GPS STORED)</label>
-          <input id="post-place" required maxlength="90" placeholder="159 Pioneer St, Red Hook">
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <div class="field">
-            <label for="post-window">WINDOW</label>
-            <input id="post-window" maxlength="60" placeholder="Open now — 01:00">
-          </div>
-          <div class="field">
-            <label for="post-entry">ENTRY NOTE</label>
-            <input id="post-entry" maxlength="40" placeholder="FREE · or $10 AT DOOR">
-          </div>
-        </div>
-        <div class="field">
-          <label for="post-ticket-url">EXTERNAL TICKET / RSVP LINK (OPTIONAL)</label>
-          <input id="post-ticket-url" type="url" maxlength="240" placeholder="https://venue-or-host-link.com/tickets">
-        </div>
-        <div class="field">
-          <label for="post-desc">DETAILS &amp; PARTICIPATION NOTE</label>
-          <textarea id="post-desc" maxlength="320" placeholder="Side door unlocked. Bring one record or print to swap."></textarea>
-        </div>
-        <div class="field">
-          <label for="post-flyer">OPTIONAL FLYER ART (AUTO-DITHERED · ADAPTIVE RATIO)</label>
-          <input id="post-flyer" type="file" accept="image/*" style="padding:7px 10px;font-size:11px;">
-        </div>
-        <button type="submit" class="btn-primary">PUBLISH TO MAP ↗</button>
-        <div class="dialog-note">NO LOGIN · ZERO USER TRACKING · EXTERNAL TICKET LINKS ONLY</div>
       </div>
     </form>
   </div>
@@ -2972,7 +3215,7 @@
     function renderUI() {
       filterEventsForHorizon();
       document.getElementById("zone-btn").textContent = currentZone.label;
-      document.getElementById("post-head-label").textContent = `+ POST PUBLIC ACTIVITY · ${currentZone.shortLabel || currentZone.label}`;
+      document.getElementById("post-head-label").textContent = `POST · ${currentZone.shortLabel || currentZone.label}`;
 
       document.getElementById("band-right-label").textContent = `AROUND ${currentZone.shortLabel || "THE CITY"}`;
 
@@ -3476,53 +3719,71 @@
     document.getElementById("lb-close").addEventListener("click", () => { lightbox.hidden = true; });
     lightbox.addEventListener("click", (e) => { if (e.target === lightbox) lightbox.hidden = true; });
 
-    // + POST Public Activity Modal
+    // + POST Editorial Split-Sheet Composer
     const postModal = document.getElementById("post-modal");
+    const postDropzone = document.getElementById("post-dropzone");
+    const postPreviewCanvas = document.getElementById("post-preview-canvas");
+    const postPillarSelect = document.getElementById("post-pillar-select");
+    const postFlyerInput = document.getElementById("post-flyer");
     let postPillar = "SCREENING";
     let postHorizon = "now";
 
-    document.getElementById("btn-open-post").addEventListener("click", () => {
+    function resetPendingFlyer() {
       pendingFlyerDataUrl = null;
       pendingFlyerAspect = null;
+      postDropzone.classList.remove("has-flyer", "is-dragover");
+      if (postFlyerInput) postFlyerInput.value = "";
+    }
+
+    document.getElementById("btn-open-post").addEventListener("click", () => {
+      resetPendingFlyer();
       postModal.hidden = false;
     });
+    document.getElementById("post-clear-flyer").addEventListener("click", resetPendingFlyer);
 
-    document.querySelectorAll("#post-pillar-pills .choice-pill").forEach((b) => {
-      b.addEventListener("click", () => {
-        postPillar = b.dataset.pillar;
-        document.querySelectorAll("#post-pillar-pills .choice-pill").forEach((x) =>
-          x.setAttribute("aria-pressed", String(x === b))
-        );
-      });
+    postPillarSelect.addEventListener("change", () => {
+      postPillar = postPillarSelect.value;
     });
-    document.querySelectorAll("#post-horizon-pills .choice-pill").forEach((b) => {
+    document.querySelectorAll("#post-horizon-pills .post-tab").forEach((b) => {
       b.addEventListener("click", () => {
         postHorizon = b.dataset.ph;
-        document.querySelectorAll("#post-horizon-pills .choice-pill").forEach((x) =>
+        document.querySelectorAll("#post-horizon-pills .post-tab").forEach((x) =>
           x.setAttribute("aria-pressed", String(x === b))
         );
       });
     });
 
-    document.getElementById("post-flyer").addEventListener("change", (e) => {
-      const file = e.target.files?.[0];
-      if (!file) { pendingFlyerDataUrl = null; pendingFlyerAspect = null; return; }
+    function handlePostFlyerFile(file) {
+      if (!file) { resetPendingFlyer(); return; }
       const reader = new FileReader();
       reader.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const maxDim = 360;
+          const maxDim = 420;
           const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
           const c = document.createElement("canvas");
           c.width = Math.max(48, Math.round(img.width * scale));
           c.height = Math.max(48, Math.round(img.height * scale));
           c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-          pendingFlyerDataUrl = c.toDataURL("image/jpeg", 0.78);
+          pendingFlyerDataUrl = c.toDataURL("image/jpeg", 0.80);
           pendingFlyerAspect = img.width / img.height;
+          // Live Floyd-Steinberg dither preview right inside the composer darkroom!
+          const bmp = buildDitheredCanvas(pendingFlyerAspect, 440, "color", (o, sw, sh) => o.drawImage(img, 0, 0, sw, sh));
+          blitBitmapToCanvas(postPreviewCanvas, bmp);
+          postDropzone.classList.add("has-flyer");
         };
         img.src = reader.result;
       };
       reader.readAsDataURL(file);
+    }
+
+    postFlyerInput.addEventListener("change", (e) => handlePostFlyerFile(e.target.files?.[0]));
+    postDropzone.addEventListener("dragover", (e) => { e.preventDefault(); postDropzone.classList.add("is-dragover"); });
+    postDropzone.addEventListener("dragleave", () => postDropzone.classList.remove("is-dragover"));
+    postDropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      postDropzone.classList.remove("is-dragover");
+      handlePostFlyerFile(e.dataTransfer?.files?.[0]);
     });
 
     document.getElementById("post-form").addEventListener("submit", async (e) => {
@@ -3788,6 +4049,7 @@
       }
       feedBootDone = true;
       if (!visibleEvents.length) heroVisualBootDone = true;
+      if (qs.get("post") === "1") postModal.hidden = false;
       maybeFinishBootLoader();
     });
   })();
