@@ -1132,7 +1132,7 @@ async function getCachedLiveFeeds(zone, refCenter, env) {
   const cellLng = Math.round(refCenter[1] * 50) / 50;
   const hasTm = Boolean(env?.TICKETMASTER_API_KEY);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v7/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
+  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v8/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -1245,20 +1245,21 @@ export async function onRequestGet({ request, env }) {
   }
 
   enrichedAll.sort((a, b) => {
+    // 1. LIVE NOW right this moment always first (closest -> farther)
     const liveA = a.urgency === 0 ? 0 : 1;
     const liveB = b.urgency === 0 ? 0 : 1;
     if (liveA !== liveB) return liveA - liveB;
-    // Across multi-day tabs (SOON / LATER), strictly order earlier calendar day first (TUE before WED, THU before FRI/SAT/SUN)
+    if (liveA === 0) return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
+    // 2. Earlier calendar day first (TODAY -> TUE -> WED -> THU -> FRI -> SAT -> SUN)
     const dayA = a.dayKey || (Number.isFinite(a.startMs) ? localDayKey(a.startMs, zone.tz || "America/New_York") : "9999-99-99");
     const dayB = b.dayKey || (Number.isFinite(b.startMs) ? localDayKey(b.startMs, zone.tz || "America/New_York") : "9999-99-99");
     if (dayA !== dayB) return dayA.localeCompare(dayB);
-    // Within the same day, strictly closest distance first, then earliest time
-    const distDiff = (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
-    if (Math.abs(distDiff) > 260) return distDiff;
-    const tA = Number.isFinite(a.startMs) ? a.startMs : 9e15;
-    const tB = Number.isFinite(b.startMs) ? b.startMs : 9e15;
-    if (tA !== tB) return tA - tB;
-    return distDiff;
+    // 3. Exact chronological start time ascending (6:00 PM -> 6:30 PM -> 7:00 PM -> 8:00 PM)
+    const minA = Number.isFinite(a.startMs) ? Math.floor(a.startMs / 60000) : 9e12;
+    const minB = Number.isFinite(b.startMs) ? Math.floor(b.startMs / 60000) : 9e12;
+    if (minA !== minB) return minA - minB;
+    // 4. Closest distance -> farther for events at the same start time
+    return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
   });
 
   // Keep distinct geographic venues per horizon so cards never repeat one address

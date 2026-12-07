@@ -268,7 +268,10 @@
     .track.is-wire { transform: translateX(-300%); }
     .track.is-now { transform: translateX(-400%); }
     @media (pointer: coarse) {
-      .mode-btn { width: 35px; }
+      .app-bar { padding: 0 16px; }
+      .win-controls { display: none; }
+      .mode-pills { width: 100%; justify-content: space-between; gap: 0; }
+      .mode-btn { width: 38px; height: 22px; }
       .mode-shop { display: grid; }
       #frame-shop { display: block; border-radius: 18px 18px 0 0; }
       .track.is-shop { transform: translateX(-200%); }
@@ -427,7 +430,8 @@
         box-shadow: none;
         grid-template-rows: calc(40px + env(safe-area-inset-top)) minmax(0, 1fr);
       }
-      .app-bar { padding: env(safe-area-inset-top) 14px 0; }
+      .app-bar { padding: env(safe-area-inset-top) 16px 0; }
+      .mode-pills { width: 100%; justify-content: space-between; gap: 0; }
       html:has(.track.is-shop) {
         --shop-safe-bottom: env(safe-area-inset-bottom, 0px);
         --shop-height: calc(100dvh + max(0px, var(--shop-safe-bottom) - 14px));
@@ -654,9 +658,9 @@
     let nowDetailOpen = false;
 
     function syncNowDetailCloseBtn() {
-      const show = activeMode === "now" && nowDetailOpen;
-      if (btnNowDetailClose) btnNowDetailClose.hidden = !show;
-      if (appBar) appBar.classList.toggle("has-now-detail", show);
+      // Detail close X now lives inside CIRKULAR.now's detail sheet directly under the CIRKULAR.now• rule
+      if (btnNowDetailClose) btnNowDetailClose.hidden = true;
+      if (appBar) appBar.classList.remove("has-now-detail");
     }
 
     btnNowDetailClose?.addEventListener("click", () => {

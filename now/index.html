@@ -930,6 +930,23 @@
     .mobile-list { display: none; }
     .mobile-detail { display: none; }
     .m-detail-foot { display: none; width: 100%; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+    .m-detail-close {
+      display: none;
+      position: absolute;
+      top: 7px;
+      right: 12px;
+      z-index: 6;
+      width: 26px;
+      height: 26px;
+      place-items: center;
+      color: var(--lime);
+      background: transparent;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      transition: opacity .15s ease;
+    }
+    .m-detail-close:hover { opacity: .72; }
 
     .m-band {
       font: 600 9px/1 var(--mono);
@@ -1143,6 +1160,7 @@
         pointer-events: auto;
       }
       .m-flyer-zone {
+        position: relative;
         flex: 1 1 0%;
         min-height: 150px;
         padding: 16px 20px;
@@ -1153,6 +1171,23 @@
         justify-content: center;
         overflow: hidden;
       }
+      .m-detail-close {
+        display: none;
+        position: absolute;
+        top: 6px;
+        right: 12px;
+        z-index: 6;
+        width: 26px;
+        height: 26px;
+        place-items: center;
+        color: var(--lime);
+        background: transparent;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
+        transition: opacity .15s ease;
+      }
+      .m-detail-close:hover { opacity: .72; }
       .m-flyer {
         width: 100%;
         height: 100%;
@@ -1322,7 +1357,8 @@
     html.app-embedded .map-locate-btn { bottom: 8px; left: 12px; font-size: 8.5px; }
     html.app-embedded .map-zoom-ctrl { right: 10px; }
     html.app-embedded .map-zoom-btn { width: 25px; height: 25px; font-size: 13px; }
-    html.app-embedded .m-flyer-zone { flex: 1 1 0%; min-height: 140px; padding: 12px 14px; display: flex; align-items: center; justify-content: center; }
+    html.app-embedded .m-flyer-zone { position: relative; flex: 1 1 0%; min-height: 140px; padding: 34px 16px 12px; display: flex; align-items: center; justify-content: center; }
+    html.app-embedded .m-detail-close { display: grid; }
     html.app-embedded .m-flyer { width: 100%; height: 100%; }
     html.app-embedded .m-flyer canvas { width: 100%; height: 100%; object-fit: contain; }
     html.app-embedded .m-content { flex: 0 0 auto; max-height: 56%; padding: 14px 16px 12px; gap: 10px; }
@@ -1827,6 +1863,11 @@
       <!-- Mobile, iPad Portrait & CIRKULAR.app Smooth Growing Detail Sheet -->
       <div class="mobile-detail" id="mobile-detail">
         <div class="m-flyer-zone">
+          <button type="button" class="m-detail-close" id="m-detail-close" aria-label="Close details">
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+            </svg>
+          </button>
           <button type="button" class="m-flyer" id="mobile-flyer-btn" aria-label="Return to map">
             <canvas id="mobile-flyer-canvas" width="332" height="204"></canvas>
           </button>
@@ -3248,23 +3289,22 @@
       const enriched = allZoneEvents.map((e) => enrichEventFromPoint(e, ref));
       // Strict tab isolation: NOW = live & today ONLY, SOON = next 2 days ONLY, LATER = 3+ days ONLY
       const list = enriched.filter((e) => e.horizon === currentHorizon);
-      // Day-first, then distance-first (closest -> farther), then earliest time:
       // 1) LIVE NOW right this moment always first (closest -> farther)
-      // 2) Earlier calendar day first (e.g. TUE before WED in SOON; THU -> FRI -> SAT -> SUN in LATER)
-      // 3) Within the same day, strictly closest distance -> farther (earliest time tiebreak)
+      // 2) Earlier calendar day first (TODAY -> TUE -> WED -> THU -> FRI -> SAT -> SUN)
+      // 3) Exact chronological start time ascending (6:00 PM -> 6:30 PM -> 7:00 PM -> 8:00 PM)
+      // 4) Closest distance -> farther for events starting at the same time
       visibleEvents = list.slice().sort((a, b) => {
         const liveA = statusUrgencyRank(a) === 0 ? 0 : 1;
         const liveB = statusUrgencyRank(b) === 0 ? 0 : 1;
         if (liveA !== liveB) return liveA - liveB;
+        if (liveA === 0) return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
         const dayA = eventDayKey(a);
         const dayB = eventDayKey(b);
         if (dayA !== dayB) return dayA.localeCompare(dayB);
-        const distDiff = (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
-        if (Math.abs(distDiff) > 260) return distDiff;
-        const tA = Number.isFinite(a.startMs) ? a.startMs : 9e15;
-        const tB = Number.isFinite(b.startMs) ? b.startMs : 9e15;
-        if (tA !== tB) return tA - tB;
-        return distDiff;
+        const minA = Number.isFinite(a.startMs) ? Math.floor(a.startMs / 60000) : 9e12;
+        const minB = Number.isFinite(b.startMs) ? Math.floor(b.startMs / 60000) : 9e12;
+        if (minA !== minB) return minA - minB;
+        return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
       });
       if (!visibleEvents.some((e) => e.id === selectedId)) {
         selectedId = visibleEvents[0]?.id || null;
@@ -3718,6 +3758,7 @@
 
     document.getElementById("close-detail-btn").addEventListener("click", () => setDetailOpen(false));
     document.getElementById("mobile-close-btn").addEventListener("click", () => setDetailOpen(false));
+    document.getElementById("m-detail-close").addEventListener("click", () => setDetailOpen(false));
 
     // In CIRKULAR.app, tapping the centered CIRKULAR.now• wordmark returns from detail to map
     document.getElementById("brand-lockup").addEventListener("click", (e) => {
@@ -3745,20 +3786,18 @@
       }
     }, true);
 
-    // Horizon tabs — always select the #1 nearest activity in the chosen tab
+    // Horizon tabs — show pure heat map + full readable list until user selects an activity
     document.querySelectorAll(".seg button[data-horizon]").forEach((btn) => {
       btn.addEventListener("click", () => {
         currentHorizon = btn.dataset.horizon;
         document.querySelectorAll(".seg button[data-horizon]").forEach((b) =>
           b.setAttribute("aria-pressed", String(b === btn))
         );
+        hasUserFocused = false;
+        selectedId = null;
+        focusIntensity = 0;
         filterEventsForHorizon();
-        if (visibleEvents[0]) {
-          selectAndGlide(visibleEvents[0], false);
-        } else {
-          hasUserFocused = false;
-          renderUI();
-        }
+        renderUI();
       });
     });
 
@@ -3800,14 +3839,7 @@
       }
       isLoading = false;
       filterEventsForHorizon();
-      // Always auto-select the #1 nearest live activity so the map opens immediately focused
-      if (visibleEvents[0] && !detailOpen) {
-        selectedId = visibleEvents[0].id;
-        hasUserFocused = true;
-        focusIntensity = 1;
-        if (glide) glideCameraTo(visibleEvents[0].lat, visibleEvents[0].lng, Math.max(currentZone.zoom || 12.6, 13.0));
-        else snapCameraTo(visibleEvents[0].lat, visibleEvents[0].lng, Math.max(currentZone.zoom || 12.6, 13.0));
-      }
+      // Open cleanly on pure heat map + full readable event list (nothing pre-selected until user taps)
       requestVisibleTiles();
       renderUI();
     }
@@ -4187,7 +4219,7 @@
         }
       }
       feedBootDone = true;
-      if (!visibleEvents.length) heroVisualBootDone = true;
+      if (!visibleEvents.length || (!hasUserFocused && !detailOpen)) heroVisualBootDone = true;
       if (qs.get("post") === "1") postModal.hidden = false;
       maybeFinishBootLoader();
     });
