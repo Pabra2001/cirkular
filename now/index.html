@@ -1011,7 +1011,16 @@
       align-items: stretch;
       gap: 6px;
       background: transparent;
+      cursor: pointer;
       transition: background .16s ease, color .16s ease;
+    }
+    .m-row:not(.is-active):hover {
+      background: rgb(var(--cirkular-green-rgb, 172 255 7) / .06);
+    }
+    .m-row:not(.is-active):hover .m-row-t {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-thickness: 1.3px;
     }
     .m-row.is-active {
       background: var(--lime);
@@ -1400,51 +1409,149 @@
     html.app-embedded .m-meta { padding-top: 10px; gap: 8px 10px; }
 
     /* =========================================================================
-       RESTORED ORIGINAL MAC MICRO-PILL (<= 240px width — Bayer-dot pulse card)
+       MAC MICRO-PILL (<= 240px width — full-bleed dithered flyer + scrim + hover underlines)
        ========================================================================= */
     .mac-mini-pill { display: none; }
     @media (max-width: 240px) {
       .now-shell, .now-loader { display: none !important; }
       .mac-mini-pill {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        gap: 6px;
         position: fixed;
         inset: 0;
         background: #050604;
-        padding: 12px;
+        padding: 10px 11px 9px;
         overflow: hidden;
       }
-      .mac-mini-pill canvas {
+      .mac-mini-pill > canvas {
         position: absolute;
         inset: 0;
         width: 100%;
         height: 100%;
-        opacity: .40;
+        object-fit: cover;
+        image-rendering: pixelated;
+        opacity: .74;
+        pointer-events: none;
+        z-index: 0;
+      }
+      .mac-mini-pill::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, rgba(5, 6, 4, .62) 0%, rgba(5, 6, 4, .38) 46%, rgba(5, 6, 4, .82) 100%);
+        pointer-events: none;
+        z-index: 1;
       }
       .mac-mini-pill > *:not(canvas) { position: relative; z-index: 2; }
       .mmp-top {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        font: 700 9.5px/1 var(--mono);
+        font: 700 9px/1 var(--mono);
         letter-spacing: .12em;
         color: var(--lime);
+        text-shadow: 0 1px 6px rgba(0, 0, 0, .9);
       }
-      .mmp-nav { display: inline-flex; align-items: center; gap: 6px; }
-      .mmp-nav button { font-size: 13px; padding: 0 2px; color: var(--lime); }
-      .mmp-dist { font: 700 9.5px/1 var(--mono); letter-spacing: .11em; color: var(--lime); }
-      .mmp-title { font: 700 14.5px/1.15 var(--sans); letter-spacing: -.02em; color: #FFFFFF; margin-top: 4px; }
-      .mmp-foot {
-        font: 600 8.5px/1.2 var(--mono);
-        letter-spacing: .08em;
-        color: rgb(var(--cirkular-green-rgb, 172 255 7) / .85);
-        padding-top: 7px;
-        border-top: 1px solid rgb(var(--cirkular-green-rgb, 172 255 7) / .25);
+      .mmp-brand {
+        color: var(--lime);
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .mmp-brand:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .mmp-nav { display: inline-flex; align-items: center; gap: 5px; }
+      .mmp-nav button {
+        font-size: 13px;
+        line-height: 1;
+        padding: 1px 4px;
+        border-radius: 4px;
+        color: var(--lime);
+        cursor: pointer;
+        transition: background .14s ease, color .14s ease;
+      }
+      .mmp-nav button:hover {
+        background: rgb(var(--cirkular-green-rgb, 172 255 7) / .22);
+      }
+      .mmp-body {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 3px;
+        min-width: 0;
+        min-height: 0;
+      }
+      .mmp-dist {
+        font: 700 8.5px/1.1 var(--mono);
+        letter-spacing: .10em;
+        color: var(--lime);
+        text-shadow: 0 1px 6px rgba(0, 0, 0, .92);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+      }
+      .mmp-title {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        font: 700 clamp(12.5px, 6.4vw, 14.5px)/1.16 var(--sans);
+        letter-spacing: -.022em;
+        color: #FFFFFF;
+        text-shadow: 0 1px 10px rgba(0, 0, 0, .96);
         text-decoration: none;
+        cursor: pointer;
+      }
+      .mmp-title:hover {
+        text-decoration: underline;
+        text-underline-offset: 2.5px;
+        text-decoration-thickness: 1.4px;
+        color: var(--lime);
+      }
+      .mmp-place {
+        font: 500 9.5px/1.15 var(--sans);
+        color: rgba(255, 255, 255, .74);
+        text-shadow: 0 1px 6px rgba(0, 0, 0, .94);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .mmp-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        font: 600 8.5px/1.2 var(--mono);
+        letter-spacing: .08em;
+        color: rgb(var(--cirkular-green-rgb, 172 255 7) / .90);
+        text-shadow: 0 1px 6px rgba(0, 0, 0, .92);
+        padding-top: 6px;
+        border-top: 1px solid rgb(var(--cirkular-green-rgb, 172 255 7) / .28);
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .mmp-foot-txt {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+        padding-bottom: 3px;
+      }
+      .mmp-foot:hover .mmp-foot-txt {
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        text-decoration-thickness: 1.2px;
+        color: var(--lime);
+      }
+      .mmp-foot-arrow {
+        flex-shrink: 0;
+        color: var(--lime);
+        transition: transform .14s ease;
+      }
+      .mmp-foot:hover .mmp-foot-arrow {
+        transform: translateX(2.5px);
       }
     }
 
@@ -1943,22 +2050,26 @@
     </footer>
   </div>
 
-  <!-- Restored Original Mac Micro-Pill (<= 240px width) -->
+  <!-- Mac Micro-Pill (<= 240px width — full-bleed dithered flyer behind scrim + clickable title & footer) -->
   <div class="mac-mini-pill" id="mac-mini-pill" aria-label="CIRKULAR.now nearby activity">
-    <canvas id="mmp-canvas" width="212" height="212" aria-hidden="true"></canvas>
+    <canvas id="mmp-canvas" width="220" height="180" aria-hidden="true"></canvas>
     <div class="mmp-top">
-      <span>NOW ●</span>
+      <a class="mmp-brand" id="mmp-brand" href="/now/" target="_blank" rel="noopener noreferrer">NOW ●</a>
       <div class="mmp-nav">
         <button type="button" id="mmp-prev" aria-label="Previous event">‹</button>
         <span id="mmp-count">—</span>
         <button type="button" id="mmp-next" aria-label="Next event">›</button>
       </div>
     </div>
-    <div>
+    <div class="mmp-body">
       <div class="mmp-dist" id="mmp-dist">SCANNING LIVE…</div>
-      <div class="mmp-title" id="mmp-title">CIRKULAR.now</div>
+      <a class="mmp-title" id="mmp-title" href="/now/" target="_blank" rel="noopener noreferrer">CIRKULAR.now</a>
+      <div class="mmp-place" id="mmp-place"></div>
     </div>
-    <a class="mmp-foot" id="mmp-foot" href="/now/" target="_blank" rel="noopener noreferrer">PUBLIC ACTIVITY ↗</a>
+    <a class="mmp-foot" id="mmp-foot" href="/now/" target="_blank" rel="noopener noreferrer">
+      <span class="mmp-foot-txt" id="mmp-foot-txt">PUBLIC ACTIVITY</span>
+      <span class="mmp-foot-arrow" aria-hidden="true">→</span>
+    </a>
   </div>
 
   <!-- + POST Editorial Split-Sheet Composer -->
@@ -2879,16 +2990,20 @@
       return raw ? `${raw} · ${dist}` : dist;
     }
 
-    function renderSquarePopThumb(ev) {
-      if (!focusPopThumbCanvas || !ev || renderedPopThumbId === ev.id) return;
-      renderedPopThumbId = ev.id;
-      const S = 144;
+    function renderSquareThumbTo(canvas, ev, trackBoot = false) {
+      if (!canvas || !ev) return;
       const drawToThumb = (srcCanvas) => {
-        const ctx = focusPopThumbCanvas.getContext("2d");
+        const W = canvas.width || 144;
+        const H = canvas.height || 144;
+        const ctx = canvas.getContext("2d");
         ctx.imageSmoothingEnabled = false;
-        ctx.clearRect(0, 0, S, S);
-        ctx.drawImage(srcCanvas, 0, 0, S, S);
-        if (!heroVisualBootDone) {
+        ctx.clearRect(0, 0, W, H);
+        // Cover-fill canvas cleanly whether square (144x144) or landscape (220x180)
+        const scale = Math.max(W / srcCanvas.width, H / srcCanvas.height);
+        const dw = srcCanvas.width * scale;
+        const dh = srcCanvas.height * scale;
+        ctx.drawImage(srcCanvas, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        if (trackBoot && !heroVisualBootDone) {
           heroVisualBootDone = true;
           maybeFinishBootLoader();
         }
@@ -2920,7 +3035,7 @@
         return;
       }
       const reqId = `${ev.id}:${imgSrc}`;
-      focusPopThumbCanvas.dataset.thumbReq = reqId;
+      canvas.dataset.thumbReq = reqId;
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => {
@@ -2933,15 +3048,21 @@
           const sq = buildSquare((o, sw, sh) => o.drawImage(img, sx, sy, side, side, 0, 0, sw, sh));
           if (thumbBitmapCache.size > 60) thumbBitmapCache.delete(thumbBitmapCache.keys().next().value);
           thumbBitmapCache.set(imgSrc, sq);
-          if (focusPopThumbCanvas.dataset.thumbReq === reqId) drawToThumb(sq);
+          if (canvas.dataset.thumbReq === reqId) drawToThumb(sq);
         } catch {
-          if (focusPopThumbCanvas.dataset.thumbReq === reqId) drawFallback();
+          if (canvas.dataset.thumbReq === reqId) drawFallback();
         }
       };
       img.onerror = () => {
-        if (focusPopThumbCanvas.dataset.thumbReq === reqId) drawFallback();
+        if (canvas.dataset.thumbReq === reqId) drawFallback();
       };
       img.src = imgSrc;
+    }
+
+    function renderSquarePopThumb(ev) {
+      if (!focusPopThumbCanvas || !ev || renderedPopThumbId === ev.id) return;
+      renderedPopThumbId = ev.id;
+      renderSquareThumbTo(focusPopThumbCanvas, ev, true);
     }
 
     // Pre-baked GPU thermal sprites (ZERO per-pixel CPU loop — <0.15ms/frame additive density glow!)
@@ -3609,11 +3730,20 @@
         mDir.hidden = !act.hasExternal;
         mDir.parentElement.style.gridTemplateColumns = act.hasExternal ? "1fr auto" : "1fr";
 
-        // Mac Micro-Pill
+        // Mac Micro-Pill (full-bleed dithered event flyer behind scrim + full clickable title + external link)
+        const eventDetailUrl = `${location.origin}/now/?zone=${encodeURIComponent(currentZone.id)}#${encodeURIComponent(ev.id)}`;
+        document.getElementById("mmp-brand").href = `${location.origin}/now/?zone=${encodeURIComponent(currentZone.id)}`;
         document.getElementById("mmp-count").textContent = `${idx + 1}/${visibleEvents.length}`;
-        document.getElementById("mmp-dist").textContent = `${formatDistance(ev.distanceFeet)} · ${ev.statusLabel}`;
-        document.getElementById("mmp-title").textContent = ev.shortTitle;
-        document.getElementById("mmp-foot").textContent = `${ev.sourceName || ev.pillar} · ${ev.shortEntry}`;
+        const mmpTime = String(ev.statusLabel || "").replace(/^TODAY\s*·\s*/i, "");
+        document.getElementById("mmp-dist").textContent = mmpTime ? `${formatDistance(ev.distanceFeet)} · ${mmpTime}` : formatDistance(ev.distanceFeet);
+        const mmpTitle = document.getElementById("mmp-title");
+        mmpTitle.textContent = ev.title;
+        mmpTitle.href = eventDetailUrl;
+        document.getElementById("mmp-place").textContent = ev.shortPlace || "";
+        renderSquareThumbTo(document.getElementById("mmp-canvas"), ev, false);
+        const mmpFoot = document.getElementById("mmp-foot");
+        mmpFoot.href = act.href || eventDetailUrl;
+        document.getElementById("mmp-foot-txt").textContent = `${ev.sourceName || ev.pillar} · ${ev.shortEntry}`;
 
         renderDitheredFlyer(document.getElementById("desktop-flyer-canvas"), ev, "color", 680);
         renderDitheredFlyer(document.getElementById("mobile-flyer-canvas"), ev, "color", 680);
@@ -3857,7 +3987,8 @@
     // Prev / Next in desktop detail & Mac micro-pill
     function stepEvent(delta) {
       if (!visibleEvents.length) return;
-      const idx = visibleEvents.findIndex((e) => e.id === selectedId);
+      const cur = getSelectedEvent();
+      const idx = cur ? Math.max(0, visibleEvents.findIndex((e) => e.id === cur.id)) : 0;
       const next = (idx + delta + visibleEvents.length) % visibleEvents.length;
       selectAndGlide(visibleEvents[next], detailOpen);
     }

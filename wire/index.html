@@ -1247,7 +1247,7 @@
         height: 100%;
         object-fit: cover;
         image-rendering: pixelated;
-        opacity: .24;
+        opacity: .78;
         pointer-events: none;
         z-index: 0;
       }
@@ -1255,7 +1255,7 @@
         content: "";
         position: absolute;
         inset: 0;
-        background: linear-gradient(180deg, rgba(5, 6, 4, .82) 0%, rgba(5, 6, 4, .66) 44%, rgba(5, 6, 4, .92) 100%);
+        background: linear-gradient(180deg, rgba(5, 6, 4, .60) 0%, rgba(5, 6, 4, .34) 46%, rgba(5, 6, 4, .80) 100%);
         pointer-events: none;
         z-index: 1;
       }
@@ -1312,6 +1312,7 @@
         font: 700 clamp(11px, 6.8vw, 13.5px)/1.18 var(--sans);
         letter-spacing: -.028em;
         color: var(--white);
+        text-shadow: 0 1px 10px rgba(0, 0, 0, .95);
         display: -webkit-box;
         -webkit-line-clamp: 3;
         -webkit-box-orient: vertical;
@@ -1344,6 +1345,7 @@
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        padding-bottom: 3px;
       }
       html.app-embedded .mini-buzz-then:hover .mini-buzz-echo {
         text-decoration: underline;
@@ -1844,14 +1846,23 @@
         const img = plateSrc ? loadedPlateImages.get(plateSrc) : null;
         if (img && img.complete && img.naturalWidth > 0) {
           try {
-            renderColorDitherImageToCanvas(miniBuzzBg, img, 160, 140, { cover: true });
+            renderColorDitherImageToCanvas(miniBuzzBg, img, 220, 180, { cover: true });
           } catch {}
         } else {
           const activeCanvas = itemEls[activeIdx]?.querySelector(".plate-canvas");
           if (activeCanvas) {
-            miniBuzzBg.width = 160;
-            miniBuzzBg.height = 140;
-            miniBuzzBg.getContext("2d").drawImage(activeCanvas, 0, 0, 160, 140);
+            miniBuzzBg.width = 220;
+            miniBuzzBg.height = 180;
+            miniBuzzBg.getContext("2d").drawImage(activeCanvas, 0, 0, 220, 180);
+          }
+          if (plateSrc && !loadedPlateImages.has(plateSrc)) {
+            const loader = new Image();
+            loader.crossOrigin = "anonymous";
+            loader.onload = () => {
+              loadedPlateImages.set(plateSrc, loader);
+              syncMiniArtwork();
+            };
+            loader.src = plateSrc;
           }
         }
       }
