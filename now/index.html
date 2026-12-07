@@ -467,6 +467,7 @@
       max-width: 440px;
       background: #000000;
       border: 1px solid var(--rule-strong);
+      border-radius: 14px;
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -484,10 +485,13 @@
       background: transparent;
       border: 0;
       color: #FFFFFF;
+      caret-color: var(--lime);
       font: 600 16px/1.2 var(--sans);
       letter-spacing: -.015em;
       outline: none;
     }
+    .city-search-input:focus-visible { outline: none; }
+    .city-search-input::-webkit-search-cancel-button { display: none; }
     .city-search-input::placeholder { color: rgba(255, 255, 255, .34); }
     .city-locate-row {
       width: 100%;
