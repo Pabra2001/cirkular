@@ -448,11 +448,14 @@
       .app-bar { padding: max(env(safe-area-inset-top, 0px), var(--sim-safe-top, 0px)) 16px 0; }
       .mode-pills { width: 100%; justify-content: space-between; gap: 0; }
       html:has(.track.is-shop) {
-        --shop-safe-bottom: env(safe-area-inset-bottom, 0px);
+        --shop-safe-bottom: var(--app-layout-safe-bottom, env(safe-area-inset-bottom, 0px));
         --shop-height: calc(100dvh + max(0px, var(--shop-safe-bottom) - 14px));
         height: var(--shop-height);
         max-height: none;
         min-height: var(--shop-height);
+      }
+      html:has(.track.is-shop), body:has(.track.is-shop) {
+        background: var(--cirkular-green);
       }
       body:has(.track.is-shop),
       .widget-shell:has(.track.is-shop) {
@@ -464,8 +467,7 @@
         background: #000;
       }
       .widget-shell:has(.track.is-shop) .deck {
-        --shop-bottom-radius: clamp(36px, 12vw, 52px);
-        clip-path: inset(0 round 18px 18px var(--shop-bottom-radius) var(--shop-bottom-radius));
+        clip-path: inset(0 round 18px 18px 0 0);
       }
     }
   </style>
@@ -521,6 +523,7 @@
       window.__ckAppIntroActive = true;
       let started = false;
       const finish = () => {
+        if (!window.__ckAppIntroActive) return;
         window.__ckAppIntroActive = false;
         el.style.visibility = "hidden";
         el.style.opacity = "0";
@@ -529,8 +532,10 @@
       const start = () => {
         if (started) return;
         started = true;
-        requestAnimationFrame(() => el.classList.add("is-running"));
-        setTimeout(finish, 2600);
+        requestAnimationFrame(() => {
+          el.classList.add("is-running");
+          setTimeout(finish, 2600);
+        });
       };
       el.addEventListener("animationend", (ev) => {
         if (ev.animationName === "launch-reveal") finish();
@@ -614,7 +619,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=fresh-2" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=theme-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
@@ -689,15 +694,6 @@
     const btnWire = document.getElementById("btn-wire");
     const frameWire = document.getElementById("frame-wire");
     let wireLoaded = false;
-    function syncShopSafeArea() {
-      const root = frameShop.contentDocument?.documentElement;
-      if (!root) return;
-      const inset = getComputedStyle(document.documentElement).getPropertyValue("--shop-safe-bottom");
-      root.style.setProperty("--shop-safe-bottom", inset);
-    }
-    frameShop.addEventListener("load", syncShopSafeArea);
-    window.addEventListener("resize", syncShopSafeArea);
-
     let shopLoaded = false;
     let archiveLoaded = false;
     let activeMode = "tv";
@@ -946,16 +942,24 @@
         return { top: "0px", right: "0px", bottom: "0px", left: "0px" };
       }
       const cs = getComputedStyle(safeAreaProbe);
+      const top = parseFloat(cs.paddingTop);
+      const bottom = parseFloat(cs.paddingBottom);
+      const missingHeight = screen.height - innerHeight;
+      // On affected iOS Home Screen installs the viewport already stops above the home area.
+      const insetIsOutsideViewport = standalone && navigator.standalone === true
+        && innerHeight > innerWidth && Math.abs(screen.width - innerWidth) <= 1
+        && top > 0 && missingHeight >= bottom && Math.abs(missingHeight - top) <= 2;
       return {
         top: cs.paddingTop || "0px",
         right: cs.paddingRight || "0px",
-        bottom: cs.paddingBottom || "0px",
+        bottom: insetIsOutsideViewport ? "0px" : cs.paddingBottom || "0px",
         left: cs.paddingLeft || "0px",
       };
     }
 
     function syncAllFrameSafeAreas() {
       const insets = readResolvedSafeAreas();
+      document.documentElement.style.setProperty("--app-layout-safe-bottom", insets.bottom);
       const topHidden = shell.classList.contains("is-archive-fs") || shell.classList.contains("is-video-fs");
       const frameTop = topHidden ? insets.top : "0px";
       for (const frame of [frameTv, frameRadio, frameShop, frameArchive, frameWire, frameNow]) {
@@ -966,11 +970,6 @@
         style.setProperty("--app-safe-right", insets.right);
         style.setProperty("--app-safe-bottom", insets.bottom);
         style.setProperty("--app-safe-left", insets.left);
-      }
-      const shopStyle = frameShop.contentDocument?.documentElement?.style;
-      if (shopStyle) {
-        const shopInset = getComputedStyle(document.documentElement).getPropertyValue("--shop-safe-bottom").trim();
-        shopStyle.setProperty("--shop-safe-bottom", shopInset || insets.bottom);
       }
       if (shell.classList.contains("is-video-fs")) {
         const tvStyle = frameTv.contentDocument?.documentElement?.style;

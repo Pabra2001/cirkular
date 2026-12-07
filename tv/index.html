@@ -431,6 +431,8 @@
       visibility: hidden !important;
       pointer-events: none !important;
     }
+    .stage-status:empty { display: none; }
+
     .stage-status,
     .stage-timecode,
     .stage-cc {
@@ -991,24 +993,24 @@
   <script src="../cirkular-3d-engine.js?v=14"></script>
   <script>
     let CHANNELS = [
-      { id: "01", identifier: "un-chien-andalou_1929", theme: "SURREALIST CINEMA", label: "CH.01 / BUÑUEL & DALÍ — UN CHIEN ANDALOU", src: "/api/tv?id=un-chien-andalou_1929" },
-      { id: "02", identifier: "Meshes_Of_The_Afternoon_Maya_Deren", theme: "TRANCE FILM", label: "CH.02 / MAYA DEREN — MESHES OF THE AFTERNOON", src: "/api/tv?id=Meshes_Of_The_Afternoon_Maya_Deren" },
-      { id: "03", identifier: "BalletMecanique_1924_Man_Ray_Fernand_Leger_Dudley_Murphy_DADA_Visual_Poetry", theme: "DADA CINEMA", label: "CH.03 / MAN RAY & LÉGER — BALLET MÉCANIQUE", src: "/api/tv?id=BalletMecanique_1924_Man_Ray_Fernand_Leger_Dudley_Murphy_DADA_Visual_Poetry" },
-      { id: "04", identifier: "le-sang-dun-poete-aka-the-blood-of-a-poet_1930", theme: "POETIC SURREALISM", label: "CH.04 / JEAN COCTEAU — BLOOD OF A POET", src: "/api/tv?id=le-sang-dun-poete-aka-the-blood-of-a-poet_1930" },
-      { id: "05", identifier: "ChelovekskinoapparatomManWithAMovieCamera", theme: "SOVIET MONTAGE", label: "CH.05 / DZIGA VERTOV — MOVIE CAMERA", src: "/api/tv?id=ChelovekskinoapparatomManWithAMovieCamera" },
-      { id: "06", identifier: "ArteReneClairwFrancisPicabiaErikSatieEntracte1924", theme: "DADA INTERLUDE", label: "CH.06 / PICABIA & SATIE — ENTR'ACTE", src: "/api/tv?id=ArteReneClairwFrancisPicabiaErikSatieEntracte1924" },
-      { id: "07", identifier: "1016-sam-anemic-cinema-4-184-030", theme: "OPTICAL KINETICS", label: "CH.07 / MARCEL DUCHAMP — ANÉMIC CINÉMA", src: "/api/tv?id=1016-sam-anemic-cinema-4-184-030" },
-      { id: "08", identifier: "Rhythmus21", theme: "ABSOLUTE FILM", label: "CH.08 / HANS RICHTER — RHYTHMUS 21", src: "/api/tv?id=Rhythmus21" },
-      { id: "09", identifier: "Vampyr_201612", theme: "GOTHIC EXPRESSIONISM", label: "CH.09 / CARL DREYER — VAMPYR (1932)", src: "/api/tv?id=Vampyr_201612" },
-      { id: "10", identifier: "1974SteinaAndWoodyVasulkaNoisefields1974", theme: "VIDEO SYNTHESIS", label: "CH.10 / STEINA & WOODY VASULKA — NOISEFIELDS", src: "/api/tv?id=1974SteinaAndWoodyVasulkaNoisefields1974" },
-      { id: "11", identifier: "1969OTTOPIENEELECTRICLIGHTBALLET", theme: "LIGHT KINETICS", label: "CH.11 / OTTO PIENE — ELECTRIC LIGHT BALLET", src: "/api/tv?id=1969OTTOPIENEELECTRICLIGHTBALLET" },
-      { id: "12", identifier: "a-movie-dir.-bruce-conner-1958.", theme: "FOUND FOOTAGE", label: "CH.12 / BRUCE CONNER — A MOVIE (1958)", src: "/api/tv?id=a-movie-dir.-bruce-conner-1958." }
+      { id: "01", identifier: "un-chien-andalou_1929", theme: "DESIRE", label: "CH.01 / BUÑUEL & DALÍ — UN CHIEN ANDALOU", src: "/api/tv?id=un-chien-andalou_1929" },
+      { id: "02", identifier: "Meshes_Of_The_Afternoon_Maya_Deren", theme: "DOUBLING", label: "CH.02 / MAYA DEREN — MESHES OF THE AFTERNOON", src: "/api/tv?id=Meshes_Of_The_Afternoon_Maya_Deren" },
+      { id: "03", identifier: "BalletMecanique_1924_Man_Ray_Fernand_Leger_Dudley_Murphy_DADA_Visual_Poetry", theme: "RHYTHM", label: "CH.03 / MAN RAY & LÉGER — BALLET MÉCANIQUE", src: "/api/tv?id=BalletMecanique_1924_Man_Ray_Fernand_Leger_Dudley_Murphy_DADA_Visual_Poetry" },
+      { id: "04", identifier: "le-sang-dun-poete-aka-the-blood-of-a-poet_1930", theme: "CREATION", label: "CH.04 / JEAN COCTEAU — BLOOD OF A POET", src: "/api/tv?id=le-sang-dun-poete-aka-the-blood-of-a-poet_1930" },
+      { id: "05", identifier: "ChelovekskinoapparatomManWithAMovieCamera", theme: "LABOR", label: "CH.05 / DZIGA VERTOV — MOVIE CAMERA", src: "/api/tv?id=ChelovekskinoapparatomManWithAMovieCamera" },
+      { id: "06", identifier: "ArteReneClairwFrancisPicabiaErikSatieEntracte1924", theme: "ABSURDITY", label: "CH.06 / PICABIA & SATIE — ENTR'ACTE", src: "/api/tv?id=ArteReneClairwFrancisPicabiaErikSatieEntracte1924" },
+      { id: "07", identifier: "1016-sam-anemic-cinema-4-184-030", theme: "ILLUSION", label: "CH.07 / MARCEL DUCHAMP — ANÉMIC CINÉMA", src: "/api/tv?id=1016-sam-anemic-cinema-4-184-030" },
+      { id: "08", identifier: "Rhythmus21", theme: "GEOMETRY", label: "CH.08 / HANS RICHTER — RHYTHMUS 21", src: "/api/tv?id=Rhythmus21" },
+      { id: "09", identifier: "Vampyr_201612", theme: "DREAD", label: "CH.09 / CARL DREYER — VAMPYR (1932)", src: "/api/tv?id=Vampyr_201612" },
+      { id: "10", identifier: "1974SteinaAndWoodyVasulkaNoisefields1974", theme: "INTERFERENCE", label: "CH.10 / STEINA & WOODY VASULKA — NOISEFIELDS", src: "/api/tv?id=1974SteinaAndWoodyVasulkaNoisefields1974" },
+      { id: "11", identifier: "1969OTTOPIENEELECTRICLIGHTBALLET", theme: "LUMINOSITY", label: "CH.11 / OTTO PIENE — ELECTRIC LIGHT BALLET", src: "/api/tv?id=1969OTTOPIENEELECTRICLIGHTBALLET" },
+      { id: "12", identifier: "a-movie-dir.-bruce-conner-1958.", theme: "CATASTROPHE", label: "CH.12 / BRUCE CONNER — A MOVIE (1958)", src: "/api/tv?id=a-movie-dir.-bruce-conner-1958." }
     ];
 
     function formatChannelStatus(ch) {
       if (!ch) return "";
       const theme = String(ch.theme || "").trim().toUpperCase();
-      return theme ? `CH.${ch.id} · ${theme}` : `CH.${ch.id}`;
+      return /^[A-Z]+$/.test(theme) ? theme : "";
     }
 
     const MODES = ["green", "color", "raw"];

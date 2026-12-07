@@ -285,6 +285,8 @@
     let isEntering = false;
     let iframesMounted = false;
     let unmountTimer = 0;
+    const touchOverview = matchMedia("(pointer: coarse)").matches;
+    let touchPreviewId = null;
 
     let activePreset = isPortraitViewport() ? PRESETS.portrait : PRESETS.desktop;
     let worldBounds = { minX: 0, minY: 0, maxX: 2000, maxY: 1200 };
@@ -349,17 +351,17 @@
         </div>
       </div>
       <div class="ck-ov-legend">
-        <span class="ck-ov-legend-group ck-ov-legend-hint">
+        ${touchOverview ? "" : `<span class="ck-ov-legend-group ck-ov-legend-hint">
           <span><b>click board</b> open</span>
           <span><b>click ● dot</b> inspect</span>
           <span><b>click ↗</b> source</span>
           <span><b>drag</b> move</span>
-        </span>
+        </span>`}
         <span class="ck-ov-legend-group">
-          <span><b>○</b> source</span>
+          ${touchOverview ? "" : `<span><b>○</b> source</span>
           <span><b>◎</b> data</span>
           <span><b>●</b> live storage</span>
-          <span><b>⊘</b> zero tracking</span>
+          <span><b>⊘</b> zero tracking</span>`}
           <span class="ck-ov-legend-live" id="ck-ov-live-summary"></span>
         </span>
       </div>
@@ -518,8 +520,10 @@
       }
       if (liveSummaryEl) {
         const allKeys = findAllCirkularStorageKeys();
-        const cookies = getCookieCount();
-        liveSummaryEl.innerHTML = `· ${cookies} cookies · ${allKeys.length} local ${allKeys.length === 1 ? "key" : "keys"}${allKeys.length > 0 ? `<button type="button" class="ck-ov-tclear" data-clear-all="1">[clear all]</button>` : ""}`;
+        const clearButton = allKeys.length > 0
+          ? `<button type="button" class="ck-ov-tclear" data-clear-all="1">[clear all]</button>` : "";
+        const counts = touchOverview ? "" : `· ${getCookieCount()} cookies · ${allKeys.length} local ${allKeys.length === 1 ? "key" : "keys"}`;
+        liveSummaryEl.innerHTML = counts + clearButton;
       }
     }
 
@@ -942,7 +946,8 @@
 
         board.innerHTML = `
           <span class="ck-ov-board-label" aria-hidden="true">${sat.label}</span>
-          <div class="ck-ov-board-stage"></div>
+          <div class="ck-ov-board-stage">${touchOverview
+            ? `<span class="ck-ov-board-placeholder" aria-hidden="true"><i></i>.${sat.label}</span>` : ""}</div>
         `;
 
         board.addEventListener("pointerenter", () => scheduleHoverNode(sat.id));
@@ -1057,6 +1062,7 @@
 
     function resetToFullMap() {
       focusedBranchId = null;
+      syncTouchPreview(null);
       userZoom = 1;
       userPanX = 0;
       userPanY = 0;
@@ -1097,6 +1103,7 @@
       const nr = tnodeRects.get(nodeId);
       if (!st || !nr) return;
       focusedBranchId = nodeId;
+      syncTouchPreview(nodeId);
       refreshLiveStorageUI();
       layoutBoardsAndTethers();
       const updatedNr = tnodeRects.get(nodeId) || nr;
@@ -1147,8 +1154,60 @@
       }
     }
 
+    function syncTouchPreview(nodeId) {
+      if (!touchOverview || touchPreviewId === nodeId) return;
+      const previous = boardMap.get(touchPreviewId);
+      previous?.querySelector(".ck-ov-board-iframe")?.remove();
+      previous?.classList.remove("is-loaded");
+      touchPreviewId = nodeId;
+      if (nodeId) mountBoardIframe(stateById.get(nodeId), 0);
+    }
+
+    function mountBoardIframe(st, mountDelay) {
+      const sat = st.sat;
+      const board = boardMap.get(sat.id);
+      const stage = board?.querySelector(".ck-ov-board-stage");
+      if (!stage) return;
+
+      const iframe = document.createElement("iframe");
+      iframe.className = "ck-ov-board-iframe";
+      iframe.title = `CIRKULAR ${sat.label}`;
+      iframe.setAttribute("tabindex", "-1");
+      iframe.setAttribute("aria-hidden", "true");
+      iframe.allow = "autoplay";
+      iframe.style.height = `${st.docH}px`;
+      iframe.style.transform = `scale(${st.scale})`;
+
+      const syncHeight = () => {
+        if (sat.fullLength && iframe.isConnected && iframe.contentDocument?.URL !== "about:blank") {
+          syncBoardFullHeight(sat.id, iframe);
+        }
+      };
+      iframe.addEventListener("load", () => {
+        if (!iframe.isConnected || iframe.contentDocument?.URL === "about:blank") return;
+        board.classList.add("is-loaded");
+        iframe.contentWindow?.postMessage({ type: "ck-shell-state", visible: isOpen && !isEntering }, location.origin);
+        if (sat.fullLength) {
+          syncHeight();
+          setTimeout(syncHeight, 700);
+        }
+      });
+
+      if (mountDelay) {
+        setTimeout(() => { if (iframe.isConnected) iframe.src = sat.embedSrc; }, mountDelay);
+      } else {
+        iframe.src = sat.embedSrc;
+      }
+      stage.appendChild(iframe);
+      if (sat.fullLength) {
+        setTimeout(syncHeight, 450);
+        setTimeout(syncHeight, 1300);
+      }
+    }
+
     function mountLiveIframes() {
       clearTimeout(unmountTimer);
+      if (touchOverview) return;
       if (iframesMounted) {
         setOverviewFramesVisible(true);
         return;
@@ -1162,49 +1221,7 @@
         (a, b) => PRIORITY.indexOf(a.sat.id) - PRIORITY.indexOf(b.sat.id)
       );
 
-      orderedStates.forEach((st, idx) => {
-        const sat = st.sat;
-        const board = boardMap.get(sat.id);
-        const stage = board?.querySelector(".ck-ov-board-stage");
-        if (!stage) return;
-
-        const iframe = document.createElement("iframe");
-        iframe.className = "ck-ov-board-iframe";
-        iframe.title = `CIRKULAR ${sat.label}`;
-        iframe.loading = "eager";
-        iframe.setAttribute("tabindex", "-1");
-        iframe.setAttribute("aria-hidden", "true");
-        iframe.allow = "autoplay";
-        iframe.style.height = `${st.docH}px`;
-        iframe.style.transform = `scale(${st.scale})`;
-
-        iframe.addEventListener("load", () => {
-          board.classList.add("is-loaded");
-          try {
-            iframe.contentWindow?.postMessage({ type: "ck-shell-state", visible: isOpen && !isEntering }, location.origin);
-          } catch {}
-          if (sat.fullLength) {
-            syncBoardFullHeight(sat.id, iframe);
-            setTimeout(() => syncBoardFullHeight(sat.id, iframe), 700);
-          }
-        }, { once: true });
-
-        if (sat.fullLength) {
-          setTimeout(() => syncBoardFullHeight(sat.id, iframe), 450);
-          setTimeout(() => syncBoardFullHeight(sat.id, iframe), 1300);
-        }
-
-        setTimeout(() => board.classList.add("is-loaded"), 1100);
-        const mountDelay = idx >= 6 ? 180 : 0;
-        if (mountDelay) {
-          setTimeout(() => {
-            if (!iframe.src) iframe.src = sat.embedSrc;
-          }, mountDelay);
-        } else {
-          iframe.src = sat.embedSrc;
-        }
-        stage.appendChild(iframe);
-      });
+      orderedStates.forEach((st, idx) => mountBoardIframe(st, idx >= 6 ? 180 : 0));
     }
 
     function computeBaseLayout() {
@@ -1302,6 +1319,7 @@
 
       clearTimeout(unmountTimer);
       setOverviewFramesVisible(false);
+      syncTouchPreview(null);
       unmountTimer = setTimeout(() => {
         if (!isOpen) {
           overlay.classList.remove("is-closing");
@@ -1318,6 +1336,7 @@
     function enterBoard(sat, board) {
       if (isEntering) return;
       isEntering = true;
+      syncTouchPreview(null);
       try { sessionStorage.setItem("ck_home_intro_seen", "1"); } catch {}
 
       // Pre-warm the real persistent shell sheet during the 420ms dive zoom so handoff is 0ms instant!

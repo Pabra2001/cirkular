@@ -564,6 +564,25 @@ body.ck-overview-entering .ck-ov-board.is-entering {
   opacity: 1;
 }
 
+.ck-ov-board-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cirkular-green);
+  font: 600 15px/1 "Cirkular Inter", sans-serif;
+}
+
+.ck-ov-board[data-tone="lime"] .ck-ov-board-placeholder { color: #050604; }
+
+.ck-ov-board-placeholder i {
+  width: 36%;
+  aspect-ratio: 1283 / 110;
+  background: currentColor;
+  mask: url("/media/wordmark.svg") center / contain no-repeat;
+}
+
 /* =========================================================================
    OUTER TRANSPARENCY FIELD — DIRECT-ANCHORED GREEN TRACES & CANVAS INK
    ========================================================================= */
