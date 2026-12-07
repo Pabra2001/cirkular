@@ -232,8 +232,8 @@
       align-items: stretch;
       gap: 10px;
       width: max-content;
-      max-width: 262px;
-      padding: 6px 8px 6px 6px;
+      max-width: 248px;
+      padding: 6px 10px 6px 6px;
       border-radius: 10px;
       background: var(--lime);
       border: 1px solid #050604;
@@ -287,9 +287,8 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      flex: 1;
-      min-width: 132px;
-      max-width: 164px;
+      min-width: 0;
+      max-width: 150px;
       padding: 1px 0;
       gap: 4px;
     }
@@ -313,7 +312,7 @@
     }
     .map-pop-meta {
       display: inline-block;
-      align-self: flex-end;
+      align-self: flex-start;
       width: fit-content;
       max-width: 100%;
       padding: 3px 6px;
@@ -610,7 +609,7 @@
     .detail-sheet {
       display: none;
       height: 100%;
-      grid-template-columns: 336px minmax(0, 1fr) 348px;
+      grid-template-columns: clamp(340px, 34vw, 500px) minmax(0, 1fr) 336px;
       background: var(--black);
       min-height: 0;
     }
@@ -618,32 +617,34 @@
 
     .flyer-col {
       border-right: 1px solid var(--rule);
-      padding: 24px 26px;
+      padding: 18px 20px;
       background: var(--bg);
-      display: grid;
-      place-items: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       min-height: 0;
       min-width: 0;
+      overflow: hidden;
     }
     .flyer-btn {
-      width: auto;
-      height: auto;
-      max-width: 100%;
-      max-height: 100%;
+      width: 100%;
+      height: 100%;
       border-radius: 0;
-      border: 1px solid var(--rule);
-      background: #020301;
+      border: 0;
+      background: transparent;
       overflow: hidden;
-      display: grid;
-      place-items: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       padding: 0;
     }
     .flyer-btn canvas {
       display: block;
-      width: auto;
-      height: auto;
+      width: 100%;
+      height: 100%;
       max-width: 100%;
-      max-height: calc(64dvh - 110px);
+      max-height: 100%;
+      object-fit: contain;
       image-rendering: pixelated;
     }
 
@@ -852,13 +853,13 @@
       .map-zoom-btn { width: 26px; height: 26px; font-size: 13px; }
       .map-whisper { display: none; }
       .map-focus-pop {
-        max-width: 226px;
+        max-width: 214px;
         gap: 8px;
-        padding: 5px 7px 5px 5px;
+        padding: 5px 8px 5px 5px;
         border-radius: 9px;
       }
       .map-pop-thumb-wrap { width: 58px; height: 58px; border-radius: 5px; }
-      .map-pop-info { min-width: 118px; max-width: 144px; gap: 3px; padding: 1px 0; }
+      .map-pop-info { min-width: 0; max-width: 132px; gap: 3px; padding: 1px 0; }
       .map-pop-kicker { font-size: 8px; }
       .map-pop-blurb { font-size: 10.5px; line-height: 1.22; }
       .map-pop-meta { font-size: 7.5px; padding: 3px 5px; border-radius: 4px; }
@@ -930,9 +931,17 @@
       .foot-bar { padding: 0 16px; }
       .seg { gap: 14px; font-size: 10px; }
 
-      /* Mobile Full Detail State */
+      /* Mobile & Tablet Portrait Full Detail State — Visual intelligently fills all leftover height! */
       .now-shell.is-detail-open {
         grid-template-rows: 42px minmax(0, 1fr) 56px;
+      }
+      .now-shell.is-detail-open .top-bar {
+        position: relative;
+        justify-content: center;
+      }
+      .now-shell.is-detail-open .back-link {
+        position: absolute;
+        left: 14px;
       }
       .now-shell.is-detail-open .map-stage { display: none; }
       .now-shell.is-detail-open .mobile-list { display: none; }
@@ -946,40 +955,45 @@
         background: var(--black);
       }
       .m-flyer-zone {
-        padding: 14px 16px;
+        flex: 1 1 0%;
+        min-height: 150px;
+        padding: 16px 20px;
         border-bottom: 1px solid var(--rule);
         background: var(--bg);
-        display: grid;
-        place-items: center;
-        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
       }
       .m-flyer {
-        width: auto;
-        height: auto;
-        max-width: 100%;
-        max-height: 220px;
+        width: 100%;
+        height: 100%;
         border-radius: 0;
-        border: 1px solid var(--rule-soft);
+        border: 0;
+        background: transparent;
         overflow: hidden;
-        background: #020301;
-        display: grid;
-        place-items: center;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
       }
       .m-flyer canvas {
         display: block;
-        width: auto;
-        height: auto;
+        width: 100%;
+        height: 100%;
         max-width: 100%;
-        max-height: 218px;
+        max-height: 100%;
+        object-fit: contain;
         image-rendering: pixelated;
       }
       .m-content {
-        flex: 1;
-        padding: 18px 18px 16px;
+        flex: 0 0 auto;
+        max-height: 54%;
+        padding: 18px 20px 18px;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
-        min-height: 0;
+        justify-content: flex-start;
+        gap: 16px;
         overflow-y: auto;
       }
       .m-kicker {
@@ -990,23 +1004,23 @@
         letter-spacing: .13em;
         text-transform: uppercase;
         color: var(--lime);
-        margin-bottom: 14px;
+        margin-bottom: 10px;
       }
       .m-title {
         font: 700 22px/1.08 var(--sans);
         letter-spacing: -.03em;
         color: #FFFFFF;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
       }
       .m-copy {
-        font: 400 12.5px/1.52 var(--sans);
-        color: rgba(255, 255, 255, .76);
+        font: 400 13px/1.50 var(--sans);
+        color: rgba(255, 255, 255, .78);
       }
       .m-lower {
         display: flex;
         flex-direction: column;
-        gap: 11px;
-        margin-top: 18px;
+        gap: 10px;
+        margin-top: 2px;
       }
       .m-dist {
         font: 600 9.5px/1 var(--mono);
@@ -1097,10 +1111,10 @@
     html.app-embedded .map-locate-btn { bottom: 8px; left: 12px; font-size: 8.5px; }
     html.app-embedded .map-zoom-ctrl { right: 10px; }
     html.app-embedded .map-zoom-btn { width: 25px; height: 25px; font-size: 13px; }
-    html.app-embedded .m-flyer-zone { padding: 12px 14px; display: grid; place-items: center; }
-    html.app-embedded .m-flyer { width: auto; height: auto; max-width: 100%; max-height: 176px; }
-    html.app-embedded .m-flyer canvas { width: auto; height: auto; max-width: 100%; max-height: 174px; }
-    html.app-embedded .m-content { padding: 14px 16px 12px; }
+    html.app-embedded .m-flyer-zone { flex: 1 1 0%; min-height: 140px; padding: 12px 14px; display: flex; align-items: center; justify-content: center; }
+    html.app-embedded .m-flyer { width: 100%; height: 100%; }
+    html.app-embedded .m-flyer canvas { width: 100%; height: 100%; object-fit: contain; }
+    html.app-embedded .m-content { flex: 0 0 auto; max-height: 56%; padding: 14px 16px 12px; gap: 10px; }
     html.app-embedded .m-kicker { margin-bottom: 10px; }
     html.app-embedded .m-title { font-size: 19px; margin-bottom: 7px; }
     html.app-embedded .m-copy {
@@ -1898,9 +1912,9 @@
           canvas.width = W;
           canvas.height = H;
         }
-        canvas.style.aspectRatio = `${W} / ${H}`;
-        const sw = Math.max(48, Math.round(W / 2));
-        const sh = Math.max(48, Math.round(H / 2));
+        canvas.style.aspectRatio = "";
+        const sw = Math.min(360, Math.max(96, Math.round(W / 2)));
+        const sh = Math.min(360, Math.max(96, Math.round(H / 2)));
         const off = document.createElement("canvas");
         off.width = sw; off.height = sh;
         const o = off.getContext("2d", { willReadFrequently: true });
@@ -1910,6 +1924,9 @@
         ctx.imageSmoothingEnabled = false;
         ctx.clearRect(0, 0, W, H);
         ctx.drawImage(off, 0, 0, W, H);
+        ctx.strokeStyle = "rgba(172, 255, 7, 0.26)";
+        ctx.lineWidth = Math.max(1, Math.round(maxSide / 420));
+        ctx.strokeRect(0.5, 0.5, W - 1, H - 1);
       };
 
       const renderFallback = () => {
@@ -2791,8 +2808,8 @@
         document.getElementById("mmp-title").textContent = ev.shortTitle;
         document.getElementById("mmp-foot").textContent = `${ev.sourceName || ev.pillar} · ${ev.shortEntry}`;
 
-        renderDitheredFlyer(document.getElementById("desktop-flyer-canvas"), ev, "color", 420);
-        renderDitheredFlyer(document.getElementById("mobile-flyer-canvas"), ev, "color", 320);
+        renderDitheredFlyer(document.getElementById("desktop-flyer-canvas"), ev, "color", 680);
+        renderDitheredFlyer(document.getElementById("mobile-flyer-canvas"), ev, "color", 680);
       }
 
       drawOrganicMap(pulsePhase);
