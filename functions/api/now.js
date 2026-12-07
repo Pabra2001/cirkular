@@ -21,6 +21,8 @@ const CORS_HEADERS = {
 
 const BROWSER_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const CIRKULAR_UA =
+  "CIRKULAR/1.0 (https://cirkular.pages.dev; hello@cirkular.net)";
 
 const ALLOWED_IMG_HOSTS = [
   /^https:\/\/images\.lumacdn\.com\//i,
@@ -94,7 +96,7 @@ function findRaArea(lat, lng) {
 const IMPERIAL_COUNTRIES = new Set(["US", "LR", "MM"]);
 
 const NOISE_FILTER_RX =
-  /\b(webinar|virtual workshop|online event|zoom meeting|private equity|venture capital|fintech|vc late night|pitch night|pitch and run|applied ai|ai infrastructure|selling with ai|claude & coffee|mastering claude|build your human|ai \+ robotics|robotics hack|founder.*mixer|startup.*mixer|startup.*demo|real estate investor|mortgage|wealth management|b2b saas|sales mixer|career fair|resume|office hours|bible study|prayer|apostolic|crypto trading|forex|day trading|prosecco.*cruise|booze cruise|speed dating|singles mixer|strip club|stripper|male revue|dentist|chiropractor|homeschool|playdate|mom\s*\+\s*baby|elementary school|toddler|preschool|last day of|first day of|classes begin|reading period|final exam|academic calendar|bodyweight|aerobics|zumba|shape up|bootcamp)\b/i;
+  /\b(webinar|virtual workshop|online event|zoom meeting|private equity|venture capital|fintech|vc late night|pitch night|pitch and run|applied ai|ai infrastructure|selling with ai|claude & coffee|mastering claude|build your human|ai \+ robotics|robotics hack|founder.*mixer|startup.*mixer|startup.*demo|real estate investor|mortgage|wealth management|b2b saas|sales mixer|career fair|job fair|resume|office hours|sample sale|sip\s*&\s*shop|presented by mastercard|food\s*&\s*history tour|pub crawl|bar crawl|vip bottle|bible study|prayer|apostolic|crypto trading|forex|day trading|prosecco.*cruise|booze cruise|speed dating|singles mixer|strip club|stripper|male revue|dentist|chiropractor|homeschool|playdate|mom\s*\+\s*baby|elementary school|toddler|preschool|last day of|first day of|classes begin|reading period|final exam|academic calendar|bodyweight|aerobics|zumba|shape up|bootcamp)\b/i;
 
 // ---------------------------------------------------------------------------
 // GEOMETRY, CITY SLUG & HONEST REAL-TIME CLOCK HELPERS
@@ -140,8 +142,15 @@ function buildEventbriteSlug(city, regionCode, country) {
   const cc = String(country || "").toUpperCase();
   const rc = String(regionCode || "").toLowerCase().replace(/[^a-z]/g, "");
   if (cc === "US" && rc) return `${rc}--${cSlug}`;
-  const countryNames = { GB: "united-kingdom", DE: "germany", FR: "france", CA: "canada", JP: "japan", AU: "australia", NL: "netherlands", NG: "nigeria" };
-  if (countryNames[cc]) return `${countryNames[cc]}--${cSlug}`;
+  const overrides = { GB: "united-kingdom", UK: "united-kingdom", KR: "south-korea", AE: "united-arab-emirates", CZ: "czech-republic" };
+  if (overrides[cc]) return `${overrides[cc]}--${cSlug}`;
+  if (cc.length === 2) {
+    try {
+      const dn = new Intl.DisplayNames(["en"], { type: "region" });
+      const name = dn.of(cc);
+      if (name && name !== cc) return `${slugifyCity(name)}--${cSlug}`;
+    } catch {}
+  }
   return null;
 }
 
@@ -156,28 +165,33 @@ function resolveZone(url, cf) {
   if (Number.isFinite(qLat) && Number.isFinite(qLng) && (qLat !== 0 || qLng !== 0)) {
     const rLat = Math.round(qLat * 100) / 100;
     const rLng = Math.round(qLng * 100) / 100;
-    for (const preset of Object.values(PRESET_ZONES)) {
-      if (haversineMeters(rLat, rLng, preset.center[0], preset.center[1]) < 45000) {
-        return { zone: preset, cfCenter: [rLat, rLng], autoDetected: true };
+    const explicitCity = String(url.searchParams.get("city") || "").trim();
+    if (!explicitCity) {
+      for (const preset of Object.values(PRESET_ZONES)) {
+        if (haversineMeters(rLat, rLng, preset.center[0], preset.center[1]) < 45000) {
+          return { zone: preset, cfCenter: [rLat, rLng], autoDetected: true };
+        }
       }
     }
-    const city = String(url.searchParams.get("city") || cf?.city || "LOCAL AREA").trim();
-    const region = String(cf?.regionCode || "").toUpperCase();
+    const city = String(explicitCity || cf?.city || "LOCAL AREA").trim();
+    const region = String(url.searchParams.get("region") || (!explicitCity ? (cf?.regionCode || "") : "")).toUpperCase();
     const country = String(url.searchParams.get("country") || cf?.country || "US").toUpperCase();
+    const tz = String(url.searchParams.get("tz") || (!explicitCity ? (cf?.timezone || "") : "") || "America/New_York");
     return {
       zone: {
-        id: slugifyCity(city),
+        id: slugifyCity(`${city}-${country}`),
         label: region ? `${city.toUpperCase()} · ${region}` : `${city.toUpperCase()} · ${country}`,
         shortLabel: city.toUpperCase(),
+        country,
         units: IMPERIAL_COUNTRIES.has(country) ? "imperial" : "metric",
         center: [rLat, rLng],
         zoom: 12.5,
-        tz: cf?.timezone || "America/New_York",
+        tz,
         luma: findLumaSlug(rLat, rLng),
         eb: buildEventbriteSlug(city, region, country),
       },
       cfCenter: [rLat, rLng],
-      autoDetected: true,
+      autoDetected: !explicitCity,
     };
   }
 
@@ -249,6 +263,29 @@ function sanitizeHttpUrl(url) {
   } catch {
     return null;
   }
+}
+
+function extractThemes(text, pillar = "CULTURE") {
+  const t = String(text || "").toLowerCase();
+  const themes = [];
+  const rules = [
+    [/\b(35mm|16mm|film|cinema|screening|documentary|short film|director|repertory)\b/, "CINEMA"],
+    [/\b(architect|urban|city|building|gehry|stern|grid|housing|public space)\b/, "ARCHITECTURE"],
+    [/\b(book|poetry|poet|reading|author|literature|zine|library|archive|municipal)\b/, "LITERATURE"],
+    [/\b(vinyl|open decks|dj|techno|ambient|synth|jazz|listening|sound|acoustic|concert|choir|opera)\b/, "SOUND"],
+    [/\b(print|riso|emboss|ceramic|pottery|knit|textile|craft|solder|workshop|repair|studio|maker)\b/, "CRAFT"],
+    [/\b(gallery|exhibition|sculpture|painting|photo|photography|museum|curator|fine art)\b/, "VISUAL ART"],
+    [/\b(theatre|theater|dance|choreograph|performance|comedy|standup|improv)\b/, "PERFORMANCE"],
+    [/\b(supper|dinner|culinary|wine|tea|bake|cookie|chef|tasting|ferment)\b/, "CULINARY"],
+    [/\b(breathwork|somatic|meditation|yoga|wellness|ritual|ecology|climate|garden|park)\b/, "ECOLOGY & BODY"],
+    [/\b(history|memory|diaspora|black|queer|caribbean|brazilian|human rights|civic|community|mutual aid)\b/, "COMMUNITY"],
+  ];
+  for (const [rx, label] of rules) {
+    if (rx.test(t) && !themes.includes(label)) themes.push(label);
+    if (themes.length >= 3) break;
+  }
+  if (!themes.length) themes.push(String(pillar || "CULTURE").toUpperCase());
+  return themes;
 }
 
 function inferPillar(text) {
@@ -653,7 +690,7 @@ function parseClockOffsetMs(dateYmd, timeStr, tz = "America/New_York") {
   return Date.UTC(y, mo - 1, d, hh - tzOffsetHours, mm, 0);
 }
 
-async function fetchEventbriteCategory(ebSlug, categoryPath, nowMs, tz) {
+async function fetchEventbriteCategory(ebSlug, categoryPath, nowMs, tz, forceFree = false) {
   if (!ebSlug) return [];
   try {
     const res = await fetch(`https://www.eventbrite.com/d/${encodeURIComponent(ebSlug)}/${categoryPath}/`, {
@@ -718,7 +755,7 @@ async function fetchEventbriteCategory(ebSlug, categoryPath, nowMs, tz) {
       const pillar = inferPillar(`${title} ${ev.description || ""}`);
       const imageUrl = sanitizeHttpUrl(ev.image);
       if (!imageUrl) continue;
-      const isFree = /free/i.test(`${title} ${ev.description || ""}`);
+      const isFree = forceFree || /free/i.test(`${title} ${ev.description || ""}`);
 
       out.push({
         id: `eb-${ebId || out.length}-${slugifyCity(title).slice(0, 14)}`,
@@ -1269,12 +1306,54 @@ async function fetchTicketmasterGlobal(lat, lng, env, nowMs, tz) {
   }
 }
 
+async function resolveRaAreaDynamic(zone, lat, lng) {
+  const fast = findRaArea(lat, lng);
+  if (fast) return fast;
+  const cityQuery = String(zone?.shortLabel || "").trim();
+  if (!cityQuery || cityQuery.length < 3 || /^local/i.test(cityQuery)) return null;
+  const countryCode = String(zone?.country || "").toUpperCase();
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const cKey = new Request(`https://cirkular-now-cache.internal/ra-area/v1/${slugifyCity(cityQuery)}-${countryCode || "any"}`);
+  if (cache) {
+    try {
+      const hit = await cache.match(cKey);
+      if (hit) {
+        const d = await hit.json();
+        return d.areaId || null;
+      }
+    } catch {}
+  }
+  try {
+    const res = await fetch("https://ra.co/graphql", {
+      method: "POST",
+      signal: AbortSignal.timeout(3000),
+      headers: { "User-Agent": BROWSER_UA, "Content-Type": "application/json", Referer: "https://ra.co/events" },
+      body: JSON.stringify({
+        query: `query($q: String!) { areas(searchTerm: $q) { id name country { urlCode } } }`,
+        variables: { q: cityQuery },
+      }),
+    });
+    if (!res.ok) return null;
+    const list = (await res.json())?.data?.areas || [];
+    const exact = list.find((a) => (!countryCode || String(a.country?.urlCode || "").toUpperCase() === countryCode))
+      || list[0];
+    const areaId = exact?.id ? Number(exact.id) : null;
+    if (cache) {
+      try {
+        await cache.put(cKey, new Response(JSON.stringify({ areaId }), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=86400" } }));
+      } catch {}
+    }
+    return areaId;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchLiveFeedsForZone(zone, refCenter, env) {
   const nowMs = Date.now();
   const [lat, lng] = refCenter;
   const tz = zone.tz || "America/New_York";
   const lumaSlug = zone.luma || findLumaSlug(lat, lng);
-  const raArea = findRaArea(lat, lng);
   const ebSlug = zone.eb || null;
 
   const tasks = [
@@ -1282,15 +1361,20 @@ async function fetchLiveFeedsForZone(zone, refCenter, env) {
     fetchLumaDiscoverCategory(lat, lng, "arts", nowMs, tz),
     fetchLumaDiscoverCategory(lat, lng, "food", nowMs, tz),
     fetchLumaDiscoverCategory(lat, lng, "wellness", nowMs, tz),
+    fetchLumaDiscoverCategory(lat, lng, "climate", nowMs, tz),
+    // Dynamic Resident Advisor (200+ global cities across every continent!)
+    resolveRaAreaDynamic(zone, lat, lng).then((areaId) => (areaId ? fetchResidentAdvisor(areaId, nowMs, tz) : [])),
   ];
   if (lumaSlug) tasks.push(fetchLumaCity(lumaSlug, nowMs, tz));
-  if (raArea) tasks.push(fetchResidentAdvisor(raArea, nowMs, tz));
   if (ebSlug) {
     tasks.push(
-      fetchEventbriteCategory(ebSlug, "events--today", nowMs, tz),
-      fetchEventbriteCategory(ebSlug, "events--tomorrow", nowMs, tz),
-      fetchEventbriteCategory(ebSlug, "arts--events--this-week", nowMs, tz),
-      fetchEventbriteCategory(ebSlug, "music--events--this-week", nowMs, tz)
+      // True third-place FREE community & arts culture first!
+      fetchEventbriteCategory(ebSlug, "free--arts--events--this-week", nowMs, tz, true),
+      fetchEventbriteCategory(ebSlug, "free--community--events--this-week", nowMs, tz, true),
+      fetchEventbriteCategory(ebSlug, "events--today", nowMs, tz, false),
+      fetchEventbriteCategory(ebSlug, "events--tomorrow", nowMs, tz, false),
+      fetchEventbriteCategory(ebSlug, "arts--events--this-week", nowMs, tz, false),
+      fetchEventbriteCategory(ebSlug, "music--events--this-week", nowMs, tz, false)
     );
   }
 
@@ -1319,7 +1403,7 @@ async function getCachedLiveFeeds(zone, refCenter, env) {
   const cellLng = Math.round(refCenter[1] * 50) / 50;
   const hasTm = Boolean(env?.TICKETMASTER_API_KEY);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v10/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
+  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v11/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -1403,10 +1487,252 @@ export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
+// ---------------------------------------------------------------------------
+// ZERO-TRACKING GLOBAL CITY SEARCH, LINK AUTO-FILL & CIRKULAR CULTURAL CONTEXT
+// ---------------------------------------------------------------------------
+async function handleCitySearch(rawQ) {
+  const q = String(rawQ || "").trim().slice(0, 64);
+  if (q.length < 2) return json({ cities: [] });
+  try {
+    const res = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=en&format=json`,
+      { signal: AbortSignal.timeout(4000), headers: { "User-Agent": CIRKULAR_UA } }
+    );
+    if (!res.ok) return json({ cities: [] });
+    const data = await res.json();
+    const seen = new Set();
+    const cities = [];
+    for (const r of data.results || []) {
+      if (!Number.isFinite(r.latitude) || !Number.isFinite(r.longitude)) continue;
+      const cc = String(r.country_code || "").toUpperCase();
+      const admin = String(r.admin1 || "").trim();
+      const key = `${r.name}|${admin}|${cc}`.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      cities.push({
+        name: r.name,
+        admin1: admin,
+        country: r.country || cc,
+        countryCode: cc,
+        lat: Number(r.latitude.toFixed(4)),
+        lng: Number(r.longitude.toFixed(4)),
+        tz: r.timezone || "UTC",
+        label: admin && cc === "US"
+          ? `${r.name.toUpperCase()} · ${admin.toUpperCase()}`
+          : `${r.name.toUpperCase()} · ${cc || String(r.country || "").toUpperCase()}`,
+      });
+      if (cities.length >= 6) break;
+    }
+    return json({ cities });
+  } catch {
+    return json({ cities: [] });
+  }
+}
+
+function isSafePublicUrl(raw) {
+  const safe = sanitizeHttpUrl(raw);
+  if (!safe) return null;
+  try {
+    const u = new URL(safe);
+    const h = u.hostname.toLowerCase();
+    if (
+      h === "localhost" ||
+      h.endsWith(".local") ||
+      h.endsWith(".internal") ||
+      /^(\d{1,3}\.){3}\d{1,3}$/.test(h) ||
+      h.includes(":")
+    ) return null;
+    return safe;
+  } catch {
+    return null;
+  }
+}
+
+async function handleLinkExtract(rawUrl) {
+  const safe = isSafePublicUrl(rawUrl);
+  if (!safe) return json({ error: "Enter a valid public https:// event link" }, 400);
+  try {
+    const res = await fetch(safe, {
+      signal: AbortSignal.timeout(4500),
+      headers: { "User-Agent": BROWSER_UA, Accept: "text/html,application/xhtml+xml" },
+      redirect: "follow",
+    });
+    if (!res.ok) return json({ error: "Could not load page" }, 502);
+    const html = (await res.text()).slice(0, 260000);
+
+    const meta = (prop) => {
+      const m = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']+)["']`, "i"))
+        || html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${prop}["']`, "i"));
+      return m ? decodeHtml(m[1]) : "";
+    };
+
+    let ldEv = null;
+    for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+      try {
+        const parsed = JSON.parse(m[1]);
+        const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.["@graph"]) ? parsed["@graph"] : [parsed]);
+        const found = list.find((x) => /event/i.test(String(x?.["@type"] || "")));
+        if (found) { ldEv = found; break; }
+      } catch {}
+    }
+
+    const title = decodeHtml(ldEv?.name || meta("og:title") || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "")
+      .replace(/\s*[|\-·]\s*(Luma|Eventbrite|Partiful|Resident Advisor|RA).*$/i, "")
+      .trim()
+      .slice(0, 90);
+    const desc = decodeHtml(ldEv?.description || meta("og:description") || meta("description") || "").slice(0, 300);
+    const loc = ldEv?.location;
+    const place = decodeHtml(
+      typeof loc === "string"
+        ? loc
+        : [loc?.name, loc?.address?.streetAddress, loc?.address?.addressLocality].filter(Boolean).join(", ")
+    ).slice(0, 90);
+    const startRaw = ldEv?.startDate ? Date.parse(ldEv.startDate) : NaN;
+    const win = Number.isFinite(startRaw) ? formatDateAndTime(startRaw, "America/New_York") : "";
+    const rawImg = sanitizeHttpUrl(
+      (typeof ldEv?.image === "string" ? ldEv.image : ldEv?.image?.[0]) || meta("og:image")
+    );
+    const imageUrl = rawImg && ALLOWED_IMG_HOSTS.some((rx) => rx.test(rawImg)) ? rawImg : null;
+    const pillar = inferPillar(`${title} ${desc}`);
+    const isFree = ldEv?.isAccessibleForFree === true || /\bfree\b/i.test(`${title} ${desc}`);
+
+    return json({
+      ok: true,
+      title,
+      place,
+      window: win,
+      description: desc,
+      entryNote: isFree ? "FREE" : "",
+      pillar,
+      imageUrl,
+    });
+  } catch {
+    return json({ error: "Timed out reading event link" }, 504);
+  }
+}
+
+function buildContextQuery(title, host, themes) {
+  const clean = String(title || "")
+    .replace(/\b(202\d|19\d\d|nyc|new york|brooklyn|london|berlin|holiday edition|annual|anniversary|special|presents|hosted by|night of|in memory|at|the|with|and|for|of|a|an|in|on|to)\b/gi, " ")
+    .replace(/[^\p{L}\p{N}\s'-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const words = clean.split(" ").filter((w) => w.length > 2).slice(0, 4).join(" ");
+  if (words.length >= 5) return words;
+  const hostClean = String(host || "").replace(/\b(luma|community|host|eventbrite|resident advisor)\b/gi, "").trim();
+  if (hostClean.length >= 4) return hostClean;
+  return String(themes || "").split(",")[0]?.trim() || "";
+}
+
+async function handleCulturalContext(title, host, pillar, themesParam) {
+  const query = buildContextQuery(title, host, themesParam);
+  if (!query || query.length < 3) return json({ context: null });
+
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const cKey = new Request(`https://cirkular-now-cache.internal/context/v1/${encodeURIComponent(query.toLowerCase())}`);
+  if (cache) {
+    try {
+      const hit = await cache.match(cKey);
+      if (hit) return hit;
+    } catch {}
+  }
+
+  let wiki = null;
+  let archiveItem = null;
+
+  await Promise.all([
+    // 1. Wikipedia cultural primer
+    (async () => {
+      try {
+        const sr = await fetch(
+          `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=3&format=json`,
+          { signal: AbortSignal.timeout(3500), headers: { "User-Agent": CIRKULAR_UA } }
+        );
+        if (!sr.ok) return;
+        const hits = (await sr.json())?.query?.search || [];
+        const qTokens = query.toLowerCase().split(/\s+/).filter((w) => w.length >= 4);
+        const pick = hits.find((h) => {
+          if (/disambiguation|list of /i.test(h.title)) return false;
+          const tLow = h.title.toLowerCase();
+          return qTokens.some((tok) => tLow.includes(tok));
+        });
+        if (!pick?.title) return;
+        const sumRes = await fetch(
+          `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(pick.title.replace(/ /g, "_"))}`,
+          { signal: AbortSignal.timeout(3500), headers: { "User-Agent": CIRKULAR_UA } }
+        );
+        if (!sumRes.ok) return;
+        const s = await sumRes.json();
+        if (s?.type === "standard" && s?.extract && s.extract.length > 45) {
+          // Keep crisp complete sentences (never chopped mid-word!)
+          const sentences = (s.extract.match(/[^.!?]+[.!?]+/g) || [s.extract]).map((x) => x.trim());
+          let excerpt = sentences[0] || "";
+          if (excerpt.length < 95 && sentences[1] && (excerpt.length + sentences[1].length) <= 210) {
+            excerpt = `${excerpt} ${sentences[1]}`;
+          }
+          wiki = {
+            subject: s.title,
+            summary: excerpt,
+            url: s.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encodeURIComponent(s.title.replace(/ /g, "_"))}`,
+          };
+        }
+      } catch {}
+    })(),
+    // 2. Internet Archive cultural artifact (films, recordings, texts)
+    (async () => {
+      try {
+        const iaRes = await fetch(
+          `https://archive.org/advancedsearch.php?q=${encodeURIComponent(`title:(${query}) AND mediatype:(movies OR audio OR texts)`)}&fl[]=identifier,title,mediatype,year&sort[]=downloads+desc&rows=2&output=json`,
+          { signal: AbortSignal.timeout(3500), headers: { "User-Agent": CIRKULAR_UA } }
+        );
+        if (!iaRes.ok) return;
+        const doc = (await iaRes.json())?.response?.docs?.[0];
+        if (doc?.identifier && doc?.title) {
+          archiveItem = {
+            title: truncate(doc.title, 64),
+            year: doc.year ? String(doc.year).slice(0, 4) : "",
+            mediaType: String(doc.mediatype || "").toUpperCase(),
+            url: `https://archive.org/details/${encodeURIComponent(doc.identifier)}`,
+          };
+        }
+      } catch {}
+    })(),
+  ]);
+
+  const payload = {
+    context: wiki || archiveItem ? { query, wiki, archiveItem, pillar } : null,
+  };
+  const resp = new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=86400",
+      ...CORS_HEADERS,
+    },
+  });
+  if (cache && payload.context) {
+    try { await cache.put(cKey, resp.clone()); } catch {}
+  }
+  return resp;
+}
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const imgParam = url.searchParams.get("img");
   if (imgParam) return handleImageProxy(imgParam);
+  const citiesQ = url.searchParams.get("cities");
+  if (citiesQ !== null) return handleCitySearch(citiesQ);
+  const extractUrl = url.searchParams.get("extract");
+  if (extractUrl) return handleLinkExtract(extractUrl);
+  const ctxTitle = url.searchParams.get("context");
+  if (ctxTitle) {
+    return handleCulturalContext(
+      ctxTitle,
+      url.searchParams.get("host") || "",
+      url.searchParams.get("pillar") || "",
+      url.searchParams.get("themes") || ""
+    );
+  }
 
   const { zone, cfCenter, autoDetected } = resolveZone(url, request.cf);
   const horizon = (url.searchParams.get("horizon") || "all").toLowerCase();
@@ -1424,7 +1750,13 @@ export async function onRequestGet({ request, env }) {
   for (const ev of [...posted, ...live]) {
     const key = String(ev.title || "").toLowerCase().trim();
     if (!key || seenTitles.has(key)) continue;
-    const enriched = enrichSpatial({ ...ev, zone: zone.id }, refCenter);
+    const enriched = enrichSpatial({
+      ...ev,
+      zone: zone.id,
+      themes: Array.isArray(ev.themes) && ev.themes.length
+        ? ev.themes
+        : extractThemes(`${ev.title || ""} ${ev.description || ""} ${ev.host || ""} ${ev.place || ""}`, ev.pillar),
+    }, refCenter);
     // Discard mis-geocoded remote events (> 35 miles from city center)
     if (!ev.userPosted && enriched.distanceFeet > 185000) continue;
     seenTitles.add(key);

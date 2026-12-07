@@ -427,6 +427,137 @@
       color: rgb(var(--cirkular-green-rgb, 172 255 7) / .24);
       user-select: none;
     }
+    .sort-divider {
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .24);
+      margin: 0 4px;
+      user-select: none;
+    }
+
+    /* CIRKULAR Cultural Context ("GO DEEPER" thread inside detail sheet) */
+    .ctx-thread {
+      margin-top: 4px;
+      padding-top: 11px;
+      border-top: 1px solid var(--rule-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      animation: ck-fade-in .26s ease both;
+    }
+    .ctx-thread[hidden] { display: none; }
+    .ctx-kicker {
+      font: 700 9px/1 var(--mono);
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      color: var(--lime);
+    }
+    .ctx-body {
+      font: 400 12.5px/1.52 var(--sans);
+      color: rgba(255, 255, 255, .74);
+      max-width: 58ch;
+    }
+    .ctx-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 2px;
+    }
+    .ctx-links a {
+      font: 600 9.5px/1 var(--mono);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .82);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-thickness: 1px;
+    }
+    .ctx-links a:hover { color: var(--lime); }
+
+    /* Global City Search Sheet */
+    .city-dialog {
+      width: 100%;
+      max-width: 440px;
+      background: #000000;
+      border: 1px solid var(--rule-strong);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: ck-sheet-in .24s cubic-bezier(.22, 1, .36, 1) both;
+    }
+    .city-search-wrap {
+      padding: 14px 18px 12px;
+      border-bottom: 1px solid var(--rule-soft);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .city-search-input {
+      width: 100%;
+      background: transparent;
+      border: 0;
+      color: #FFFFFF;
+      font: 600 16px/1.2 var(--sans);
+      letter-spacing: -.015em;
+      outline: none;
+    }
+    .city-search-input::placeholder { color: rgba(255, 255, 255, .34); }
+    .city-locate-row {
+      width: 100%;
+      text-align: left;
+      padding: 11px 18px;
+      border-bottom: 1px solid var(--rule-soft);
+      font: 700 10px/1 var(--mono);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--lime);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background .14s ease;
+    }
+    .city-locate-row:hover { background: rgb(var(--cirkular-green-rgb, 172 255 7) / .10); }
+    .city-results {
+      max-height: 290px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .city-results.is-search { grid-template-columns: 1fr; }
+    .city-opt {
+      text-align: left;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--rule-soft);
+      border-right: 1px solid var(--rule-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: background .14s ease, color .14s ease;
+    }
+    .city-opt:nth-child(2n) { border-right: 0; }
+    .city-results.is-search .city-opt { border-right: 0; flex-direction: row; align-items: center; justify-content: space-between; }
+    .city-opt:hover { background: var(--lime); color: #050604; }
+    .city-opt strong { font: 600 13px/1.2 var(--sans); color: #FFFFFF; }
+    .city-opt span { font: 500 9px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: rgb(var(--cirkular-green-rgb, 172 255 7) / .65); }
+    .city-opt:hover strong, .city-opt:hover span { color: #050604; }
+    .post-autofill-btn {
+      flex-shrink: 0;
+      font: 700 9px/1 var(--mono);
+      letter-spacing: .13em;
+      text-transform: uppercase;
+      color: var(--lime);
+      padding: 5px 0 5px 10px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      white-space: nowrap;
+    }
+    .post-autofill-btn:hover { opacity: .75; }
+    .post-link-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+    .post-link-row input { flex: 1 1 auto; min-width: 0; }
+    @keyframes ck-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
     .m-band-bar {
       display: flex;
@@ -761,10 +892,11 @@
     }
 
     .editorial-col {
-      padding: 28px 38px 24px 36px;
+      padding: 20px 34px 16px 32px;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: flex-start;
+      gap: 12px;
       min-width: 0;
       min-height: 0;
       overflow-y: auto;
@@ -779,22 +911,22 @@
       color: var(--lime);
     }
     .ed-title {
-      font: 700 clamp(26px, 2.5vw, 36px)/1.03 var(--sans);
-      letter-spacing: -.04em;
+      font: 700 clamp(22px, 2.15vw, 31px)/1.05 var(--sans);
+      letter-spacing: -.038em;
       color: #FFFFFF;
-      margin-top: 16px;
+      margin-top: 9px;
     }
     .ed-copy {
-      margin-top: 16px;
-      font: 400 15px/1.62 var(--sans);
+      margin-top: 9px;
+      font: 400 13.5px/1.48 var(--sans);
       color: rgba(255, 255, 255, .78);
-      max-width: 54ch;
+      max-width: 58ch;
     }
     .ed-lower {
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      margin-top: 20px;
+      gap: 9px;
+      margin-top: 2px;
     }
     .ed-dist {
       font: 600 10.5px/1 var(--mono);
@@ -1913,7 +2045,7 @@
           <span class="map-focus-stem" aria-hidden="true"></span>
           <button type="button" class="map-focus-dot" id="map-focus-dot" aria-label="Open selected event details"></button>
         </div>
-        <button type="button" class="map-zone-btn" id="zone-btn" title="Switch city node">BROOKLYN · NYC</button>
+        <button type="button" class="map-zone-btn" id="zone-btn" title="Explore any city worldwide">BROOKLYN · NYC</button>
         <div class="map-zoom-ctrl" role="group" aria-label="Map zoom controls">
           <button type="button" class="map-zoom-btn" id="zoom-in-btn" aria-label="Zoom in" title="Zoom in">+</button>
           <button type="button" class="map-zoom-btn" id="zoom-out-btn" aria-label="Zoom out" title="Zoom out">−</button>
@@ -1927,7 +2059,9 @@
         <div class="horizon-rail" id="horizon-rail">
           <div class="rail-bands">
             <button type="button" class="rail-locate-btn" id="locate-btn" title="Find public activity near your current location">⌖ NEAR ME</button>
-            <div class="sort-seg" id="desktop-sort-seg" role="group" aria-label="Sort order">
+            <div class="sort-seg" id="desktop-sort-seg" role="group" aria-label="Filter and sort">
+              <button type="button" data-free-toggle aria-pressed="false">FREE</button>
+              <span class="sort-divider">·</span>
               <button type="button" data-sort="nearest" aria-pressed="true">NEAREST</button>
               <span class="sort-sep">/</span>
               <button type="button" data-sort="time" aria-pressed="false">TIME</button>
@@ -1957,6 +2091,11 @@
                 <div class="fact"><b>WINDOW</b><span id="ed-window"></span></div>
                 <div class="fact"><b>HOST</b><span id="ed-host"></span></div>
                 <div class="fact"><b>PARTICIPATION</b><span id="ed-part"></span></div>
+              </div>
+              <div class="ctx-thread" id="ed-ctx" hidden>
+                <div class="ctx-kicker" id="ed-ctx-kicker"></div>
+                <p class="ctx-body" id="ed-ctx-body"></p>
+                <div class="ctx-links" id="ed-ctx-links"></div>
               </div>
             </div>
           </div>
@@ -2010,6 +2149,11 @@
               <div>WINDOW<strong id="m-window"></strong></div>
               <div>ENTRY<strong id="m-entry"></strong></div>
               <div>SOURCE<strong id="m-source"></strong></div>
+            </div>
+            <div class="ctx-thread" id="m-ctx" hidden>
+              <div class="ctx-kicker" id="m-ctx-kicker"></div>
+              <p class="ctx-body" id="m-ctx-body"></p>
+              <div class="ctx-links" id="m-ctx-links"></div>
             </div>
           </div>
         </div>
@@ -2131,7 +2275,10 @@
 
             <div class="post-line">
               <label for="post-ticket-url">LINK</label>
-              <input id="post-ticket-url" type="url" maxlength="240" placeholder="Ticket or RSVP page (optional)">
+              <div class="post-link-row">
+                <input id="post-ticket-url" type="url" maxlength="240" placeholder="Paste Luma, Eventbrite, or venue link to auto-fill">
+                <button type="button" class="post-autofill-btn" id="post-autofill-btn">AUTO-FILL</button>
+              </div>
             </div>
 
             <div class="post-line">
@@ -2147,6 +2294,28 @@
         </div>
       </div>
     </form>
+  </div>
+
+  <!-- Global City Explorer Modal (Search any city or country on Earth) -->
+  <div class="ck-modal" id="city-modal" hidden role="dialog" aria-modal="true" aria-label="Explore any city">
+    <div class="city-dialog">
+      <div class="ck-dialog-head">
+        <span>EXPLORE ANY CITY</span>
+        <button type="button" class="ck-dialog-close" data-close-modal="city-modal" aria-label="Close">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/>
+          </svg>
+        </button>
+      </div>
+      <div class="city-search-wrap">
+        <input class="city-search-input" id="city-search-input" type="search" autocomplete="off" placeholder="Search any city or country…">
+      </div>
+      <button type="button" class="city-locate-row" id="city-use-location">
+        <span>⌖ USE MY CURRENT LOCATION</span>
+        <span>AUTO</span>
+      </button>
+      <div class="city-results" id="city-results"></div>
+    </div>
   </div>
 
   <!-- Fullscreen Dithered Flyer Lightbox -->
@@ -2289,6 +2458,7 @@
     let currentZone = PRESET_ZONES.brooklyn;
     let currentHorizon = "now";
     let sortMode = "nearest"; // "nearest" (Grindr default: closest first) | "time" (chronological)
+    let freeOnly = false;
     let allZoneEvents = [];
     let visibleEvents = [];
     let isLoading = true;
@@ -2942,7 +3112,7 @@
         if (next.length > maxChars) break;
         out = next;
       }
-      out = out.replace(/\s+(?:at|in|on|of|to|for|with|from|by|the|a|an|and|or|&)$/i, "");
+      out = out.replace(/\s+(?:at|in|on|of|to|for|with|from|by|the|a|an|and|or|de|del|la|el|y|&)$/i, "");
       return out.replace(/[,;:\-–—&]+$/, "").trim() || words.slice(0, 3).join(" ");
     }
 
@@ -3428,7 +3598,7 @@
       const ref = getReferenceCoords();
       const enriched = allZoneEvents.map((e) => enrichEventFromPoint(e, ref));
       // Strict tab isolation: NOW = live & today ONLY, SOON = next 2 days ONLY, LATER = 3+ days ONLY
-      const list = enriched.filter((e) => e.horizon === currentHorizon);
+      const list = enriched.filter((e) => e.horizon === currentHorizon && (!freeOnly || e.isFree));
       // 1) LIVE NOW right this moment always first (closest -> farther)
       // 2) Earlier calendar day first (TODAY -> TUE -> WED -> THU -> FRI -> SAT -> SUN)
       // 3) Within each day:
@@ -3484,8 +3654,22 @@
       renderUI();
     }
 
+    function toggleFreeOnly() {
+      freeOnly = !freeOnly;
+      filterEventsForHorizon();
+      if (visibleEvents[0]) {
+        selectAndGlide(visibleEvents[0], false);
+      } else {
+        hasUserFocused = false;
+        renderUI();
+      }
+    }
+
     document.querySelectorAll("#desktop-sort-seg button[data-sort]").forEach((btn) => {
       btn.addEventListener("click", () => setSortMode(btn.dataset.sort));
+    });
+    document.querySelectorAll("#desktop-sort-seg button[data-free-toggle]").forEach((btn) => {
+      btn.addEventListener("click", toggleFreeOnly);
     });
 
     function renderUI() {
@@ -3494,6 +3678,9 @@
       document.getElementById("post-head-label").textContent = `POST · ${currentZone.shortLabel || currentZone.label}`;
       document.querySelectorAll("#desktop-sort-seg button[data-sort]").forEach((b) =>
         b.setAttribute("aria-pressed", String(b.dataset.sort === sortMode))
+      );
+      document.querySelectorAll("#desktop-sort-seg button[data-free-toggle]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(freeOnly))
       );
 
       // 1. Desktop 5-Column Proximity Strip
@@ -3607,9 +3794,10 @@
 
         const b = document.createElement("div");
         b.className = "m-band-bar";
-        b.innerHTML = `<button type="button" class="rail-locate-btn${localUserCoords ? " is-active" : ""}" id="m-locate-btn">${localUserCoords ? "⌖ LOCAL" : "⌖ NEAR ME"}</button><div class="sort-seg" role="group" aria-label="Sort order"><button type="button" data-sort="nearest" aria-pressed="${sortMode === "nearest"}">NEAREST</button><span class="sort-sep">/</span><button type="button" data-sort="time" aria-pressed="${sortMode === "time"}">TIME</button></div>`;
+        b.innerHTML = `<button type="button" class="rail-locate-btn${localUserCoords ? " is-active" : ""}" id="m-locate-btn">${localUserCoords ? "⌖ LOCAL" : "⌖ NEAR ME"}</button><div class="sort-seg" role="group" aria-label="Filter and sort"><button type="button" data-free-toggle aria-pressed="${freeOnly}">FREE</button><span class="sort-divider">·</span><button type="button" data-sort="nearest" aria-pressed="${sortMode === "nearest"}">NEAREST</button><span class="sort-sep">/</span><button type="button" data-sort="time" aria-pressed="${sortMode === "time"}">TIME</button></div>`;
         mobileListEl.appendChild(b);
         b.querySelector("#m-locate-btn").addEventListener("click", triggerLocate);
+        b.querySelector("[data-free-toggle]").addEventListener("click", toggleFreeOnly);
         b.querySelectorAll("button[data-sort]").forEach((btn) => {
           btn.addEventListener("click", () => setSortMode(btn.dataset.sort));
         });
@@ -3670,7 +3858,10 @@
         const distLine = formatDistanceContext(ev.distanceFeet);
         const act = externalActionFor(ev);
 
-        document.getElementById("ed-kicker-text").textContent = `${ev.statusLabel} · ${ev.pillar}`;
+        const themeTag = Array.isArray(ev.themes) && ev.themes.length
+          ? ev.themes.slice(0, 2).join(" · ")
+          : (ev.pillar || "CULTURE");
+        document.getElementById("ed-kicker-text").textContent = `${ev.statusLabel} · ${themeTag}`;
         document.getElementById("ed-title").textContent = ev.title;
         document.getElementById("ed-copy").textContent = ev.description;
         document.getElementById("ed-dist").textContent = distLine;
@@ -3703,7 +3894,7 @@
         document.getElementById("ac-foot").innerHTML = `${timingCountdownFor(ev)} · ${idx + 1} OF ${visibleEvents.length}<br>${coordLine}`;
 
         // Mobile Detail
-        document.getElementById("m-kicker-text").textContent = `${ev.statusLabel} · ${ev.pillar}`;
+        document.getElementById("m-kicker-text").textContent = `${ev.statusLabel} · ${themeTag}`;
         document.getElementById("m-title").textContent = ev.title;
         document.getElementById("m-copy").textContent = ev.description;
         document.getElementById("m-dist").textContent = distLine;
@@ -3711,6 +3902,7 @@
         document.getElementById("m-window").textContent = ev.shortWindow;
         document.getElementById("m-entry").textContent = ev.shortEntry || (ev.isFree ? "FREE" : "TICKETS");
         document.getElementById("m-source").textContent = ev.sourceName || "Live feed";
+        if (detailOpen) syncCulturalContext(ev);
 
         const mCta = document.getElementById("m-cta-btn");
         mCta.textContent = act.mobileLabel;
@@ -3754,6 +3946,58 @@
       try { window.webkit?.messageHandlers?.widgetNowDetail?.postMessage({ open: detailOpen }); } catch {}
     }
 
+    const contextCache = new Map();
+    let activeCtxId = "";
+
+    function applyContextUI(ctx) {
+      const pairs = [
+        { box: document.getElementById("ed-ctx"), kicker: document.getElementById("ed-ctx-kicker"), body: document.getElementById("ed-ctx-body"), links: document.getElementById("ed-ctx-links") },
+        { box: document.getElementById("m-ctx"), kicker: document.getElementById("m-ctx-kicker"), body: document.getElementById("m-ctx-body"), links: document.getElementById("m-ctx-links") },
+      ];
+      if (!ctx || (!ctx.wiki && !ctx.archiveItem)) {
+        for (const p of pairs) if (p.box) p.box.hidden = true;
+        return;
+      }
+      const subject = ctx.wiki?.subject || ctx.archiveItem?.title || "CULTURAL THREAD";
+      const summary = ctx.wiki?.summary || (ctx.archiveItem ? `Related public archive item (${ctx.archiveItem.mediaType}${ctx.archiveItem.year ? ` · ${ctx.archiveItem.year}` : ""}): ${ctx.archiveItem.title}.` : "");
+      const linkHtml = [
+        ctx.wiki?.url ? `<a href="${ctx.wiki.url}" target="_blank" rel="noopener noreferrer">WIKIPEDIA</a>` : "",
+        ctx.archiveItem?.url ? `<a href="${ctx.archiveItem.url}" target="_blank" rel="noopener noreferrer">INTERNET ARCHIVE</a>` : "",
+        `<a href="../wire/" target="_blank" rel="noopener noreferrer">CIRKULAR WIRE</a>`,
+      ].filter(Boolean).join("");
+      for (const p of pairs) {
+        if (!p.box) continue;
+        p.kicker.textContent = `GO DEEPER · ${subject}`;
+        p.body.textContent = summary;
+        p.links.innerHTML = linkHtml;
+        p.box.hidden = false;
+      }
+    }
+
+    async function syncCulturalContext(ev) {
+      if (!ev) { applyContextUI(null); return; }
+      const reqId = ev.id;
+      activeCtxId = reqId;
+      if (contextCache.has(reqId)) {
+        applyContextUI(contextCache.get(reqId));
+        return;
+      }
+      applyContextUI(null);
+      try {
+        const qs = new URLSearchParams({
+          context: ev.title || "",
+          host: ev.host || "",
+          pillar: ev.pillar || "",
+          themes: (ev.themes || []).join(","),
+        });
+        const res = await fetch(`/api/now?${qs.toString()}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        contextCache.set(reqId, data.context || null);
+        if (activeCtxId === reqId && detailOpen) applyContextUI(data.context || null);
+      } catch {}
+    }
+
     function setDetailOpen(open) {
       detailOpen = Boolean(open);
       shellEl.classList.toggle("is-detail-open", detailOpen);
@@ -3765,6 +4009,7 @@
         if (ev) {
           hasUserFocused = true;
           glideCameraTo(ev.lat, ev.lng, Math.max(currentZone.zoom || 12.6, 13.3));
+          syncCulturalContext(ev);
         }
       }
       drawOrganicMap(pulsePhase);
@@ -4026,18 +4271,108 @@
       renderUI();
     }
 
-    document.getElementById("zone-btn").addEventListener("click", () => {
+    // Global City Explorer (search any city or country on Earth — zero elitist city lock)
+    const cityModal = document.getElementById("city-modal");
+    const citySearchInput = document.getElementById("city-search-input");
+    const cityResultsEl = document.getElementById("city-results");
+    const GLOBAL_STARTER_CITIES = [
+      { name: "Brooklyn", region: "NY", country: "US", countryName: "United States", lat: 40.6950, lng: -73.9780, tz: "America/New_York", zonePreset: "brooklyn" },
+      { name: "Mexico City", region: "", country: "MX", countryName: "Mexico", lat: 19.4326, lng: -99.1332, tz: "America/Mexico_City" },
+      { name: "London", region: "", country: "GB", countryName: "United Kingdom", lat: 51.5220, lng: -0.0920, tz: "Europe/London", zonePreset: "london" },
+      { name: "Lagos", region: "", country: "NG", countryName: "Nigeria", lat: 6.4541, lng: 3.3947, tz: "Africa/Lagos" },
+      { name: "Berlin", region: "", country: "DE", countryName: "Germany", lat: 52.5180, lng: 13.4020, tz: "Europe/Berlin", zonePreset: "berlin" },
+      { name: "Tokyo", region: "", country: "JP", countryName: "Japan", lat: 35.6762, lng: 139.6503, tz: "Asia/Tokyo" },
+      { name: "São Paulo", region: "", country: "BR", countryName: "Brazil", lat: -23.5505, lng: -46.6333, tz: "America/Sao_Paulo" },
+      { name: "Seoul", region: "", country: "KR", countryName: "South Korea", lat: 37.5665, lng: 126.9780, tz: "Asia/Seoul" },
+    ];
+
+    function selectCityOption(c) {
+      cityModal.hidden = true;
       localUserCoords = null;
       locateBtn.textContent = "⌖ NEAR ME";
       locateBtn.classList.remove("is-active");
       hasUserFocused = false;
       setDetailOpen(false);
-      const idx = PRESET_ORDER.indexOf(currentZone.id);
-      const nextZone = PRESET_ORDER[(idx + 1) % PRESET_ORDER.length];
-      currentZone = PRESET_ZONES[nextZone];
-      snapCameraTo(currentZone.center[0], currentZone.center[1], currentZone.zoom);
-      loadLiveFeed(`/api/now?zone=${encodeURIComponent(nextZone)}`, false);
+      if (c.zonePreset && PRESET_ZONES[c.zonePreset]) {
+        currentZone = PRESET_ZONES[c.zonePreset];
+        snapCameraTo(currentZone.center[0], currentZone.center[1], currentZone.zoom);
+        loadLiveFeed(`/api/now?zone=${encodeURIComponent(c.zonePreset)}`, false);
+        return;
+      }
+      const cc = String(c.countryCode || c.country || "US").toUpperCase();
+      const label = c.label || `${c.name.toUpperCase()} · ${cc}`;
+      currentZone = {
+        id: `${c.name}-${cc}`.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        label,
+        shortLabel: c.name.toUpperCase(),
+        units: ["US", "LR", "MM"].includes(cc) ? "imperial" : "metric",
+        center: [c.lat, c.lng],
+        zoom: 12.5,
+        tz: c.tz || "UTC",
+      };
+      snapCameraTo(c.lat, c.lng, 12.5);
+      const qs = new URLSearchParams({
+        lat: String(c.lat),
+        lng: String(c.lng),
+        city: c.name,
+        country: cc,
+        tz: c.tz || "UTC",
+      });
+      if (c.region || c.admin1) qs.set("region", c.region || c.admin1);
+      loadLiveFeed(`/api/now?${qs.toString()}`, false);
+    }
+
+    function renderCityOptions(list, isSearch = false) {
+      cityResultsEl.classList.toggle("is-search", isSearch);
+      cityResultsEl.innerHTML = "";
+      if (!list.length) {
+        cityResultsEl.innerHTML = `<div style="padding:16px 18px;font:500 10px/1.4 var(--mono);letter-spacing:.12em;color:rgba(172,255,7,.55);grid-column:1/-1;">NO MATCHING CITIES FOUND</div>`;
+        return;
+      }
+      for (const c of list) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "city-opt";
+        const sub = isSearch
+          ? [c.admin1, c.country].filter(Boolean).join(" · ")
+          : (c.countryName || c.country);
+        btn.innerHTML = `<strong>${c.name}</strong><span>${sub}</span>`;
+        btn.addEventListener("click", () => selectCityOption(c));
+        cityResultsEl.appendChild(btn);
+      }
+    }
+
+    let citySearchTimer = 0;
+    citySearchInput.addEventListener("input", () => {
+      clearTimeout(citySearchTimer);
+      const q = citySearchInput.value.trim();
+      if (q.length < 2) {
+        renderCityOptions(GLOBAL_STARTER_CITIES, false);
+        return;
+      }
+      citySearchTimer = setTimeout(async () => {
+        try {
+          const res = await fetch(`/api/now?cities=${encodeURIComponent(q)}`);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (citySearchInput.value.trim() === q) {
+            renderCityOptions(data.cities || [], true);
+          }
+        } catch {}
+      }, 220);
     });
+
+    document.getElementById("zone-btn").addEventListener("click", () => {
+      citySearchInput.value = "";
+      renderCityOptions(GLOBAL_STARTER_CITIES, false);
+      cityModal.hidden = false;
+      setTimeout(() => citySearchInput.focus(), 40);
+    });
+    document.getElementById("city-use-location").addEventListener("click", () => {
+      cityModal.hidden = true;
+      triggerLocate();
+    });
+    cityModal.addEventListener("click", (e) => { if (e.target === cityModal) cityModal.hidden = true; });
 
     // Share button
     document.getElementById("ac-share-btn").addEventListener("click", async (e) => {
@@ -4132,6 +4467,54 @@
       handlePostFlyerFile(e.dataTransfer?.files?.[0]);
     });
 
+    // Paste-a-link Auto-Fill inside + POST
+    const postLinkInput = document.getElementById("post-ticket-url");
+    const postAutofillBtn = document.getElementById("post-autofill-btn");
+    async function runPostAutofill() {
+      const raw = postLinkInput.value.trim();
+      if (!/^https?:\/\//i.test(raw)) return;
+      postAutofillBtn.textContent = "READING…";
+      try {
+        const res = await fetch(`/api/now?extract=${encodeURIComponent(raw)}`);
+        if (res.ok) {
+          const d = await res.json();
+          if (d.title) document.getElementById("post-title").value = d.title;
+          if (d.place) document.getElementById("post-place").value = d.place;
+          if (d.window) document.getElementById("post-window").value = d.window;
+          if (d.entryNote) document.getElementById("post-entry").value = d.entryNote;
+          if (d.description) document.getElementById("post-desc").value = d.description;
+          if (d.pillar && postPillarSelect.querySelector(`option[value="${d.pillar}"]`)) {
+            postPillarSelect.value = d.pillar;
+            postPillar = d.pillar;
+          }
+          if (d.imageUrl) {
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+            img.onload = () => {
+              const aspect = (img.naturalWidth || 3) / (img.naturalHeight || 4);
+              pendingFlyerAspect = aspect;
+              const bmp = buildDitheredCanvas(aspect, 440, "color", (o, sw, sh) => o.drawImage(img, 0, 0, sw, sh));
+              blitBitmapToCanvas(postPreviewCanvas, bmp);
+              postDropzone.classList.add("has-flyer");
+            };
+            img.src = `/api/now?img=${encodeURIComponent(d.imageUrl)}`;
+          }
+          postAutofillBtn.textContent = "FILLED ✓";
+          setTimeout(() => { postAutofillBtn.textContent = "AUTO-FILL"; }, 1800);
+          return;
+        }
+      } catch {}
+      postAutofillBtn.textContent = "AUTO-FILL";
+    }
+    postAutofillBtn.addEventListener("click", runPostAutofill);
+    postLinkInput.addEventListener("paste", () => {
+      setTimeout(() => {
+        if (!document.getElementById("post-title").value.trim() && /^https?:\/\//i.test(postLinkInput.value.trim())) {
+          runPostAutofill();
+        }
+      }, 40);
+    });
+
     document.getElementById("post-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const title = document.getElementById("post-title").value.trim();
@@ -4219,6 +4602,7 @@
     window.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       if (!lightbox.hidden) lightbox.hidden = true;
+      else if (!cityModal.hidden) cityModal.hidden = true;
       else if (!postModal.hidden) postModal.hidden = true;
       else if (detailOpen) setDetailOpen(false);
       else if (hasUserFocused) { hasUserFocused = false; renderUI(); }
@@ -4355,6 +4739,7 @@
     const reqTab = (qs.get("tab") || "").toLowerCase();
     const reqSort = (qs.get("sort") || "").toLowerCase();
     if (reqSort === "time") sortMode = "time";
+    if (qs.get("free") === "1") freeOnly = true;
     if (reqTab === "soon" || reqTab === "later") {
       currentHorizon = reqTab;
       document.querySelectorAll(".seg button[data-horizon]").forEach((b) =>
@@ -4367,8 +4752,17 @@
     resizeMapCanvas();
     syncLoop();
 
-    const bootUrl = PRESET_ZONES[reqZone] ? `/api/now?zone=${encodeURIComponent(reqZone)}` : "/api/now";
+    const reqLat = qs.get("lat"), reqLng = qs.get("lng"), reqCity = qs.get("city");
+    const bootUrl = reqLat && reqLng
+      ? `/api/now?lat=${encodeURIComponent(reqLat)}&lng=${encodeURIComponent(reqLng)}${reqCity ? `&city=${encodeURIComponent(reqCity)}` : ""}${qs.get("country") ? `&country=${encodeURIComponent(qs.get("country"))}` : ""}${qs.get("tz") ? `&tz=${encodeURIComponent(qs.get("tz"))}` : ""}`
+      : PRESET_ZONES[reqZone]
+        ? `/api/now?zone=${encodeURIComponent(reqZone)}`
+        : "/api/now";
     loadLiveFeed(bootUrl, false).then(() => {
+      if (qs.get("cities") === "open") {
+        renderCityOptions(GLOBAL_STARTER_CITIES, false);
+        cityModal.hidden = false;
+      }
       if (initialHash) {
         const match = allZoneEvents.find((e) => e.id === initialHash);
         if (match) {
@@ -4386,6 +4780,7 @@
           snapCameraTo(match.lat, match.lng, Math.max(currentZone.zoom || 12.6, 13.3));
           requestVisibleTiles();
           renderUI();
+          syncCulturalContext(match);
         }
       } else if (reqFocus) {
         const match = allZoneEvents.find((e) => e.id === reqFocus) || visibleEvents[0];
@@ -4400,6 +4795,7 @@
           snapCameraTo(match.lat, match.lng, Math.max(currentZone.zoom || 12.6, 13.3));
           requestVisibleTiles();
           renderUI();
+          syncCulturalContext(match);
         }
       }
       feedBootDone = true;
