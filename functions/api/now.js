@@ -1246,11 +1246,12 @@ export async function onRequestGet({ request, env }) {
     const liveA = a.urgency === 0 ? 0 : 1;
     const liveB = b.urgency === 0 ? 0 : 1;
     if (liveA !== liveB) return liveA - liveB;
-    if (liveA === 0) return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
-    const slotA = Number.isFinite(a.startMs) ? Math.floor(a.startMs / 1800000) : 9e12;
-    const slotB = Number.isFinite(b.startMs) ? Math.floor(b.startMs / 1800000) : 9e12;
-    if (slotA !== slotB) return slotA - slotB;
-    return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
+    const distDiff = (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
+    if (Math.abs(distDiff) > 260) return distDiff;
+    const tA = Number.isFinite(a.startMs) ? a.startMs : 9e15;
+    const tB = Number.isFinite(b.startMs) ? b.startMs : 9e15;
+    if (tA !== tB) return tA - tB;
+    return distDiff;
   });
 
   // Keep distinct geographic venues per horizon so cards never repeat one address

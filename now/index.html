@@ -230,10 +230,10 @@
       bottom: 20px;
       display: inline-flex;
       align-items: stretch;
-      gap: 10px;
+      gap: 8px;
       width: max-content;
-      max-width: 248px;
-      padding: 6px 10px 6px 6px;
+      max-width: 244px;
+      padding: 6px;
       border-radius: 10px;
       background: var(--lime);
       border: 1px solid #050604;
@@ -853,9 +853,9 @@
       .map-zoom-btn { width: 26px; height: 26px; font-size: 13px; }
       .map-whisper { display: none; }
       .map-focus-pop {
-        max-width: 214px;
-        gap: 8px;
-        padding: 5px 8px 5px 5px;
+        max-width: 210px;
+        gap: 7px;
+        padding: 5px;
         border-radius: 9px;
       }
       .map-pop-thumb-wrap { width: 58px; height: 58px; border-radius: 5px; }
@@ -937,15 +937,15 @@
       }
       .now-shell.is-detail-open .top-bar {
         position: relative;
-        justify-content: center;
+        justify-content: flex-start;
+        gap: 14px;
       }
       .now-shell.is-detail-open .back-link {
-        position: absolute;
-        left: 14px;
+        position: static;
       }
       .now-shell.is-detail-open .map-stage { display: none; }
       .now-shell.is-detail-open .mobile-list { display: none; }
-      .now-shell.is-detail-open .mobile-close-btn { display: grid; }
+      .now-shell.is-detail-open .mobile-close-btn { display: none; }
       .now-shell.is-detail-open .lower-region { border-top: 0; }
       .now-shell.is-detail-open .mobile-detail {
         display: flex;
@@ -1102,6 +1102,7 @@
     html.app-embedded .mobile-list::-webkit-scrollbar { display: none; }
     html.app-embedded .now-shell.is-detail-open .map-stage,
     html.app-embedded .now-shell.is-detail-open .mobile-list { display: none; }
+    html.app-embedded .now-shell.is-detail-open .top-bar { justify-content: center; gap: 0; }
     html.app-embedded .now-shell.is-detail-open .mobile-close-btn { display: grid; }
     html.app-embedded .now-shell.is-detail-open .mobile-detail { display: flex; flex-direction: column; height: 100%; }
     html.app-embedded .now-shell.is-detail-open .detail-pager,
@@ -2018,10 +2019,52 @@
     const focusPopEl = document.getElementById("map-focus-pop");
     const focusDotEl = document.getElementById("map-focus-dot");
     const focusPopThumbCanvas = document.getElementById("map-pop-thumb");
+    const focusPopInfoEl = focusPopEl.querySelector(".map-pop-info");
     const focusPopKickerEl = document.getElementById("map-pop-kicker");
     const focusPopBlurbEl = document.getElementById("map-pop-blurb");
     const focusPopMetaEl = document.getElementById("map-pop-meta");
     let renderedPopThumbId = null;
+    let lastTightPopKey = "";
+
+    function measureTextMaxLineWidth(el, scale = 1) {
+      if (!el || !el.firstChild) return 0;
+      try {
+        const range = document.createRange();
+        // Select the Text node itself (not the block div) so getClientRects returns exact glyph line widths only
+        range.selectNodeContents(el.firstChild);
+        const rects = range.getClientRects();
+        let maxW = 0;
+        for (let i = 0; i < rects.length; i++) {
+          const w = rects[i].width / (scale || 1);
+          if (w > maxW) maxW = w;
+        }
+        return maxW;
+      } catch {
+        return el.offsetWidth;
+      }
+    }
+
+    function tightenPopInfoWidth(key) {
+      if (!focusPopInfoEl) return;
+      if (detailOpen) {
+        if (lastTightPopKey !== "detail") {
+          focusPopInfoEl.style.width = "";
+          lastTightPopKey = "detail";
+        }
+        return;
+      }
+      if (lastTightPopKey === key) return;
+      lastTightPopKey = key;
+      focusPopInfoEl.style.width = "";
+      const ow = focusPopEl.offsetWidth || 1;
+      const rw = focusPopEl.getBoundingClientRect().width || ow;
+      const scale = rw / ow || 1;
+      const kW = measureTextMaxLineWidth(focusPopKickerEl, scale);
+      const bW = measureTextMaxLineWidth(focusPopBlurbEl, scale);
+      const mW = focusPopMetaEl ? focusPopMetaEl.offsetWidth : 0;
+      const tight = Math.ceil(Math.max(kW, bW, mW)) + 1;
+      if (tight > 40) focusPopInfoEl.style.width = `${tight}px`;
+    }
 
     function fitPopPhrase(text, maxChars = 38) {
       let s = String(text || "").replace(/\s+/g, " ").trim();
@@ -2469,10 +2512,16 @@
         const dx = Math.max(22, Math.min(cw - 22, activeScreenPos.px));
         const dy = Math.max(24, Math.min(ch - 22, activeScreenPos.py));
         const ev = activeScreenPos.ev;
-        focusPopKickerEl.textContent = `${ev.pillar || "CULTURE"} · ${ev.shortEntry || (ev.isFree ? "FREE" : "TICKETS")}`;
-        focusPopBlurbEl.textContent = popSnippetFor(ev);
-        focusPopMetaEl.textContent = popMetaFor(ev);
+        const kickerTxt = `${ev.pillar || "CULTURE"} · ${ev.shortEntry || (ev.isFree ? "FREE" : "TICKETS")}`;
+        const blurbTxt = popSnippetFor(ev);
+        const metaTxt = popMetaFor(ev);
+        focusPopKickerEl.textContent = kickerTxt;
+        focusPopBlurbEl.textContent = blurbTxt;
+        focusPopMetaEl.textContent = metaTxt;
         renderSquarePopThumb(ev);
+
+        focusAnchorEl.hidden = false;
+        tightenPopInfoWidth(`${ev.id}|${cw < 820 ? "m" : "d"}|${metaTxt}`);
 
         focusAnchorEl.style.left = `${dx}px`;
         focusAnchorEl.style.top = `${dy}px`;
@@ -2480,7 +2529,8 @@
         const needBelow = !detailOpen && dy < (cw < 520 ? 94 : 112);
         focusAnchorEl.classList.toggle("is-below", needBelow);
 
-        const halfPop = detailOpen ? 96 : (cw < 520 ? 110 : 126);
+        const actualPopW = focusPopEl.offsetWidth || (detailOpen ? 192 : (cw < 520 ? 190 : 220));
+        const halfPop = actualPopW / 2;
         const rightGuard = cw < 520 ? 44 : 66;
         const leftGuard = 14;
         let popShift = 0;
@@ -2488,7 +2538,6 @@
         else if (dx + halfPop > cw - rightGuard) popShift = (cw - rightGuard) - (dx + halfPop);
         focusPopEl.style.marginLeft = `${Math.round(popShift)}px`;
 
-        focusAnchorEl.hidden = false;
         focusAnchorEl.classList.add("is-visible");
       } else {
         focusAnchorEl.classList.remove("is-visible");
@@ -2594,18 +2643,19 @@
       const enriched = allZoneEvents.map((e) => enrichEventFromPoint(e, ref));
       // Strict tab isolation: NOW = live & today ONLY, SOON = next 1-2 days ONLY, LATER = 3+ days ONLY
       const list = enriched.filter((e) => e.horizon === currentHorizon);
-      // True time-first + proximity order:
-      // 1) LIVE NOW right now comes first (closest -> farther)
-      // 2) Upcoming events ordered chronologically in 30-min slots (soonest time first; closest wins same slot)
+      // Distance-first order matching NEAR ME -> AROUND <CITY>:
+      // 1) LIVE NOW right this moment always first (closest -> farther)
+      // 2) Remaining events in this tab strictly closest -> farther (earliest time wins equal distance)
       visibleEvents = list.slice().sort((a, b) => {
         const liveA = statusUrgencyRank(a) === 0 ? 0 : 1;
         const liveB = statusUrgencyRank(b) === 0 ? 0 : 1;
         if (liveA !== liveB) return liveA - liveB;
-        if (liveA === 0) return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
-        const slotA = Number.isFinite(a.startMs) ? Math.floor(a.startMs / 1800000) : 9e12;
-        const slotB = Number.isFinite(b.startMs) ? Math.floor(b.startMs / 1800000) : 9e12;
-        if (slotA !== slotB) return slotA - slotB;
-        return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
+        const distDiff = (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
+        if (Math.abs(distDiff) > 260) return distDiff;
+        const tA = Number.isFinite(a.startMs) ? a.startMs : 9e15;
+        const tB = Number.isFinite(b.startMs) ? b.startMs : 9e15;
+        if (tA !== tB) return tA - tB;
+        return distDiff;
       });
       if (!visibleEvents.some((e) => e.id === selectedId)) {
         selectedId = visibleEvents[0]?.id || null;
@@ -2979,8 +3029,14 @@
       document.getElementById("brand-lockup").removeAttribute("href");
     }
 
-    // Back-arrow handoff inside Persistent Shell
+    // Back-arrow: returns to map from full detail view first; otherwise hands off to Persistent Shell or home
     document.getElementById("back-link").addEventListener("click", (e) => {
+      if (detailOpen) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setDetailOpen(false);
+        return;
+      }
       if (window.parent && window.parent !== window && window.parent.__ckShell) {
         e.preventDefault();
         e.stopImmediatePropagation();
