@@ -229,11 +229,12 @@
       left: 0;
       bottom: 20px;
       display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      max-width: 296px;
-      padding: 5px 7px 5px 5px;
-      border-radius: 8px;
+      align-items: stretch;
+      gap: 10px;
+      width: max-content;
+      max-width: 244px;
+      padding: 6px 10px 6px 6px;
+      border-radius: 10px;
       background: var(--lime);
       border: 1px solid #050604;
       color: #050604;
@@ -268,10 +269,10 @@
       transform: translateX(-50%) translateY(0) scale(1);
     }
     .map-pop-thumb-wrap {
-      width: 40px;
-      height: 40px;
-      border-radius: 5px;
-      border: 1px solid rgba(5, 6, 4, .35);
+      width: 72px;
+      height: 72px;
+      border-radius: 6px;
+      border: 1px solid rgba(5, 6, 4, .28);
       background: #050604;
       overflow: hidden;
       flex-shrink: 0;
@@ -285,46 +286,55 @@
     .map-pop-info {
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      justify-content: space-between;
       min-width: 0;
-      gap: 3px;
+      max-width: 146px;
+      padding: 2px 0;
+      gap: 4px;
     }
-    .map-pop-title {
-      font: 700 12px/1.15 var(--sans);
-      letter-spacing: -.018em;
+    .map-pop-kicker {
+      font: 700 8.5px/1 var(--mono);
+      letter-spacing: .10em;
+      text-transform: uppercase;
       color: #050604;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 174px;
     }
-    .map-pop-time {
+    .map-pop-blurb {
+      font: 600 11.5px/1.26 var(--sans);
+      letter-spacing: -.012em;
+      color: #050604;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .map-pop-meta {
       font: 600 8.5px/1 var(--mono);
-      letter-spacing: .09em;
+      letter-spacing: .07em;
       text-transform: uppercase;
-      color: rgba(5, 6, 4, .72);
+      color: rgba(5, 6, 4, .64);
       white-space: nowrap;
-    }
-    .map-pop-dist {
-      flex-shrink: 0;
-      padding: 5px 7px;
-      border-radius: 5px;
-      background: #050604;
-      color: #FFFFFF;
-      font: 600 9.5px/1 var(--mono);
-      letter-spacing: .08em;
-      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     /* Ultra-compact mode on the shorter map strip while full detail sheet is already open */
     .now-shell.is-detail-open .map-focus-pop {
-      padding: 4px 5px 4px 10px;
-      gap: 8px;
+      padding: 5px 9px;
+      border-radius: 7px;
+      gap: 0;
     }
     .now-shell.is-detail-open .map-pop-thumb-wrap,
-    .now-shell.is-detail-open .map-pop-time { display: none; }
-    .now-shell.is-detail-open .map-pop-title { font-size: 11px; max-width: 185px; }
-    .now-shell.is-detail-open .map-pop-dist { padding: 4px 6px; }
+    .now-shell.is-detail-open .map-pop-blurb { display: none; }
+    .now-shell.is-detail-open .map-pop-info {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      max-width: 220px;
+      padding: 0;
+    }
 
     .map-zone-btn {
       position: absolute;
@@ -832,14 +842,16 @@
       .map-zoom-btn { width: 26px; height: 26px; font-size: 13px; }
       .map-whisper { display: none; }
       .map-focus-pop {
-        max-width: 244px;
-        gap: 7px;
-        padding: 4px 6px 4px 4px;
+        max-width: 214px;
+        gap: 8px;
+        padding: 5px 8px 5px 5px;
+        border-radius: 9px;
       }
-      .map-pop-thumb-wrap { width: 34px; height: 34px; border-radius: 4px; }
-      .map-pop-title { font-size: 11px; max-width: 126px; }
-      .map-pop-time { font-size: 8px; }
-      .map-pop-dist { padding: 4px 6px; font-size: 8.5px; }
+      .map-pop-thumb-wrap { width: 58px; height: 58px; border-radius: 5px; }
+      .map-pop-info { max-width: 132px; gap: 3px; padding: 1px 0; }
+      .map-pop-kicker { font-size: 8px; }
+      .map-pop-blurb { font-size: 10.5px; line-height: 1.24; }
+      .map-pop-meta { font-size: 8px; }
       .horizon-rail { display: none !important; }
       .detail-sheet { display: none !important; }
       .lower-region { border-top: 1px solid var(--rule); background: var(--black); }
@@ -1278,13 +1290,13 @@
       <div class="map-focus-anchor" id="map-focus-anchor" hidden>
         <div class="map-focus-pop" id="map-focus-pop" role="button" tabindex="0" aria-label="Open event details">
           <div class="map-pop-thumb-wrap">
-            <canvas id="map-pop-thumb" width="84" height="84"></canvas>
+            <canvas id="map-pop-thumb" width="144" height="144"></canvas>
           </div>
           <div class="map-pop-info">
-            <div class="map-pop-title" id="map-pop-title"></div>
-            <div class="map-pop-time" id="map-pop-time"></div>
+            <div class="map-pop-kicker" id="map-pop-kicker"></div>
+            <div class="map-pop-blurb" id="map-pop-blurb"></div>
+            <div class="map-pop-meta" id="map-pop-meta"></div>
           </div>
-          <span class="map-pop-dist" id="map-pop-dist"></span>
         </div>
         <span class="map-focus-stem" aria-hidden="true"></span>
         <button type="button" class="map-focus-dot" id="map-focus-dot" aria-label="Open selected event details"></button>
@@ -1343,16 +1355,13 @@
               <span class="price-big" id="ac-price"></span>
               <span class="price-sub" id="ac-price-sub"></span>
             </div>
-            <a class="btn-primary" id="ac-primary-btn" href="#" target="_blank" rel="noopener noreferrer">GET TICKETS ↗</a>
+            <a class="btn-primary" id="ac-primary-btn" href="#" target="_blank" rel="noopener noreferrer">GET TICKETS</a>
             <div class="action-pair">
-              <a class="btn-outline" id="ac-dir-btn" href="#" target="_blank" rel="noopener noreferrer">DIRECTIONS ↗</a>
+              <a class="btn-outline" id="ac-dir-btn" href="#" target="_blank" rel="noopener noreferrer">DIRECTIONS</a>
               <button type="button" class="btn-outline" id="ac-share-btn">SHARE</button>
             </div>
           </div>
-          <div class="action-foot" id="ac-foot">
-            DIRECT VENUE LINK · NO PAYMENTS ON CIRKULAR<br>
-            PUBLIC ACTIVITY ONLY · ZERO TRACKING
-          </div>
+          <div class="action-foot" id="ac-foot"></div>
         </div>
       </div>
 
@@ -1392,15 +1401,15 @@
         <button type="button" data-horizon="later" aria-pressed="false">LATER</button>
       </div>
       <div class="detail-pager">
-        <button type="button" id="btn-prev-event">← PREV EVENT</button>
+        <button type="button" id="btn-prev-event">PREVIOUS EVENT</button>
         <span style="opacity:.38">|</span>
-        <button type="button" id="btn-next-event">NEXT EVENT →</button>
+        <button type="button" id="btn-next-event">NEXT EVENT</button>
       </div>
       <button type="button" class="post-pill" id="btn-open-post">+ POST</button>
 
       <div class="m-detail-foot">
-        <a class="m-cta" id="m-cta-btn" href="#" target="_blank" rel="noopener noreferrer">GET TICKETS ↗</a>
-        <a class="m-dir" id="m-dir-btn" href="#" target="_blank" rel="noopener noreferrer">DIRECTIONS ↗</a>
+        <a class="m-cta" id="m-cta-btn" href="#" target="_blank" rel="noopener noreferrer">GET TICKETS</a>
+        <a class="m-dir" id="m-dir-btn" href="#" target="_blank" rel="noopener noreferrer">DIRECTIONS</a>
       </div>
     </footer>
   </div>
@@ -1982,17 +1991,40 @@
     const focusPopEl = document.getElementById("map-focus-pop");
     const focusDotEl = document.getElementById("map-focus-dot");
     const focusPopThumbCanvas = document.getElementById("map-pop-thumb");
-    const focusPopTimeEl = document.getElementById("map-pop-time");
-    const focusPopTitleEl = document.getElementById("map-pop-title");
-    const focusPopDistEl = document.getElementById("map-pop-dist");
+    const focusPopKickerEl = document.getElementById("map-pop-kicker");
+    const focusPopBlurbEl = document.getElementById("map-pop-blurb");
+    const focusPopMetaEl = document.getElementById("map-pop-meta");
     let renderedPopThumbId = null;
+
+    function popSnippetFor(ev) {
+      const desc = String(ev.description || "").trim();
+      const titleLow = String(ev.title || "").trim().toLowerCase().slice(0, 22);
+      const isBoilerplate = !desc
+        || (titleLow && desc.toLowerCase().startsWith(titleLow))
+        || /full details and rsvp hosted directly/i.test(desc);
+      if (!isBoilerplate) return desc;
+
+      const host = String(ev.host || "").trim();
+      const hasRealHost = host && !/^luma community host$/i.test(host) && host.toLowerCase() !== String(ev.shortPlace || "").toLowerCase();
+      const extraPlace = ev.place && ev.place.toLowerCase() !== String(ev.shortPlace || "").toLowerCase() ? ev.place : "";
+      if (hasRealHost && extraPlace) return `Hosted by ${host} · ${extraPlace}`;
+      if (hasRealHost) return `Hosted by ${host} · ${ev.isFree ? "Free RSVP" : "External tickets"}`;
+      if (extraPlace) return extraPlace;
+      return ev.participation || (ev.isFree ? "Open access · RSVP online" : "Tickets hosted by venue");
+    }
+
+    function popMetaFor(ev) {
+      const raw = String(ev.statusLabel || "").replace(/^TODAY\s*·\s*/i, "").replace(/^TOMORROW\s*·\s*/i, "TOM · ");
+      const dist = formatDistance(ev.distanceFeet);
+      return raw ? `${raw} · ${dist}` : dist;
+    }
 
     function renderSquarePopThumb(ev) {
       if (!focusPopThumbCanvas || !ev || renderedPopThumbId === ev.id) return;
       renderedPopThumbId = ev.id;
-      const S = 84;
+      const S = 144;
       const drawSquare = (drawFn) => {
-        const sw = 42, sh = 42;
+        const sw = 96, sh = 96;
         const off = document.createElement("canvas");
         off.width = sw; off.height = sh;
         const o = off.getContext("2d", { willReadFrequently: true });
@@ -2379,18 +2411,18 @@
         const dx = Math.max(22, Math.min(cw - 22, activeScreenPos.px));
         const dy = Math.max(24, Math.min(ch - 22, activeScreenPos.py));
         const ev = activeScreenPos.ev;
-        focusPopTimeEl.textContent = ev.statusLabel;
-        focusPopTitleEl.textContent = ev.title;
-        focusPopDistEl.textContent = formatDistance(ev.distanceFeet);
+        focusPopKickerEl.textContent = `${ev.pillar || "CULTURE"} · ${ev.shortEntry || (ev.isFree ? "FREE" : "TICKETS")}`;
+        focusPopBlurbEl.textContent = popSnippetFor(ev);
+        focusPopMetaEl.textContent = popMetaFor(ev);
         renderSquarePopThumb(ev);
 
         focusAnchorEl.style.left = `${dx}px`;
         focusAnchorEl.style.top = `${dy}px`;
 
-        const needBelow = !detailOpen && dy < (cw < 520 ? 74 : 84);
+        const needBelow = !detailOpen && dy < (cw < 520 ? 94 : 112);
         focusAnchorEl.classList.toggle("is-below", needBelow);
 
-        const halfPop = detailOpen ? 120 : (cw < 520 ? 124 : 150);
+        const halfPop = detailOpen ? 96 : (cw < 520 ? 110 : 126);
         const rightGuard = cw < 520 ? 44 : 66;
         const leftGuard = 14;
         let popShift = 0;
@@ -2456,15 +2488,47 @@
       return `https://maps.google.com/?q=${encodeURIComponent(`${ev.place}, ${currentZone.label}`)}`;
     }
 
+    function linkHostLabel(url) {
+      if (!url) return "";
+      try {
+        return new URL(url).hostname.replace(/^www\./i, "").toUpperCase();
+      } catch {
+        return "";
+      }
+    }
+
+    function compassBearing(fromLat, fromLng, toLat, toLng) {
+      const dLat = toLat - fromLat;
+      const dLng = (toLng - fromLng) * Math.cos(((fromLat + toLat) * Math.PI) / 360);
+      if (Math.hypot(dLat, dLng) < 0.0008) return "NEAR CENTER";
+      const deg = (Math.atan2(dLng, dLat) * 180 / Math.PI + 360) % 360;
+      const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+      return dirs[Math.round(deg / 45) % 8];
+    }
+
+    function timingCountdownFor(ev) {
+      if (statusUrgencyRank(ev) === 0) return "HAPPENING RIGHT NOW";
+      if (!Number.isFinite(ev.startMs)) return ev.shortWindow || "UPCOMING";
+      const diffMin = Math.round((ev.startMs - Date.now()) / 60000);
+      if (diffMin <= 0) return "STARTING NOW";
+      if (diffMin < 60) return `STARTS IN ${diffMin}M`;
+      const hrs = Math.floor(diffMin / 60);
+      const rem = diffMin % 60;
+      if (hrs < 24) return rem ? `STARTS IN ${hrs}H ${rem}M` : `STARTS IN ${hrs}H`;
+      const days = Math.round(hrs / 24);
+      return days === 1 ? "TOMORROW" : `IN ${days} DAYS`;
+    }
+
     function externalActionFor(ev) {
       const extUrl = ev.ticketUrl || ev.sourceUrl;
+      const domain = linkHostLabel(extUrl);
       if (extUrl && !ev.isFree) {
-        return { hasExternal: true, label: "GET TICKETS ↗", mobileLabel: "GET TICKETS ↗", href: extUrl, sub: "HOSTED EXTERNALLY BY VENUE" };
+        return { hasExternal: true, label: "GET TICKETS", mobileLabel: "GET TICKETS", href: extUrl, sub: domain ? `OPENS ${domain}` : "VENUE TICKET PAGE" };
       }
       if (extUrl && ev.isFree) {
-        return { hasExternal: true, label: "EVENT LINK / RSVP ↗", mobileLabel: "EVENT LINK ↗", href: extUrl, sub: "FREE · OFFICIAL EVENT PAGE" };
+        return { hasExternal: true, label: "EVENT LINK / RSVP", mobileLabel: "EVENT LINK", href: extUrl, sub: domain ? `OPENS ${domain}` : "OFFICIAL EVENT PAGE" };
       }
-      return { hasExternal: false, label: "DIRECTIONS ↗", mobileLabel: "DIRECTIONS ↗", href: mapsUrlFor(ev), sub: "OPEN DOOR · NO RSVP NEEDED" };
+      return { hasExternal: false, label: "DIRECTIONS", mobileLabel: "DIRECTIONS", href: mapsUrlFor(ev), sub: "OPEN DOOR · NO RSVP" };
     }
 
     function filterEventsForHorizon() {
@@ -2640,9 +2704,9 @@
         document.getElementById("ed-host").textContent = ev.host;
         document.getElementById("ed-part").textContent = ev.participation;
 
-        document.getElementById("ac-label").textContent = ev.isFree ? "OPEN ACCESS" : "EXTERNAL TICKETS";
+        document.getElementById("ac-label").textContent = ev.pillar || "CULTURE";
         document.getElementById("ac-source").textContent = ev.sourceName || "LIVE FEED";
-        document.getElementById("ac-price").textContent = ev.priceLabel || (ev.isFree ? "FREE" : "TICKETS");
+        document.getElementById("ac-price").textContent = ev.shortEntry || (ev.isFree ? "FREE" : "TICKETS");
         document.getElementById("ac-price-sub").textContent = act.sub;
 
         const primaryBtn = document.getElementById("ac-primary-btn");
@@ -2653,6 +2717,16 @@
         dirBtn.hidden = !act.hasExternal;
         dirBtn.parentElement.style.gridTemplateColumns = act.hasExternal ? "1fr 1fr" : "1fr";
 
+        const idx = visibleEvents.findIndex((e) => e.id === ev.id);
+        const ref = getReferenceCoords();
+        const bearing = Number.isFinite(ev.lat) && Number.isFinite(ev.lng)
+          ? compassBearing(ref[0], ref[1], ev.lat, ev.lng)
+          : "";
+        const coordLine = Number.isFinite(ev.lat) && Number.isFinite(ev.lng)
+          ? `${Math.abs(ev.lat).toFixed(4)}°${ev.lat >= 0 ? "N" : "S"}, ${Math.abs(ev.lng).toFixed(4)}°${ev.lng >= 0 ? "E" : "W"}${bearing && bearing !== "NEAR CENTER" ? ` · ${bearing}` : ""}`
+          : ev.shortPlace;
+        document.getElementById("ac-foot").innerHTML = `${timingCountdownFor(ev)} · ${idx + 1} OF ${visibleEvents.length}<br>${coordLine}`;
+
         // Mobile Detail
         document.getElementById("m-kicker-text").textContent = `${ev.statusLabel} · ${ev.pillar}`;
         document.getElementById("m-title").textContent = ev.title;
@@ -2660,7 +2734,7 @@
         document.getElementById("m-dist").textContent = distLine;
         document.getElementById("m-place").textContent = ev.shortPlace;
         document.getElementById("m-window").textContent = ev.shortWindow;
-        document.getElementById("m-entry").textContent = ev.priceLabel || "FREE";
+        document.getElementById("m-entry").textContent = ev.shortEntry || (ev.isFree ? "FREE" : "TICKETS");
         document.getElementById("m-source").textContent = ev.sourceName || "Live feed";
 
         const mCta = document.getElementById("m-cta-btn");
@@ -2671,16 +2745,11 @@
         mDir.hidden = !act.hasExternal;
         mDir.parentElement.style.gridTemplateColumns = act.hasExternal ? "1fr auto" : "1fr";
 
-        // Next/Prev footer labels
-        const idx = visibleEvents.findIndex((e) => e.id === ev.id);
-        const nextEv = visibleEvents[(idx + 1) % visibleEvents.length];
-        document.getElementById("btn-next-event").textContent = nextEv ? `NEXT: ${nextEv.shortTitle.toUpperCase()} →` : "NEXT →";
-
         // Mac Micro-Pill
         document.getElementById("mmp-count").textContent = `${idx + 1}/${visibleEvents.length}`;
         document.getElementById("mmp-dist").textContent = `${formatDistance(ev.distanceFeet)} · ${ev.statusLabel}`;
         document.getElementById("mmp-title").textContent = ev.shortTitle;
-        document.getElementById("mmp-foot").textContent = `${ev.sourceName || ev.pillar} · ${ev.shortEntry} ↗`;
+        document.getElementById("mmp-foot").textContent = `${ev.sourceName || ev.pillar} · ${ev.shortEntry}`;
 
         renderDitheredFlyer(document.getElementById("desktop-flyer-canvas"), ev, "color", 420);
         renderDitheredFlyer(document.getElementById("mobile-flyer-canvas"), ev, "color", 320);
