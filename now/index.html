@@ -311,10 +311,16 @@
       overflow: hidden;
     }
     .map-pop-meta {
+      display: inline-block;
+      width: fit-content;
+      max-width: 100%;
+      padding: 3px 6px;
+      border-radius: 5px;
+      background: #050604;
+      color: #FFFFFF;
       font: 600 8.5px/1 var(--mono);
       letter-spacing: .07em;
       text-transform: uppercase;
-      color: rgba(5, 6, 4, .64);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -322,7 +328,8 @@
 
     /* Ultra-compact mode on the shorter map strip while full detail sheet is already open */
     .now-shell.is-detail-open .map-focus-pop {
-      padding: 5px 9px;
+      max-width: 300px;
+      padding: 4px 5px 4px 9px;
       border-radius: 7px;
       gap: 0;
     }
@@ -332,9 +339,10 @@
       flex-direction: row;
       align-items: center;
       gap: 8px;
-      max-width: 220px;
+      max-width: none;
       padding: 0;
     }
+    .now-shell.is-detail-open .map-pop-meta { flex-shrink: 0; }
 
     .map-zone-btn {
       position: absolute;
@@ -851,7 +859,7 @@
       .map-pop-info { max-width: 132px; gap: 3px; padding: 1px 0; }
       .map-pop-kicker { font-size: 8px; }
       .map-pop-blurb { font-size: 10.5px; line-height: 1.24; }
-      .map-pop-meta { font-size: 8px; }
+      .map-pop-meta { font-size: 7.5px; padding: 3px 5px; border-radius: 4px; }
       .horizon-rail { display: none !important; }
       .detail-sheet { display: none !important; }
       .lower-region { border-top: 1px solid var(--rule); background: var(--black); }
@@ -2534,20 +2542,19 @@
     function filterEventsForHorizon() {
       const ref = getReferenceCoords();
       const enriched = allZoneEvents.map((e) => enrichEventFromPoint(e, ref));
-      let list;
-      if (currentHorizon === "now") {
-        // Prioritize genuinely live/today activity; never mix THIS WEEK ahead of LIVE NOW
-        const liveOnly = enriched.filter((e) => e.horizon === "now");
-        list = liveOnly.length >= 5 ? liveOnly : enriched.filter((e) => e.horizon === "now" || e.horizon === "soon");
-      } else if (currentHorizon === "soon") {
-        list = enriched.filter((e) => e.horizon === "soon");
-        if (!list.length) list = enriched.filter((e) => e.horizon === "later");
-      } else {
-        list = enriched.filter((e) => e.horizon === "later");
-      }
-      visibleEvents = (list.length ? list : enriched).slice().sort((a, b) => {
-        const rankDiff = statusUrgencyRank(a) - statusUrgencyRank(b);
-        if (rankDiff !== 0) return rankDiff;
+      // Strict tab isolation: NOW = live & today ONLY, SOON = next 1-2 days ONLY, LATER = 3+ days ONLY
+      const list = enriched.filter((e) => e.horizon === currentHorizon);
+      // True time-first + proximity order:
+      // 1) LIVE NOW right now comes first (closest -> farther)
+      // 2) Upcoming events ordered chronologically in 30-min slots (soonest time first; closest wins same slot)
+      visibleEvents = list.slice().sort((a, b) => {
+        const liveA = statusUrgencyRank(a) === 0 ? 0 : 1;
+        const liveB = statusUrgencyRank(b) === 0 ? 0 : 1;
+        if (liveA !== liveB) return liveA - liveB;
+        if (liveA === 0) return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
+        const slotA = Number.isFinite(a.startMs) ? Math.floor(a.startMs / 1800000) : 9e12;
+        const slotB = Number.isFinite(b.startMs) ? Math.floor(b.startMs / 1800000) : 9e12;
+        if (slotA !== slotB) return slotA - slotB;
         return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
       });
       if (!visibleEvents.some((e) => e.id === selectedId)) {

@@ -344,7 +344,7 @@ function classifyRealTime(startMs, endMs, nowMs, tz = "America/New_York") {
 async function fetchLumaCity(slug, nowMs, tz) {
   if (!slug) return [];
   try {
-    const res = await fetch(`https://lu.ma/${encodeURIComponent(slug)}`, {
+    const res = await fetch(`https://luma.com/${encodeURIComponent(slug)}`, {
       signal: AbortSignal.timeout(4500),
       headers: { "User-Agent": BROWSER_UA, Accept: "text/html,application/xhtml+xml" },
     });
@@ -689,15 +689,16 @@ async function fetchFilmForumFeatured(nowMs, tz) {
     const keyWords = title.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
     const matchedLink = filmLinks.find((l) => keyWords.some((w) => l.label.includes(w)))?.url || "https://filmforum.org/now_playing";
 
-    // Honest theater hours check (12:00 PM – 11:00 PM ET)
+    // Honest theater hours check (12:00 PM – 11:00 PM ET) with accurate noon startMs
     const localHour = Number(new Date(nowMs).toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: tz }));
     const isTheaterOpen = localHour >= 12 && localHour < 23;
+    const noonStartMs = parseClockOffsetMs(localDayKey(nowMs, tz), "12:00 PM", tz);
 
     return [{
       id: `ff-featured-${slugifyCity(title).slice(0, 18)}`,
       horizon: "now",
       urgency: isTheaterOpen ? 0 : 2,
-      startMs: nowMs,
+      startMs: isTheaterOpen ? nowMs : (Number.isFinite(noonStartMs) ? noonStartMs : nowMs),
       title,
       shortTitle: truncate(title, 26),
       host: "Film Forum",
@@ -705,8 +706,8 @@ async function fetchFilmForumFeatured(nowMs, tz) {
       place: "Film Forum · 209 W Houston St",
       shortPlace: "West Village · Film Forum",
       window: "Daily showtimes · 12:00 PM — 10:30 PM",
-      shortWindow: "DAILY SHOWTIMES",
-      statusLabel: isTheaterOpen ? "LIVE NOW" : "TODAY · 12 PM",
+      shortWindow: "12:00 PM — 10:30 PM",
+      statusLabel: isTheaterOpen ? "LIVE NOW" : "TODAY · 12:00 PM",
       lat: 40.7285,
       lng: -74.0037,
       intensity: isTheaterOpen ? 0.94 : 0.80,
@@ -1098,6 +1099,7 @@ async function fetchLiveFeedsForZone(zone, refCenter, env) {
   if (lumaSlug) tasks.push(fetchLumaCity(lumaSlug, nowMs, tz));
   if (ebSlug) {
     tasks.push(
+      fetchEventbriteCategory(ebSlug, "events--today", nowMs, tz),
       fetchEventbriteCategory(ebSlug, "arts--events--this-week", nowMs, tz),
       fetchEventbriteCategory(ebSlug, "community--events--this-week", nowMs, tz)
     );
@@ -1128,7 +1130,7 @@ async function getCachedLiveFeeds(zone, refCenter, env) {
   const cellLng = Math.round(refCenter[1] * 50) / 50;
   const hasTm = Boolean(env?.TICKETMASTER_API_KEY);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v5/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
+  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v6/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -1241,9 +1243,13 @@ export async function onRequestGet({ request, env }) {
   }
 
   enrichedAll.sort((a, b) => {
-    const ua = Number.isFinite(a.urgency) ? a.urgency : 3;
-    const ub = Number.isFinite(b.urgency) ? b.urgency : 3;
-    if (ua !== ub) return ua - ub;
+    const liveA = a.urgency === 0 ? 0 : 1;
+    const liveB = b.urgency === 0 ? 0 : 1;
+    if (liveA !== liveB) return liveA - liveB;
+    if (liveA === 0) return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
+    const slotA = Number.isFinite(a.startMs) ? Math.floor(a.startMs / 1800000) : 9e12;
+    const slotB = Number.isFinite(b.startMs) ? Math.floor(b.startMs / 1800000) : 9e12;
+    if (slotA !== slotB) return slotA - slotB;
     return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
   });
 
