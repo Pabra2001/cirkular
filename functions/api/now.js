@@ -476,9 +476,10 @@ async function fetchTheSkint() {
       const priceM = plain.match(/\$\d+(?:-\$\d+)?/);
 
       const smartTitle = title.replace(/(^|[\s(\/-])([a-z])/g, (_, pre, ch) => pre + ch.toUpperCase());
+      const isOngoingNow = /thru|today|tonight|daily|ongoing/i.test(timePrefix);
       out.push({
         id: `skint-${hash.toString(36)}`,
-        horizon: /thru|today|tonight|fri|sat|sun|mon/i.test(timePrefix) ? "now" : "soon",
+        horizon: isOngoingNow ? "now" : "soon",
         title: truncate(smartTitle, 76),
         shortTitle: truncate(smartTitle, 26),
         host: "Curated via The Skint",
@@ -487,7 +488,7 @@ async function fetchTheSkint() {
         shortPlace: truncate(hood, 30),
         window: truncate(timePrefix.toUpperCase(), 42),
         shortWindow: truncate(timePrefix.toUpperCase(), 18),
-        statusLabel: /thru|today|tonight/i.test(timePrefix) ? "LIVE NOW" : "THIS WEEK",
+        statusLabel: isOngoingNow ? "LIVE NOW" : "THIS WEEK",
         lat,
         lng,
         intensity: 0.86,

@@ -82,6 +82,7 @@
 
     /* Top Bar — Desktop: ← left, CIRKULAR.now• right */
     .top-bar {
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -90,6 +91,19 @@
       border-bottom: 1px solid var(--rule-strong);
       z-index: 20;
     }
+    .mobile-close-btn {
+      display: none;
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 28px;
+      height: 28px;
+      place-items: center;
+      color: var(--lime);
+      z-index: 5;
+    }
+    .mobile-close-btn:hover { opacity: .72; }
     .back-link {
       color: var(--lime);
       display: inline-grid;
@@ -305,6 +319,36 @@
       transition: background .14s ease, color .14s ease;
     }
     .close-detail-btn:hover { background: var(--lime); color: #050604; }
+
+    /* Right-side Map Zoom Controls (+ / −) */
+    .map-zoom-ctrl {
+      position: absolute;
+      right: 26px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 8;
+      display: flex;
+      flex-direction: column;
+      background: rgba(5, 6, 4, .86);
+      border: 1px solid var(--rule);
+    }
+    .map-zoom-btn {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      font: 600 15px/1 var(--mono);
+      color: var(--lime);
+      transition: background .14s ease, color .14s ease;
+    }
+    .map-zoom-btn + .map-zoom-btn {
+      border-top: 1px solid var(--rule-soft);
+    }
+    .map-zoom-btn:hover {
+      background: var(--lime);
+      color: #050604;
+    }
+
     .now-shell.is-detail-open .close-detail-btn { display: inline-flex; align-items: center; gap: 6px; }
     .now-shell.is-detail-open .map-whisper,
     .now-shell.is-detail-open .map-locate-btn { display: none; }
@@ -331,11 +375,11 @@
     .now-shell.is-detail-open .horizon-rail { display: none; }
 
     .rail-bands {
-      display: grid;
-      grid-template-columns: 3fr 2fr;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       border-bottom: 1px solid var(--rule-soft);
       padding: 0 26px;
-      align-items: center;
       font: 600 9.5px/1 var(--mono);
       letter-spacing: .16em;
       text-transform: uppercase;
@@ -696,6 +740,8 @@
       .top-bar { padding: 0 16px; }
       .map-zone-btn { top: 10px; left: 14px; font-size: 9px; }
       .map-locate-btn { bottom: 10px; left: 14px; font-size: 8.5px; }
+      .map-zoom-ctrl { right: 12px; }
+      .map-zoom-btn { width: 26px; height: 26px; font-size: 13px; }
       .map-whisper { display: none; }
       .map-focus-pop { font-size: 10px; padding: 5px 9px; }
       .horizon-rail { display: none !important; }
@@ -770,6 +816,7 @@
       }
       .now-shell.is-detail-open .map-stage { display: none; }
       .now-shell.is-detail-open .mobile-list { display: none; }
+      .now-shell.is-detail-open .mobile-close-btn { display: grid; }
       .now-shell.is-detail-open .lower-region { border-top: 0; }
       .now-shell.is-detail-open .mobile-detail {
         display: flex;
@@ -920,12 +967,15 @@
     html.app-embedded .mobile-list::-webkit-scrollbar { display: none; }
     html.app-embedded .now-shell.is-detail-open .map-stage,
     html.app-embedded .now-shell.is-detail-open .mobile-list { display: none; }
+    html.app-embedded .now-shell.is-detail-open .mobile-close-btn { display: grid; }
     html.app-embedded .now-shell.is-detail-open .mobile-detail { display: flex; flex-direction: column; height: 100%; }
     html.app-embedded .now-shell.is-detail-open .detail-pager,
     html.app-embedded .now-shell.is-detail-open .post-pill { display: none; }
     html.app-embedded .now-shell.is-detail-open .m-detail-foot { display: grid; }
     html.app-embedded .map-zone-btn { top: 8px; left: 12px; font-size: 8.5px; }
     html.app-embedded .map-locate-btn { bottom: 8px; left: 12px; font-size: 8.5px; }
+    html.app-embedded .map-zoom-ctrl { right: 10px; }
+    html.app-embedded .map-zoom-btn { width: 25px; height: 25px; font-size: 13px; }
     html.app-embedded .m-flyer-zone { padding: 12px 14px; display: grid; place-items: center; }
     html.app-embedded .m-flyer { width: auto; height: auto; max-width: 100%; max-height: 176px; }
     html.app-embedded .m-flyer canvas { width: auto; height: auto; max-width: 100%; max-height: 174px; }
@@ -1116,6 +1166,11 @@
         <span class="wordmark-mask" role="img" aria-label="CIRKULAR"></span>
         <span class="dot-wrap"><span class="dot-suffix">.now</span><span class="live-dot" aria-hidden="true"></span></span>
       </a>
+      <button type="button" class="mobile-close-btn" id="mobile-close-btn" aria-label="Close details">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+          <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+        </svg>
+      </button>
     </header>
 
     <section class="map-stage" id="map-stage" aria-label="Live cultural activity map">
@@ -1130,6 +1185,10 @@
       </div>
       <button type="button" class="map-zone-btn" id="zone-btn" title="Switch city node">BROOKLYN · NYC</button>
       <button type="button" class="map-locate-btn" id="locate-btn" title="Find public activity near your current location">⌖ NEAR ME</button>
+      <div class="map-zoom-ctrl" role="group" aria-label="Map zoom controls">
+        <button type="button" class="map-zoom-btn" id="zoom-in-btn" aria-label="Zoom in" title="Zoom in">+</button>
+        <button type="button" class="map-zoom-btn" id="zoom-out-btn" aria-label="Zoom out" title="Zoom out">−</button>
+      </div>
       <button type="button" class="close-detail-btn" id="close-detail-btn">CLOSE DETAILS ×</button>
       <div class="map-whisper">PUBLIC ACTIVITY ONLY · ZERO DATA COLLECTED</div>
     </section>
@@ -1138,8 +1197,8 @@
       <!-- Desktop 5-Column Proximity Strip -->
       <div class="horizon-rail" id="horizon-rail">
         <div class="rail-bands">
-          <span id="band-left-label">NEAREST ACTIVITY</span>
-          <span id="band-right-label" style="padding-left:22px;">AROUND BROOKLYN</span>
+          <span id="band-left-label">NEAREST NOW</span>
+          <span id="band-right-label">AROUND BROOKLYN</span>
         </div>
         <div class="rail-cols" id="rail-cols" role="list"></div>
       </div>
@@ -1236,7 +1295,7 @@
 
       <div class="m-detail-foot">
         <a class="m-cta" id="m-cta-btn" href="#" target="_blank" rel="noopener noreferrer">GET TICKETS ↗</a>
-        <a class="m-dir" id="m-dir-btn" href="#" target="_blank" rel="noopener noreferrer">WALK ↗</a>
+        <a class="m-dir" id="m-dir-btn" href="#" target="_blank" rel="noopener noreferrer">DIRECTIONS ↗</a>
       </div>
     </footer>
   </div>
@@ -1374,10 +1433,17 @@
       return `${Math.max(0.2, f / 5280).toFixed(1)} MI`;
     }
 
-    function formatWalkTime(min) {
-      const m = Math.max(1, Math.round(Number(min) || 3));
-      if (m < 60) return `${m} MIN WALK`;
-      return `${Math.max(5, Math.round(m / 4))} MIN TRANSIT`;
+    function formatDistanceContext(feet) {
+      const d = formatDistance(feet);
+      return localUserCoords ? `${d} AWAY` : `${d} FROM ${currentZone.shortLabel || currentZone.label}`;
+    }
+
+    function statusUrgencyRank(ev) {
+      const lbl = String(ev?.statusLabel || "").toUpperCase();
+      if (lbl === "LIVE NOW" || lbl === "PLAYING NOW") return 0;
+      if (lbl === "TODAY" || /^IN \d+ (MIN|HR)/.test(lbl)) return 1;
+      if (lbl === "SOON" || lbl === "THIS WEEK") return 2;
+      return 3;
     }
 
     // -----------------------------------------------------------------------
@@ -2107,7 +2173,7 @@
 
     function mapsUrlFor(ev) {
       if (Number.isFinite(ev.lat) && Number.isFinite(ev.lng)) {
-        return `https://www.google.com/maps/dir/?api=1&destination=${ev.lat},${ev.lng}&travelmode=walking`;
+        return `https://www.google.com/maps/dir/?api=1&destination=${ev.lat},${ev.lng}`;
       }
       return `https://maps.google.com/?q=${encodeURIComponent(`${ev.place}, ${currentZone.label}`)}`;
     }
@@ -2120,18 +2186,28 @@
       if (extUrl && ev.isFree) {
         return { hasExternal: true, label: "EVENT LINK / RSVP ↗", mobileLabel: "EVENT LINK ↗", href: extUrl, sub: "FREE · OFFICIAL EVENT PAGE" };
       }
-      return { hasExternal: false, label: "WALK DIRECTIONS ↗", mobileLabel: "OPEN DOOR · WALK ↗", href: mapsUrlFor(ev), sub: "WALK-IN · NO RSVP NEEDED" };
+      return { hasExternal: false, label: "DIRECTIONS ↗", mobileLabel: "DIRECTIONS ↗", href: mapsUrlFor(ev), sub: "OPEN DOOR · NO RSVP NEEDED" };
     }
 
     function filterEventsForHorizon() {
       const ref = getReferenceCoords();
       const enriched = allZoneEvents.map((e) => enrichEventFromPoint(e, ref));
-      const list = enriched.filter((e) => {
-        if (currentHorizon === "now") return e.horizon === "now" || e.horizon === "soon";
-        if (currentHorizon === "soon") return e.horizon === "soon" || e.horizon === "later";
-        return e.horizon === "later" || e.horizon === "soon";
+      let list;
+      if (currentHorizon === "now") {
+        // Prioritize genuinely live/today activity; never mix THIS WEEK ahead of LIVE NOW
+        const liveOnly = enriched.filter((e) => e.horizon === "now");
+        list = liveOnly.length >= 5 ? liveOnly : enriched.filter((e) => e.horizon === "now" || e.horizon === "soon");
+      } else if (currentHorizon === "soon") {
+        list = enriched.filter((e) => e.horizon === "soon");
+        if (!list.length) list = enriched.filter((e) => e.horizon === "later");
+      } else {
+        list = enriched.filter((e) => e.horizon === "later");
+      }
+      visibleEvents = (list.length ? list : enriched).slice().sort((a, b) => {
+        const rankDiff = statusUrgencyRank(a) - statusUrgencyRank(b);
+        if (rankDiff !== 0) return rankDiff;
+        return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
       });
-      visibleEvents = (list.length ? list : enriched).slice().sort((a, b) => (a.distanceFeet || 0) - (b.distanceFeet || 0));
       if (!visibleEvents.some((e) => e.id === selectedId)) {
         selectedId = visibleEvents[0]?.id || null;
       }
@@ -2159,8 +2235,8 @@
       document.getElementById("zone-btn").textContent = currentZone.label;
       document.getElementById("post-head-label").textContent = `+ POST PUBLIC ACTIVITY · ${currentZone.shortLabel || currentZone.label}`;
 
-      const closestWalk = visibleEvents[0]?.walkMin || 10;
-      document.getElementById("band-left-label").textContent = closestWalk <= 10 ? "NEAREST · WALKABLE" : "NEAREST ACTIVITY";
+      const horizonLeft = currentHorizon === "now" ? "NEAREST NOW" : currentHorizon === "soon" ? "NEAREST SOON" : "NEAREST LATER";
+      document.getElementById("band-left-label").textContent = horizonLeft;
       document.getElementById("band-right-label").textContent = `AROUND ${currentZone.shortLabel || "THE CITY"}`;
 
       // 1. Desktop 5-Column Proximity Strip
@@ -2181,7 +2257,7 @@
       } else {
         for (const ev of visibleEvents.slice(0, 5)) {
           const active = hasUserFocused && ev.id === selectedId;
-          const dotCls = ev.horizon === "now" ? (ev.walkMin <= 10 ? "" : "mid") : "far";
+          const dotCls = statusUrgencyRank(ev) === 0 ? "" : statusUrgencyRank(ev) === 1 ? "mid" : "far";
           const col = document.createElement("div");
           col.className = `ev-col${active ? " is-active" : ""}`;
           col.setAttribute("role", "listitem");
@@ -2196,7 +2272,7 @@
               <div class="ev-loc">${ev.shortPlace}</div>
             </div>
             <div class="ev-foot">
-              <span>${formatWalkTime(ev.walkMin)}</span>
+              <span>${ev.sourceName || ev.pillar}</span>
               ${active
                 ? `<button type="button" class="ev-details-btn">DETAILS</button>`
                 : `<span>${ev.shortEntry}</span>`}
@@ -2227,7 +2303,7 @@
         }
       }
 
-      // 2. Mobile / CIRKULAR.app Banded List
+      // 2. Mobile / CIRKULAR.app Ordered List (strictly Live Now closest -> farther)
       mobileListEl.innerHTML = "";
       if (isLoading && !visibleEvents.length) {
         const msg = document.createElement("div");
@@ -2242,54 +2318,43 @@
         msg.textContent = `NO PUBLIC ACTIVITY IN ${currentZone.shortLabel || "AREA"} YET · TAP + POST`;
         mobileListEl.appendChild(msg);
       } else {
-        const closeEvs = visibleEvents.filter((e) => e.walkMin <= 18);
-        const nearEvs = visibleEvents.filter((e) => e.walkMin > 18);
-        const renderBand = (label, items) => {
-          if (!items.length) return;
-          const b = document.createElement("div");
-          b.className = "m-band";
-          b.textContent = label;
-          mobileListEl.appendChild(b);
-          for (const ev of items) {
-            const active = hasUserFocused && ev.id === selectedId;
-            const dotCls = ev.horizon === "now" ? (ev.walkMin <= 10 ? "" : "mid") : "far";
-            const row = document.createElement("button");
-            row.type = "button";
-            row.className = `m-row${active ? " is-active" : ""}`;
-            row.innerHTML = `
-              <div class="m-row-top">
-                <div class="m-row-l"><span class="dot ${dotCls}"></span><span class="m-row-t">${ev.shortTitle}</span></div>
-                <span class="m-row-d">${formatDistance(ev.distanceFeet)}</span>
-              </div>
-            `;
-            row.addEventListener("click", () => {
-              if (hasUserFocused && selectedId === ev.id) {
-                setDetailOpen(true);
-              } else {
-                selectAndGlide(ev, false);
-              }
-            });
-            mobileListEl.appendChild(row);
-          }
-        };
-        if (closeEvs.length && nearEvs.length) {
-          renderBand("NEAREST", closeEvs);
-          renderBand(`AROUND ${currentZone.shortLabel || "CITY"}`, nearEvs);
-        } else {
-          renderBand("NEAREST ACTIVITY", visibleEvents);
+        const b = document.createElement("div");
+        b.className = "m-band";
+        b.textContent = `${horizonLeft} · ${currentZone.shortLabel || currentZone.label}`;
+        mobileListEl.appendChild(b);
+        for (const ev of visibleEvents) {
+          const active = hasUserFocused && ev.id === selectedId;
+          const dotCls = statusUrgencyRank(ev) === 0 ? "" : statusUrgencyRank(ev) === 1 ? "mid" : "far";
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = `m-row${active ? " is-active" : ""}`;
+          row.innerHTML = `
+            <div class="m-row-top">
+              <div class="m-row-l"><span class="dot ${dotCls}"></span><span class="m-row-t">${ev.shortTitle}</span></div>
+              <span class="m-row-d">${formatDistance(ev.distanceFeet)}</span>
+            </div>
+          `;
+          row.addEventListener("click", () => {
+            if (hasUserFocused && selectedId === ev.id) {
+              setDetailOpen(true);
+            } else {
+              selectAndGlide(ev, false);
+            }
+          });
+          mobileListEl.appendChild(row);
         }
       }
 
       // 3. Populate Desktop & Mobile Detail Views + Mac Micro-Pill
       const ev = getSelectedEvent();
       if (ev) {
-        const distWalk = `${formatDistance(ev.distanceFeet)} · ${formatWalkTime(ev.walkMin)}`;
+        const distLine = formatDistanceContext(ev.distanceFeet);
         const act = externalActionFor(ev);
 
         document.getElementById("ed-kicker-text").textContent = `${ev.statusLabel} · ${ev.pillar}`;
         document.getElementById("ed-title").textContent = ev.title;
         document.getElementById("ed-copy").textContent = ev.description;
-        document.getElementById("ed-dist").textContent = distWalk;
+        document.getElementById("ed-dist").textContent = distLine;
         document.getElementById("ed-place").textContent = ev.place;
         document.getElementById("ed-window").textContent = ev.window;
         document.getElementById("ed-host").textContent = ev.host;
@@ -2312,7 +2377,7 @@
         document.getElementById("m-kicker-text").textContent = `${ev.statusLabel} · ${ev.pillar}`;
         document.getElementById("m-title").textContent = ev.title;
         document.getElementById("m-copy").textContent = ev.description;
-        document.getElementById("m-dist").textContent = distWalk;
+        document.getElementById("m-dist").textContent = distLine;
         document.getElementById("m-place").textContent = ev.shortPlace;
         document.getElementById("m-window").textContent = ev.shortWindow;
         document.getElementById("m-entry").textContent = ev.priceLabel || "FREE";
@@ -2430,6 +2495,18 @@
       }
     });
 
+    // Right-side Map Zoom Controls (+ / −) with buttery glide
+    document.getElementById("zoom-in-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      targetZoom = Math.min(15.4, (cameraAnimating ? targetZoom : mapZoom) + 0.85);
+      cameraAnimating = true;
+    });
+    document.getElementById("zoom-out-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      targetZoom = Math.max(10.6, (cameraAnimating ? targetZoom : mapZoom) - 0.85);
+      cameraAnimating = true;
+    });
+
     // Clicking the focused pop-up badge OR the clear focal dot opens full details
     focusPopEl.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -2467,6 +2544,7 @@
     });
 
     document.getElementById("close-detail-btn").addEventListener("click", () => setDetailOpen(false));
+    document.getElementById("mobile-close-btn").addEventListener("click", () => setDetailOpen(false));
 
     // In CIRKULAR.app, tapping the centered CIRKULAR.now• wordmark returns from detail to map
     document.getElementById("brand-lockup").addEventListener("click", (e) => {
@@ -2488,15 +2566,20 @@
       }
     }, true);
 
-    // Horizon tabs
+    // Horizon tabs — always select the #1 nearest activity in the chosen tab
     document.querySelectorAll(".seg button[data-horizon]").forEach((btn) => {
       btn.addEventListener("click", () => {
         currentHorizon = btn.dataset.horizon;
         document.querySelectorAll(".seg button[data-horizon]").forEach((b) =>
           b.setAttribute("aria-pressed", String(b === btn))
         );
-        hasUserFocused = false;
-        renderUI();
+        filterEventsForHorizon();
+        if (visibleEvents[0]) {
+          selectAndGlide(visibleEvents[0], false);
+        } else {
+          hasUserFocused = false;
+          renderUI();
+        }
       });
     });
 
@@ -2537,6 +2620,15 @@
         allZoneEvents = readLocalPosts(currentZone.id);
       }
       isLoading = false;
+      filterEventsForHorizon();
+      // Always auto-select the #1 nearest live activity so the map opens immediately focused
+      if (visibleEvents[0] && !detailOpen) {
+        selectedId = visibleEvents[0].id;
+        hasUserFocused = true;
+        focusIntensity = 1;
+        if (glide) glideCameraTo(visibleEvents[0].lat, visibleEvents[0].lng, Math.max(currentZone.zoom || 12.6, 13.0));
+        else snapCameraTo(visibleEvents[0].lat, visibleEvents[0].lng, Math.max(currentZone.zoom || 12.6, 13.0));
+      }
       requestVisibleTiles();
       renderUI();
     }
