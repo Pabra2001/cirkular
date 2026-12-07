@@ -228,35 +228,146 @@
       position: absolute;
       left: 0;
       bottom: 20px;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 4px 5px 4px 11px;
+      display: grid;
+      grid-template-columns: 60px minmax(0, 1fr);
+      gap: 10px;
+      align-items: stretch;
+      width: 286px;
+      padding: 8px;
+      border-radius: 10px;
       background: var(--lime);
       border: 1px solid #050604;
       color: #050604;
-      font: 700 11px/1.1 var(--sans);
-      letter-spacing: -.01em;
-      white-space: nowrap;
+      text-align: left;
       pointer-events: auto;
+      cursor: pointer;
       opacity: 0;
       transform-origin: bottom center;
-      transform: translateX(-50%) translateY(10px) scale(.76);
+      transform: translateX(-50%) translateY(10px) scale(.86);
       transition:
-        opacity .24s cubic-bezier(.22, 1, .36, 1) .10s,
-        transform .34s cubic-bezier(.22, 1.28, .36, 1) .10s;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, .72);
+        opacity .24s cubic-bezier(.22, 1, .36, 1) .08s,
+        transform .34s cubic-bezier(.22, 1.24, .36, 1) .08s;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, .78);
     }
     .map-focus-anchor.is-visible .map-focus-pop {
       opacity: 1;
       transform: translateX(-50%) translateY(0) scale(1);
     }
-    .map-focus-pop-dist {
-      font: 600 9.5px/1 var(--mono);
-      letter-spacing: .08em;
-      color: #FFFFFF;
+    .map-focus-anchor.is-below .map-focus-stem {
+      bottom: auto;
+      top: 6px;
+      transform-origin: top center;
+      background: linear-gradient(to bottom, rgba(255, 255, 255, .92), rgba(172, 255, 7, .92));
+    }
+    .map-focus-anchor.is-below .map-focus-pop {
+      bottom: auto;
+      top: 20px;
+      transform-origin: top center;
+      transform: translateX(-50%) translateY(-10px) scale(.86);
+    }
+    .map-focus-anchor.is-below.is-visible .map-focus-pop {
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+    .map-pop-thumb-wrap {
+      width: 60px;
+      height: 60px;
+      border-radius: 6px;
+      border: 1px solid #050604;
       background: #050604;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .map-pop-thumb-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+    .map-pop-info {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+      gap: 4px;
+    }
+    .map-pop-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font: 700 8.5px/1 var(--mono);
+      letter-spacing: .09em;
+      text-transform: uppercase;
+      color: rgba(5, 6, 4, .74);
+    }
+    .map-pop-title {
+      font: 700 12.5px/1.16 var(--sans);
+      letter-spacing: -.02em;
+      color: #050604;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .map-pop-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .map-pop-place {
+      font: 500 10px/1.1 var(--sans);
+      color: rgba(5, 6, 4, .76);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .map-pop-cta {
+      flex-shrink: 0;
+      padding: 4px 8px;
+      border-radius: 5px;
+      background: #050604;
+      color: #FFFFFF;
+      font: 700 8.5px/1 var(--mono);
+      letter-spacing: .11em;
+      text-transform: uppercase;
+      transition: opacity .14s ease;
+    }
+    .map-focus-pop:hover .map-pop-cta { opacity: .82; }
+
+    /* Compact tag mode on the shorter map strip while full detail sheet is already open */
+    .now-shell.is-detail-open .map-focus-pop {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      width: auto;
+      padding: 4px 5px 4px 10px;
+    }
+    .now-shell.is-detail-open .map-pop-thumb-wrap,
+    .now-shell.is-detail-open .map-pop-place,
+    .now-shell.is-detail-open .map-pop-cta,
+    .now-shell.is-detail-open .map-pop-time { display: none; }
+    .now-shell.is-detail-open .map-pop-info {
+      flex-direction: row-reverse;
+      align-items: center;
+      gap: 8px;
+    }
+    .now-shell.is-detail-open .map-pop-title {
+      font-size: 11px;
+      -webkit-line-clamp: 1;
+      white-space: nowrap;
+      max-width: 190px;
+    }
+    .now-shell.is-detail-open .map-pop-dist {
+      background: #050604;
+      color: #FFFFFF;
       padding: 4px 6px;
+      border-radius: 5px;
+      font-size: 9.5px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .map-zone-btn {
@@ -274,21 +385,27 @@
     }
     .map-zone-btn:hover { color: var(--lime); }
 
-    .map-locate-btn {
-      position: absolute;
-      bottom: 14px;
-      left: 26px;
-      z-index: 6;
-      font: 500 9.5px/1 var(--mono);
-      letter-spacing: .14em;
+    .rail-locate-btn {
+      font: 600 9.5px/1 var(--mono);
+      letter-spacing: .16em;
       text-transform: uppercase;
-      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .52);
-      background: rgba(0, 0, 0, .62);
-      padding: 5px 8px 5px 0;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .68);
+      padding: 4px 0;
       transition: color .15s ease;
     }
-    .map-locate-btn:hover,
-    .map-locate-btn.is-active { color: var(--lime); }
+    .rail-locate-btn:hover,
+    .rail-locate-btn.is-active { color: var(--lime); }
+
+    .m-band-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px 6px;
+      font: 600 9px/1 var(--mono);
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .48);
+    }
 
     .map-whisper {
       position: absolute;
@@ -537,6 +654,7 @@
       height: auto;
       max-width: 100%;
       max-height: 100%;
+      border-radius: 8px;
       border: 1px solid var(--rule);
       background: #020301;
       overflow: hidden;
@@ -757,7 +875,15 @@
       .map-zoom-ctrl { right: 12px; }
       .map-zoom-btn { width: 26px; height: 26px; font-size: 13px; }
       .map-whisper { display: none; }
-      .map-focus-pop { font-size: 10px; padding: 5px 9px; }
+      .map-focus-pop {
+        width: 238px;
+        grid-template-columns: 48px minmax(0, 1fr);
+        gap: 8px;
+        padding: 6px;
+      }
+      .map-pop-thumb-wrap { width: 48px; height: 48px; }
+      .map-pop-title { font-size: 11.5px; }
+      .map-pop-cta { padding: 3.5px 6px; font-size: 8px; }
       .horizon-rail { display: none !important; }
       .detail-sheet { display: none !important; }
       .lower-region { border-top: 1px solid var(--rule); background: var(--black); }
@@ -854,6 +980,7 @@
         height: auto;
         max-width: 100%;
         max-height: 220px;
+        border-radius: 8px;
         border: 1px solid var(--rule-soft);
         overflow: hidden;
         background: #020301;
@@ -1156,6 +1283,7 @@
       max-height: 82dvh;
       width: auto;
       height: auto;
+      border-radius: 8px;
       border: 1px solid var(--rule-strong);
       image-rendering: pixelated;
     }
@@ -1192,15 +1320,26 @@
     <section class="map-stage" id="map-stage" aria-label="Live cultural activity map">
       <canvas id="now-map"></canvas>
       <div class="map-focus-anchor" id="map-focus-anchor" hidden>
-        <button type="button" class="map-focus-pop" id="map-focus-pop">
-          <span id="map-pop-title"></span>
-          <span class="map-focus-pop-dist" id="map-pop-dist"></span>
-        </button>
+        <div class="map-focus-pop" id="map-focus-pop" role="button" tabindex="0" aria-label="Open event details">
+          <div class="map-pop-thumb-wrap">
+            <canvas id="map-pop-thumb" width="112" height="112"></canvas>
+          </div>
+          <div class="map-pop-info">
+            <div class="map-pop-meta">
+              <span class="map-pop-time" id="map-pop-time"></span>
+              <span class="map-pop-dist" id="map-pop-dist"></span>
+            </div>
+            <div class="map-pop-title" id="map-pop-title"></div>
+            <div class="map-pop-foot">
+              <span class="map-pop-place" id="map-pop-place"></span>
+              <span class="map-pop-cta">DETAILS</span>
+            </div>
+          </div>
+        </div>
         <span class="map-focus-stem" aria-hidden="true"></span>
         <button type="button" class="map-focus-dot" id="map-focus-dot" aria-label="Open selected event details"></button>
       </div>
       <button type="button" class="map-zone-btn" id="zone-btn" title="Switch city node">BROOKLYN · NYC</button>
-      <button type="button" class="map-locate-btn" id="locate-btn" title="Find public activity near your current location">⌖ NEAR ME</button>
       <div class="map-zoom-ctrl" role="group" aria-label="Map zoom controls">
         <button type="button" class="map-zoom-btn" id="zoom-in-btn" aria-label="Zoom in" title="Zoom in">+</button>
         <button type="button" class="map-zoom-btn" id="zoom-out-btn" aria-label="Zoom out" title="Zoom out">−</button>
@@ -1213,7 +1352,7 @@
       <!-- Desktop 5-Column Proximity Strip -->
       <div class="horizon-rail" id="horizon-rail">
         <div class="rail-bands">
-          <span id="band-left-label">NEAREST NOW</span>
+          <button type="button" class="rail-locate-btn" id="locate-btn" title="Find public activity near your current location">⌖ NEAR ME</button>
           <span id="band-right-label">AROUND BROOKLYN</span>
         </div>
         <div class="rail-cols" id="rail-cols" role="list"></div>
@@ -1655,6 +1794,37 @@
       return result;
     }
 
+    let tileRebuildTimer = 0;
+    function scheduleTileBasemapRefresh() {
+      basemapDirty = true;
+      if (tileRebuildTimer) return;
+      tileRebuildTimer = setTimeout(() => {
+        tileRebuildTimer = 0;
+        drawOrganicMap(pulsePhase);
+      }, 65);
+    }
+
+    function fetchTileIfNeeded(zTile, tx, ty) {
+      const key = `${zTile}/${tx}/${ty}`;
+      if (tileCache.has(key) || tileInflight.has(key)) return;
+      tileInflight.add(key);
+      const url = ofmTileTemplate.replace("{z}", zTile).replace("{x}", tx).replace("{y}", ty);
+      fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((buf) => {
+          if (!buf) return;
+          const decoded = decodeMVT(buf);
+          if (tileCache.size > 120) {
+            const firstKey = tileCache.keys().next().value;
+            tileCache.delete(firstKey);
+          }
+          tileCache.set(key, decoded);
+          scheduleTileBasemapRefresh();
+        })
+        .catch(() => {})
+        .finally(() => tileInflight.delete(key));
+    }
+
     function requestVisibleTiles() {
       const rect = mapCanvas.parentElement.getBoundingClientRect();
       const cw = rect.width, ch = rect.height;
@@ -1666,33 +1836,20 @@
       const halfW = (cw / 2) / scaleRatio;
       const halfH = (ch / 2) / scaleRatio;
       const maxT = Math.pow(2, zTile);
-      const x0 = Math.floor((cx - halfW) / 256);
-      const x1 = Math.floor((cx + halfW) / 256);
-      const y0 = Math.max(0, Math.floor((cy - halfH) / 256));
-      const y1 = Math.min(maxT - 1, Math.floor((cy + halfH) / 256));
 
-      for (let ty = y0; ty <= y1; ty++) {
-        for (let txRaw = x0; txRaw <= x1; txRaw++) {
+      const vx0 = Math.floor((cx - halfW) / 256);
+      const vx1 = Math.floor((cx + halfW) / 256);
+      const vy0 = Math.max(0, Math.floor((cy - halfH) / 256));
+      const vy1 = Math.min(maxT - 1, Math.floor((cy + halfH) / 256));
+
+      // Fetch visible tiles + 1-tile ring around viewport; parent fallback only for visible tiles
+      for (let ty = Math.max(0, vy0 - 1); ty <= Math.min(maxT - 1, vy1 + 1); ty++) {
+        for (let txRaw = vx0 - 1; txRaw <= vx1 + 1; txRaw++) {
           const tx = ((txRaw % maxT) + maxT) % maxT;
-          const key = `${zTile}/${tx}/${ty}`;
-          if (tileCache.has(key) || tileInflight.has(key)) continue;
-          tileInflight.add(key);
-          const url = ofmTileTemplate.replace("{z}", zTile).replace("{x}", tx).replace("{y}", ty);
-          fetch(url)
-            .then((r) => (r.ok ? r.arrayBuffer() : null))
-            .then((buf) => {
-              if (!buf) return;
-              const decoded = decodeMVT(buf);
-              if (tileCache.size > 56) {
-                const firstKey = tileCache.keys().next().value;
-                tileCache.delete(firstKey);
-              }
-              tileCache.set(key, decoded);
-              basemapDirty = true;
-              drawOrganicMap(pulsePhase);
-            })
-            .catch(() => {})
-            .finally(() => tileInflight.delete(key));
+          fetchTileIfNeeded(zTile, tx, ty);
+          if (zTile > 11 && ty >= vy0 && ty <= vy1 && txRaw >= vx0 && txRaw <= vx1) {
+            fetchTileIfNeeded(zTile - 1, tx >> 1, ty >> 1);
+          }
         }
       }
     }
@@ -1874,8 +2031,57 @@
     const focusAnchorEl = document.getElementById("map-focus-anchor");
     const focusPopEl = document.getElementById("map-focus-pop");
     const focusDotEl = document.getElementById("map-focus-dot");
+    const focusPopThumbCanvas = document.getElementById("map-pop-thumb");
+    const focusPopTimeEl = document.getElementById("map-pop-time");
     const focusPopTitleEl = document.getElementById("map-pop-title");
+    const focusPopPlaceEl = document.getElementById("map-pop-place");
     const focusPopDistEl = document.getElementById("map-pop-dist");
+    let renderedPopThumbId = null;
+
+    function renderSquarePopThumb(ev) {
+      if (!focusPopThumbCanvas || !ev || renderedPopThumbId === ev.id) return;
+      renderedPopThumbId = ev.id;
+      const S = 112;
+      const drawSquare = (drawFn) => {
+        const sw = 56, sh = 56;
+        const off = document.createElement("canvas");
+        off.width = sw; off.height = sh;
+        const o = off.getContext("2d", { willReadFrequently: true });
+        drawFn(o, sw, sh);
+        applyFloydSteinberg(o, sw, sh, "color");
+        const ctx = focusPopThumbCanvas.getContext("2d");
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, S, S);
+        ctx.drawImage(off, 0, 0, S, S);
+      };
+
+      const drawFallback = () => drawSquare((o, sw, sh) => drawProceduralPoster(o, sw, sh, ev));
+      const imgSrc = ev.flyerDataUrl
+        ? ev.flyerDataUrl
+        : ev.imageUrl
+          ? `/api/now?img=${encodeURIComponent(ev.imageUrl)}`
+          : null;
+
+      drawFallback();
+      if (!imgSrc) return;
+      const reqId = `${ev.id}:${imgSrc}`;
+      focusPopThumbCanvas.dataset.thumbReq = reqId;
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        if (focusPopThumbCanvas.dataset.thumbReq !== reqId) return;
+        const iw = img.naturalWidth || img.width || 1;
+        const ih = img.naturalHeight || img.height || 1;
+        const side = Math.min(iw, ih);
+        const sx = (iw - side) / 2;
+        const sy = (ih - side) / 2;
+        try {
+          drawSquare((o, sw, sh) => o.drawImage(img, sx, sy, side, side, 0, 0, sw, sh));
+        } catch {}
+      };
+      img.onerror = () => {};
+      img.src = imgSrc;
+    }
 
     // Offscreen low-res thermal heat buffer + cached OpenFreeMap vector basemap (60fps zero-lag pan/zoom!)
     const fieldCanvas = document.createElement("canvas");
@@ -1883,6 +2089,8 @@
     let fieldImg = null;
     let renderedFields = [];
 
+    // Oversized 1.35x offscreen vector basemap cache: zero black edges on pan/glide while staying lightweight
+    const BASEMAP_PAD = 1.35;
     const basemapCanvas = document.createElement("canvas");
     const basemapCtx = basemapCanvas.getContext("2d");
     let basemapDirty = true;
@@ -1895,11 +2103,13 @@
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = Math.max(1, Math.round(rect.width * dpr));
       const h = Math.max(1, Math.round(rect.height * dpr));
-      if (mapCanvas.width !== w || mapCanvas.height !== h) {
+      const bw = Math.round(w * BASEMAP_PAD);
+      const bh = Math.round(h * BASEMAP_PAD);
+      if (mapCanvas.width !== w || mapCanvas.height !== h || basemapCanvas.width !== bw || basemapCanvas.height !== bh) {
         mapCanvas.width = w;
         mapCanvas.height = h;
-        basemapCanvas.width = w;
-        basemapCanvas.height = h;
+        basemapCanvas.width = bw;
+        basemapCanvas.height = bh;
         basemapDirty = true;
       }
       // Compact smooth thermal buffer (bilinear upscale makes heat gradients silky and <0.2ms/frame)
@@ -1923,18 +2133,20 @@
     }
 
     function rebuildBasemap(W, H, dpr) {
+      const BW = basemapCanvas.width;
+      const BH = basemapCanvas.height;
       const ctx = basemapCtx;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = "#000000";
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(0, 0, BW, BH);
 
       const zTile = Math.max(10, Math.min(14, Math.floor(mapZoom)));
       const scaleRatio = Math.pow(2, mapZoom - zTile);
       const tilePx = 256 * scaleRatio * dpr;
       const centerWorldX = lngToWorldX(mapCenter[1], zTile);
       const centerWorldY = latToWorldY(mapCenter[0], zTile);
-      const cw = W / dpr, ch = H / dpr;
+      const cw = BW / dpr, ch = BH / dpr;
       const halfW = (cw / 2) / scaleRatio;
       const halfH = (ch / 2) / scaleRatio;
       const maxT = Math.pow(2, zTile);
@@ -1945,40 +2157,61 @@
 
       let drawnAny = false;
       const visibleTiles = [];
+      const usedParents = new Set();
+
       for (let ty = y0; ty <= y1; ty++) {
         for (let txRaw = x0; txRaw <= x1; txRaw++) {
           const tx = ((txRaw % maxT) + maxT) % maxT;
-          const tile = tileCache.get(`${zTile}/${tx}/${ty}`);
-          if (!tile) continue;
-          drawnAny = true;
-          const ox = (txRaw * 256 - centerWorldX) * scaleRatio * dpr + W / 2;
-          const oy = (ty * 256 - centerWorldY) * scaleRatio * dpr + H / 2;
-          visibleTiles.push({ tile, ox, oy });
+          const exact = tileCache.get(`${zTile}/${tx}/${ty}`);
+          if (exact) {
+            drawnAny = true;
+            const ox = (txRaw * 256 - centerWorldX) * scaleRatio * dpr + BW / 2;
+            const oy = (ty * 256 - centerWorldY) * scaleRatio * dpr + BH / 2;
+            visibleTiles.push({ tile: exact, ox, oy, pxSize: tilePx });
+          } else if (zTile > 10) {
+            // Instant parent-tile fallback so missing tiles NEVER show a black square!
+            const pz = zTile - 1;
+            const ptx = tx >> 1;
+            const pty = ty >> 1;
+            const pKey = `${pz}/${ptx}/${pty}`;
+            const parent = tileCache.get(pKey);
+            if (parent && !usedParents.has(pKey)) {
+              usedParents.add(pKey);
+              drawnAny = true;
+              const pScale = Math.pow(2, mapZoom - pz);
+              const pCenterX = lngToWorldX(mapCenter[1], pz);
+              const pCenterY = latToWorldY(mapCenter[0], pz);
+              const ptxRaw = Math.floor(txRaw / 2);
+              const ox = (ptxRaw * 256 - pCenterX) * pScale * dpr + BW / 2;
+              const oy = (pty * 256 - pCenterY) * pScale * dpr + BH / 2;
+              visibleTiles.push({ tile: parent, ox, oy, pxSize: 256 * pScale * dpr });
+            }
+          }
         }
       }
 
       if (!drawnAny) {
-        ctx.strokeStyle = "rgba(172, 255, 7, 0.035)";
+        ctx.strokeStyle = "rgba(172, 255, 7, 0.04)";
         ctx.lineWidth = 1;
         const g = Math.round(72 * dpr);
-        for (let x = g; x < W; x += g) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-        for (let y = g; y < H; y += g) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+        for (let x = g; x < BW; x += g) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, BH); ctx.stroke(); }
+        for (let y = g; y < BH; y += g) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(BW, y); ctx.stroke(); }
       } else {
-        const minSeg = 1.6 * dpr; // Skip sub-pixel noise segments for 3x faster vector rebuild
+        const minSeg = 1.6 * dpr;
         const traceLayer = (layerName, fillStyle, strokeStyle, lineWidth) => {
           ctx.beginPath();
-          for (const { tile, ox, oy } of visibleTiles) {
+          for (const { tile, ox, oy, pxSize } of visibleTiles) {
             const items = tile[layerName];
             if (!items || !items.length) continue;
             for (let i = 0; i < items.length; i++) {
               const pts = items[i].pts;
               if (pts.length < 4) continue;
-              let lx = ox + pts[0] * tilePx;
-              let ly = oy + pts[1] * tilePx;
+              let lx = ox + pts[0] * pxSize;
+              let ly = oy + pts[1] * pxSize;
               ctx.moveTo(lx, ly);
               for (let j = 2; j < pts.length; j += 2) {
-                const nx = ox + pts[j] * tilePx;
-                const ny = oy + pts[j + 1] * tilePx;
+                const nx = ox + pts[j] * pxSize;
+                const ny = oy + pts[j + 1] * pxSize;
                 if (j < pts.length - 2 && Math.abs(nx - lx) + Math.abs(ny - ly) < minSeg) continue;
                 ctx.lineTo(nx, ny);
                 lx = nx; ly = ny;
@@ -2005,37 +2238,36 @@
     }
 
     function drawVectorGeography(ctx, W, H, dpr) {
-      const now = performance.now();
-      const moved =
-        Math.abs(mapCenter[0] - basemapCenter[0]) > 0.00001 ||
-        Math.abs(mapCenter[1] - basemapCenter[1]) > 0.00001 ||
-        Math.abs(mapZoom - basemapZoom) > 0.002;
-      const inMotion = Boolean(dragState) || cameraAnimating;
-
-      // Rebuild crisp vector basemap immediately when idle/dirty, or throttled at 320ms during long pan/glide.
-      // Between rebuilds, blit the cached basemap with GPU translate/scale at locked 60fps (<0.15ms)!
-      if (basemapDirty || (moved && !inMotion) || (moved && now - lastBasemapBuild > 320)) {
-        rebuildBasemap(W, H, dpr);
-        ctx.drawImage(basemapCanvas, 0, 0);
-        return;
-      }
-
-      if (!moved) {
-        ctx.drawImage(basemapCanvas, 0, 0);
-        return;
-      }
-
+      const BW = basemapCanvas.width;
+      const BH = basemapCanvas.height;
       const scale = Math.pow(2, mapZoom - basemapZoom);
       const bx = lngToWorldX(basemapCenter[1], mapZoom);
       const by = latToWorldY(basemapCenter[0], mapZoom);
       const cx = lngToWorldX(mapCenter[1], mapZoom);
       const cy = latToWorldY(mapCenter[0], mapZoom);
-      const tx = W / 2 + (bx - cx) * dpr;
-      const ty = H / 2 + (by - cy) * dpr;
+      const shiftX = (bx - cx) * dpr;
+      const shiftY = (by - cy) * dpr;
+
+      const moved = Math.abs(shiftX) > 0.5 || Math.abs(shiftY) > 0.5 || Math.abs(scale - 1) > 0.002;
+      const inMotion = Boolean(dragState) || cameraAnimating;
+
+      // Only rebuild during motion if approaching the generous 1.35x buffer margin (zero black edges ever!)
+      const nearEdge =
+        Math.abs(shiftX) > W * 0.14 ||
+        Math.abs(shiftY) > H * 0.14 ||
+        scale > 1.24 ||
+        scale < 0.78;
+
+      if (basemapDirty || (moved && !inMotion) || (nearEdge && performance.now() - lastBasemapBuild > 120)) {
+        rebuildBasemap(W, H, dpr);
+        ctx.drawImage(basemapCanvas, (W - BW) / 2, (H - BH) / 2, BW, BH);
+        return;
+      }
+
       ctx.save();
-      ctx.translate(tx, ty);
+      ctx.translate(W / 2 + shiftX, H / 2 + shiftY);
       ctx.scale(scale, scale);
-      ctx.drawImage(basemapCanvas, -W / 2, -H / 2, W, H);
+      ctx.drawImage(basemapCanvas, -BW / 2, -BH / 2, BW, BH);
       ctx.restore();
     }
 
@@ -2192,18 +2424,34 @@
         ctx.restore();
       }
 
-      // 3. Position the SINGLE focused clear dot + pop-out label right at the brightest point (ONLY on click/selection!)
+      // 3. Position the SINGLE focused clear dot + rich square-flyer pop-out preview card (ONLY on focus!)
       if (hasUserFocused && activeScreenPos && !isOverview) {
         const cw = W / dpr, ch = H / dpr;
-        const dx = Math.max(24, Math.min(cw - 24, activeScreenPos.px));
-        const dy = Math.max(66, Math.min(ch - 22, activeScreenPos.py));
-        focusPopTitleEl.textContent = activeScreenPos.ev.shortTitle;
-        focusPopDistEl.textContent = formatDistance(activeScreenPos.ev.distanceFeet);
+        const dx = Math.max(22, Math.min(cw - 22, activeScreenPos.px));
+        const dy = Math.max(24, Math.min(ch - 22, activeScreenPos.py));
+        const ev = activeScreenPos.ev;
+        focusPopTimeEl.textContent = ev.statusLabel;
+        focusPopTitleEl.textContent = ev.title;
+        focusPopPlaceEl.textContent = ev.shortPlace;
+        focusPopDistEl.textContent = formatDistance(ev.distanceFeet);
+        renderSquarePopThumb(ev);
+
         focusAnchorEl.style.left = `${dx}px`;
         focusAnchorEl.style.top = `${dy}px`;
-        // Keep pop-up horizontally inside viewport even when dot sits near left/right edge
-        const popShift = dx < 120 ? 120 - dx : dx > cw - 120 ? (cw - 120) - dx : 0;
-        focusPopEl.style.marginLeft = `${popShift}px`;
+
+        // Flip card below the dot if dot sits too close to the top edge of the map
+        const needBelow = !detailOpen && dy < (cw < 520 ? 96 : 112);
+        focusAnchorEl.classList.toggle("is-below", needBelow);
+
+        // Keep full card comfortably inside left/right bounds (and away from right-side zoom buttons!)
+        const halfPop = detailOpen ? 120 : (cw < 520 ? 124 : 148);
+        const rightGuard = cw < 520 ? 44 : 66;
+        const leftGuard = 14;
+        let popShift = 0;
+        if (dx - halfPop < leftGuard) popShift = leftGuard - (dx - halfPop);
+        else if (dx + halfPop > cw - rightGuard) popShift = (cw - rightGuard) - (dx + halfPop);
+        focusPopEl.style.marginLeft = `${Math.round(popShift)}px`;
+
         focusAnchorEl.hidden = false;
         focusAnchorEl.classList.add("is-visible");
       } else {
@@ -2319,8 +2567,6 @@
       document.getElementById("zone-btn").textContent = currentZone.label;
       document.getElementById("post-head-label").textContent = `+ POST PUBLIC ACTIVITY · ${currentZone.shortLabel || currentZone.label}`;
 
-      const horizonLeft = currentHorizon === "now" ? "NEAREST NOW" : currentHorizon === "soon" ? "NEAREST SOON" : "NEAREST LATER";
-      document.getElementById("band-left-label").textContent = horizonLeft;
       document.getElementById("band-right-label").textContent = `AROUND ${currentZone.shortLabel || "THE CITY"}`;
 
       // 1. Desktop 5-Column Proximity Strip
@@ -2405,9 +2651,10 @@
         mobileListEl.appendChild(msg);
       } else {
         const b = document.createElement("div");
-        b.className = "m-band";
-        b.textContent = `${horizonLeft} · ${currentZone.shortLabel || currentZone.label}`;
+        b.className = "m-band-bar";
+        b.innerHTML = `<button type="button" class="rail-locate-btn${localUserCoords ? " is-active" : ""}" id="m-locate-btn">${localUserCoords ? "⌖ LOCAL" : "⌖ NEAR ME"}</button><span>AROUND ${currentZone.shortLabel || currentZone.label}</span>`;
         mobileListEl.appendChild(b);
+        b.querySelector("#m-locate-btn").addEventListener("click", triggerLocate);
         for (const ev of visibleEvents) {
           const active = hasUserFocused && ev.id === selectedId;
           const urg = statusUrgencyRank(ev);
@@ -2603,10 +2850,16 @@
       cameraAnimating = true;
     });
 
-    // Clicking the focused pop-up badge OR the clear focal dot opens full details
+    // Clicking the focused preview card OR the clear focal dot opens full details
     focusPopEl.addEventListener("click", (e) => {
       e.stopPropagation();
       setDetailOpen(true);
+    });
+    focusPopEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        setDetailOpen(true);
+      }
     });
     focusDotEl.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -2615,7 +2868,7 @@
 
     // Dynamic Any-City NEAR ME (rounds to ~1.1 km only for public feed query, keeps exact coords in browser RAM)
     const locateBtn = document.getElementById("locate-btn");
-    locateBtn.addEventListener("click", () => {
+    function triggerLocate() {
       if (!navigator.geolocation) {
         locateBtn.textContent = "⌖ UNAVAILABLE";
         return;
@@ -2637,7 +2890,8 @@
         },
         { enableHighAccuracy: false, timeout: 6000, maximumAge: 120000 }
       );
-    });
+    }
+    locateBtn.addEventListener("click", triggerLocate);
 
     document.getElementById("close-detail-btn").addEventListener("click", () => setDetailOpen(false));
     document.getElementById("mobile-close-btn").addEventListener("click", () => setDetailOpen(false));

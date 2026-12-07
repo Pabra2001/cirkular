@@ -71,7 +71,7 @@ const LUMA_CITY_SLUGS = [
 const IMPERIAL_COUNTRIES = new Set(["US", "LR", "MM"]);
 
 const NOISE_FILTER_RX =
-  /\b(webinar|virtual workshop|online event|zoom meeting|private equity|venture capital|fintech|vc late night|real estate investor|mortgage|wealth management|b2b saas|sales mixer|career fair|resume|office hours|bible study|prayer|apostolic|crypto trading|forex|day trading|prosecco.*cruise|booze cruise|speed dating|singles mixer|dentist|chiropractor|last day of|first day of|classes begin|reading period|final exam|academic calendar)\b/i;
+  /\b(webinar|virtual workshop|online event|zoom meeting|private equity|venture capital|fintech|vc late night|pitch night|applied ai|ai infrastructure|selling with ai|claude & coffee|founder.*mixer|startup.*mixer|real estate investor|mortgage|wealth management|b2b saas|sales mixer|career fair|resume|office hours|bible study|prayer|apostolic|crypto trading|forex|day trading|prosecco.*cruise|booze cruise|speed dating|singles mixer|strip club|stripper|male revue|dentist|chiropractor|last day of|first day of|classes begin|reading period|final exam|academic calendar|bodyweight|aerobics|zumba|shape up|bootcamp)\b/i;
 
 // ---------------------------------------------------------------------------
 // GEOMETRY, CITY SLUG & HONEST REAL-TIME CLOCK HELPERS
@@ -282,18 +282,26 @@ function localDayKey(ms, tz = "America/New_York") {
   }
 }
 
-// 100% HONEST REAL-CLOCK CLASSIFICATION:
-// Only says "LIVE NOW" when startMs <= nowMs <= endMs.
-// Events starting later today say "TODAY · 6:00 PM" (or "IN 45 MIN") — never falsely claiming LIVE NOW at 4 AM!
+function formatWeekday(ms, tz = "America/New_York") {
+  try {
+    return new Date(ms).toLocaleString("en-US", { weekday: "short", timeZone: tz }).toUpperCase();
+  } catch {
+    return "";
+  }
+}
+
+// 100% HONEST REAL-CLOCK CLASSIFICATION WITH EXACT START TIME:
+// - LIVE NOW only when start <= now <= end
+// - Later today -> TODAY · 6:00 PM (horizon: "now")
+// - Tomorrow & next 2 days -> TOMORROW · 7:00 PM / WED · 1:00 PM (horizon: "soon")
+// - 3+ days out -> THU · 6:30 PM / DEC 14 · 7:00 PM (horizon: "later")
 function classifyRealTime(startMs, endMs, nowMs, tz = "America/New_York") {
-  if (!Number.isFinite(startMs)) return { horizon: "soon", statusLabel: "TODAY", urgency: 2 };
+  if (!Number.isFinite(startMs)) return { horizon: "soon", statusLabel: "UPCOMING", urgency: 3 };
   const effectiveEnd = Number.isFinite(endMs) && endMs > startMs ? endMs : startMs + 2.5 * 3600 * 1000;
 
-  // Already ended
   if (effectiveEnd < nowMs - 15 * 60 * 1000) {
     return { horizon: "expired", statusLabel: "ENDED", urgency: 99 };
   }
-  // Happening RIGHT THIS MINUTE
   if (startMs <= nowMs && nowMs <= effectiveEnd) {
     return { horizon: "now", statusLabel: "LIVE NOW", urgency: 0 };
   }
@@ -307,22 +315,26 @@ function classifyRealTime(startMs, endMs, nowMs, tz = "America/New_York") {
     return { horizon: "now", statusLabel: hrs === 1 ? "IN 1 HR" : `IN ${hrs} HRS`, urgency: 1 };
   }
 
+  const clk = formatClock(startMs, tz);
   const todayStr = localDayKey(nowMs, tz);
   const startDayStr = localDayKey(startMs, tz);
   const tomorrowStr = localDayKey(nowMs + 86400000, tz);
 
   if (startDayStr === todayStr) {
-    const clk = formatClock(startMs, tz);
     return { horizon: "now", statusLabel: clk ? `TODAY · ${clk}` : "TODAY", urgency: 2 };
   }
   if (startDayStr === tomorrowStr) {
-    return { horizon: "soon", statusLabel: "TOMORROW", urgency: 3 };
+    return { horizon: "soon", statusLabel: clk ? `TOMORROW · ${clk}` : "TOMORROW", urgency: 3 };
   }
   const days = Math.max(2, Math.round((startMs - nowMs) / 86400000));
-  if (days <= 4) {
-    return { horizon: "soon", statusLabel: `IN ${days} DAYS`, urgency: 4 };
+  const wk = formatWeekday(startMs, tz);
+  if (days <= 3) {
+    return { horizon: "soon", statusLabel: clk ? `${wk} · ${clk}` : `IN ${days} DAYS`, urgency: 4 };
   }
-  return { horizon: "later", statusLabel: `IN ${days} DAYS`, urgency: 5 };
+  if (days <= 6) {
+    return { horizon: "later", statusLabel: clk ? `${wk} · ${clk}` : `IN ${days} DAYS`, urgency: 5 };
+  }
+  return { horizon: "later", statusLabel: formatDateAndTime(startMs, tz), urgency: 6 };
 }
 
 // ---------------------------------------------------------------------------
@@ -434,13 +446,38 @@ async function fetchLumaCity(slug, nowMs, tz) {
 }
 
 // ---------------------------------------------------------------------------
-// PRIMARY LIVE GLOBAL FEED #2: EVENTBRITE TODAY (ZERO API KEY, WORKS ANY CITY!)
-// Real today events, real distinct venues & coordinates, real poster artwork
+// PRIMARY LIVE GLOBAL FEED #2: EVENTBRITE ARTS & COMMUNITY THIS WEEK (EXACT CLOCK TIMES!)
+// Pulls curated arts & community-building listings across NOW, SOON, and LATER globally
 // ---------------------------------------------------------------------------
-async function fetchEventbriteToday(ebSlug, nowMs, tz) {
+function parseClockOffsetMs(dateYmd, timeStr, tz = "America/New_York") {
+  if (!dateYmd) return NaN;
+  const m = String(timeStr || "").match(/(\d{1,2}):(\d{2})\s*([AP]M)/i);
+  let hh = 18, mm = 0;
+  if (m) {
+    hh = Number(m[1]) % 12;
+    if (/pm/i.test(m[3])) hh += 12;
+    mm = Number(m[2]);
+  }
+  // Determine timezone UTC offset cleanly for NY/LA/CHI/LON/BER
+  const tzOffsetHours = {
+    "America/New_York": -5,
+    "America/Chicago": -6,
+    "America/Denver": -7,
+    "America/Los_Angeles": -8,
+    "Europe/London": 0,
+    "Europe/Berlin": 1,
+    "Europe/Paris": 1,
+    "Asia/Tokyo": 9,
+  }[tz] ?? -5;
+  const [y, mo, d] = dateYmd.split("-").map(Number);
+  if (!y || !mo || !d) return NaN;
+  return Date.UTC(y, mo - 1, d, hh - tzOffsetHours, mm, 0);
+}
+
+async function fetchEventbriteCategory(ebSlug, categoryPath, nowMs, tz) {
   if (!ebSlug) return [];
   try {
-    const res = await fetch(`https://www.eventbrite.com/d/${encodeURIComponent(ebSlug)}/events--today/`, {
+    const res = await fetch(`https://www.eventbrite.com/d/${encodeURIComponent(ebSlug)}/${categoryPath}/`, {
       signal: AbortSignal.timeout(4500),
       headers: { "User-Agent": BROWSER_UA, Accept: "text/html,application/xhtml+xml" },
     });
@@ -471,41 +508,55 @@ async function fetchEventbriteToday(ebSlug, nowMs, tz) {
       const lng = Number(geo.longitude);
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) continue;
 
-      const startRaw = String(ev.startDate || "");
-      const hasTime = /T\d{2}:\d{2}/.test(startRaw);
-      const startMs = hasTime ? Date.parse(startRaw) : Date.parse(`${startRaw}T18:00:00`);
-      const endRaw = String(ev.endDate || "");
-      const endMs = /T\d{2}:\d{2}/.test(endRaw) ? Date.parse(endRaw) : startMs + 3 * 3600 * 1000;
-      const timing = hasTime
-        ? classifyRealTime(startMs, endMs, nowMs, tz)
-        : { horizon: "now", statusLabel: "TODAY", urgency: 2 };
+      const url = sanitizeHttpUrl(ev.url);
+      // Extract exact clock time from the card HTML near this event's numeric ID!
+      let extractedTime = null;
+      const ebId = url?.match(/(\d{8,})$/)?.[1];
+      if (ebId) {
+        const idx = html.indexOf(`data-event-id="${ebId}"`);
+        const baseIdx = idx > 0 ? idx : html.indexOf(ebId);
+        if (baseIdx > 0) {
+          const cardSlice = html.slice(baseIdx, baseIdx + 5500).replace(/<[^>]+>/g, " ");
+          const tm = cardSlice.match(/\b(\d{1,2}:\d{2}\s*[AP]M)\b/i);
+          if (tm) extractedTime = tm[1].toUpperCase();
+        }
+      }
+
+      const startRaw = String(ev.startDate || "").slice(0, 10);
+      const hasIsoTime = /T\d{2}:\d{2}/.test(String(ev.startDate || ""));
+      const startMs = hasIsoTime
+        ? Date.parse(ev.startDate)
+        : extractedTime
+          ? parseClockOffsetMs(startRaw, extractedTime, tz)
+          : parseClockOffsetMs(startRaw, "6:00 PM", tz);
+      const endMs = startMs + 2.5 * 3600 * 1000;
+      const timing = classifyRealTime(startMs, endMs, nowMs, tz);
       if (timing.horizon === "expired") continue;
 
       const locName = decodeHtml(ev.location?.name || "Local Venue");
       const addr = ev.location?.address || {};
       const fullPlace = decodeHtml([locName, addr.streetAddress, addr.addressLocality].filter(Boolean).join(" · "));
       const pillar = inferPillar(`${title} ${ev.description || ""}`);
-      const url = sanitizeHttpUrl(ev.url);
       const imageUrl = sanitizeHttpUrl(ev.image);
       const isFree = /free/i.test(`${title} ${ev.description || ""}`);
 
       out.push({
-        id: `eb-${out.length}-${slugifyCity(title).slice(0, 18)}`,
+        id: `eb-${ebId || out.length}-${slugifyCity(title).slice(0, 14)}`,
         horizon: timing.horizon,
         urgency: timing.urgency,
-        startMs: Number.isFinite(startMs) ? startMs : nowMs,
+        startMs,
         title,
-        shortTitle: truncate(title, 26),
+        shortTitle: truncate(title, 36),
         host: locName,
         pillar,
         place: truncate(fullPlace, 84),
         shortPlace: truncate(locName, 32),
-        window: hasTime ? formatDateAndTime(startMs, tz) : `Today · ${startRaw}`,
-        shortWindow: hasTime ? formatDateAndTime(startMs, tz) : "TODAY",
+        window: formatDateAndTime(startMs, tz),
+        shortWindow: formatDateAndTime(startMs, tz),
         statusLabel: timing.statusLabel,
         lat,
         lng,
-        intensity: timing.urgency === 0 ? 0.96 : 0.84,
+        intensity: timing.urgency === 0 ? 0.96 : timing.urgency <= 2 ? 0.78 : 0.56,
         isFree,
         priceLabel: isFree ? "FREE · EVENTBRITE RSVP" : "TICKETS · EVENTBRITE",
         shortEntry: isFree ? "FREE" : "TICKETS",
@@ -516,14 +567,97 @@ async function fetchEventbriteToday(ebSlug, nowMs, tz) {
         imageUrl,
         flyerTheme: themeForPillar(pillar),
         flyerLines: [
-          title.split(/\s+/)[0]?.toUpperCase().slice(0, 8) || "TODAY",
-          title.split(/\s+/)[1]?.toUpperCase().slice(0, 8) || "LIVE",
+          title.split(/\s+/)[0]?.toUpperCase().slice(0, 8) || "LIVE",
+          title.split(/\s+/)[1]?.toUpperCase().slice(0, 8) || "ARTS",
           pillar,
           truncate(locName, 20).toUpperCase(),
         ],
         sourceName: "EVENTBRITE",
       });
-      if (out.length >= 12) break;
+      if (out.length >= 10) break;
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function fetchNycParksCommunity(nowMs, tz) {
+  try {
+    const res = await fetch("https://www.nycgovparks.org/xml/events_300_rss.xml", {
+      signal: AbortSignal.timeout(4000),
+      headers: { "User-Agent": BROWSER_UA },
+    });
+    if (!res.ok) return [];
+    const xml = await res.text();
+    const items = xml.match(/<item>[\s\S]*?<\/item>/g) || [];
+    const tag = (block, name) => {
+      const m = block.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)<\\/${name}>`, "i"));
+      return m ? decodeHtml(m[1]) : "";
+    };
+
+    const out = [];
+    for (const item of items) {
+      const title = tag(item, "title");
+      const cats = tag(item, "event:categories");
+      if (!title || NOISE_FILTER_RX.test(`${title} ${cats}`)) continue;
+      // Keep community gardens, open mics, arts, history, tours, nature, markets
+      const coords = tag(item, "event:coordinates");
+      const mCoords = coords.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+      if (!mCoords) continue;
+      const lat = Number(mCoords[1]), lng = Number(mCoords[2]);
+      const parkId = tag(item, "event:parkids");
+      if (!/^B/i.test(parkId) && !(lat >= 40.60 && lat <= 40.74 && lng >= -74.03 && lng <= -73.86)) continue;
+
+      const startDate = tag(item, "event:startdate");
+      const startTime = tag(item, "event:starttime") || "12:00 pm";
+      const endTime = tag(item, "event:endtime");
+      const startMs = parseClockOffsetMs(startDate, startTime, tz);
+      const endMs = endTime ? parseClockOffsetMs(startDate, endTime, tz) : startMs + 2 * 3600 * 1000;
+      const timing = classifyRealTime(startMs, endMs, nowMs, tz);
+      if (timing.horizon === "expired") continue;
+
+      const location = tag(item, "event:location") || tag(item, "event:parknames") || "Brooklyn Park";
+      const parkName = tag(item, "event:parknames");
+      const regUrl = sanitizeHttpUrl(tag(item, "registration_url"));
+      const linkUrl = sanitizeHttpUrl(tag(item, "link"));
+      const pillar = inferPillar(`${title} ${cats}`);
+
+      out.push({
+        id: `nycp-${tag(item, "guid") || out.length}`,
+        horizon: timing.horizon,
+        urgency: timing.urgency,
+        startMs,
+        title,
+        shortTitle: truncate(title, 36),
+        host: parkName ? `NYC Parks · ${parkName}` : "NYC Parks",
+        pillar,
+        place: truncate(location, 84),
+        shortPlace: truncate(parkName || location, 32),
+        window: `${formatDateAndTime(startMs, tz)}${endTime ? ` — ${endTime.toUpperCase()}` : ""}`,
+        shortWindow: formatDateAndTime(startMs, tz),
+        statusLabel: timing.statusLabel,
+        lat,
+        lng,
+        intensity: timing.urgency === 0 ? 0.92 : 0.64,
+        isFree: true,
+        priceLabel: regUrl ? "FREE · EXTERNAL RSVP" : "FREE · OPEN PARK",
+        shortEntry: "FREE",
+        ticketUrl: regUrl || linkUrl,
+        sourceUrl: linkUrl,
+        description: truncate(tag(item, "description") || "Free public community gathering in New York City Parks.", 300),
+        participation: regUrl ? "Free · Optional RSVP via NYC Parks" : "Free · Open public gathering",
+        imageUrl: sanitizeHttpUrl(tag(item, "event:image")),
+        flyerTheme: themeForPillar(pillar),
+        flyerLines: [
+          title.split(/\s+/)[0]?.toUpperCase().slice(0, 8) || "NYC",
+          title.split(/\s+/)[1]?.toUpperCase().slice(0, 8) || "PARK",
+          pillar,
+          truncate(parkName || "BROOKLYN", 20).toUpperCase(),
+        ],
+        sourceName: "NYC PARKS",
+      });
+      if (out.length >= 8) break;
     }
     return out;
   } catch {
@@ -962,11 +1096,16 @@ async function fetchLiveFeedsForZone(zone, refCenter, env) {
 
   const tasks = [];
   if (lumaSlug) tasks.push(fetchLumaCity(lumaSlug, nowMs, tz));
-  if (ebSlug) tasks.push(fetchEventbriteToday(ebSlug, nowMs, tz));
+  if (ebSlug) {
+    tasks.push(
+      fetchEventbriteCategory(ebSlug, "arts--events--this-week", nowMs, tz),
+      fetchEventbriteCategory(ebSlug, "community--events--this-week", nowMs, tz)
+    );
+  }
 
-  // Local high-taste venue supplements (strictly capped per venue so zero duplicates!)
+  // Local high-taste venue & community supplements (strictly capped per venue so zero duplicates!)
   if (haversineMeters(lat, lng, 40.70, -73.97) < 38000) {
-    tasks.push(fetchFilmForumFeatured(nowMs, tz), fetchPioneerWorksSoonest(nowMs, tz));
+    tasks.push(fetchNycParksCommunity(nowMs, tz), fetchFilmForumFeatured(nowMs, tz), fetchPioneerWorksSoonest(nowMs, tz));
   } else if (haversineMeters(lat, lng, 42.447, -76.484) < 38000) {
     tasks.push(fetchIthacaLive(nowMs, tz));
   } else if (haversineMeters(lat, lng, 51.515, -0.09) < 38000) {
@@ -989,7 +1128,7 @@ async function getCachedLiveFeeds(zone, refCenter, env) {
   const cellLng = Math.round(refCenter[1] * 50) / 50;
   const hasTm = Boolean(env?.TICKETMASTER_API_KEY);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v4/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
+  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v5/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
