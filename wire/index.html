@@ -2137,10 +2137,10 @@
           const seenArt = JSON.parse(localStorage.getItem("ck_wire_seen_art_v1") || "[]");
           const avoid = JSON.parse(localStorage.getItem("ck_wire_avoid_v1") || "[]");
           const qs = new URLSearchParams({ t: String(Date.now()) });
-          if (Array.isArray(seen) && seen.length) qs.set("seen", seen.slice(-60).join(","));
-          if (Array.isArray(seenThen) && seenThen.length) qs.set("seenThen", seenThen.slice(-40).join(","));
-          if (Array.isArray(seenArt) && seenArt.length) qs.set("seenArt", seenArt.slice(-60).join(","));
-          if (Array.isArray(avoid) && avoid.length) qs.set("avoid", avoid.slice(-8).join(","));
+          if (Array.isArray(seen) && seen.length) qs.set("seen", seen.slice(-90).join(","));
+          if (Array.isArray(seenThen) && seenThen.length) qs.set("seenThen", seenThen.slice(-50).join(","));
+          if (Array.isArray(seenArt) && seenArt.length) qs.set("seenArt", seenArt.slice(-80).join(","));
+          if (Array.isArray(avoid) && avoid.length) qs.set("avoid", avoid.slice(-10).join(","));
           return qs.toString();
         } catch {
           return `t=${Date.now()}`;
@@ -2153,7 +2153,7 @@
           const newKeys = loadedPairs
             .map((p) => (p?.now?.url || p?.now?.title || "").toLowerCase().replace(/^https?:\/\/(www\.)?/, "").slice(0, 48))
             .filter(Boolean);
-          const mergedSeen = [...new Set([...(Array.isArray(prevSeen) ? prevSeen : []), ...newKeys])].slice(-80);
+          const mergedSeen = [...new Set([...(Array.isArray(prevSeen) ? prevSeen : []), ...newKeys])].slice(-120);
           localStorage.setItem("ck_wire_seen_v2", JSON.stringify(mergedSeen));
 
           const prevThen = JSON.parse(localStorage.getItem("ck_wire_seen_then_v1") || "[]");

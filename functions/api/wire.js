@@ -2340,9 +2340,20 @@ export async function onRequestGet({ request }) {
       .slice(0, 14)
   );
 
-  // Sample 8 diverse full-text feeds (5 open-web + 3 independent) -> leaves 35+ subrequests for Wikisource, Wikipedia & Museum APIs
-  const openWebFeeds = shuffle(NOW_FEEDS.filter((f) => !f.isSubstack)).slice(0, 5);
-  const substackFeeds = shuffle(NOW_FEEDS.filter((f) => f.isSubstack)).slice(0, 3);
+  // Prioritize publications not in the user's most recent seen stories so Wire rotates through all 38 feeds
+  const recentHosts = new Set(
+    [...seenKeys].slice(-20).map((k) => k.split("/")[0]).filter(Boolean)
+  );
+  const feedHost = (f) => {
+    try { return new URL(f.site || f.url).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; }
+  };
+  const pickFreshFeeds = (list, count) => {
+    const fresh = shuffle(list.filter((f) => !recentHosts.has(feedHost(f))));
+    const recent = shuffle(list.filter((f) => recentHosts.has(feedHost(f))));
+    return [...fresh, ...recent].slice(0, count);
+  };
+  const openWebFeeds = pickFreshFeeds(NOW_FEEDS.filter((f) => !f.isSubstack), 6);
+  const substackFeeds = pickFreshFeeds(NOW_FEEDS.filter((f) => f.isSubstack), 4);
   const sampledFeeds = shuffle([...openWebFeeds, ...substackFeeds]);
 
   const feedResults = await Promise.allSettled(
@@ -2364,20 +2375,22 @@ export async function onRequestGet({ request }) {
     return (item.url || item.title || "").toLowerCase().replace(/^https?:\/\/(www\.)?/, "").slice(0, 48);
   }
 
-  // Mine up to 12 full-text essays from each already-fetched feed (0 extra subrequests, deep archive rotation!)
+  // Mine unseen essays FIRST across the entire fetched RSS archive of each feed before touching any seen essays
   const candidatePool = [];
   for (const r of feedResults) {
     if (r.status === "fulfilled" && Array.isArray(r.value) && r.value.length > 0) {
-      const perFeed = shuffle(r.value.slice(0, 12));
+      const unseenInFeed = shuffle(r.value.filter((it) => !seenKeys.has(storyKey(it))));
+      const seenInFeed = shuffle(r.value.filter((it) => seenKeys.has(storyKey(it))));
+      const perFeed = [...unseenInFeed, ...seenInFeed];
       const feedDomains = new Set();
       let added = 0;
       for (const item of perFeed) {
         const domId = item.primaryDomain.domain.id;
-        if (feedDomains.has(domId) && added >= 3) continue;
+        if (feedDomains.has(domId) && added >= 4) continue;
         feedDomains.add(domId);
         candidatePool.push(item);
         added++;
-        if (added >= 6) break;
+        if (added >= 8) break;
       }
     }
   }
