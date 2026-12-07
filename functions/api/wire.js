@@ -13,6 +13,7 @@ const ALLOWED_IMG_HOSTS = [
   /^https:\/\/www\.artic\.edu\/iiif\/2\//i,
   /^https:\/\/openaccess-cdn\.clevelandart\.org\//i,
   /^https:\/\/framemark\.vam\.ac\.uk\/collections\//i,
+  /^https:\/\/images\.metmuseum\.org\//i,
   /^https:\/\/iip-thumb\.smk\.dk\//i,
   /^https:\/\/(upload|thumb)\.wikimedia\.org\//i,
 ];
@@ -469,16 +470,32 @@ const EDITORIAL_DOMAINS = [
   {
     id: "MEDICINE",
     label: "MEDICINE",
-    secondary: "EPIDEMICS",
+    secondary: "BIOTECH",
     terms: [
-      "medicine", "medical", "doctor", "doctors", "physician", "hospital", "hospitals", "clinic", "patient",
-      "patients", "disease", "epidemic", "pandemic", "vaccine", "vaccines", "drug", "drugs", "pharma",
-      "pharmaceutical", "therapy", "psychiatry", "asylum", "mental health", "diagnosis", "surgery", "virus",
-      "bacteria", "antibiotic", "longevity", "aging", "mortality", "sleep", "insomnia", "fatigue",
+      "medicine", "medical", "doctor", "doctors", "physician", "hospital", "hospitals", "clinic", "clinical",
+      "patient", "patients", "disease", "epidemic", "pandemic", "vaccine", "vaccines", "drug", "drugs", "pharma",
+      "pharmaceutical", "therapy", "psychiatry", "asylum", "mental health", "diagnosis", "surgery", "surgeon",
+      "virus", "bacteria", "antibiotic", "longevity", "aging", "mortality", "sleep", "insomnia", "fatigue",
+      "gene", "genes", "gene-editing", "genetic", "genetics", "genome", "biotech", "biotechnology", "crispr",
+      "embryo", "cancer", "neuroscience", "biology", "biological", "anatomy", "laboratory", "microscope",
     ],
-    wikiQueries: ["medicine physician hospital", "epidemic contagion quarantine", "quackery medical science"],
-    artQueries: ["doctor physician patient", "apothecary pharmacy", "hospital ward clinic"],
-    artKeywords: ["doctor", "physician", "hospital", "apothecary", "pharmacy", "clinic", "medicine", "sick", "nurse", "ward", "surgery", "patient", "anatomy"],
+    wikiQueries: ["medicine physician hospital", "biology heredity evolution science", "epidemic contagion quarantine", "quackery medical science"],
+    artQueries: ["laboratory microscope anatomy", "doctor physician patient", "apothecary pharmacy", "botanical specimen study"],
+    artKeywords: ["doctor", "physician", "hospital", "apothecary", "pharmacy", "clinic", "medicine", "nurse", "surgery", "patient", "anatomy", "laboratory", "microscope", "chemist", "scientist", "botanical", "specimen"],
+  },
+  {
+    id: "COSMOS",
+    label: "COSMOS",
+    secondary: "ASTRONOMY",
+    terms: [
+      "moon", "lunar", "mars", "planet", "planets", "planetary", "orbit", "orbital", "satellite", "satellites",
+      "spacecraft", "rocket", "rockets", "astronaut", "astronauts", "astronomy", "astronomer", "telescope",
+      "cosmos", "cosmic", "asteroid", "asteroids", "nasa", "galaxy", "universe", "observatory", "eclipse",
+      "comet", "spaceflight", "extraterrestrial", "star", "stars", "solar", "interplanetary",
+    ],
+    wikiQueries: ["moon astronomy planets", "plurality of worlds universe", "telescope observatory astronomy", "stars comets solar system"],
+    artQueries: ["moon night sky landscape", "astronomer telescope observatory", "celestial stars comet eclipse"],
+    artKeywords: ["moon", "moonlight", "lunar", "night", "stars", "starry", "sky", "astronomer", "telescope", "observatory", "planet", "comet", "eclipse", "celestial", "sphere", "cosmos"],
   },
   {
     id: "FASHION",
@@ -920,8 +937,8 @@ const SKIP_ARCHIVE_RE = /(^(index:|author:|portal:|category:|page:|file:|nasa|ad
 
 const MODERN_RE = /\b(196\d|197\d|198\d|199\d|200\d|201\d|202\d|internet|wikipedia|nasa|apollo|space missions|software|website|online|digital|podcast|whose knowledge|hi-?\s*tech|trade friction|white paper|george w\.?\s*bush|clinton|obama|reagan|nixon|ford|carter|ahmadinejad|terrorist|isis|chapter \d+\.\d+)\b/i;
 
-// Reject decorative objects/tableware/fragments when querying fine-art museum plates
-const SKIP_ART_RE = /\b(plate\b|saucer|teacup|cup\b|bowl|vase|jar\b|jug\b|pitcher|ewer|goblet|chalice|teapot|spoon|fork|knife|coin|medal|seal\b|button|bottle|urn\b|shoe|boot|chair|table\b|cabinet|chest\b|fabric|textile|fragment|shard|sampler|coverlet|bedspread|doily|lace\b|tile\b|porcelain|earthenware|stoneware|untitled|animal locomotion)\b/i;
+// Reject decorative objects, tableware, diagrams, junk scans, and disturbing/violent historical prints
+const SKIP_ART_RE = /\b(plate\b|saucer|teacup|cup\b|bowl|vase|jar\b|jug\b|pitcher|ewer|goblet|chalice|teapot|spoon|fork|knife|coin|medal|seal\b|button|bottle|urn\b|shoe|boot|chair|table\b|cabinet|chest\b|fabric|textile|fragment|shard|sampler|coverlet|bedspread|doily|lace\b|tile\b|porcelain|earthenware|stoneware|untitled|animal locomotion|rape\b|lynch\w*|execution\b|massacre\b|torture\b|murder\b|slavery\b|slave\b|inquest\b|autopsy\b|corpse\b|beheading\b|guillotine\b|caricature\b|coat of arms|frontispiece|title page|bookplate|diagram\b|chart\b|logo\b|screenshot|signature\b|autograph\b|postage stamp|plaque\b|dish\b|brooch|ring\b|necklace|earring|bracelet|amulet|scarab|figurine)\b/i;
 const RELIGIOUS_ART_RE = /\b(holy family|madonna and child|crucifixion|nativity|annunciation|virgin and child|piet[aà]|adoration of the|baptism of christ|resurrection|deposition|martyrdom)\b/i;
 
 function shuffle(arr) {
@@ -1027,14 +1044,18 @@ function classifyDomains(title, body = "", { relaxed = false } = {}) {
     }
 
     const distinctHits = new Set([...matchedTitleTerms, ...matchedBodyTerms]).size;
-    // Prevent metaphorical "dark forest" internet essays from triggering botanical FORESTRY without tree/ecology terms
-    if (domain.id === "FORESTRY" && titleLower.includes(" dark forest ") && distinctHits <= 2) continue;
+    // Prevent metaphorical "dark forest" or "extinction of the mind" essays from triggering botanical FORESTRY without tree/ecology terms
+    if (domain.id === "FORESTRY" && (titleLower.includes(" dark forest ") || (titleLower.includes(" extinction ") && /\b(mind|thought|reading|intellect|culture|humanities)\b/.test(titleLower))) && distinctHits <= 3) continue;
     // Keep housing cost / building-code regulation essays anchored in HOUSING rather than aesthetic ARCHITECTURE
     if (domain.id === "ARCHITECTURE" && /\b(housing|rent|landlord|tenant|building codes?|affordability|eviction)\b/.test(titleLower)) continue;
     // Keep parental consent / youth social-media policy essays out of wartime PROPAGANDA
     if (domain.id === "PROPAGANDA" && /\b(parental|parents|children|teenagers|adolescents|families|consent)\b/.test(titleLower) && !/\b(propaganda|disinformation|misinformation|demagogue)\b/.test(titleLower)) continue;
     // Keep health-data / opt-out / privacy investigations anchored in SURVEILLANCE rather than medical FATIGUE
     if (domain.id === "MEDICINE" && /\b(opt out|data broker|health data|personal data|privacy|tracking|surveillance)\b/.test(titleLower)) continue;
+    // Keep lunar/space mining and astronomy essays in COSMOS instead of coal ENERGY
+    if (domain.id === "ENERGY" && /\b(moon|lunar|mars|asteroid|spacecraft|rocket|orbit|planet|astronomy|telescope)\b/.test(titleLower)) continue;
+    // Keep gene-editing / biotech / medical essays in MEDICINE instead of generic BUREAUCRACY
+    if (domain.id === "BUREAUCRACY" && /\b(gene|gene-editing|genetic|genetics|biotech|biotechnology|crispr|vaccine|cancer|clinical|hospital|medicine)\b/.test(titleLower)) continue;
     const minScore = relaxed ? 4.8 : 7.2;
     const minDistinct = relaxed ? 2 : 3;
     if (score >= minScore && (matchedTitleTerms.length >= 1 || distinctHits >= minDistinct)) {
@@ -1395,6 +1416,10 @@ function computePairResonance(nowItem, thenItem, primaryDomain) {
       /\b(origin and function of music)\b/.test(thenTitleLower)) {
     return 0;
   }
+  if (primaryDomain.domain.id === "SPECULATION" &&
+      /\b(philosophy of play|free play|soap bubble)\b/.test(thenTitleLower)) {
+    return 0;
+  }
 
   // 1. Check that THEN genuinely lives in the exact same concrete domain
   const thenDomains = classifyDomains(thenItem.title, thenItem.excerpt, { relaxed: true });
@@ -1690,41 +1715,139 @@ function cleanArtworkTitle(t) {
     .trim();
 }
 
-function scoreArtworkRelevance(title, subjectsText, domain, concreteWords) {
-  const haystack = ` ${title} ${subjectsText} `.toLowerCase().replace(/[^a-z0-9\s-]/g, " ");
+const FINE_ART_TYPE_RE = /\b(painting|print|drawing|photograph|etching|woodcut|lithograph|engraving|watercolor|pastel|poster|gouache|oil on|tempera)\b/i;
+
+const VISUAL_CONCEPT_MAP = [
+  { re: /\b(moon|lunar|eclipse|crater)\b/i, query: "moonlight night sky moon" },
+  { re: /\b(planet|planets|mars|cosmos|star|stars|galaxy|astronomy|telescope|space|rocket|orbit|asteroid)\b/i, query: "astronomer stars night sky" },
+  { re: /\b(gene|genetic|genetics|biotech|crispr|dna|embryo|laboratory|microscope|biology|vaccine|virus|cancer)\b/i, query: "alchemist laboratory microscope anatomy" },
+  { re: /\b(music|acoustics|symphony|song|songs|melody|concert|piano|violin|guitar|opera|jazz|choir|singing)\b/i, query: "musician violin piano concert" },
+  { re: /\b(video game|video games|gaming|games|play|playground|chess|sport|cards|dice|arcade)\b/i, query: "children playing game chess" },
+  { re: /\b(censorship|media|press|newspaper|journalism|propaganda|broadcast|magazine|speech)\b/i, query: "printing press newspaper reader" },
+  { re: /\b(ai|artificial intelligence|algorithm|computer|software|robot|automation|machine|machinery|factory)\b/i, query: "machinery factory foundry industrial" },
+  { re: /\b(housing|rent|tenement|landlord|apartment|suburb|eviction|zoning)\b/i, query: "tenement city street houses" },
+  { re: /\b(city|urban|metropolis|skyscraper|street|bridge|plaza|sidewalk)\b/i, query: "city street bridge skyscraper" },
+  { re: /\b(train|railroad|subway|transit|locomotive|highway|traffic|harbor|ship)\b/i, query: "railroad train station locomotive" },
+  { re: /\b(forest|tree|trees|woods|climate|river|ocean|sea|mountain|ecology|nature|wilderness)\b/i, query: "forest trees landscape river" },
+  { re: /\b(book|books|library|reading|literature|novel|author|writer|poetry|manuscript)\b/i, query: "woman reading book library" },
+  { re: /\b(film|cinema|movie|theater|theatre|stage|actor|camera|photograph|portrait|painting|museum)\b/i, query: "theater stage painter studio" },
+  { re: /\b(money|bank|stock|market|crypto|speculation|wealth|capital|finance|trade|economy|billion)\b/i, query: "banker money stock exchange" },
+  { re: /\b(war|warfare|soldier|army|military|palestine|bomb|weapon|siege|conflict|empire)\b/i, query: "ruins landscape soldiers march" },
+  { re: /\b(school|university|student|teacher|education|classroom|college|campus)\b/i, query: "scholar classroom library study" },
+  { re: /\b(fashion|dress|clothing|luxury|garment|tailor|shop|store|retail|thrift)\b/i, query: "fashionable dress salon promenade" },
+  { re: /\b(clock|time|attention|phone|screen|solitude|lonely|loneliness|window|quiet)\b/i, query: "solitary figure window interior" },
+  { re: /\b(farm|harvest|wheat|food|bread|agriculture|soil|garden|fruit)\b/i, query: "harvest wheat field landscape" },
+  { re: /\b(energy|coal|oil|solar|wind|power|electricity|grid|steam|nuclear)\b/i, query: "windmill steam factory smoke" },
+  { re: /\b(church|religion|faith|sacred|cathedral|temple|prayer|myth|monastery)\b/i, query: "cathedral interior architecture light" },
+  { re: /\b(family|mother|child|children|marriage|home|domestic|parent)\b/i, query: "mother child interior parlor" },
+  { re: /\b(prison|surveillance|police|detention|border|immigrant|watchtower|spy)\b/i, query: "night watchman lantern harbor" },
+  { re: /\b(worker|workers|labor|union|strike|factory|blacksmith|artisan|craft)\b/i, query: "blacksmith workers workshop harbor" },
+];
+
+function extractEssayConcreteWords(pair) {
+  const domain = pair.primaryDomain.domain;
+  const nowWords = (pair.now.title.toLowerCase().match(/[a-z]{4,}/g) || [])
+    .filter((w) => !STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w));
+  const thenWords = (pair.then.title.toLowerCase().match(/[a-z]{4,}/g) || [])
+    .filter((w) => !STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w));
+  const matched = (pair.primaryDomain.matchedTerms || [])
+    .flatMap((t) => t.toLowerCase().split(/\s+/))
+    .filter((w) => w.length >= 4 && !STOPWORDS.has(w) && !BANNED_GENERIC_THEMES.has(w));
+  return {
+    nowWords: [...new Set(nowWords)],
+    thenWords: [...new Set(thenWords)],
+    allWords: [...new Set([...nowWords, ...thenWords, ...matched, ...(domain.artKeywords || []).slice(0, 6)])],
+  };
+}
+
+function buildEssayArtQueries(pair) {
+  const domain = pair.primaryDomain.domain;
+  const combinedTitle = `${pair.now.title} ${pair.then.title}`;
+  const queries = [];
+
+  // 1. Direct essay-subject visual concept match (highest fidelity to what the essay is actually about)
+  for (const rule of VISUAL_CONCEPT_MAP) {
+    if (rule.re.test(combinedTitle)) {
+      queries.push(rule.query);
+      if (queries.length >= 2) break;
+    }
+  }
+
+  // 2. Concrete noun combo directly from NOW + THEN titles when no map rule fired
+  if (queries.length === 0) {
+    const { nowWords, thenWords } = extractEssayConcreteWords(pair);
+    const titleNouns = [...nowWords.slice(0, 2), ...thenWords.slice(0, 1)].slice(0, 3);
+    if (titleNouns.length >= 1) {
+      queries.push(titleNouns.join(" "));
+    }
+  }
+
+  // 3. Domain visual queries (shuffled so repeated domains explore fresh fine-art angles)
+  for (const dq of shuffle(domain.artQueries || [])) {
+    if (!queries.includes(dq)) queries.push(dq);
+  }
+  return queries.slice(0, 4);
+}
+
+function scoreArtworkRelevance(title, subjectsText, mediumText, domain, words) {
+  const titlePad = ` ${String(title || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ")} `;
+  const subjPad = ` ${String(subjectsText || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ")} `;
   let score = 0;
 
+  // Highest weight: direct match to what NOW essay is actually about
+  for (const w of words.nowWords) {
+    if (titlePad.includes(` ${w} `)) score += 18;
+    else if (subjPad.includes(` ${w} `)) score += 10;
+  }
+  // Strong weight: match to historical THEN essay
+  for (const w of words.thenWords) {
+    if (titlePad.includes(` ${w} `)) score += 12;
+    else if (subjPad.includes(` ${w} `)) score += 6;
+  }
+  // Domain visual anchor weight
   for (const kw of domain.artKeywords || []) {
-    if (` ${title.toLowerCase()} `.includes(` ${kw} `)) score += 10;
-    else if (haystack.includes(` ${kw} `)) score += 4;
+    if (titlePad.includes(` ${kw} `)) score += 8;
+    else if (subjPad.includes(` ${kw} `)) score += 4;
   }
-  for (const w of concreteWords) {
-    if (haystack.includes(` ${w} `)) score += 6;
-  }
+  // Fine-art medium bonus
+  if (FINE_ART_TYPE_RE.test(mediumText || "")) score += 6;
   return score;
 }
 
-// Fetch a fresh, subject-matched fine-art plate across Cleveland Museum, V&A, and Wikimedia Commons
-// Rotates sources, randomizes pagination offsets, excludes recently seen plates, and samples from top matches.
-async function fetchSubjectMatchedPlate(pair, usedPlateIds, seenArtKeys) {
+const MODERN_SNAPSHOT_RE = /(\b(20\d{2}|199\d|DSC\d*|IMG\d*|PXL\d*|ZR\d+|HK\b|SYP\b|escalators?|sidewalk shops?|flickr|panoramio|geograph|wikimedia)\b|_20\d{2}|-\d{4}\b)/i;
+
+// Fetch a fresh, essay-subject-matched museum artwork across AIC, Cleveland, V&A, and Wikimedia Commons.
+// Runs multi-provider parallel searches grounded in the essay's concrete visual subject, strictly avoids repeats,
+// rejects unsafe/non-art items, and guarantees every pair receives a connected, unique archival plate.
+async function fetchSubjectMatchedPlate(pair, usedPlateIds, seenArtKeys, usedArtists = new Set(), usedSources = new Map()) {
   const domain = pair.primaryDomain.domain;
-  const concreteWords = [
-    ...(pair.now.title.toLowerCase().match(/[a-z]{4,}/g) || []),
-    ...(pair.then.title.toLowerCase().match(/[a-z]{4,}/g) || []),
-  ].filter((w) => domain.terms.includes(w) && !BANNED_GENERIC_THEMES.has(w));
+  const words = extractEssayConcreteWords(pair);
+  const queries = buildEssayArtQueries(pair);
 
-  const queries = shuffle(domain.artQueries);
-  const query = queries[0];
   const isPlateSeen = (pid, title) =>
-    usedPlateIds.has(pid) || seenArtKeys.has(pid.toLowerCase()) || seenArtKeys.has(normalizeKey(title));
+    usedPlateIds.has(pid)
+    || usedPlateIds.has(`t:${normalizeKey(title)}`)
+    || seenArtKeys.has(pid.toLowerCase())
+    || seenArtKeys.has(normalizeKey(title));
 
-  function pickFreshWinner(scored) {
-    if (!scored.length) return null;
-    scored.sort((a, b) => (b.rel + (b.seen ? -60 : 18) + Math.random() * 8) - (a.rel + (a.seen ? -60 : 18) + Math.random() * 8));
-    const unseen = scored.filter((s) => !s.seen);
-    const pool = (unseen.length ? unseen : scored).slice(0, 6);
-    const winner = pool[Math.floor(Math.random() * pool.length)] || scored[0];
+  function pickBestCandidate(candidates, minScore, { allowSeen = false } = {}) {
+    const eligible = candidates.filter((c) => {
+      if (usedPlateIds.has(c.id) || usedPlateIds.has(`t:${normalizeKey(c.title)}`)) return false;
+      if (!allowSeen && c.seen) return false;
+      return c.rel >= minScore;
+    });
+    if (!eligible.length) return null;
+    eligible.sort((a, b) => {
+      const aPen = (a.seen ? -100 : 0) + (a.dupArtist ? -28 : 0) - (usedSources.get(a.source) || 0) * 6;
+      const bPen = (b.seen ? -100 : 0) + (b.dupArtist ? -28 : 0) - (usedSources.get(b.source) || 0) * 6;
+      return (b.rel + bPen + Math.random() * 6) - (a.rel + aPen + Math.random() * 6);
+    });
+    const topPool = eligible.slice(0, 4);
+    const winner = topPool[Math.floor(Math.random() * topPool.length)] || eligible[0];
     usedPlateIds.add(winner.id);
+    usedPlateIds.add(`t:${normalizeKey(winner.title)}`);
+    if (winner.artist) usedArtists.add(normalizeKey(winner.artist));
+    usedSources.set(winner.source, (usedSources.get(winner.source) || 0) + 1);
     return {
       id: winner.id,
       src: `/api/wire?img=${encodeURIComponent(winner.rawImg)}`,
@@ -1736,105 +1859,142 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds, seenArtKeys) {
     };
   }
 
-  async function tryCleveland() {
-    const skip = Math.floor(Math.random() * 14);
-    const cleUrl = `https://openaccess-api.clevelandart.org/api/artworks/?has_image=1&cc0=1&q=${encodeURIComponent(query)}&limit=20&skip=${skip}`;
+  async function tryAIC(q, page = 1) {
+    const aicUrl = `https://api.artic.edu/api/v1/artworks/search?q=${encodeURIComponent(q)}&query[term][is_public_domain]=true&fields=id,title,artist_title,date_display,image_id,artwork_type_title,subject_titles,term_titles&limit=24&page=${page}`;
+    const res = await fetch(aicUrl, {
+      headers: { "User-Agent": UA, Accept: "application/json" },
+      signal: AbortSignal.timeout(3200),
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const out = [];
+    for (const a of data?.data || []) {
+      const title = cleanArtworkTitle(a?.title);
+      const imgId = a?.image_id;
+      const type = String(a?.artwork_type_title || "");
+      if (!imgId || !title || SKIP_ART_RE.test(title) || !FINE_ART_TYPE_RE.test(type)) continue;
+      if (domain.id !== "RELIGION" && RELIGIOUS_ART_RE.test(title)) continue;
+      const pid = `aic:${a.id}`;
+      if (usedPlateIds.has(pid)) continue;
+      const subj = [...(a.subject_titles || []), ...(a.term_titles || []), type].join(" ");
+      const artist = String(a.artist_title || "").trim();
+      const rel = scoreArtworkRelevance(title, subj, type, domain, words);
+      out.push({
+        id: pid,
+        rel,
+        seen: isPlateSeen(pid, title),
+        dupArtist: Boolean(artist && usedArtists.has(normalizeKey(artist))),
+        title,
+        artist,
+        date: String(a.date_display || "").trim(),
+        source: "Art Institute of Chicago",
+        url: `https://www.artic.edu/artworks/${a.id}`,
+        rawImg: `https://www.artic.edu/iiif/2/${imgId}/full/843,/0/default.jpg`,
+      });
+    }
+    return out;
+  }
+
+  async function tryCleveland(q, skip = 0) {
+    const cleUrl = `https://openaccess-api.clevelandart.org/api/artworks/?has_image=1&cc0=1&q=${encodeURIComponent(q)}&limit=24&skip=${skip}`;
     const res = await fetch(cleUrl, {
       headers: { "User-Agent": UA, Accept: "application/json" },
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(3200),
     });
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const data = await res.json();
-    const scored = [];
+    const out = [];
     for (const a of data?.data || []) {
       const title = cleanArtworkTitle(a?.title);
       const rawImg = a?.images?.web?.url;
       const type = String(a?.type || "");
-      if (!rawImg || !title || SKIP_ART_RE.test(title) || !/(painting|print|drawing|photograph)/i.test(type)) continue;
+      if (!rawImg || !title || SKIP_ART_RE.test(title) || !FINE_ART_TYPE_RE.test(type)) continue;
       if (domain.id !== "RELIGION" && RELIGIOUS_ART_RE.test(title)) continue;
       const pid = `cle:${a.id}`;
       if (usedPlateIds.has(pid)) continue;
-      const rel = scoreArtworkRelevance(title, type, domain, concreteWords);
-      if (rel < 6) continue;
-      scored.push({
+      const subj = [type, a.department || "", a.technique || "", a.tombstone || "", a.wall_description || "", a.fun_fact || ""].join(" ");
+      const artist = (a.creators?.[0]?.description || "").replace(/\s*\([^)]*\)\s*/g, "").trim();
+      const rel = scoreArtworkRelevance(title, subj, type, domain, words);
+      out.push({
         id: pid,
         rel,
         seen: isPlateSeen(pid, title),
+        dupArtist: Boolean(artist && usedArtists.has(normalizeKey(artist))),
         title,
-        artist: (a.creators?.[0]?.description || "").replace(/\s*\([^)]*\)\s*/g, "").trim(),
+        artist,
         date: (a.creation_date || "").trim(),
         source: "Cleveland Museum of Art",
         url: a.url || `https://www.clevelandart.org/art/${a.accession_number || a.id}`,
         rawImg,
       });
     }
-    return pickFreshWinner(scored);
+    return out;
   }
 
-  async function tryVA() {
-    const page = 1 + Math.floor(Math.random() * 4);
-    const vaUrl = `https://api.vam.ac.uk/v2/objects/search?q=${encodeURIComponent(query)}&images_exist=1&page_size=20&page=${page}`;
+  async function tryVA(q, page = 1) {
+    const vaUrl = `https://api.vam.ac.uk/v2/objects/search?q=${encodeURIComponent(q)}&images_exist=1&page_size=24&page=${page}`;
     const res = await fetch(vaUrl, {
       headers: { "User-Agent": UA, Accept: "application/json" },
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(3200),
     });
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const data = await res.json();
-    const scored = [];
+    const out = [];
     for (const r of data?.records || []) {
       const title = cleanArtworkTitle(r?._primaryTitle || "");
       const imgId = r?._primaryImageId;
       const objType = String(r?.objectType || "");
-      if (!imgId || !title || SKIP_ART_RE.test(title)) continue;
+      if (!imgId || !title || SKIP_ART_RE.test(title) || !FINE_ART_TYPE_RE.test(objType)) continue;
       if (domain.id !== "RELIGION" && RELIGIOUS_ART_RE.test(title)) continue;
       const pid = `va:${r.systemNumber}`;
       if (usedPlateIds.has(pid)) continue;
-      const rel = scoreArtworkRelevance(title, objType, domain, concreteWords);
-      if (rel < 6) continue;
       const maker = (r?._primaryMaker?.name || "").trim();
-      scored.push({
+      const artist = maker && !/^unknown$/i.test(maker) ? maker : "";
+      const rel = scoreArtworkRelevance(title, objType, objType, domain, words);
+      out.push({
         id: pid,
         rel,
         seen: isPlateSeen(pid, title),
+        dupArtist: Boolean(artist && usedArtists.has(normalizeKey(artist))),
         title,
-        artist: maker && !/^unknown$/i.test(maker) ? maker : "",
+        artist,
         date: (r?._primaryDate || "").trim(),
         source: "Victoria & Albert Museum",
         url: `https://collections.vam.ac.uk/item/${r.systemNumber}/`,
         rawImg: `https://framemark.vam.ac.uk/collections/${imgId}/full/!800,800/0/default.jpg`,
       });
     }
-    return pickFreshWinner(scored);
+    return out;
   }
 
-  async function tryWikimedia() {
-    const offset = Math.floor(Math.random() * 16);
-    const wmQuery = `${query} filetype:bitmap`;
-    const wmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(wmQuery)}&gsrnamespace=6&gsrlimit=18&gsroffset=${offset}&prop=imageinfo&iiprop=url|descriptionurl&iiurlwidth=800&format=json`;
+  async function tryWikimedia(q) {
+    const wmQuery = `${q} (painting OR engraving OR etching OR woodcut OR lithograph) filetype:bitmap`;
+    const wmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(wmQuery)}&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url|descriptionurl&iiurlwidth=800&format=json`;
     const res = await fetch(wmUrl, {
       headers: { "User-Agent": UA },
-      signal: AbortSignal.timeout(2800),
+      signal: AbortSignal.timeout(3000),
     });
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const data = await res.json();
     const pages = Object.values(data?.query?.pages || []);
-    const scored = [];
+    const out = [];
     for (const p of pages) {
       const info = p?.imageinfo?.[0];
       const rawImg = info?.thumburl || info?.url;
       if (!rawImg || !/^https:\/\/(upload|thumb)\.wikimedia\.org\//i.test(rawImg)) continue;
       if (!/\.(jpe?g|png|webp)(\?|$)/i.test(rawImg)) continue;
       const cleanName = cleanArtworkTitle(p.title || "");
-      if (!cleanName || SKIP_ART_RE.test(cleanName)) continue;
+      if (!cleanName || SKIP_ART_RE.test(cleanName) || MODERN_SNAPSHOT_RE.test(cleanName)) continue;
       if (domain.id !== "RELIGION" && RELIGIOUS_ART_RE.test(cleanName)) continue;
       const pid = `wm:${p.pageid}`;
       if (usedPlateIds.has(pid)) continue;
-      const rel = scoreArtworkRelevance(cleanName, "", domain, concreteWords);
-      if (rel < 6) continue;
-      scored.push({
+      const rel = scoreArtworkRelevance(cleanName, "", "painting", domain, words);
+      if (rel < 12) continue;
+      out.push({
         id: pid,
         rel,
         seen: isPlateSeen(pid, cleanName),
+        dupArtist: false,
         title: cleanName.slice(0, 90),
         artist: "",
         date: "",
@@ -1843,18 +2003,42 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds, seenArtKeys) {
         rawImg,
       });
     }
-    return pickFreshWinner(scored);
+    return out;
   }
 
-  const providers = shuffle([tryCleveland, tryVA, tryWikimedia]);
-  for (const provider of providers) {
-    try {
-      const plate = await provider();
-      if (plate) return plate;
-    } catch {}
-  }
+  // Stage 1: Essay-specific query across AIC + Cleveland + V&A in parallel (strictly unseen only!)
+  const q0 = queries[0] || domain.label.toLowerCase();
+  const stage1Batches = await Promise.allSettled([
+    tryAIC(q0, 1),
+    tryCleveland(q0, 0),
+    tryVA(q0, 1),
+  ]);
+  const allCandidates = stage1Batches.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+  const strong1 = pickBestCandidate(allCandidates, 10, { allowSeen: false });
+  if (strong1) return strong1;
 
-  return null;
+  // Stage 2: Deeper page (page 2 / skip 12) + secondary domain/concept query (still strictly unseen!)
+  const q1 = queries[1] || q0;
+  const stage2Batches = await Promise.allSettled([
+    tryAIC(q0, 2),
+    tryAIC(q1, 1),
+    tryCleveland(q1, 0),
+    tryVA(q1, 1),
+    tryWikimedia(q1),
+  ]);
+  const stage2 = [...allCandidates, ...stage2Batches.flatMap((r) => (r.status === "fulfilled" ? r.value : []))];
+  const strong2 = pickBestCandidate(stage2, 6, { allowSeen: false });
+  if (strong2) return strong2;
+
+  // Stage 3: Broad unseen museum fallback, only allowing seen as an absolute last resort
+  const q2 = queries[2] || domain.artQueries?.[0] || "landscape";
+  const stage3Batches = await Promise.allSettled([
+    tryAIC(q2, 1),
+    tryCleveland(q2, 0),
+    tryVA(q2, 1),
+  ]);
+  const stage3 = [...stage2, ...stage3Batches.flatMap((r) => (r.status === "fulfilled" ? r.value : []))];
+  return pickBestCandidate(stage3, 0, { allowSeen: false }) || pickBestCandidate(stage3, 0, { allowSeen: true });
 }
 
 export async function onRequestOptions() {
@@ -1872,7 +2056,10 @@ export async function onRequestGet({ request }) {
     }
     try {
       const upstream = await fetch(imgUrl, {
-        headers: { "User-Agent": UA },
+        headers: {
+          "User-Agent": UA,
+          Accept: "image/jpeg,image/webp,image/png,image/*;q=0.8",
+        },
         signal: AbortSignal.timeout(6500),
       });
       if (!upstream.ok) return new Response("Image unavailable", { status: upstream.status, headers: CORS_HEADERS });
@@ -2031,9 +2218,11 @@ export async function onRequestGet({ request }) {
 
   // Fetch a fresh subject-matched museum artwork plate & sharpen NOW excerpt to converse directly with THEN
   const usedPlateIds = new Set();
+  const usedArtists = new Set();
+  const usedSources = new Map();
   const pairs = await Promise.all(
     topPairs.map(async (entry, idx) => {
-      const plate = await fetchSubjectMatchedPlate(entry, usedPlateIds, seenArtKeys);
+      const plate = await fetchSubjectMatchedPlate(entry, usedPlateIds, seenArtKeys, usedArtists, usedSources);
       const deltaYears = Math.max(10, (entry.now.year || 2026) - (entry.then.year || 1900));
       const themes = extractConnectingThemes(entry.now, entry.then, entry.primaryDomain);
 

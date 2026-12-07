@@ -857,13 +857,22 @@ function changeResults(update, direction) {
   }
 }
 
-function animateMarketplaceHeader() {
+function animateMarketplaceHeader({ hold = false } = {}) {
   if (reduceNavigationMotion.matches || !matchMedia('(width > 680px)').matches) return;
   const header = back.closest('header');
+  header.classList.remove('market-header-entering');
+  document.documentElement.classList.toggle('ck-market-hold', hold);
+  void header.offsetWidth;
   const travel = form.getBoundingClientRect().left - back.getBoundingClientRect().left + 12;
   header.style.setProperty('--market-back-travel', travel + 'px');
   header.classList.add('market-header-entering');
-  back.addEventListener('animationend', () => header.classList.remove('market-header-entering'), {once: true});
+  if (!hold) {
+    back.addEventListener('animationend', () => {
+      if (!document.documentElement.classList.contains('ck-market-hold')) {
+        header.classList.remove('market-header-entering');
+      }
+    }, { once: true });
+  }
 }
 
 async function fetchRankedListings(query, sequence) {
@@ -1001,9 +1010,45 @@ document.addEventListener('click', event => {
 
 window.addEventListener('popstate', () => renderLocation({motion: true}));
 const arrivalParams = new URLSearchParams(location.search);
+const inPersistentShell = arrivalParams.get('shell') === '1' && window.self !== window.top;
 if (arrivalParams.get('from') === 'world' && !arrivalParams.get('q')) {
   marketplace.classList.add('marketplace-from-world');
+} else if (inPersistentShell) {
+  // Hold the collapsed black pill poised until the 540ms shell glide lands so the user watches it stretch in
+  if (!arrivalParams.get('q')) {
+    animateMarketplaceHeader({ hold: true });
+  }
+  let shellAnimPlayed = false;
+  const playShellEntry = () => {
+    const hasQuery = Boolean(new URLSearchParams(location.search).get('q')?.trim());
+    if (!hasQuery && !shellAnimPlayed) {
+      shellAnimPlayed = true;
+      requestAnimationFrame(() => animateMarketplaceHeader({ hold: false }));
+    } else {
+      document.documentElement.classList.remove('ck-market-hold');
+    }
+  };
+  const holdSafetyTimer = setTimeout(playShellEntry, 900);
+  window.addEventListener('message', (event) => {
+    if (event.origin !== location.origin || event.data?.type !== 'ck-shell-state') return;
+    clearTimeout(holdSafetyTimer);
+    const hasQuery = Boolean(new URLSearchParams(location.search).get('q')?.trim());
+    if (event.data.visible) {
+      if (!hasQuery && (!shellAnimPlayed || event.data.reenter)) {
+        shellAnimPlayed = true;
+        requestAnimationFrame(() => animateMarketplaceHeader({ hold: false }));
+      } else {
+        document.documentElement.classList.remove('ck-market-hold');
+      }
+    } else if (!hasQuery) {
+      // Re-arm collapsed state while off-screen so re-entering Marketplace replays the stretch smoothly
+      shellAnimPlayed = false;
+      animateMarketplaceHeader({ hold: true });
+    }
+  });
 } else {
-  animateMarketplaceHeader();
+  (window.__ckCanvasReady || Promise.resolve()).then(() => {
+    requestAnimationFrame(() => animateMarketplaceHeader({ hold: false }));
+  });
 }
 renderLocation();

@@ -3791,19 +3791,19 @@
           return "NIGHT";
         };
         const formatMobileDayHeading = (ev, groupKey, isFirstSection) => {
+          if (currentHorizon === "now") {
+            if (isFirstSection) return "NOW";
+            if (groupKey === "LIVE") return "NOW";
+            if (groupKey === "MORNING" || groupKey === "AFTERNOON" || groupKey === "NIGHT") return groupKey;
+            return "NOW";
+          }
           const d = Number.isFinite(ev.startMs) ? new Date(ev.startMs) : new Date();
           const wk = d.toLocaleString("en-US", { weekday: "long", timeZone: tz }).toUpperCase();
           const md = d.toLocaleString("en-US", { month: "short", day: "numeric", timeZone: tz }).toUpperCase();
-          if (groupKey === "LIVE") {
-            return isFirstSection ? `${wk}, ${md} · LIVE NOW` : "LIVE NOW";
-          }
-          if (groupKey === "MORNING" || groupKey === "AFTERNOON" || groupKey === "NIGHT") {
-            return isFirstSection ? `${wk}, ${md} · ${groupKey}` : groupKey;
-          }
           if (Number.isFinite(ev.startMs)) {
             return `${wk}, ${md}`;
           }
-          return currentHorizon === "now" ? `${wk}, ${md}` : currentHorizon === "soon" ? "UPCOMING" : "LATER";
+          return currentHorizon === "soon" ? "UPCOMING" : "LATER";
         };
         const formatMobileRowTime = (ev, hasDayHeader) => {
           const raw = String(ev.statusLabel || "").trim();
