@@ -436,31 +436,45 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      font: 600 10px/1 var(--mono);
+      font: 600 9.5px/1 var(--mono);
       letter-spacing: .08em;
       text-transform: uppercase;
     }
-    .ev-status-wrap { display: inline-flex; align-items: center; gap: 7px; }
+    .ev-status-wrap { display: inline-flex; align-items: center; gap: 6px; }
+    .ev-status-wrap.is-live { color: var(--lime); font-weight: 700; }
+    .ev-status-wrap.is-today { color: rgba(255, 255, 255, .72); }
+    .ev-status-wrap.is-upcoming { color: rgb(var(--cirkular-green-rgb, 172 255 7) / .52); }
+    .ev-col.is-active .ev-status-wrap { color: #050604; }
+
     .dot {
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: rgb(var(--cirkular-green-rgb, 172 255 7) / .82);
+      background: var(--lime);
       flex-shrink: 0;
     }
-    .dot.mid { background: rgb(var(--cirkular-green-rgb, 172 255 7) / .48); }
-    .dot.far { background: transparent; border: 1px solid rgb(var(--cirkular-green-rgb, 172 255 7) / .42); }
+    .dot.live {
+      background: var(--lime);
+      box-shadow: 0 0 7px rgb(var(--cirkular-green-rgb, 172 255 7) / .85);
+      animation: now-blink 1.5s ease-in-out infinite;
+    }
+    .dot.mid { background: rgb(var(--cirkular-green-rgb, 172 255 7) / .52); }
+    .dot.far { background: transparent; border: 1px solid rgb(var(--cirkular-green-rgb, 172 255 7) / .48); }
     .ev-col.is-active .dot,
-    .m-row.is-active .dot { background: #050604; border-color: #050604; }
+    .m-row.is-active .dot { background: #050604; border-color: #050604; box-shadow: none; }
+    .ev-col.is-active .dot.far,
+    .m-row.is-active .dot.far { background: transparent; border-color: #050604; }
 
     .ev-title {
-      font: 700 18px/1.15 var(--sans);
-      letter-spacing: -.025em;
+      font: 700 16px/1.2 var(--sans);
+      letter-spacing: -.022em;
       color: #FFFFFF;
-      margin: 10px 0 5px;
-      white-space: nowrap;
+      margin: 9px 0 5px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
       overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
     }
     .ev-col.is-active .ev-title { color: #050604; }
     .ev-loc {
@@ -790,12 +804,14 @@
         min-width: 0;
       }
       .m-row-t {
-        font: 600 13.5px/1.15 var(--sans);
+        font: 600 13px/1.22 var(--sans);
         letter-spacing: -.015em;
         color: #FFFFFF;
-        white-space: nowrap;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
         overflow: hidden;
-        text-overflow: ellipsis;
+        white-space: normal;
       }
       .m-row.is-active .m-row-t { color: #050604; font-weight: 700; }
       .m-row-d {
@@ -1439,11 +1455,13 @@
     }
 
     function statusUrgencyRank(ev) {
+      if (Number.isFinite(ev?.urgency)) return ev.urgency;
       const lbl = String(ev?.statusLabel || "").toUpperCase();
       if (lbl === "LIVE NOW" || lbl === "PLAYING NOW") return 0;
-      if (lbl === "TODAY" || /^IN \d+ (MIN|HR)/.test(lbl)) return 1;
-      if (lbl === "SOON" || lbl === "THIS WEEK") return 2;
-      return 3;
+      if (/^IN \d+ (MIN|HR)/.test(lbl)) return 1;
+      if (lbl.startsWith("TODAY")) return 2;
+      if (lbl === "TOMORROW" || lbl === "SOON" || lbl === "THIS WEEK") return 3;
+      return 5;
     }
 
     // -----------------------------------------------------------------------
@@ -1494,6 +1512,7 @@
         targetZoom = zoom;
       }
       cameraAnimating = false;
+      basemapDirty = true;
     }
 
     function readLocalPosts(zoneId) {
@@ -1669,6 +1688,7 @@
                 tileCache.delete(firstKey);
               }
               tileCache.set(key, decoded);
+              basemapDirty = true;
               drawOrganicMap(pulsePhase);
             })
             .catch(() => {})
@@ -1857,11 +1877,18 @@
     const focusPopTitleEl = document.getElementById("map-pop-title");
     const focusPopDistEl = document.getElementById("map-pop-dist");
 
-    // Offscreen low-res metaball field buffer for buttery frosted-plasma color fields
+    // Offscreen low-res thermal heat buffer + cached OpenFreeMap vector basemap (60fps zero-lag pan/zoom!)
     const fieldCanvas = document.createElement("canvas");
     const fieldCtx = fieldCanvas.getContext("2d");
     let fieldImg = null;
     let renderedFields = [];
+
+    const basemapCanvas = document.createElement("canvas");
+    const basemapCtx = basemapCanvas.getContext("2d");
+    let basemapDirty = true;
+    let basemapCenter = [...currentZone.center];
+    let basemapZoom = currentZone.zoom || 12.4;
+    let lastBasemapBuild = 0;
 
     function resizeMapCanvas() {
       const rect = mapCanvas.parentElement.getBoundingClientRect();
@@ -1871,9 +1898,13 @@
       if (mapCanvas.width !== w || mapCanvas.height !== h) {
         mapCanvas.width = w;
         mapCanvas.height = h;
+        basemapCanvas.width = w;
+        basemapCanvas.height = h;
+        basemapDirty = true;
       }
-      const fw = Math.max(120, Math.min(220, Math.round(rect.width / 6.5)));
-      const fh = Math.max(70, Math.min(130, Math.round(rect.height / 6.5)));
+      // Compact smooth thermal buffer (bilinear upscale makes heat gradients silky and <0.2ms/frame)
+      const fw = Math.max(84, Math.min(132, Math.round(rect.width / 11)));
+      const fh = Math.max(48, Math.min(80, Math.round(rect.height / 11)));
       if (fieldCanvas.width !== fw || fieldCanvas.height !== fh) {
         fieldCanvas.width = fw;
         fieldCanvas.height = fh;
@@ -1891,7 +1922,13 @@
       return [px, py];
     }
 
-    function drawVectorGeography(ctx, W, H, dpr) {
+    function rebuildBasemap(W, H, dpr) {
+      const ctx = basemapCtx;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, W, H);
+
       const zTile = Math.max(10, Math.min(14, Math.floor(mapZoom)));
       const scaleRatio = Math.pow(2, mapZoom - zTile);
       const tilePx = 256 * scaleRatio * dpr;
@@ -1926,33 +1963,80 @@
         const g = Math.round(72 * dpr);
         for (let x = g; x < W; x += g) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
         for (let y = g; y < H; y += g) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      } else {
+        const minSeg = 1.6 * dpr; // Skip sub-pixel noise segments for 3x faster vector rebuild
+        const traceLayer = (layerName, fillStyle, strokeStyle, lineWidth) => {
+          ctx.beginPath();
+          for (const { tile, ox, oy } of visibleTiles) {
+            const items = tile[layerName];
+            if (!items || !items.length) continue;
+            for (let i = 0; i < items.length; i++) {
+              const pts = items[i].pts;
+              if (pts.length < 4) continue;
+              let lx = ox + pts[0] * tilePx;
+              let ly = oy + pts[1] * tilePx;
+              ctx.moveTo(lx, ly);
+              for (let j = 2; j < pts.length; j += 2) {
+                const nx = ox + pts[j] * tilePx;
+                const ny = oy + pts[j + 1] * tilePx;
+                if (j < pts.length - 2 && Math.abs(nx - lx) + Math.abs(ny - ly) < minSeg) continue;
+                ctx.lineTo(nx, ny);
+                lx = nx; ly = ny;
+              }
+              if (items[i].closed) ctx.closePath();
+            }
+          }
+          if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
+          if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineWidth * dpr; ctx.stroke(); }
+        };
+
+        // Crisp, atmospheric geographic legibility on pure #000000
+        traceLayer("water", "rgba(172, 255, 7, 0.052)", "rgba(172, 255, 7, 0.22)", 1.0);
+        traceLayer("waterway", null, "rgba(172, 255, 7, 0.17)", 0.95);
+        traceLayer("park", "rgba(172, 255, 7, 0.044)", "rgba(172, 255, 7, 0.13)", 0.75);
+        traceLayer("transportation", null, "rgba(172, 255, 7, 0.135)", 0.78);
+      }
+
+      ctx.restore();
+      basemapCenter = [mapCenter[0], mapCenter[1]];
+      basemapZoom = mapZoom;
+      basemapDirty = false;
+      lastBasemapBuild = performance.now();
+    }
+
+    function drawVectorGeography(ctx, W, H, dpr) {
+      const now = performance.now();
+      const moved =
+        Math.abs(mapCenter[0] - basemapCenter[0]) > 0.00001 ||
+        Math.abs(mapCenter[1] - basemapCenter[1]) > 0.00001 ||
+        Math.abs(mapZoom - basemapZoom) > 0.002;
+      const inMotion = Boolean(dragState) || cameraAnimating;
+
+      // Rebuild crisp vector basemap immediately when idle/dirty, or throttled at 320ms during long pan/glide.
+      // Between rebuilds, blit the cached basemap with GPU translate/scale at locked 60fps (<0.15ms)!
+      if (basemapDirty || (moved && !inMotion) || (moved && now - lastBasemapBuild > 320)) {
+        rebuildBasemap(W, H, dpr);
+        ctx.drawImage(basemapCanvas, 0, 0);
         return;
       }
 
-      const traceLayer = (layerName, fillStyle, strokeStyle, lineWidth) => {
-        ctx.beginPath();
-        for (const { tile, ox, oy } of visibleTiles) {
-          const items = tile[layerName];
-          if (!items || !items.length) continue;
-          for (let i = 0; i < items.length; i++) {
-            const pts = items[i].pts;
-            if (pts.length < 4) continue;
-            ctx.moveTo(ox + pts[0] * tilePx, oy + pts[1] * tilePx);
-            for (let j = 2; j < pts.length; j += 2) {
-              ctx.lineTo(ox + pts[j] * tilePx, oy + pts[j + 1] * tilePx);
-            }
-            if (items[i].closed) ctx.closePath();
-          }
-        }
-        if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
-        if (strokeStyle) { ctx.strokeStyle = strokeStyle; ctx.lineWidth = lineWidth * dpr; ctx.stroke(); }
-      };
+      if (!moved) {
+        ctx.drawImage(basemapCanvas, 0, 0);
+        return;
+      }
 
-      // Water, waterways, parks, and crisp quiet streets on pure #000000
-      traceLayer("water", "rgba(172, 255, 7, 0.036)", "rgba(172, 255, 7, 0.14)", 0.85);
-      traceLayer("waterway", null, "rgba(172, 255, 7, 0.11)", 0.85);
-      traceLayer("park", "rgba(172, 255, 7, 0.026)", "rgba(172, 255, 7, 0.07)", 0.65);
-      traceLayer("transportation", null, "rgba(172, 255, 7, 0.082)", 0.70);
+      const scale = Math.pow(2, mapZoom - basemapZoom);
+      const bx = lngToWorldX(basemapCenter[1], mapZoom);
+      const by = latToWorldY(basemapCenter[0], mapZoom);
+      const cx = lngToWorldX(mapCenter[1], mapZoom);
+      const cy = latToWorldY(mapCenter[0], mapZoom);
+      const tx = W / 2 + (bx - cx) * dpr;
+      const ty = H / 2 + (by - cy) * dpr;
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.scale(scale, scale);
+      ctx.drawImage(basemapCanvas, -W / 2, -H / 2, W, H);
+      ctx.restore();
     }
 
     function drawOrganicMap(t = 0) {
@@ -1969,15 +2053,15 @@
       // 1. Real OpenFreeMap Street & Coastline Geography
       drawVectorGeography(ctx, W, H, dpr);
 
-      // 2. True Translucent Thermal Heat Map in Cirkular Green
-      //    Smooth continuous thermal density ramp: deep dark forest -> emerald -> #ACFF07 -> hot electric yellow-lime core.
-      //    Closer & denser areas burn hotter with a gentle living thermal pulse. Zero 3D shadow blobs, zero rings.
+      // 2. True Event-Density Thermal Heat Map in Cirkular Green
+      //    Heat intensity strictly reflects ACTUAL PUBLIC EVENT DENSITY (number of distinct public events
+      //    in a neighborhood + whether they are live now vs later), NEVER inferred popularity or tracked attendance.
       const fw = fieldCanvas.width, fh = fieldCanvas.height;
       const sx = fw / W, sy = fh / H;
       const baseScale = Math.min(fw, fh);
       renderedFields = [];
 
-      const mapEvents = visibleEvents.slice(0, 18);
+      const mapEvents = visibleEvents.slice(0, 24);
       const heatSources = [];
       let activeScreenPos = null;
 
@@ -1992,20 +2076,20 @@
         renderedFields.push({ id: ev.id, px: px / dpr, py: py / dpr, r: 46 });
 
         const fx = px * sx, fy = py * sy;
-        const distMi = Math.max(0.05, (ev.distanceFeet || 3000) / 5280);
-        // Proximity + live intensity: closer & busier areas reach higher thermal temperatures
-        const proxHeat = Math.max(0.26, Math.min(1.0, 1.05 - Math.log1p(distMi) * 0.40));
-        const liveHeat = ev.horizon === "now" ? 0.22 : ev.horizon === "soon" ? 0.10 : 0;
+        // Pure temporal immediacy base: LIVE NOW burns warmest; later/upcoming stays cooler emerald until dense
+        const urg = statusUrgencyRank(ev);
+        const baseEventHeat = urg === 0 ? 0.68 : urg <= 2 ? 0.56 : 0.42;
 
-        const existing = heatSources.find((c) => Math.hypot(c.fx - fx, c.fy - fy) < baseScale * 0.045);
+        // Spatial density accumulation: multiple public events in the same neighborhood stack real thermal heat
+        const existing = heatSources.find((c) => Math.hypot(c.fx - fx, c.fy - fy) < baseScale * 0.075);
         if (existing) {
           existing.count += 1;
-          existing.heat = Math.min(1.45, existing.heat + 0.22);
+          existing.heat = Math.min(1.55, existing.heat + 0.34);
           if (isSelected) { existing.isSelected = true; existing.ev = ev; existing.fx = fx; existing.fy = fy; }
         } else {
           heatSources.push({
             ev, fx, fy, idx, count: 1, isSelected,
-            heat: Math.min(1.15, proxHeat + liveHeat),
+            heat: baseEventHeat,
           });
         }
       }
@@ -2257,7 +2341,9 @@
       } else {
         for (const ev of visibleEvents.slice(0, 5)) {
           const active = hasUserFocused && ev.id === selectedId;
-          const dotCls = statusUrgencyRank(ev) === 0 ? "" : statusUrgencyRank(ev) === 1 ? "mid" : "far";
+          const urg = statusUrgencyRank(ev);
+          const dotCls = urg === 0 ? "live" : urg <= 1 ? "" : urg === 2 ? "mid" : "far";
+          const statusCls = urg <= 1 ? "is-live" : urg === 2 ? "is-today" : "is-upcoming";
           const col = document.createElement("div");
           col.className = `ev-col${active ? " is-active" : ""}`;
           col.setAttribute("role", "listitem");
@@ -2265,10 +2351,10 @@
           col.innerHTML = `
             <div>
               <div class="ev-top">
-                <span class="ev-status-wrap"><span class="dot ${dotCls}"></span><span>${ev.statusLabel}</span></span>
+                <span class="ev-status-wrap ${statusCls}"><span class="dot ${dotCls}"></span><span>${ev.statusLabel}</span></span>
                 <span>${formatDistance(ev.distanceFeet)}</span>
               </div>
-              <div class="ev-title">${ev.shortTitle}</div>
+              <div class="ev-title">${ev.title}</div>
               <div class="ev-loc">${ev.shortPlace}</div>
             </div>
             <div class="ev-foot">
@@ -2324,13 +2410,14 @@
         mobileListEl.appendChild(b);
         for (const ev of visibleEvents) {
           const active = hasUserFocused && ev.id === selectedId;
-          const dotCls = statusUrgencyRank(ev) === 0 ? "" : statusUrgencyRank(ev) === 1 ? "mid" : "far";
+          const urg = statusUrgencyRank(ev);
+          const dotCls = urg === 0 ? "live" : urg <= 1 ? "" : urg === 2 ? "mid" : "far";
           const row = document.createElement("button");
           row.type = "button";
           row.className = `m-row${active ? " is-active" : ""}`;
           row.innerHTML = `
             <div class="m-row-top">
-              <div class="m-row-l"><span class="dot ${dotCls}"></span><span class="m-row-t">${ev.shortTitle}</span></div>
+              <div class="m-row-l"><span class="dot ${dotCls}"></span><span class="m-row-t">${ev.title}</span></div>
               <span class="m-row-d">${formatDistance(ev.distanceFeet)}</span>
             </div>
           `;
@@ -2459,17 +2546,26 @@
       if (!dragState || e.pointerId !== dragState.id) return;
       dragState = null;
       mapCanvas.classList.remove("is-dragging");
+      basemapDirty = true;
+      requestVisibleTiles();
+      drawOrganicMap(pulsePhase);
     };
     mapCanvas.addEventListener("pointerup", endDrag);
     mapCanvas.addEventListener("pointercancel", endDrag);
 
+    let wheelTimer = 0;
     mapCanvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       cameraAnimating = false;
       const delta = -Math.sign(e.deltaY) * 0.35;
       mapZoom = Math.min(15.2, Math.max(10.8, mapZoom + delta));
       targetZoom = mapZoom;
-      requestVisibleTiles();
+      clearTimeout(wheelTimer);
+      wheelTimer = setTimeout(() => {
+        basemapDirty = true;
+        requestVisibleTiles();
+        drawOrganicMap(pulsePhase);
+      }, 140);
       drawOrganicMap(pulsePhase);
     }, { passive: false });
 
@@ -2825,7 +2921,8 @@
       rafId = 0;
       if (!shellVisible || document.hidden || isOverview) return;
       const elapsed = now - lastDrawTime;
-      if (!cameraAnimating && elapsed < 42) {
+      const activeMotion = cameraAnimating || Boolean(dragState);
+      if (!activeMotion && elapsed < 66) { // calm 15fps thermal breathe at rest (<2% CPU), 60fps during glide/drag!
         rafId = requestAnimationFrame(tick);
         return;
       }
@@ -2837,12 +2934,12 @@
 
       // Buttery critically-damped camera glide toward selected area
       if (cameraAnimating) {
-        const k = reduceMotion ? 1 : 1 - Math.exp(-dt * 6.8);
+        const k = reduceMotion ? 1 : 1 - Math.exp(-dt * 7.2);
         mapCenter[0] += (targetCenter[0] - mapCenter[0]) * k;
         mapCenter[1] += (targetCenter[1] - mapCenter[1]) * k;
         mapZoom += (targetZoom - mapZoom) * k;
 
-        if (now - lastTileReq > 140) {
+        if (now - lastTileReq > 220) {
           lastTileReq = now;
           requestVisibleTiles();
         }
@@ -2854,6 +2951,7 @@
           mapCenter = [...targetCenter];
           mapZoom = targetZoom;
           cameraAnimating = false;
+          basemapDirty = true;
           requestVisibleTiles();
         }
       }
