@@ -1539,6 +1539,26 @@
 
     let pendingInitialTune = false;
 
+    function rotateChannelsToTop(idx) {
+      if (!CHANNELS.length) return 0;
+      const target = ((idx % CHANNELS.length) + CHANNELS.length) % CHANNELS.length;
+      if (target > 0) {
+        CHANNELS = [...CHANNELS.slice(target), ...CHANNELS.slice(0, target)];
+        if (failedChannels.size) {
+          const remapped = new Set();
+          for (const oldIdx of failedChannels) {
+            remapped.add((oldIdx - target + CHANNELS.length) % CHANNELS.length);
+          }
+          failedChannels.clear();
+          for (const nextIdx of remapped) failedChannels.add(nextIdx);
+        }
+      }
+      activeCh = 0;
+      renderChannelButtons();
+      channelsEl.scrollTop = 0;
+      return 0;
+    }
+
     async function bootChannels() {
       // Paint fallback channel buttons immediately so the sidebar is never blank during transition
       if (!channelsEl.childElementCount) renderChannelButtons();
@@ -1558,15 +1578,14 @@
         }
       } catch {}
       const startIdx = Math.floor(Math.random() * CHANNELS.length);
-      activeCh = startIdx;
-      renderChannelButtons();
+      rotateChannelsToTop(startIdx);
       // Never start streaming audio/video if the user already navigated away from TV!
       if (!shellVisible || !stationActive) {
         pendingInitialTune = true;
         return;
       }
       pendingInitialTune = false;
-      tuneChannel(startIdx, false, true);
+      tuneChannel(0, false, true);
     }
 
     document.querySelectorAll(".fader-stop").forEach((b) => {
@@ -1636,6 +1655,11 @@
       const candidates = CHANNELS.map((_, index) => index)
         .filter(index => index !== activeCh && !failedChannels.has(index));
       const next = candidates[Math.floor(Math.random() * candidates.length)] ?? activeCh;
+      if (!channelStarted) {
+        rotateChannelsToTop(next);
+        tuneChannel(0, false, true);
+        return;
+      }
       tuneChannel(next);
     }
 
