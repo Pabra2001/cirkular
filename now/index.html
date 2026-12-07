@@ -232,8 +232,8 @@
       align-items: stretch;
       gap: 10px;
       width: max-content;
-      max-width: 244px;
-      padding: 6px 10px 6px 6px;
+      max-width: 262px;
+      padding: 6px 8px 6px 6px;
       border-radius: 10px;
       background: var(--lime);
       border: 1px solid #050604;
@@ -287,9 +287,10 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      min-width: 0;
-      max-width: 146px;
-      padding: 2px 0;
+      flex: 1;
+      min-width: 132px;
+      max-width: 164px;
+      padding: 1px 0;
       gap: 4px;
     }
     .map-pop-kicker {
@@ -302,7 +303,7 @@
       text-overflow: ellipsis;
     }
     .map-pop-blurb {
-      font: 600 11.5px/1.26 var(--sans);
+      font: 600 11.5px/1.24 var(--sans);
       letter-spacing: -.012em;
       color: #050604;
       display: -webkit-box;
@@ -312,6 +313,7 @@
     }
     .map-pop-meta {
       display: inline-block;
+      align-self: flex-end;
       width: fit-content;
       max-width: 100%;
       padding: 3px 6px;
@@ -628,7 +630,7 @@
       height: auto;
       max-width: 100%;
       max-height: 100%;
-      border-radius: 8px;
+      border-radius: 0;
       border: 1px solid var(--rule);
       background: #020301;
       overflow: hidden;
@@ -850,15 +852,15 @@
       .map-zoom-btn { width: 26px; height: 26px; font-size: 13px; }
       .map-whisper { display: none; }
       .map-focus-pop {
-        max-width: 214px;
+        max-width: 226px;
         gap: 8px;
-        padding: 5px 8px 5px 5px;
+        padding: 5px 7px 5px 5px;
         border-radius: 9px;
       }
       .map-pop-thumb-wrap { width: 58px; height: 58px; border-radius: 5px; }
-      .map-pop-info { max-width: 132px; gap: 3px; padding: 1px 0; }
+      .map-pop-info { min-width: 118px; max-width: 144px; gap: 3px; padding: 1px 0; }
       .map-pop-kicker { font-size: 8px; }
-      .map-pop-blurb { font-size: 10.5px; line-height: 1.24; }
+      .map-pop-blurb { font-size: 10.5px; line-height: 1.22; }
       .map-pop-meta { font-size: 7.5px; padding: 3px 5px; border-radius: 4px; }
       .horizon-rail { display: none !important; }
       .detail-sheet { display: none !important; }
@@ -956,7 +958,7 @@
         height: auto;
         max-width: 100%;
         max-height: 220px;
-        border-radius: 8px;
+        border-radius: 0;
         border: 1px solid var(--rule-soft);
         overflow: hidden;
         background: #020301;
@@ -1259,7 +1261,7 @@
       max-height: 82dvh;
       width: auto;
       height: auto;
-      border-radius: 8px;
+      border-radius: 0;
       border: 1px solid var(--rule-strong);
       image-rendering: pixelated;
     }
@@ -2004,21 +2006,52 @@
     const focusPopMetaEl = document.getElementById("map-pop-meta");
     let renderedPopThumbId = null;
 
+    function fitPopPhrase(text, maxChars = 38) {
+      let s = String(text || "").replace(/\s+/g, " ").trim();
+      if (!s) return "";
+      // Take first crisp sentence/clause so it reads as one complete thought
+      const clause = s.split(/(?:\.\s+|!\s+|\?\s+|—\s+|\s+-\s+)/)[0].trim();
+      if (clause.length >= 14) s = clause;
+      s = s.replace(/[.!?,;:\-–—]+$/, "").trim();
+      if (s.length <= maxChars) return s;
+
+      // Trim cleanly at word boundaries and drop dangling prepositions/articles (zero mid-word chops!)
+      const words = s.split(" ");
+      let out = "";
+      for (const w of words) {
+        const next = out ? `${out} ${w}` : w;
+        if (next.length > maxChars) break;
+        out = next;
+      }
+      out = out.replace(/\s+(?:at|in|on|of|to|for|with|from|by|the|a|an|and|or|&|through|into)$/i, "");
+      out = out.replace(/[,;:\-–—&]+$/, "").trim();
+      return out || words.slice(0, 3).join(" ");
+    }
+
     function popSnippetFor(ev) {
+      const src = String(ev.sourceName || "").toUpperCase();
+      if (src === "FILM FORUM") return "Repertory & premiere screening";
+      if (src === "PIONEER WORKS") return "Live cultural program in Red Hook";
+
       const desc = String(ev.description || "").trim();
       const titleLow = String(ev.title || "").trim().toLowerCase().slice(0, 22);
       const isBoilerplate = !desc
         || (titleLow && desc.toLowerCase().startsWith(titleLow))
-        || /full details and rsvp hosted directly/i.test(desc);
-      if (!isBoilerplate) return desc;
+        || /full details and rsvp hosted directly|showtimes and tickets hosted|live cultural program at/i.test(desc);
+
+      if (!isBoilerplate) {
+        const cleaned = desc
+          .replace(/^(?:join us (?:on a |for a |for |at )|come (?:join us for |experience )|welcome to )/i, "")
+          .replace(/^featured\s+/i, "");
+        const cap = cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : "";
+        const fitted = fitPopPhrase(cap, 38);
+        if (fitted.length >= 10) return fitted;
+      }
 
       const host = String(ev.host || "").trim();
       const hasRealHost = host && !/^luma community host$/i.test(host) && host.toLowerCase() !== String(ev.shortPlace || "").toLowerCase();
-      const extraPlace = ev.place && ev.place.toLowerCase() !== String(ev.shortPlace || "").toLowerCase() ? ev.place : "";
-      if (hasRealHost && extraPlace) return `Hosted by ${host} · ${extraPlace}`;
-      if (hasRealHost) return `Hosted by ${host} · ${ev.isFree ? "Free RSVP" : "External tickets"}`;
-      if (extraPlace) return extraPlace;
-      return ev.participation || (ev.isFree ? "Open access · RSVP online" : "Tickets hosted by venue");
+      if (hasRealHost) return fitPopPhrase(`Hosted by ${host}`, 38);
+      return ev.isFree ? "Free public gathering" : "Live in-person event";
     }
 
     function popMetaFor(ev) {
