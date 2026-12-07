@@ -405,6 +405,29 @@
     .rail-locate-btn:hover,
     .rail-locate-btn.is-active { color: var(--lime); }
 
+    .sort-seg {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font: 600 9px/1 var(--mono);
+      letter-spacing: .15em;
+      text-transform: uppercase;
+    }
+    .sort-seg button {
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .42);
+      padding: 4px 0;
+      transition: color .14s ease;
+    }
+    .sort-seg button:hover { color: rgb(var(--cirkular-green-rgb, 172 255 7) / .82); }
+    .sort-seg button[aria-pressed="true"] {
+      color: var(--lime);
+      font-weight: 700;
+    }
+    .sort-sep {
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .24);
+      user-select: none;
+    }
+
     .m-band-bar {
       display: flex;
       align-items: center;
@@ -1807,7 +1830,11 @@
         <div class="horizon-rail" id="horizon-rail">
           <div class="rail-bands">
             <button type="button" class="rail-locate-btn" id="locate-btn" title="Find public activity near your current location">⌖ NEAR ME</button>
-            <span id="band-right-label">AROUND BROOKLYN</span>
+            <div class="sort-seg" id="desktop-sort-seg" role="group" aria-label="Sort order">
+              <button type="button" data-sort="nearest" aria-pressed="true">NEAREST</button>
+              <span class="sort-sep">/</span>
+              <button type="button" data-sort="time" aria-pressed="false">TIME</button>
+            </div>
           </div>
           <div class="rail-cols" id="rail-cols" role="list"></div>
         </div>
@@ -2160,6 +2187,7 @@
     // -----------------------------------------------------------------------
     let currentZone = PRESET_ZONES.brooklyn;
     let currentHorizon = "now";
+    let sortMode = "nearest"; // "nearest" (Grindr default: closest first) | "time" (chronological)
     let allZoneEvents = [];
     let visibleEvents = [];
     let isLoading = true;
@@ -3292,8 +3320,9 @@
       const list = enriched.filter((e) => e.horizon === currentHorizon);
       // 1) LIVE NOW right this moment always first (closest -> farther)
       // 2) Earlier calendar day first (TODAY -> TUE -> WED -> THU -> FRI -> SAT -> SUN)
-      // 3) Exact chronological start time ascending (6:00 PM -> 6:30 PM -> 7:00 PM -> 8:00 PM)
-      // 4) Closest distance -> farther for events starting at the same time
+      // 3) Within each day:
+      //    - sortMode === "nearest" (default): strictly closest distance -> farther (earliest time tiebreak)
+      //    - sortMode === "time": exact start time ascending (closest distance tiebreak)
       visibleEvents = list.slice().sort((a, b) => {
         const liveA = statusUrgencyRank(a) === 0 ? 0 : 1;
         const liveB = statusUrgencyRank(b) === 0 ? 0 : 1;
@@ -3302,10 +3331,18 @@
         const dayA = eventDayKey(a);
         const dayB = eventDayKey(b);
         if (dayA !== dayB) return dayA.localeCompare(dayB);
+        if (sortMode === "time") {
+          const minA = Number.isFinite(a.startMs) ? Math.floor(a.startMs / 60000) : 9e12;
+          const minB = Number.isFinite(b.startMs) ? Math.floor(b.startMs / 60000) : 9e12;
+          if (minA !== minB) return minA - minB;
+          return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
+        }
+        const distDiff = (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
+        if (Math.abs(distDiff) > 260) return distDiff;
         const minA = Number.isFinite(a.startMs) ? Math.floor(a.startMs / 60000) : 9e12;
         const minB = Number.isFinite(b.startMs) ? Math.floor(b.startMs / 60000) : 9e12;
         if (minA !== minB) return minA - minB;
-        return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
+        return distDiff;
       });
       if (!visibleEvents.some((e) => e.id === selectedId)) {
         selectedId = visibleEvents[0]?.id || null;
@@ -3329,12 +3366,24 @@
       renderUI();
     }
 
+    function setSortMode(nextMode) {
+      if (nextMode !== "nearest" && nextMode !== "time") return;
+      if (sortMode === nextMode) return;
+      sortMode = nextMode;
+      renderUI();
+    }
+
+    document.querySelectorAll("#desktop-sort-seg button[data-sort]").forEach((btn) => {
+      btn.addEventListener("click", () => setSortMode(btn.dataset.sort));
+    });
+
     function renderUI() {
       filterEventsForHorizon();
       document.getElementById("zone-btn").textContent = currentZone.label;
       document.getElementById("post-head-label").textContent = `POST · ${currentZone.shortLabel || currentZone.label}`;
-
-      document.getElementById("band-right-label").textContent = `AROUND ${currentZone.shortLabel || "THE CITY"}`;
+      document.querySelectorAll("#desktop-sort-seg button[data-sort]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(b.dataset.sort === sortMode))
+      );
 
       // 1. Desktop 5-Column Proximity Strip
       railColsEl.innerHTML = "";
@@ -3447,9 +3496,12 @@
 
         const b = document.createElement("div");
         b.className = "m-band-bar";
-        b.innerHTML = `<button type="button" class="rail-locate-btn${localUserCoords ? " is-active" : ""}" id="m-locate-btn">${localUserCoords ? "⌖ LOCAL" : "⌖ NEAR ME"}</button><span>AROUND ${currentZone.shortLabel || currentZone.label}</span>`;
+        b.innerHTML = `<button type="button" class="rail-locate-btn${localUserCoords ? " is-active" : ""}" id="m-locate-btn">${localUserCoords ? "⌖ LOCAL" : "⌖ NEAR ME"}</button><div class="sort-seg" role="group" aria-label="Sort order"><button type="button" data-sort="nearest" aria-pressed="${sortMode === "nearest"}">NEAREST</button><span class="sort-sep">/</span><button type="button" data-sort="time" aria-pressed="${sortMode === "time"}">TIME</button></div>`;
         mobileListEl.appendChild(b);
         b.querySelector("#m-locate-btn").addEventListener("click", triggerLocate);
+        b.querySelectorAll("button[data-sort]").forEach((btn) => {
+          btn.addEventListener("click", () => setSortMode(btn.dataset.sort));
+        });
 
         // Pre-count items per day/live group so each section header shows exact count
         const groupKeyFor = (ev) => (currentHorizon === "now" && statusUrgencyRank(ev) === 0) ? "LIVE" : eventDayKey(ev);
@@ -4172,6 +4224,8 @@
     const qs = new URLSearchParams(location.search);
     const reqZone = (qs.get("zone") || "").toLowerCase();
     const reqTab = (qs.get("tab") || "").toLowerCase();
+    const reqSort = (qs.get("sort") || "").toLowerCase();
+    if (reqSort === "time") sortMode = "time";
     if (reqTab === "soon" || reqTab === "later") {
       currentHorizon = reqTab;
       document.querySelectorAll(".seg button[data-horizon]").forEach((b) =>

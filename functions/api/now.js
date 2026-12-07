@@ -1132,7 +1132,7 @@ async function getCachedLiveFeeds(zone, refCenter, env) {
   const cellLng = Math.round(refCenter[1] * 50) / 50;
   const hasTm = Boolean(env?.TICKETMASTER_API_KEY);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v8/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
+  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v9/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -1254,12 +1254,13 @@ export async function onRequestGet({ request, env }) {
     const dayA = a.dayKey || (Number.isFinite(a.startMs) ? localDayKey(a.startMs, zone.tz || "America/New_York") : "9999-99-99");
     const dayB = b.dayKey || (Number.isFinite(b.startMs) ? localDayKey(b.startMs, zone.tz || "America/New_York") : "9999-99-99");
     if (dayA !== dayB) return dayA.localeCompare(dayB);
-    // 3. Exact chronological start time ascending (6:00 PM -> 6:30 PM -> 7:00 PM -> 8:00 PM)
+    // 3. Default NEAREST (Grindr proximity): strictly closest -> farther within each day, earliest time tiebreak
+    const distDiff = (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
+    if (Math.abs(distDiff) > 260) return distDiff;
     const minA = Number.isFinite(a.startMs) ? Math.floor(a.startMs / 60000) : 9e12;
     const minB = Number.isFinite(b.startMs) ? Math.floor(b.startMs / 60000) : 9e12;
     if (minA !== minB) return minA - minB;
-    // 4. Closest distance -> farther for events at the same start time
-    return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
+    return distDiff;
   });
 
   // Keep distinct geographic venues per horizon so cards never repeat one address
