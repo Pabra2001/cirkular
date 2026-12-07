@@ -3794,7 +3794,8 @@
           if (currentHorizon === "now") {
             if (isFirstSection) return "TODAY";
             if (groupKey === "LIVE") return "LIVE NOW";
-            if (groupKey === "MORNING" || groupKey === "AFTERNOON" || groupKey === "NIGHT") return groupKey;
+            if (groupKey === "NIGHT") return "TONIGHT";
+            if (groupKey === "MORNING" || groupKey === "AFTERNOON") return groupKey;
             return "TODAY";
           }
           const d = Number.isFinite(ev.startMs) ? new Date(ev.startMs) : new Date();
