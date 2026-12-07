@@ -1158,12 +1158,10 @@
       background: var(--lime);
       color: #050604;
       border-bottom-color: var(--lime);
-      padding: 15px 16px;
-      justify-content: center;
     }
-    .m-row.is-active .m-row-top { align-items: center; }
-    .m-row.is-active .m-row-l { align-items: center; }
-    .m-row.is-active .m-row-l .dot { margin-top: 0; }
+    .m-row.is-active .m-row-t { color: #050604; font-weight: 700; }
+    .m-row.is-active .m-row-d { color: #050604; }
+    .m-row.is-active .m-row-meta { color: rgba(5, 6, 4, .76); font-weight: 600; }
     .m-row-arrow {
       display: inline-grid;
       place-items: center;
@@ -1198,12 +1196,6 @@
       overflow: hidden;
       white-space: normal;
     }
-    .m-row.is-active .m-row-t {
-      color: #050604;
-      font: 700 12px/1.2 var(--mono);
-      letter-spacing: .08em;
-      text-transform: uppercase;
-    }
     .m-row-d {
       margin-left: auto;
       padding-top: 2px;
@@ -1218,6 +1210,8 @@
       width: 100%;
       display: flex;
       align-items: center;
+      justify-content: space-between;
+      gap: 10px;
       padding-left: 15px;
     }
     .m-row-meta {
@@ -2062,9 +2056,9 @@
             <div class="sort-seg" id="desktop-sort-seg" role="group" aria-label="Filter and sort">
               <button type="button" data-free-toggle aria-pressed="false">FREE</button>
               <span class="sort-divider">·</span>
-              <button type="button" data-sort="nearest" aria-pressed="true">NEAREST</button>
+              <button type="button" data-sort="time" aria-pressed="true">TIME</button>
               <span class="sort-sep">/</span>
-              <button type="button" data-sort="time" aria-pressed="false">TIME</button>
+              <button type="button" data-sort="nearest" aria-pressed="false">NEAREST</button>
             </div>
           </div>
           <div class="rail-cols" id="rail-cols" role="list"></div>
@@ -2457,7 +2451,7 @@
     // -----------------------------------------------------------------------
     let currentZone = PRESET_ZONES.brooklyn;
     let currentHorizon = "now";
-    let sortMode = "nearest"; // "nearest" (Grindr default: closest first) | "time" (chronological)
+    let sortMode = "time"; // "time" (default: chronological + closest tiebreak) | "nearest" (pure distance)
     let freeOnly = false;
     let allZoneEvents = [];
     let visibleEvents = [];
@@ -3771,8 +3765,22 @@
         mobileListEl.appendChild(msg);
       } else {
         const tz = currentZone?.tz || "America/New_York";
+        const dayPeriodFor = (ev) => {
+          if (statusUrgencyRank(ev) === 0) return "LIVE";
+          if (!Number.isFinite(ev.startMs)) return "NIGHT";
+          const hr = Number(new Date(ev.startMs).toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: tz }));
+          if (hr < 12) return "MORNING";
+          if (hr < 17) return "AFTERNOON";
+          return "NIGHT";
+        };
         const formatMobileDayHeading = (ev, groupKey) => {
           if (groupKey === "LIVE") return "LIVE NOW";
+          if (groupKey === "MORNING" || groupKey === "AFTERNOON" || groupKey === "NIGHT") {
+            const md = Number.isFinite(ev.startMs)
+              ? new Date(ev.startMs).toLocaleString("en-US", { month: "short", day: "numeric", timeZone: tz }).toUpperCase()
+              : "";
+            return md ? `TODAY · ${groupKey} · ${md}` : `TODAY · ${groupKey}`;
+          }
           if (Number.isFinite(ev.startMs)) {
             const d = new Date(ev.startMs);
             const wk = d.toLocaleString("en-US", { weekday: "long", timeZone: tz }).toUpperCase();
@@ -3794,7 +3802,7 @@
 
         const b = document.createElement("div");
         b.className = "m-band-bar";
-        b.innerHTML = `<button type="button" class="rail-locate-btn${localUserCoords ? " is-active" : ""}" id="m-locate-btn">${localUserCoords ? "⌖ LOCAL" : "⌖ NEAR ME"}</button><div class="sort-seg" role="group" aria-label="Filter and sort"><button type="button" data-free-toggle aria-pressed="${freeOnly}">FREE</button><span class="sort-divider">·</span><button type="button" data-sort="nearest" aria-pressed="${sortMode === "nearest"}">NEAREST</button><span class="sort-sep">/</span><button type="button" data-sort="time" aria-pressed="${sortMode === "time"}">TIME</button></div>`;
+        b.innerHTML = `<button type="button" class="rail-locate-btn${localUserCoords ? " is-active" : ""}" id="m-locate-btn">${localUserCoords ? "⌖ LOCAL" : "⌖ NEAR ME"}</button><div class="sort-seg" role="group" aria-label="Filter and sort"><button type="button" data-free-toggle aria-pressed="${freeOnly}">FREE</button><span class="sort-divider">·</span><button type="button" data-sort="time" aria-pressed="${sortMode === "time"}">TIME</button><span class="sort-sep">/</span><button type="button" data-sort="nearest" aria-pressed="${sortMode === "nearest"}">NEAREST</button></div>`;
         mobileListEl.appendChild(b);
         b.querySelector("#m-locate-btn").addEventListener("click", triggerLocate);
         b.querySelector("[data-free-toggle]").addEventListener("click", toggleFreeOnly);
@@ -3802,8 +3810,14 @@
           btn.addEventListener("click", () => setSortMode(btn.dataset.sort));
         });
 
-        // Pre-count items per day/live group so each section header shows exact count
-        const groupKeyFor = (ev) => (currentHorizon === "now" && statusUrgencyRank(ev) === 0) ? "LIVE" : eventDayKey(ev);
+        // Pre-count items per section: TODAY splits into LIVE NOW / MORNING / AFTERNOON / NIGHT in TIME mode!
+        const groupKeyFor = (ev) => {
+          if (currentHorizon === "now") {
+            if (statusUrgencyRank(ev) === 0) return "LIVE";
+            return sortMode === "time" ? dayPeriodFor(ev) : eventDayKey(ev);
+          }
+          return eventDayKey(ev);
+        };
         const groupCounts = new Map();
         for (const ev of visibleEvents) {
           const gk = groupKeyFor(ev);
@@ -3830,15 +3844,14 @@
           const row = document.createElement("button");
           row.type = "button";
           row.className = `m-row${active ? " is-active" : ""}`;
-          row.innerHTML = active
-            ? `<div class="m-row-top"><div class="m-row-l"><span class="dot ${dotCls}"></span><span class="m-row-t">TAP TO VIEW DETAILS</span></div><span class="m-row-arrow" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 12h17M14 5l7 7-7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg></span></div>`
-            : `
+          row.innerHTML = `
             <div class="m-row-top">
               <div class="m-row-l"><span class="dot ${dotCls}"></span><span class="m-row-t">${ev.title}</span></div>
               <span class="m-row-d">${formatDistance(ev.distanceFeet)}</span>
             </div>
             <div class="m-row-sub">
               <span class="m-row-meta">${metaLine}</span>
+              ${active ? `<span class="m-row-arrow" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 12h17M14 5l7 7-7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg></span>` : ""}
             </div>
           `;
           row.addEventListener("click", () => {
@@ -4738,7 +4751,7 @@
     const reqZone = (qs.get("zone") || "").toLowerCase();
     const reqTab = (qs.get("tab") || "").toLowerCase();
     const reqSort = (qs.get("sort") || "").toLowerCase();
-    if (reqSort === "time") sortMode = "time";
+    if (reqSort === "nearest") sortMode = "nearest";
     if (qs.get("free") === "1") freeOnly = true;
     if (reqTab === "soon" || reqTab === "later") {
       currentHorizon = reqTab;
