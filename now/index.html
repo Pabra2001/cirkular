@@ -3449,7 +3449,7 @@
           return (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
         }
         const distDiff = (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
-        if (Math.abs(distDiff) > 260) return distDiff;
+        if (Math.abs(distDiff) > 50) return distDiff;
         const minA = Number.isFinite(a.startMs) ? Math.floor(a.startMs / 60000) : 9e12;
         const minB = Number.isFinite(b.startMs) ? Math.floor(b.startMs / 60000) : 9e12;
         if (minA !== minB) return minA - minB;
@@ -3958,18 +3958,20 @@
       }
     }, true);
 
-    // Horizon tabs — show pure heat map + full readable list until user selects an activity
+    // Horizon tabs — always select the #1 nearest activity in the chosen tab
     document.querySelectorAll(".seg button[data-horizon]").forEach((btn) => {
       btn.addEventListener("click", () => {
         currentHorizon = btn.dataset.horizon;
         document.querySelectorAll(".seg button[data-horizon]").forEach((b) =>
           b.setAttribute("aria-pressed", String(b === btn))
         );
-        hasUserFocused = false;
-        selectedId = null;
-        focusIntensity = 0;
         filterEventsForHorizon();
-        renderUI();
+        if (visibleEvents[0]) {
+          selectAndGlide(visibleEvents[0], false);
+        } else {
+          hasUserFocused = false;
+          renderUI();
+        }
       });
     });
 
@@ -4012,7 +4014,14 @@
       }
       isLoading = false;
       filterEventsForHorizon();
-      // Open cleanly on pure heat map + full readable event list (nothing pre-selected until user taps)
+      // Always open focused on the #1 nearest activity so the map & preview are immediately alive
+      if (visibleEvents[0] && !detailOpen) {
+        selectedId = visibleEvents[0].id;
+        hasUserFocused = true;
+        focusIntensity = 1;
+        if (glide) glideCameraTo(visibleEvents[0].lat, visibleEvents[0].lng, Math.max(currentZone.zoom || 12.6, 13.0));
+        else snapCameraTo(visibleEvents[0].lat, visibleEvents[0].lng, Math.max(currentZone.zoom || 12.6, 13.0));
+      }
       requestVisibleTiles();
       renderUI();
     }

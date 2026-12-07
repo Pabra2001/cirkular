@@ -24,6 +24,7 @@ const BROWSER_UA =
 
 const ALLOWED_IMG_HOSTS = [
   /^https:\/\/images\.lumacdn\.com\//i,
+  /^https:\/\/images\.ra\.co\//i,
   /^https:\/\/img\.evbuc\.com\//i,
   /^https:\/\/cdn\.evbuc\.com\//i,
   /^https:\/\/cdn\.sanity\.io\/images\/vgvol637\//i,
@@ -68,10 +69,32 @@ const LUMA_CITY_SLUGS = [
   ["sydney",     [-33.8688, 151.2093]],
 ];
 
+// Map major global metros to Resident Advisor area IDs for curated sound/listening/club listings
+const RA_AREA_METROS = [
+  [8,   [40.7128, -74.0060]], // New York
+  [13,  [51.5072, -0.1276]],  // London
+  [34,  [52.5200, 13.4050]],  // Berlin
+  [23,  [34.0522, -118.2437]],// Los Angeles
+  [44,  [48.8566, 2.3522]],   // Paris
+  [27,  [35.6762, 139.6503]], // Tokyo
+  [17,  [41.8781, -87.6298]], // Chicago
+  [218, [37.7749, -122.4194]],// San Francisco
+  [38,  [25.7617, -80.1918]], // Miami
+  [28,  [43.6532, -79.3832]], // Toronto
+  [29,  [52.3676, 4.9041]],   // Amsterdam
+];
+
+function findRaArea(lat, lng) {
+  for (const [areaId, [cLat, cLng]] of RA_AREA_METROS) {
+    if (haversineMeters(lat, lng, cLat, cLng) < 55000) return areaId;
+  }
+  return null;
+}
+
 const IMPERIAL_COUNTRIES = new Set(["US", "LR", "MM"]);
 
 const NOISE_FILTER_RX =
-  /\b(webinar|virtual workshop|online event|zoom meeting|private equity|venture capital|fintech|vc late night|pitch night|applied ai|ai infrastructure|selling with ai|claude & coffee|founder.*mixer|startup.*mixer|real estate investor|mortgage|wealth management|b2b saas|sales mixer|career fair|resume|office hours|bible study|prayer|apostolic|crypto trading|forex|day trading|prosecco.*cruise|booze cruise|speed dating|singles mixer|strip club|stripper|male revue|dentist|chiropractor|last day of|first day of|classes begin|reading period|final exam|academic calendar|bodyweight|aerobics|zumba|shape up|bootcamp)\b/i;
+  /\b(webinar|virtual workshop|online event|zoom meeting|private equity|venture capital|fintech|vc late night|pitch night|pitch and run|applied ai|ai infrastructure|selling with ai|claude & coffee|mastering claude|build your human|ai \+ robotics|robotics hack|founder.*mixer|startup.*mixer|startup.*demo|real estate investor|mortgage|wealth management|b2b saas|sales mixer|career fair|resume|office hours|bible study|prayer|apostolic|crypto trading|forex|day trading|prosecco.*cruise|booze cruise|speed dating|singles mixer|strip club|stripper|male revue|dentist|chiropractor|homeschool|playdate|mom\s*\+\s*baby|elementary school|toddler|preschool|last day of|first day of|classes begin|reading period|final exam|academic calendar|bodyweight|aerobics|zumba|shape up|bootcamp)\b/i;
 
 // ---------------------------------------------------------------------------
 // GEOMETRY, CITY SLUG & HONEST REAL-TIME CLOCK HELPERS
@@ -334,9 +357,112 @@ function classifyRealTime(startMs, endMs, nowMs, tz = "America/New_York") {
 }
 
 // ---------------------------------------------------------------------------
-// PRIMARY LIVE GLOBAL FEED #1: LUMA PUBLIC CITY DISCOVER (ZERO API KEY!)
-// Real timestamps, real distinct venues & coordinates, real flyers, real guest counts
+// PRIMARY LIVE GLOBAL FEED #1: LUMA PUBLIC CITY & CULTURED DISCOVER API (ZERO API KEY!)
+// Real timestamps, real distinct venues & coordinates, rich calendar/host copy, real flyers
 // ---------------------------------------------------------------------------
+function parseLumaEntries(list, nowMs, tz, fallbackSlug = "", maxItems = 28) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const item of list) {
+    const ev = item?.event;
+    if (!ev?.name || ev.location_type === "online") continue;
+    const title = decodeHtml(ev.name);
+    if (NOISE_FILTER_RX.test(title)) continue;
+
+    const lat = Number(ev.coordinate?.latitude ?? ev.geo_address_info?.place_coordinate?.latitude);
+    const lng = Number(ev.coordinate?.longitude ?? ev.geo_address_info?.place_coordinate?.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) continue;
+
+    const startMs = Date.parse(ev.start_at || item.start_at || "");
+    const endMs = Date.parse(ev.end_at || "");
+    const evTz = ev.timezone || tz || "America/New_York";
+    const timing = classifyRealTime(startMs, endMs, nowMs, evTz);
+    if (timing.horizon === "expired") continue;
+
+    const geo = ev.geo_address_info || {};
+    const venueName = decodeHtml(geo.address || geo.sublocality || geo.city_state || "Local Venue");
+    const fullPlace = decodeHtml(geo.short_address || geo.full_address || venueName);
+    const shortPlace = geo.address && geo.sublocality && !geo.address.toLowerCase().includes(geo.sublocality.toLowerCase())
+      ? truncate(`${geo.address} · ${geo.sublocality}`, 32)
+      : truncate(venueName, 32);
+
+    const hostNames = Array.isArray(item.hosts)
+      ? item.hosts.map((h) => decodeHtml(h?.name || "")).filter(Boolean).slice(0, 3)
+      : [];
+    const calName = decodeHtml(item.calendar?.name || "");
+    const hostName = calName || hostNames.join(", ") || "Luma Community Host";
+    const calBio = decodeHtml(item.calendar?.description_short || "");
+
+    const pillar = inferPillar(`${title} ${hostName} ${calBio} ${geo.description || ""}`);
+    const ticketInfo = item.ticket_info || {};
+    const isFree = ticketInfo.is_free !== false && !ticketInfo.price;
+    const priceCents = Number(ticketInfo.price?.cents || 0);
+    const currency = String(ticketInfo.price?.currency || "USD").toUpperCase();
+    const sym = currency === "USD" ? "$" : currency === "GBP" ? "£" : currency === "EUR" ? "€" : `${currency} `;
+    const requireApproval = Boolean(ticketInfo.require_approval);
+    const isSoldOut = Boolean(ticketInfo.is_sold_out);
+    const priceStr = isSoldOut
+      ? (ev.waitlist_enabled ? "WAITLIST · LUMA" : "SOLD OUT · LUMA")
+      : isFree
+        ? (requireApproval ? "FREE · APPROVAL ON LUMA" : "FREE · RSVP ON LUMA")
+        : priceCents > 0
+          ? `${sym}${Math.round(priceCents / 100)} · LUMA TICKETS`
+          : "TICKETS · LUMA";
+
+    const lumaUrl = ev.url ? `https://luma.com/${ev.url}` : `https://luma.com/${fallbackSlug}`;
+    const imageUrl = sanitizeHttpUrl(ev.cover_url || ev.social_image_url);
+    if (!imageUrl) continue;
+
+    const hostCredit = hostNames.length && calName && !calName.toLowerCase().includes(hostNames[0].toLowerCase())
+      ? `${calName} (${hostNames.slice(0, 2).join(", ")})`
+      : hostName;
+    const richDesc = decodeHtml(geo.description || "")
+      || (calBio ? `${title} hosted by ${hostCredit}. ${calBio}` : `${title} hosted by ${hostCredit} at ${venueName}. Full details and RSVP hosted directly on Luma.`);
+
+    out.push({
+      id: `luma-${ev.api_id || ev.url || out.length}`,
+      horizon: timing.horizon,
+      urgency: timing.urgency,
+      dayKey: timing.dayKey || localDayKey(startMs, evTz),
+      startMs,
+      title,
+      shortTitle: truncate(title, 36),
+      host: hostCredit,
+      pillar,
+      place: truncate(fullPlace, 84),
+      shortPlace,
+      window: `${formatDateAndTime(startMs, evTz)}${Number.isFinite(endMs) ? ` — ${formatClock(endMs, evTz)}` : ""}`,
+      shortWindow: formatDateAndTime(startMs, evTz),
+      statusLabel: timing.statusLabel,
+      lat,
+      lng,
+      intensity: timing.urgency === 0 ? 1.0 : timing.urgency <= 2 ? 0.78 : 0.52,
+      isFree,
+      priceLabel: priceStr,
+      shortEntry: isSoldOut ? "WAITLIST" : (isFree ? "FREE" : (priceCents > 0 ? `${sym}${Math.round(priceCents / 100)}` : "RSVP")),
+      ticketUrl: lumaUrl,
+      sourceUrl: lumaUrl,
+      description: truncate(richDesc, 300),
+      participation: isSoldOut
+        ? "Waitlist & updates on Luma"
+        : isFree
+          ? (requireApproval ? "Free · Host approval via Luma" : "Free · RSVP via Luma link")
+          : "Tickets hosted externally on Luma",
+      imageUrl,
+      flyerTheme: themeForPillar(pillar),
+      flyerLines: [
+        title.split(/\s+/)[0]?.toUpperCase().slice(0, 8) || "LIVE",
+        title.split(/\s+/)[1]?.toUpperCase().slice(0, 8) || "NOW",
+        pillar,
+        truncate(venueName, 20).toUpperCase(),
+      ],
+      sourceName: "LUMA",
+    });
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
 async function fetchLumaCity(slug, nowMs, tz) {
   if (!slug) return [];
   try {
@@ -350,92 +476,147 @@ async function fetchLumaCity(slug, nowMs, tz) {
     if (!m) return [];
     const j = JSON.parse(m[1]);
     const list = j?.props?.pageProps?.initialData?.data?.events || [];
-    if (!Array.isArray(list)) return [];
+    return parseLumaEntries(list, nowMs, tz, slug, 28);
+  } catch {
+    return [];
+  }
+}
 
+async function fetchLumaDiscoverCategory(lat, lng, categorySlug, nowMs, tz) {
+  try {
+    const qs = new URLSearchParams({
+      geo_latitude: String(lat),
+      geo_longitude: String(lng),
+      pagination_limit: "30",
+    });
+    if (categorySlug) qs.set("slug", categorySlug);
+    const res = await fetch(`https://api.lu.ma/discover/get-paginated-events?${qs.toString()}`, {
+      signal: AbortSignal.timeout(4500),
+      headers: { "User-Agent": BROWSER_UA, Accept: "application/json" },
+    });
+    if (!res.ok) return [];
+    const j = await res.json();
+    return parseLumaEntries(j?.entries || [], nowMs, tz, categorySlug || "discover", 24);
+  } catch {
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// PRIMARY LIVE GLOBAL FEED #1B: RESIDENT ADVISOR (RA.CO GRAPHQL — ZERO API KEY!)
+// Curated underground electronic music, listening bars, open decks & sound art globally
+// ---------------------------------------------------------------------------
+async function fetchResidentAdvisor(areaId, nowMs, tz) {
+  if (!areaId) return [];
+  try {
+    const startDay = localDayKey(nowMs, tz);
+    const endDay = localDayKey(nowMs + 7 * 86400000, tz);
+    const res = await fetch("https://ra.co/graphql", {
+      method: "POST",
+      signal: AbortSignal.timeout(4500),
+      headers: {
+        "User-Agent": BROWSER_UA,
+        "Content-Type": "application/json",
+        Referer: "https://ra.co/events",
+      },
+      body: JSON.stringify({
+        query: `{
+          eventListings(filters: { areas: { eq: ${areaId} }, listingDate: { gte: "${startDay}", lte: "${endDay}" } }, pageSize: 28, page: 1) {
+            data {
+              id
+              event {
+                title startTime endTime cost contentUrl
+                images { filename }
+                venue { name address location { latitude longitude } }
+              }
+            }
+          }
+        }`,
+      }),
+    });
+    if (!res.ok) return [];
+    const j = await res.json();
+    const list = j?.data?.eventListings?.data || [];
     const out = [];
-    for (const item of list) {
-      const ev = item?.event;
-      if (!ev?.name || ev.location_type === "online") continue;
-      const title = decodeHtml(ev.name);
+    for (const row of list) {
+      const ev = row?.event;
+      if (!ev?.title) continue;
+      const title = decodeHtml(ev.title);
       if (NOISE_FILTER_RX.test(title)) continue;
 
-      const lat = Number(ev.coordinate?.latitude ?? ev.geo_address_info?.place_coordinate?.latitude);
-      const lng = Number(ev.coordinate?.longitude ?? ev.geo_address_info?.place_coordinate?.longitude);
+      const v = ev.venue || {};
+      const lat = Number(v.location?.latitude);
+      const lng = Number(v.location?.longitude);
+      // Skip TBA / zeroed / integer-rounded placeholder venue coords
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) continue;
+      if (Math.abs(lat - Math.round(lat)) < 1e-4 && Math.abs(lng - Math.round(lng)) < 1e-4) continue;
 
-      const startMs = Date.parse(ev.start_at || item.start_at || "");
-      const endMs = Date.parse(ev.end_at || "");
-      const evTz = ev.timezone || tz || "America/New_York";
-      const timing = classifyRealTime(startMs, endMs, nowMs, evTz);
-      if (timing.horizon === "expired") continue;
-
-      const geo = ev.geo_address_info || {};
-      const venueName = decodeHtml(geo.address || geo.sublocality || geo.city_state || "Local Venue");
-      const fullPlace = decodeHtml(geo.short_address || geo.full_address || venueName);
-      const shortPlace = geo.address && geo.sublocality && !geo.address.toLowerCase().includes(geo.sublocality.toLowerCase())
-        ? truncate(`${geo.address} · ${geo.sublocality}`, 32)
-        : truncate(venueName, 32);
-
-      const hostName = decodeHtml(
-        item.calendar?.name ||
-        (Array.isArray(item.hosts) && item.hosts[0]?.name) ||
-        "Luma Community Host"
-      );
-      const pillar = inferPillar(`${title} ${hostName} ${geo.description || ""}`);
-      const ticketInfo = item.ticket_info || {};
-      const isFree = ticketInfo.is_free !== false && !ticketInfo.price;
-      const priceCents = Number(ticketInfo.price?.cents || 0);
-      const currency = String(ticketInfo.price?.currency || "USD").toUpperCase();
-      const sym = currency === "USD" ? "$" : currency === "GBP" ? "£" : currency === "EUR" ? "€" : `${currency} `;
-      const priceStr = isFree
-        ? "FREE · RSVP ON LUMA"
-        : priceCents > 0
-          ? `${sym}${Math.round(priceCents / 100)} · LUMA TICKETS`
-          : "TICKETS · LUMA";
-
-      const lumaUrl = ev.url ? `https://lu.ma/${ev.url}` : `https://lu.ma/${slug}`;
-      const imageUrl = sanitizeHttpUrl(ev.cover_url || ev.social_image_url);
+      const imageUrl = sanitizeHttpUrl(ev.images?.[0]?.filename);
       if (!imageUrl) continue;
 
+      const tzOffsetHours = {
+        "America/New_York": -5,
+        "America/Chicago": -6,
+        "America/Los_Angeles": -8,
+        "Europe/London": 0,
+        "Europe/Berlin": 1,
+        "Europe/Paris": 1,
+        "Europe/Amsterdam": 1,
+        "Asia/Tokyo": 9,
+      }[tz] ?? -5;
+      const parseRaLocal = (iso) => {
+        const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+        if (!m) return NaN;
+        return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]) - tzOffsetHours, Number(m[5]), 0);
+      };
+      const startMs = parseRaLocal(ev.startTime);
+      const endMs = parseRaLocal(ev.endTime) || (startMs + 4 * 3600 * 1000);
+      const timing = classifyRealTime(startMs, endMs, nowMs, tz);
+      if (timing.horizon === "expired") continue;
+
+      const venueName = decodeHtml(v.name || "Club Venue");
+      const fullPlace = decodeHtml([venueName, v.address].filter(Boolean).join(" · "));
+      const rawCost = String(ev.cost || "").trim();
+      const isFree = /^(0|\$0|£0|€0|free)$/i.test(rawCost);
+      const shortEntry = isFree ? "FREE" : (rawCost && rawCost.length <= 10 ? rawCost.toUpperCase() : "TICKETS");
+      const raUrl = ev.contentUrl ? `https://ra.co${ev.contentUrl}` : "https://ra.co/events";
+
       out.push({
-        id: `luma-${ev.api_id || ev.url || out.length}`,
+        id: `ra-${row.id || out.length}`,
         horizon: timing.horizon,
         urgency: timing.urgency,
-        dayKey: timing.dayKey || localDayKey(startMs, evTz),
+        dayKey: timing.dayKey || localDayKey(startMs, tz),
         startMs,
         title,
         shortTitle: truncate(title, 36),
-        host: hostName,
-        pillar,
+        host: venueName,
+        pillar: "LISTENING",
         place: truncate(fullPlace, 84),
-        shortPlace,
-        window: `${formatDateAndTime(startMs, evTz)}${Number.isFinite(endMs) ? ` — ${formatClock(endMs, evTz)}` : ""}`,
-        shortWindow: formatDateAndTime(startMs, evTz),
+        shortPlace: truncate(venueName, 32),
+        window: `${formatDateAndTime(startMs, tz)}${Number.isFinite(endMs) ? ` — ${formatClock(endMs, tz)}` : ""}`,
+        shortWindow: formatDateAndTime(startMs, tz),
         statusLabel: timing.statusLabel,
         lat,
         lng,
-        intensity: timing.urgency === 0 ? 1.0 : timing.urgency <= 2 ? 0.78 : 0.52,
+        intensity: timing.urgency === 0 ? 1.0 : timing.urgency <= 2 ? 0.82 : 0.58,
         isFree,
-        priceLabel: priceStr,
-        shortEntry: isFree ? "FREE" : (priceCents > 0 ? `${sym}${Math.round(priceCents / 100)}` : "RSVP"),
-        ticketUrl: lumaUrl,
-        sourceUrl: lumaUrl,
-        description: truncate(
-          decodeHtml(geo.description || `${title} hosted by ${hostName} at ${venueName}. Full details and RSVP hosted directly on Luma.`),
-          300
-        ),
-        participation: isFree ? "Free · RSVP via Luma link" : "Tickets hosted externally on Luma",
+        priceLabel: isFree ? "FREE · RESIDENT ADVISOR" : `${shortEntry} · RA TICKETS`,
+        shortEntry,
+        ticketUrl: raUrl,
+        sourceUrl: raUrl,
+        description: truncate(`${title} at ${venueName}${v.address ? ` (${decodeHtml(v.address)})` : ""}. Lineup and tickets hosted on Resident Advisor.`, 300),
+        participation: "Lineup & tickets hosted on Resident Advisor",
         imageUrl,
-        flyerTheme: themeForPillar(pillar),
+        flyerTheme: "sound",
         flyerLines: [
-          title.split(/\s+/)[0]?.toUpperCase().slice(0, 8) || "LIVE",
-          title.split(/\s+/)[1]?.toUpperCase().slice(0, 8) || "NOW",
-          pillar,
+          title.split(/\s+/)[0]?.toUpperCase().slice(0, 8) || "SOUND",
+          title.split(/\s+/)[1]?.toUpperCase().slice(0, 8) || "NIGHT",
+          "LISTENING",
           truncate(venueName, 20).toUpperCase(),
         ],
-        sourceName: "LUMA",
+        sourceName: "RESIDENT ADVISOR",
       });
-      if (out.length >= 16) break;
+      if (out.length >= 18) break;
     }
     return out;
   } catch {
@@ -1093,16 +1274,22 @@ async function fetchLiveFeedsForZone(zone, refCenter, env) {
   const [lat, lng] = refCenter;
   const tz = zone.tz || "America/New_York";
   const lumaSlug = zone.luma || findLumaSlug(lat, lng);
+  const raArea = findRaArea(lat, lng);
   const ebSlug = zone.eb || null;
 
-  const tasks = [];
+  const tasks = [
+    // Deep cultured Luma Discover API verticals (work globally for ANY lat/lng!)
+    fetchLumaDiscoverCategory(lat, lng, "arts", nowMs, tz),
+    fetchLumaDiscoverCategory(lat, lng, "food", nowMs, tz),
+    fetchLumaDiscoverCategory(lat, lng, "wellness", nowMs, tz),
+  ];
   if (lumaSlug) tasks.push(fetchLumaCity(lumaSlug, nowMs, tz));
+  if (raArea) tasks.push(fetchResidentAdvisor(raArea, nowMs, tz));
   if (ebSlug) {
     tasks.push(
       fetchEventbriteCategory(ebSlug, "events--today", nowMs, tz),
       fetchEventbriteCategory(ebSlug, "events--tomorrow", nowMs, tz),
       fetchEventbriteCategory(ebSlug, "arts--events--this-week", nowMs, tz),
-      fetchEventbriteCategory(ebSlug, "community--events--this-week", nowMs, tz),
       fetchEventbriteCategory(ebSlug, "music--events--this-week", nowMs, tz)
     );
   }
@@ -1132,7 +1319,7 @@ async function getCachedLiveFeeds(zone, refCenter, env) {
   const cellLng = Math.round(refCenter[1] * 50) / 50;
   const hasTm = Boolean(env?.TICKETMASTER_API_KEY);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v9/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
+  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v10/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -1256,7 +1443,7 @@ export async function onRequestGet({ request, env }) {
     if (dayA !== dayB) return dayA.localeCompare(dayB);
     // 3. Default NEAREST (Grindr proximity): strictly closest -> farther within each day, earliest time tiebreak
     const distDiff = (a.distanceFeet || 999999) - (b.distanceFeet || 999999);
-    if (Math.abs(distDiff) > 260) return distDiff;
+    if (Math.abs(distDiff) > 50) return distDiff;
     const minA = Number.isFinite(a.startMs) ? Math.floor(a.startMs / 60000) : 9e12;
     const minB = Number.isFinite(b.startMs) ? Math.floor(b.startMs / 60000) : 9e12;
     if (minA !== minB) return minA - minB;
