@@ -614,7 +614,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=order-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=fresh-2" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
@@ -799,7 +799,9 @@
             frameRadio.contentWindow?.cirkularRetune?.();
           }
         }
-        if (activeMode === "archive" && archiveLoaded) {
+        if (activeMode === "tv") {
+          frameTv.contentWindow?.cirkularRefreshTv?.();
+        } else if (activeMode === "archive" && archiveLoaded) {
           frameArchive.contentWindow?.cirkularRefreshArchive?.();
         } else if (activeMode === "wire" && wireLoaded) {
           frameWire.contentWindow?.cirkularRefreshWire?.();
@@ -899,6 +901,9 @@
         } else if (prevMode !== "wire") {
           frameWire.contentWindow?.cirkularRefreshWire?.();
         }
+      }
+      if (isTv && prevMode !== "tv") {
+        frameTv.contentWindow?.cirkularRefreshTv?.();
       }
       syncStationAudio(!document.hidden, retuneRadio, fromTap && isTv);
       track.classList.toggle("is-radio", isRadio);

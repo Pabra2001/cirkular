@@ -1,404 +1,185 @@
+const UA = "CIRKULAR-TV/3.0 (https://cirkular.pages.dev)";
+
 const FALLBACK_CHANNELS = [
-  { id: "un-chien-andalou_1929", title: "BUÑUEL & DALÍ — UN CHIEN ANDALOU", theme: "SUBCONSCIOUS" },
-  { id: "Meshes_Of_The_Afternoon_Maya_Deren", title: "MAYA DEREN — MESHES OF THE AFTERNOON", theme: "DREAMSTATE" },
-  { id: "BalletMecanique_1924_Man_Ray_Fernand_Leger_Dudley_Murphy_DADA_Visual_Poetry", title: "MAN RAY & LÉGER — BALLET MÉCANIQUE", theme: "MECHANISM" },
-  { id: "le-sang-dun-poete-aka-the-blood-of-a-poet_1930", title: "JEAN COCTEAU — BLOOD OF A POET", theme: "MYTHOS" },
-  { id: "ChelovekskinoapparatomManWithAMovieCamera", title: "DZIGA VERTOV — MOVIE CAMERA", theme: "METROPOLIS" },
-  { id: "ArteReneClairwFrancisPicabiaErikSatieEntracte1924", title: "PICABIA & SATIE — ENTR'ACTE", theme: "ABSURDITY" },
-  { id: "1016-sam-anemic-cinema-4-184-030", title: "MARCEL DUCHAMP — ANÉMIC CINÉMA", theme: "OPTICS" },
-  { id: "Rhythmus21", title: "HANS RICHTER — RHYTHMUS 21", theme: "GEOMETRY" },
-  { id: "Vampyr_201612", title: "CARL DREYER — VAMPYR", theme: "LIMINALITY" }
+  { id: "un-chien-andalou_1929", title: "BUÑUEL & DALÍ — UN CHIEN ANDALOU", tag: "SURREALIST CINEMA" },
+  { id: "Meshes_Of_The_Afternoon_Maya_Deren", title: "MAYA DEREN — MESHES OF THE AFTERNOON", tag: "TRANCE FILM" },
+  { id: "BalletMecanique_1924_Man_Ray_Fernand_Leger_Dudley_Murphy_DADA_Visual_Poetry", title: "MAN RAY & LÉGER — BALLET MÉCANIQUE", tag: "DADA CINEMA" },
+  { id: "le-sang-dun-poete-aka-the-blood-of-a-poet_1930", title: "JEAN COCTEAU — BLOOD OF A POET", tag: "POETIC SURREALISM" },
+  { id: "ChelovekskinoapparatomManWithAMovieCamera", title: "DZIGA VERTOV — MOVIE CAMERA", tag: "SOVIET MONTAGE" },
+  { id: "ArteReneClairwFrancisPicabiaErikSatieEntracte1924", title: "PICABIA & SATIE — ENTR'ACTE", tag: "DADA INTERLUDE" },
+  { id: "1016-sam-anemic-cinema-4-184-030", title: "MARCEL DUCHAMP — ANÉMIC CINÉMA", tag: "OPTICAL KINETICS" },
+  { id: "Rhythmus21", title: "HANS RICHTER — RHYTHMUS 21", tag: "ABSOLUTE FILM" },
+  { id: "Vampyr_201612", title: "CARL DREYER — VAMPYR", tag: "GOTHIC EXPRESSIONISM" },
+  { id: "1974SteinaAndWoodyVasulkaNoisefields1974", title: "STEINA & WOODY VASULKA — NOISEFIELDS", tag: "VIDEO SYNTHESIS" },
+  { id: "1969OTTOPIENEELECTRICLIGHTBALLET", title: "OTTO PIENE — ELECTRIC LIGHT BALLET", tag: "LIGHT KINETICS" },
+  { id: "a-movie-dir.-bruce-conner-1958.", title: "BRUCE CONNER — A MOVIE (1958)", tag: "FOUND FOOTAGE" }
 ];
 
-// Direct one-word thematic lenses for canonical films and series
-const TITLE_THEMES = [
-  [/visitor\s*q/i, "DOMESTICITY"],
-  [/un\s*chien\s*andalou|andalusian\s*dog/i, "SUBCONSCIOUS"],
-  [/meshes\s*of\s*the\s*afternoon/i, "DREAMSTATE"],
-  [/ballet\s*m[eé]canique/i, "MECHANISM"],
-  [/blood\s*of\s*a\s*poet|sang\s*d['’]?un\s*po[eè]te/i, "MYTHOS"],
-  [/movie\s*camera|chelovek\s*s\s*kino/i, "METROPOLIS"],
-  [/entr['’]?acte/i, "ABSURDITY"],
-  [/an[eé]mic\s*cin[eé]ma/i, "OPTICS"],
-  [/rhythmus\s*21/i, "GEOMETRY"],
-  [/\bvampyr\b/i, "LIMINALITY"],
-  [/\belephant\b/i, "ALIENATION"],
-  [/mysterious\s*skin/i, "TRAUMA"],
-  [/mpd\s*psycho/i, "PSYCHOSIS"],
-  [/happiness\s*of\s*the\s*katakuris/i, "ABSURDITY"],
-  [/\baudition\b/i, "OBSESSION"],
-  [/ichi\s*the\s*killer/i, "VIOLENCE"],
-  [/\bstalker\b/i, "PILGRIMAGE"],
-  [/\bsolaris\b/i, "MEMORY"],
-  [/\bmirror\b|zerkalo/i, "REMEMBRANCE"],
-  [/andrei\s*rublev/i, "DEVOTION"],
-  [/\bpersona\b/i, "IDENTITY"],
-  [/seventh\s*seal/i, "MORTALITY"],
-  [/wild\s*strawberries/i, "NOSTALGIA"],
-  [/breathless|[aà]\s*bout\s*de\s*souffle/i, "REBELLION"],
-  [/contempt|m[eé]pris/i, "ESTRANGEMENT"],
-  [/pierrot\s*le\s*fou/i, "WANDERING"],
-  [/alphaville/i, "DYSTOPIA"],
-  [/la\s*jet[eé]e/i, "TEMPORALITY"],
-  [/sans\s*soleil/i, "MEMORY"],
-  [/cl[eé]o\s*(from|de)\s*5/i, "MORTALITY"],
-  [/vagabond|sans\s*toit/i, "SOLITUDE"],
-  [/jeanne\s*dielman/i, "ROUTINE"],
-  [/chungking\s*express/i, "LONGING"],
-  [/in\s*the\s*mood\s*for\s*love/i, "YEARNING"],
-  [/fallen\s*angels/i, "NOCTURNE"],
-  [/tokyo\s*story/i, "PERMANENCE"],
-  [/\brashomon\b/i, "PERCEPTION"],
-  [/seven\s*samurai/i, "DUTY"],
-  [/\bikiru\b/i, "MORTALITY"],
-  [/eraserhead/i, "ANXIETY"],
-  [/mulholland/i, "ILLUSION"],
-  [/blue\s*velvet/i, "SUBURBIA"],
-  [/\btetsuo\b/i, "MUTATION"],
-  [/\bvideodrome\b/i, "TRANSMISSION"],
-  [/\bcrash\b/i, "FETISH"],
-  [/\bdead\s*ringers\b/i, "DUALITY"],
-  [/\bdaisies\b|sedmikr[aá]sky/i, "DEFIANCE"],
-  [/pomegranates|sayat\s*nova/i, "DEVOTION"],
-  [/paris,?\s*texas/i, "WANDERING"],
-  [/wings\s*of\s*desire/i, "SOLITUDE"],
-  [/beau\s*travail/i, "DISCIPLINE"],
-  [/\bgummo\b/i, "DECAY"],
-  [/le\s*samoura[iï]/i, "ISOLATION"],
-  [/close[-\s]?up/i, "SIMULATION"],
-  [/taste\s*of\s*cherry/i, "EXISTENCE"],
-  [/\boldboy\b/i, "VENGEANCE"],
-  [/\bparasite\b/i, "HIERARCHY"],
-  [/\byi\s*yi\b/i, "INHERITANCE"],
-  [/satantango|s[aá]t[aá]ntang[oó]/i, "STAGNATION"],
-  [/l['’]?avventura/i, "ABSENCE"],
-  [/blow[-\s]?up/i, "OBSERVATION"],
-  [/la\s*dolce\s*vita|8\s*1\/2|otto\s*e\s*mezzo/i, "DECADENCE"],
-  [/aguirre|fitzcarraldo/i, "OBSESSION"],
-  [/\bsuspiria\b/i, "DREAD"],
-  [/woman\s*in\s*the\s*dunes/i, "CONFINEMENT"],
-  [/passion\s*of\s*joan/i, "FAITH"],
-  [/holy\s*mountain|el\s*topo/i, "MYSTICISM"],
-  [/scorpio\s*rising|lucifer\s*rising/i, "RITUAL"],
-  [/\bwavelength\b/i, "PERCEPTION"],
-  [/\bkoj?y?aanisqatsi\b/i, "ENTROPY"],
-  [/groundhog|palindrome/i, "REVERSAL"]
+// Canonical film-history movement / form tags (real cinema traditions, not generic mood buckets)
+const CANONICAL_MOVEMENTS = [
+  [/un\s*chien\s*andalou|andalusian\s*dog/i, "SURREALIST CINEMA"],
+  [/meshes\s*of\s*the\s*afternoon/i, "TRANCE FILM"],
+  [/ballet\s*m[eé]canique/i, "DADA CINEMA"],
+  [/blood\s*of\s*a\s*poet|sang\s*d['’]?un\s*po[eè]te/i, "POETIC SURREALISM"],
+  [/movie\s*camera|chelovek\s*s\s*kino/i, "SOVIET MONTAGE"],
+  [/entr['’]?acte/i, "DADA INTERLUDE"],
+  [/an[eé]mic\s*cin[eé]ma/i, "OPTICAL KINETICS"],
+  [/rhythmus\s*21/i, "ABSOLUTE FILM"],
+  [/\bvampyr\b/i, "GOTHIC EXPRESSIONISM"],
+  [/\bstalker\b|\bsolaris\b|\bmirror\b|zerkalo|andrei\s*rublev/i, "POETIC SLOW CINEMA"],
+  [/\bpersona\b|seventh\s*seal|wild\s*strawberries/i, "CHAMBER CINEMA"],
+  [/breathless|[aà]\s*bout\s*de\s*souffle|contempt|m[eé]pris|pierrot\s*le\s*fou|alphaville/i, "FRENCH NEW WAVE"],
+  [/la\s*jet[eé]e|sans\s*soleil/i, "ESSAY FILM"],
+  [/cl[eé]o\s*(from|de)\s*5|vagabond|sans\s*toit/i, "LEFT BANK CINEMA"],
+  [/jeanne\s*dielman/i, "STRUCTURAL FEMINISM"],
+  [/chungking\s*express|in\s*the\s*mood\s*for\s*love|fallen\s*angels/i, "HONG KONG NEW WAVE"],
+  [/tokyo\s*story|tokyo\s*monogatari|good\s*morning/i, "SHOMIN-GEKI"],
+  [/\brashomon\b|seven\s*samurai|\bikiru\b|high\s*and\s*low/i, "POSTWAR JAPANESE CINEMA"],
+  [/eraserhead|mulholland|blue\s*velvet/i, "NEO-SURREALISM"],
+  [/\btetsuo\b|964\s*pinocchio/i, "JAPANESE CYBERPUNK"],
+  [/\bvideodrome\b|\bcrash\b|\bdead\s*ringers\b/i, "BODY HORROR"],
+  [/\bdaisies\b|sedmikr[aá]sky/i, "CZECH NEW WAVE"],
+  [/pomegranates|sayat\s*nova/i, "POETIC TABLEAU"],
+  [/paris,?\s*texas|wings\s*of\s*desire/i, "NEW GERMAN CINEMA"],
+  [/beau\s*travail/i, "SENSORY CINEMA"],
+  [/le\s*samoura[iï]|elevator\s*to\s*the\s*gallows|ascenseur/i, "FRENCH NEO-NOIR"],
+  [/close[-\s]?up|taste\s*of\s*cherry/i, "IRANIAN NEW WAVE"],
+  [/\byi\s*yi\b/i, "TAIWAN NEW CINEMA"],
+  [/satantango|s[aá]t[aá]ntang[oó]/i, "SLOW CINEMA"],
+  [/l['’]?avventura|blow[-\s]?up/i, "ITALIAN MODERNISM"],
+  [/la\s*dolce\s*vita|8\s*1\/2|otto\s*e\s*mezzo/i, "ITALIAN AUTEUR"],
+  [/aguirre|fitzcarraldo/i, "ECSTATIC TRUTH"],
+  [/\bsuspiria\b|kill\s*baby/i, "ITALIAN GIALLO"],
+  [/woman\s*in\s*the\s*dunes/i, "JAPANESE NEW WAVE"],
+  [/passion\s*of\s*joan/i, "SILENT TRANSCENDENTAL"],
+  [/holy\s*mountain|el\s*topo/i, "PSYCHOMAGIC CINEMA"],
+  [/scorpio\s*rising|lucifer\s*rising|demon\s*brother/i, "UNDERGROUND MYTH"],
+  [/\bwavelength\b/i, "STRUCTURAL FILM"],
+  [/\bkoj?y?aanisqatsi\b/i, "CITY SYMPHONY"],
+  [/noisefields|vasulka/i, "VIDEO SYNTHESIS"],
+  [/electric\s*light\s*ballet|otto\s*piene/i, "LIGHT KINETICS"],
+  [/calculated\s*movements|larry\s*cuba|googolplex|lillian\s*schwartz/i, "COMPUTER ANIMATION"],
+  [/a\s*movie.*bruce\s*conner|bruce\s*conner/i, "FOUND FOOTAGE"],
+  [/flying\s*luna\s*clipper/i, "PIXEL ANIMATION"],
+  [/san\s*yuan\s*li/i, "URBAN DOCUMENTARY"]
 ];
 
-// Weighted thematic vocabulary derived from title, subjects, and description
-const THEME_LEXICON = [
-  { theme: "DREAMSTATE", terms: ["dream", "dreams", "dreaming", "dreamscape", "surreal", "surrealism", "surrealist", "unconscious", "trance", "nightmare", "hallucination", "somnambulism", "oneiric", "hypnotic"] },
-  { theme: "TEMPORALITY", terms: ["palindrome", "palindromic", "reverse", "loop", "loops", "loopable", "duration", "clock", "clocks", "timelapse", "ephemeral", "eternity", "chronicle"] },
-  { theme: "MEMORY", terms: ["memory", "memories", "nostalgia", "nostalgic", "childhood", "diary", "remembrance", "reminiscence", "photograph", "photographs", "amnesia", "memoir"] },
-  { theme: "METROPOLIS", terms: ["city", "cities", "urban", "street", "streets", "subway", "metro", "skyscraper", "downtown", "traffic", "architecture", "neon", "nightlife", "borough", "avenue", "metropolis"] },
-  { theme: "SOLITUDE", terms: ["solitude", "alone", "lonely", "loneliness", "isolation", "isolated", "exile", "silence", "silent", "hermit", "drifter", "estranged"] },
-  { theme: "IDENTITY", terms: ["identity", "mirror", "mirrors", "self-portrait", "portrait", "persona", "gender", "queer", "lgbt", "lgbtq", "mask", "masks", "alter ego", "doppelganger"] },
-  { theme: "DESIRE", terms: ["desire", "erotic", "erotica", "romance", "romantic", "longing", "passion", "seduction", "intimacy", "intimate", "lover", "lovers", "sensual", "lust", "yearning", "affair"] },
-  { theme: "ALIENATION", terms: ["alienation", "alienated", "suburb", "suburbs", "suburban", "teenage", "teenager", "youth", "disaffected", "outsider", "angst", "malaise", "anomie", "boredom"] },
-  { theme: "TRANSGRESSION", terms: ["transgression", "transgressive", "taboo", "grotesque", "anarchy", "anarchist", "punk", "trash art", "madness", "chaos", "subversive", "provocative", "outrage"] },
-  { theme: "MECHANISM", terms: ["machine", "machines", "mechanical", "industrial", "factory", "factories", "engine", "engines", "motor", "kinetic", "clockwork", "gear", "robot", "robots", "automaton", "cybernetic"] },
-  { theme: "TRANSMISSION", terms: ["television", "broadcast", "broadcasting", "commercials", "signal", "static", "glitch", "crt", "feedback", "cathode", "telemetry", "transmission"] },
-  { theme: "GEOMETRY", terms: ["abstract", "abstraction", "geometric", "geometry", "pattern", "patterns", "grid", "symmetry", "minimalist", "minimalism", "shapes", "sphere", "fractal", "polygonal"] },
-  { theme: "PERCEPTION", terms: ["vision", "optical", "optics", "gaze", "illusion", "illusions", "lens", "ontology", "reflexive", "apparatus", "perception", "visual poetry", "flicker"] },
-  { theme: "RITUAL", terms: ["ritual", "rituals", "ceremony", "occult", "magic", "magical", "crowley", "mystic", "mystical", "myth", "mythology", "tarot", "esoteric", "liturgy", "shaman", "alchemy", "sacred"] },
-  { theme: "DREAD", terms: ["horror", "uncanny", "dread", "ghost", "ghosts", "vampire", "haunted", "haunting", "terror", "macabre", "gothic", "psycho", "suspense", "sinister", "eerie"] },
-  { theme: "MORTALITY", terms: ["death", "dying", "grief", "mourning", "funeral", "elegy", "tomb", "grave", "mortality", "suicide", "afterlife", "requiem", "corpse"] },
-  { theme: "CONFINEMENT", terms: ["prison", "prisoner", "captive", "trapped", "claustrophobia", "claustrophobic", "cage", "cell", "lockdown", "quarantine", "bunker", "asylum"] },
-  { theme: "WANDERING", terms: ["journey", "road", "travel", "odyssey", "desert", "voyage", "horizon", "migration", "nomad", "pilgrimage", "train", "highway", "wanderer"] },
-  { theme: "REBELLION", terms: ["rebel", "rebellion", "revolution", "revolutionary", "protest", "revolt", "uprising", "radical", "activist", "dissent", "manifesto", "resistance", "anti-war"] },
-  { theme: "ECOLOGY", terms: ["nature", "forest", "ocean", "river", "earth", "botanical", "landscape", "landscapes", "wildlife", "ecology", "ecological", "water", "climate", "mountain", "sunset", "rain", "biological"] },
-  { theme: "CORPOREALITY", terms: ["body", "bodies", "flesh", "dance", "dancing", "choreography", "movement", "gesture", "gestures", "performance", "skin", "anatomy", "somatic", "embodied"] },
-  { theme: "RHYTHM", terms: ["music", "musical", "rhythm", "tempo", "club", "nightclub", "symphony", "acoustic", "synth", "synthesizer", "sonic", "soundscape", "jazz", "techno", "vj"] },
-  { theme: "ABSURDITY", terms: ["absurd", "absurdism", "dada", "dadaism", "satire", "satirical", "parody", "farce", "irony", "ironic", "nonsense", "whimsy", "burlesque", "slapstick", "mockumentary"] },
-  { theme: "SURVEILLANCE", terms: ["surveillance", "spy", "detective", "noir", "crime", "conspiracy", "investigation", "police", "witness", "espionage", "murder", "assassin"] },
-  { theme: "DECAY", terms: ["ruin", "ruins", "decay", "entropy", "erosion", "wasteland", "abandoned", "dust", "rust", "collapse", "apocalypse", "apocalyptic", "post-industrial"] },
-  { theme: "DEVOTION", terms: ["faith", "religion", "religious", "prayer", "saint", "church", "spiritual", "soul", "monk", "cathedral", "theology", "transcendence", "god"] },
-  { theme: "LABOR", terms: ["labor", "labour", "worker", "workers", "working-class", "routine", "craft", "toil", "proletariat", "factory", "nurse", "nurses", "army"] },
-  { theme: "EMPIRE", terms: ["war", "warfare", "empire", "colonial", "colonialism", "military", "soldier", "soldiers", "battle", "occupation", "propaganda", "regime", "dictatorship", "cold war"] },
-  { theme: "OBSESSION", terms: ["obsession", "obsessive", "mania", "compulsion", "stalking", "fixation", "paranoia", "paranoid", "psychosis", "fever", "delusion", "madman"] },
-  { theme: "KINSHIP", terms: ["family", "mother", "father", "sibling", "marriage", "domestic", "household", "ancestry", "lineage", "inheritance"] },
-  { theme: "LIMINALITY", terms: ["threshold", "liminal", "twilight", "dusk", "border", "passage", "fog", "void", "phantom", "in-between", "shadow", "shadows", "darkness"] },
-  { theme: "MUTATION", terms: ["mutation", "cyborg", "transformation", "metamorphosis", "hybrid", "parasite", "monster", "synthetic", "biotech", "sci-fi", "science fiction", "atom", "atomic"] },
-  { theme: "SPECTACLE", terms: ["circus", "carnival", "theater", "theatre", "cabaret", "spectacle", "pageant", "opera", "vaudeville", "world's fair", "exposition"] },
-  { theme: "REMIX", terms: ["remix", "found footage", "collage", "montage", "mashup", "appropriation", "archival", "cut-up", "recycling", "re-mix"] }
+const AUTEUR_MOVEMENTS = [
+  [/maya\s*deren/i, "TRANCE FILM"],
+  [/man\s*ray|marcel\s*duchamp|fernand\s*l[eé]ger|picabia|ren[eé]\s*clair/i, "DADA CINEMA"],
+  [/bu[nñ]uel|dal[ií]/i, "SURREALIST CINEMA"],
+  [/jean\s*cocteau/i, "POETIC SURREALISM"],
+  [/stan\s*brakhage|hollis\s*frampton|michael\s*snow|paul\s*sharits|tony\s*conrad/i, "STRUCTURAL FILM"],
+  [/kenneth\s*anger/i, "UNDERGROUND CINEMA"],
+  [/jonas\s*mekas/i, "DIARY FILM"],
+  [/bruce\s*conner|christian\s*marclay/i, "FOUND FOOTAGE"],
+  [/nam\s*june\s*paik|steina|woody\s*vasulka|bill\s*viola|peter\s*campus|gary\s*hill/i, "EARLY VIDEO ART"],
+  [/oskar\s*fischinger|norman\s*mclaren|len\s*lye|hans\s*richter|harry\s*smith|jordan\s*belson|james\s*whitney/i, "VISUAL MUSIC"],
+  [/chris\s*marker|harun\s*farocki|agn[eè]s\s*varda/i, "ESSAY FILM"],
+  [/godard|truffaut|rohmer|rivette|resnais|demy|louis\s*malle/i, "FRENCH NEW WAVE"],
+  [/tarkovsky/i, "POETIC SLOW CINEMA"],
+  [/dziga\s*vertov/i, "SOVIET MONTAGE"],
+  [/dreyer|bresson/i, "TRANSCENDENTAL STYLE"],
+  [/jodorowsky/i, "PSYCHOMAGIC CINEMA"],
+  [/derek\s*jarman/i, "QUEER AVANT-GARDE"],
+  [/chantal\s*akerman/i, "STRUCTURAL CINEMA"],
+  [/barbara\s*hammer|carolee\s*schneemann|valie\s*export|martha\s*rosler|joan\s*jonas|pipilotti\s*rist|dara\s*birnbaum|ana\s*mendieta/i, "FEMINIST VIDEO ART"],
+  [/vito\s*acconci|bruce\s*nauman|chris\s*burden|john\s*baldessari|gordon\s*matta-?clark|richard\s*serra|robert\s*smithson/i, "CONCEPTUAL FILM"],
+  [/hito\s*steyerl|ryan\s*trecartin|ed\s*atkins|jon\s*rafman|camille\s*henrot|cao\s*fei|agnieszka\s*polska|c[eé]cile\s*b\.\s*evans/i, "POST-INTERNET VIDEO"],
+  [/svankmajer|trnka|karel\s*zeman|chytilov|milos\s*forman/i, "CZECH NEW WAVE"],
+  [/satyajit\s*ray|ritwik\s*ghatak/i, "PARALLEL CINEMA"],
+  [/semb[eè]ne|mamb[eé]ty/i, "AFRICAN NEW WAVE"],
+  [/kiarostami|makhmalbaf|panahi/i, "IRANIAN NEW WAVE"],
+  [/edward\s*yang|hou\s*hsiao|tsai\s*ming/i, "TAIWAN NEW CINEMA"],
+  [/apichatpong|bela\s*tarr/i, "SLOW CINEMA"],
+  [/visconti|de\s*sica|rossellini/i, "ITALIAN NEOREALISM"],
+  [/antonioni|fellini|bertolucci|pasolini/i, "ITALIAN MODERNISM"],
+  [/argento|mario\s*bava/i, "ITALIAN GIALLO"],
+  [/fassbinder|wim\s*wenders|werner\s*herzog|ottinger|schroeter/i, "NEW GERMAN CINEMA"],
+  [/mizoguchi|ozu|kurosawa|kobayashi/i, "JAPANESE GOLDEN AGE"],
+  [/teshigahara|seijun\s*suzuki|oshima/i, "JAPANESE NEW WAVE"],
+  [/almodovar|victor\s*erice|carlos\s*saura/i, "SPANISH AUTEUR"],
+  [/glauber\s*rocha/i, "CINEMA NOVO"],
+  [/guy\s*debord/i, "SITUATIONIST FILM"],
+  [/shirley\s*clarke/i, "NEW AMERICAN CINEMA"],
+  [/trinh\s*t\./i, "ETHNOGRAPHIC ESSAY"],
+  [/arthur\s*jafa|kahlil\s*joseph|garrett\s*bradley|martine\s*syms|sondra\s*perry/i, "BLACK MOVING IMAGE"],
+  [/tacita\s*dean|william\s*kentridge|shirin\s*neshat|isaac\s*julien|steve\s*mcqueen|douglas\s*gordon/i, "GALLERY FILM"]
 ];
 
-// Auteur thematic signatures when Archive.org item metadata is sparse
-const AUTEUR_THEMES = [
-  [/takashi\s*miike|takeshi\s*miike/i, "TRANSGRESSION"],
-  [/gus\s*van\s*sant/i, "ALIENATION"],
-  [/gregg\s*araki/i, "ANOMIE"],
-  [/claire\s*denis/i, "CORPOREALITY"],
-  [/harmony\s*korine/i, "DECAY"],
-  [/jean-?pierre\s*melville/i, "SOLITUDE"],
-  [/abbas\s*kiarostami/i, "OBSERVATION"],
-  [/maya\s*deren/i, "DREAMSTATE"],
-  [/man\s*ray|marcel\s*duchamp/i, "OPTICS"],
-  [/bu[nñ]uel|dal[ií]/i, "SUBCONSCIOUS"],
-  [/jean\s*cocteau/i, "MYTHOS"],
-  [/fernand\s*l[eé]ger/i, "MECHANISM"],
-  [/andy\s*warhol|tony\s*conrad/i, "DURATION"],
-  [/stan\s*brakhage/i, "PERCEPTION"],
-  [/kenneth\s*anger/i, "RITUAL"],
-  [/jonas\s*mekas|hou\s*hsiao/i, "MEMORY"],
-  [/bruce\s*conner|christian\s*marclay/i, "MONTAGE"],
-  [/nam\s*june\s*paik|vasulka/i, "TRANSMISSION"],
-  [/oskar\s*fischinger/i, "SYNESTHESIA"],
-  [/chris\s*marker|douglas\s*gordon/i, "TEMPORALITY"],
-  [/agn[eè]s\s*varda/i, "OBSERVATION"],
-  [/godard/i, "DIALECTIC"],
-  [/tarkovsky/i, "TRANSCENDENCE"],
-  [/jean\s*vigo|chytilov/i, "DEFIANCE"],
-  [/dziga\s*vertov/i, "METROPOLIS"],
-  [/dreyer/i, "DEVOTION"],
-  [/jodorowsky/i, "MYSTICISM"],
-  [/derek\s*jarman|kahlil\s*joseph/i, "ELEGY"],
-  [/chantal\s*akerman/i, "ROUTINE"],
-  [/norman\s*mclaren/i, "RHYTHM"],
-  [/len\s*lye/i, "KINETICS"],
-  [/hans\s*richter/i, "GEOMETRY"],
-  [/ren[eé]\s*clair|lanthimos/i, "ABSURDITY"],
-  [/kusama/i, "INFINITY"],
-  [/abramovi[cć]|chris\s*burden/i, "ENDURANCE"],
-  [/basquiat|keith\s*haring/i, "VERNACULAR"],
-  [/david\s*lynch/i, "UNCANNY"],
-  [/tsukamoto|cronenberg|chris\s*cunningham/i, "MUTATION"],
-  [/bill\s*viola/i, "CONTEMPLATION"],
-  [/wong\s*kar/i, "LONGING"],
-  [/akira\s*kurosawa/i, "HONOR"],
-  [/yasujir[oō]\s*ozu/i, "PERMANENCE"],
-  [/fellini|guy\s*debord/i, "SPECTACLE"],
-  [/antonioni|jonathan\s*glazer/i, "ESTRANGEMENT"],
-  [/ingmar\s*bergman/i, "SILENCE"],
-  [/truffaut/i, "YOUTH"],
-  [/louis\s*malle/i, "TRANSITION"],
-  [/parajanov/i, "ICONOGRAPHY"],
-  [/wim\s*wenders/i, "WANDERING"],
-  [/fassbinder|almod[oó]var/i, "MELODRAMA"],
-  [/pasolini/i, "HERESY"],
-  [/werner\s*herzog/i, "OBSESSION"],
-  [/cassavetes/i, "INTIMACY"],
-  [/jim\s*jarmusch/i, "DRIFT"],
-  [/hal\s*hartley/i, "DEADPAN"],
-  [/todd\s*haynes/i, "ARTIFICE"],
-  [/john\s*waters/i, "CAMP"],
-  [/terry\s*gilliam/i, "BUREAUCRACY"],
-  [/mizoguchi/i, "SACRIFICE"],
-  [/kobayashi/i, "CONSCIENCE"],
-  [/teshigahara/i, "CONFINEMENT"],
-  [/seijun\s*suzuki/i, "STYLIZATION"],
-  [/oshima/i, "DESIRE"],
-  [/sion\s*sono/i, "EXCESS"],
-  [/kiyoshi\s*kurosawa|argento|mario\s*bava/i, "DREAD"],
-  [/edward\s*yang/i, "MODERNITY"],
-  [/tsai\s*ming|philippe\s*garrel/i, "SOLITUDE"],
-  [/apichatpong/i, "LIMINALITY"],
-  [/park\s*chan/i, "VENGEANCE"],
-  [/bong\s*joon/i, "HIERARCHY"],
-  [/hong\s*sang|bruce\s*nauman/i, "REPETITION"],
-  [/bresson/i, "GRACE"],
-  [/rohmer/i, "MORALITY"],
-  [/rivette|ra[uú]l\s*ruiz/i, "LABYRINTH"],
-  [/jacques\s*demy/i, "ENCHANTMENT"],
-  [/resnais/i, "AMNESIA"],
-  [/duras/i, "ABSENCE"],
-  [/leos\s*carax/i, "FEVER"],
-  [/visconti/i, "DECADENCE"],
-  [/de\s*sica|rossellini/i, "NEOREALISM"],
-  [/bertolucci/i, "IDEOLOGY"],
-  [/elio\s*petri/i, "PARANOIA"],
-  [/b[eé]la\s*tarr|robert\s*smithson/i, "ENTROPY"],
-  [/kie[sś]lowski/i, "CHANCE"],
-  [/[zż]u[lł]awski/i, "HYSTERIA"],
-  [/milo[sš]\s*forman/i, "CONFORMITY"],
-  [/[sš]vankmajer/i, "TACTILITY"],
-  [/trnka|karel\s*zeman/i, "FABLE"],
-  [/v[ií]ctor\s*erice/i, "WONDER"],
-  [/carlos\s*saura/i, "MEMORY"],
-  [/lucrecia\s*martel/i, "STAGNATION"],
-  [/glauber\s*rocha/i, "UPRISING"],
-  [/patricio\s*guzm[aá]n/i, "REMEMBRANCE"],
-  [/satyajit\s*ray/i, "PASSAGE"],
-  [/ritwik\s*ghatak/i, "DISPLACEMENT"],
-  [/semb[eè]ne/i, "SOVEREIGNTY"],
-  [/mamb[eé]ty/i, "EXODUS"],
-  [/youssef\s*chahine/i, "FATE"],
-  [/makhmalbaf|panahi|alfredo\s*jaar/i, "WITNESS"],
-  [/michael\s*snow|harun\s*farocki/i, "APPARATUS"],
-  [/hollis\s*frampton/i, "STRUCTURE"],
-  [/paul\s*sharits/i, "FLICKER"],
-  [/harry\s*smith|jordan\s*belson|james\s*whitney/i, "COSMOS"],
-  [/shirley\s*clarke/i, "IMPROVISATION"],
-  [/barbara\s*hammer|schneemann/i, "EMBODIMENT"],
-  [/valie\s*export/i, "INTERVENTION"],
-  [/martha\s*rosler/i, "DOMESTICITY"],
-  [/joan\s*jonas/i, "REFLECTION"],
-  [/pipilotti\s*rist/i, "SENSORY"],
-  [/vito\s*acconci/i, "PROXIMITY"],
-  [/baldessari/i, "SEMIOTICS"],
-  [/matta-?clark/i, "ARCHITECTURE"],
-  [/richard\s*serra/i, "GRAVITY"],
-  [/matthew\s*barney/i, "MYTHOLOGY"],
-  [/steve\s*mcqueen/i, "GRAVITAS"],
-  [/isaac\s*julien/i, "DIASPORA"],
-  [/arthur\s*jafa/i, "CADENCE"],
-  [/hito\s*steyerl/i, "CIRCULATION"],
-  [/trecartin/i, "HYPERREALITY"],
-  [/gondry/i, "WHIMSY"],
-  [/spike\s*jonze/i, "EMPATHY"],
-  [/gaspar\s*no[eé]/i, "VERTIGO"],
-  [/refn/i, "NOCTURNE"],
-  [/mika\s*rottenberg/i, "LABOR"],
-  [/cao\s*fei|jon\s*rafman/i, "VIRTUALITY"],
-  [/camille\s*henrot/i, "TAXONOMY"],
-  [/ed\s*atkins/i, "ARTIFICE"],
-  [/wu\s*tsang/i, "BELONGING"],
-  [/korakrit/i, "SYNCRETISM"],
-  [/prouvost/i, "TRANSLATION"],
-  [/agnieszka\s*polska|pierre\s*huyghe/i, "ECOLOGY"],
-  [/c[eé]cile\s*b\.\s*evans/i, "POSTHUMAN"],
-  [/satterwhite/i, "UTOPIA"],
-  [/sadie\s*benning|su\s*friedrich/i, "DIARY"],
-  [/leslie\s*thornton|gary\s*hill/i, "LANGUAGE"],
-  [/peggy\s*ahwesh|garrett\s*bradley/i, "ARCHIVE"],
-  [/yvonne\s*rainer/i, "CHOREOGRAPHY"],
-  [/trinh\s*t\./i, "ETHNOGRAPHY"],
-  [/coco\s*fusco/i, "BORDER"],
-  [/ana\s*mendieta/i, "EARTHWORK"],
-  [/adrian\s*piper/i, "CONFRONTATION"],
-  [/dara\s*birnbaum/i, "DECONSTRUCTION"],
-  [/hershman\s*leeson/i, "PERSONA"],
-  [/peter\s*campus/i, "PRESENCE"],
-  [/tony\s*oursler/i, "PROJECTION"],
-  [/paul\s*mccarthy/i, "GROTESQUE"],
-  [/mike\s*kelley/i, "REGRESSION"],
-  [/sophie\s*calle/i, "VOYEURISM"],
-  [/francis\s*al[yÿ]s/i, "PARABLE"],
-  [/santiago\s*sierra/i, "EXPLOITATION"],
-  [/margolles/i, "AFTERMATH"],
-  [/martine\s*syms/i, "GESTURE"],
-  [/sondra\s*perry/i, "INTERFACE"],
-  [/kara\s*walker/i, "SILHOUETTE"],
-  [/carrie\s*mae\s*weems/i, "LINEAGE"],
-  [/theaster\s*gates/i, "RECLAMATION"],
-  [/ai\s*weiwei/i, "DISSENT"],
-  [/tino\s*sehgal/i, "ENCOUNTER"],
-  [/tacita\s*dean/i, "ANALOG"],
-  [/kentridge/i, "ERASURE"],
-  [/shirin\s*neshat/i, "EXILE"],
-  [/olafur\s*eliasson/i, "PHENOMENA"],
-  [/ottinger/i, "VOYAGE"],
-  [/schroeter/i, "OPERA"],
-  [/eustache/i, "CONFESSION"],
-  [/pialat/i, "FRICTION"]
+// Curated filmmaker/artist groups for strict creator:/title: Archive.org discovery
+const AUTEUR_GROUPS = [
+  ['Maya Deren', 'Man Ray', 'Luis Bunuel', 'Jean Cocteau', 'Marcel Duchamp', 'Fernand Leger'],
+  ['Stan Brakhage', 'Kenneth Anger', 'Jonas Mekas', 'Bruce Conner', 'Nam June Paik', 'Oskar Fischinger'],
+  ['Chris Marker', 'Agnes Varda', 'Jean-Luc Godard', 'Andrei Tarkovsky', 'Jean Vigo', 'Dziga Vertov'],
+  ['Derek Jarman', 'Chantal Akerman', 'Norman McLaren', 'Len Lye', 'Hans Richter', 'Rene Clair'],
+  ['Bill Viola', 'Steina Vasulka', 'Woody Vasulka', 'Peter Campus', 'Gary Hill', 'Tony Oursler'],
+  ['Akira Kurosawa', 'Yasujiro Ozu', 'Federico Fellini', 'Michelangelo Antonioni', 'Ingmar Bergman', 'Francois Truffaut'],
+  ['Louis Malle', 'Vera Chytilova', 'Sergei Parajanov', 'Wim Wenders', 'Werner Herzog', 'Carl Theodor Dreyer'],
+  ['Robert Bresson', 'Eric Rohmer', 'Jacques Rivette', 'Jacques Demy', 'Alain Resnais', 'Marguerite Duras'],
+  ['Luchino Visconti', 'Vittorio De Sica', 'Roberto Rossellini', 'Mario Bava', 'Dario Argento', 'Elio Petri'],
+  ['Jan Svankmajer', 'Jiri Trnka', 'Karel Zeman', 'Bela Tarr', 'Krzysztof Kieslowski', 'Andrzej Zulawski'],
+  ['Michael Snow', 'Hollis Frampton', 'Paul Sharits', 'Tony Conrad', 'Harry Smith', 'Jordan Belson'],
+  ['Shirley Clarke', 'Barbara Hammer', 'Carolee Schneemann', 'Martha Rosler', 'Joan Jonas', 'Pipilotti Rist'],
+  ['Vito Acconci', 'Bruce Nauman', 'John Baldessari', 'Gordon Matta-Clark', 'Richard Serra', 'Robert Smithson'],
+  ['Satyajit Ray', 'Ritwik Ghatak', 'Ousmane Sembene', 'Youssef Chahine', 'Abbas Kiarostami', 'Jafar Panahi'],
+  ['Edward Yang', 'Hou Hsiao-hsien', 'Tsai Ming-liang', 'Hiroshi Teshigahara', 'Kenji Mizoguchi', 'Seijun Suzuki'],
+  ['Guy Debord', 'Harun Farocki', 'Ulrike Ottinger', 'Ana Mendieta', 'Dara Birnbaum', 'Tacita Dean'],
+  ['Lillian Schwartz', 'Larry Cuba', 'Otto Piene', 'John Whitney', 'James Whitney', 'Stan VanDerBeek']
 ];
 
-const VIDEO_ART_FALLBACK_THEMES = ["SIGNAL", "TEXTURE", "OPTICS", "SURFACE", "FREQUENCY", "FORM", "MONTAGE"];
-const CINEMA_FALLBACK_THEMES = ["POETICS", "PRESENCE", "ATMOSPHERE", "SOLITUDE", "MEMORY", "PERCEPTION"];
+const BLOCK_RE = new RegExp([
+  "\\bai\\b", "ai-generated", "ai art", "generative ai", "artificial intelligence", "deepfake",
+  "midjourney", "sora", "runway", "stable diffusion", "kling", "bobsgame",
+  "porn", "porno", "hentai", "onlyfans", "ポルノ", "エロ", "\\bxxx\\b", "softcore",
+  "blowjob", "orgasmic", "salo", "120 days of sodom", "my hustler", "topless", "bikini",
+  "fellatio", "menage a trois", "erotica", "nude", "nsfw", "sex tape", "bam margera", "where the fuck",
+  "\\bvj\\b", "vj\\s*loops?", "vj\\s*set", "free\\s*loops?", "micology", "pixelpunx", "jal\\s*vj", "vjmission",
+  "trailer", "podcast", "reaction", "review", "lecture", "webinar", "conference", "34c3", "\\bccc\\b",
+  "gameplay", "let's play", "walkthrough", "charlie rose", "talk show", "interview", "q&a",
+  "dvd\\s*transfer", "vhs\\s*transfer", "miscellaneous recordings", "commercials", "news broadcast",
+  "wgn", "wavy-tv", "wvec", "wtvz", "700 club", "nba on nbc", "antique roadkill",
+  "the wiggles", "barney", "sesame street", "the clangers", "snoopy come home", "cartoon network",
+  "prelinger", "world'?s fair", "army nurse", "jr\\.?\\s*the\\s*raindrop", "american revolution",
+  "coronet", "encyclopaedia britannica", "u\\.?s\\.?\\s*army", "department of", "promotional dvd",
+  "advertising campaign", "dodge motor cars", "burglar's dilemma", "educational film", "safety film",
+  "how to ", "tutorial", "unboxing", "vlog", "tiktok", "shorts compilation"
+].join("|"), "i");
 
-function hashString(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
+// Junk archival subject tags that should NEVER become channel tags
+const JUNK_SUBJECT_RE = new RegExp([
+  "^(public domain|archive\\.org|internet archive|video|videos|movie|movies|film|films|cinema|motion picture|short|shorts|short film|short films|feature|feature film|full movie|free|classic|art|arts|visual|media|clip|clips|footage|digital|analog|hd|sd|1080p|720p|480p|240p|mp4|mpeg4|youtube|vimeo|english|french|german|japanese|italian|spanish|russian|color|colour|black and white|b&w|sound|silent|silent movie|silent movies|gen x|millennial|dvd|vhs|tv|television|broadcast|live|reading|documentary|experimental|independent|indie|underground|weird|strange|cool|trippy|psychedelic|abstract|music|song|audio|performance|project|series|episode|part \\d+|vol\\.? \\d+|new york|new york city|usa|united states|america|american|europe|european|france|germany|japan|italy|uk|britain|british|canada|canadian|cb[sc]|bbc|pbs|nyc)$",
+  "^\\d{4}s?$",
+  "^(19|20)\\d{2}[-–](19|20)\\d{2}$",
+  "\\.(mp4|mov|avi|mkv|wmv|flv|mpg|mpeg)$",
+  "^(http|www\\.)",
+  "\\b(archive|collection|upload|transfer|rip|remaster|restored|subtitle|subtitled|dubbed|english dub|public domain|cc0|creative commons)\\b"
+].join("|"), "i");
 
-function classifyThemes(item) {
-  if (item.theme) return { canonicalTheme: item.theme, candidates: [item.theme] };
-  const titleText = String(item.title || "");
-  const subjectText = String(item.subjects || "");
-  const creatorText = String(item.creator || "");
-  const descText = String(item.description || "");
-  const fullText = `${titleText} ${subjectText} ${creatorText} ${descText}`;
-  const candidates = [];
-  const pushUnique = (word) => {
-    if (word && !candidates.includes(word)) candidates.push(word);
-  };
+// High-value film/art movement/form patterns inside Internet Archive subjects & Wikipedia categories
+const MOVEMENT_BOOST_RE = /\b(wave|montage|surreal|dada|trance|structural|kinetic|cyberpunk|neorealism|expressionism|giallo|noir|minimal|fluxus|constructiv|futuris|synthesis|feedback|stop[- ]motion|claymation|cutout|animation|cinematography|verite|vérité|essay|diary|found footage|collage|glitch|optography|hyperlapse|time[- ]lapse|psychodrama|tableaux?|symphony|avant[- ]garde|video art|media art|sound art|light art|land art|conceptual|installation|choreography|ethnograph|slow cinema|poetic|expanded cinema|direct film|16mm|super 8|8mm|35mm|cameraless|scratch film|flicker|pixel|computer art|electronic|modular|analog|crt|cathode|projection|shadow play|silhouette|puppet|marionette|opera|butoh|noh|kabuki|punk|post[- ]punk|industrial|ambient|krautrock|dub|drone|brutalis|modernis|bauhaus|situationis|lettris|fluxus|abstract)\b/i;
 
-  let canonicalTheme = null;
-  for (const [re, word] of TITLE_THEMES) {
-    if (re.test(`${titleText} ${item.id || ""}`)) {
-      canonicalTheme = word;
-      pushUnique(word);
-      break;
-    }
-  }
-
-  let auteurTheme = null;
-  for (const [re, word] of AUTEUR_THEMES) {
-    if (re.test(fullText)) {
-      auteurTheme = word;
-      break;
-    }
-  }
-
-  const titleLower = titleText.toLowerCase();
-  const subjectLower = subjectText.toLowerCase();
-  const descLower = descText.toLowerCase();
-  const scored = [];
-  for (const entry of THEME_LEXICON) {
-    let score = 0;
-    for (const term of entry.terms) {
-      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const re = new RegExp(`\\b${escaped}\\b`, "i");
-      if (re.test(titleLower)) score += 4;
-      if (re.test(subjectLower)) score += 3;
-      if (re.test(descLower)) score += 1.5;
-    }
-    if (score > 0) scored.push({ theme: entry.theme, score });
-  }
-  scored.sort((a, b) => b.score - a.score);
-
-  // Strong textual signals (title or subject match, score >= 3) go first; otherwise trust the auteur signature before weak description mentions
-  for (const s of scored.filter((x) => x.score >= 3).slice(0, 3)) pushUnique(s.theme);
-  if (auteurTheme) pushUnique(auteurTheme);
-  for (const s of scored.filter((x) => x.score < 3).slice(0, 3)) pushUnique(s.theme);
-
-  const pool = item.sourceKind === "videoArt" ? VIDEO_ART_FALLBACK_THEMES : CINEMA_FALLBACK_THEMES;
-  const start = hashString(String(item.id || titleText)) % pool.length;
-  for (let i = 0; i < pool.length; i++) {
-    pushUnique(pool[(start + i) % pool.length]);
-  }
-  return { canonicalTheme, candidates };
-}
-
-const MP4_CACHE = new Map();
-
-async function resolveMp4Url(identifier, requestedFile) {
-  if (!/^[A-Za-z0-9._-]{2,120}$/.test(identifier)) return null;
-  const cacheKey = requestedFile ? `${identifier}/${requestedFile}` : identifier;
-  if (MP4_CACHE.has(cacheKey)) return MP4_CACHE.get(cacheKey);
-  try {
-    const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(identifier)}/files`);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const files = data?.result || [];
-    // Prefer fast-starting web MP4s (512kb / < 80MB) — identical sharpness in dither, 5x faster startup
-    const mp4s = files.filter((f) => /\.mp4$/i.test(f.name) && !/\.ia\.mp4$/i.test(f.name));
-    mp4s.sort((a, b) => (Number(a.size || 9e12) - Number(b.size || 9e12)));
-    const mp4 = requestedFile
-      ? files.find(f => f.name === requestedFile && /\.mp4$/i.test(f.name))
-      : mp4s.find(f => Number(f.size || 0) > 400_000) || mp4s[0] || files.find(f => /\.mp4$/i.test(f.name));
-    if (!mp4) return null;
-    const stem = mp4.name.slice(0, -4).toLowerCase();
-    const subtitleNames = [".en.srt", ".eng.srt", ".en-us.srt", ".en-gb.srt", ".srt"];
-    const srt = subtitleNames.map(suffix => files.find(f =>
-      f.name.toLowerCase() === stem + suffix && !/asr|automatic speech/i.test(f.format || "")
-    )).find(Boolean);
-    const out = {
-      file: mp4.name,
-      mp4: `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(mp4.name)}`,
-      srt: srt ? `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(srt.name)}` : ""
-    };
-    if (MP4_CACHE.size > 200) MP4_CACHE.clear();
-    MP4_CACHE.set(cacheKey, out);
-    return out;
-  } catch {
-    return null;
-  }
-}
+const STOPWORDS = new Set([
+  "the", "and", "for", "with", "from", "that", "this", "into", "over", "under", "about", "after",
+  "before", "between", "through", "during", "without", "within", "along", "across", "behind",
+  "beyond", "around", "above", "below", "near", "upon", "against", "among", "towards", "toward",
+  "made", "make", "making", "film", "films", "movie", "movies", "video", "videos", "short", "feature",
+  "directed", "director", "produced", "producer", "starring", "featuring", "presents", "present",
+  "work", "works", "piece", "pieces", "part", "edition", "version", "series", "volume", "episode",
+  "original", "official", "full", "complete", "rare", "vintage", "classic", "new", "old", "first",
+  "second", "third", "last", "final", "early", "late", "best", "great", "little", "big", "long",
+  "short", "high", "low", "very", "more", "most", "some", "many", "much", "such", "other", "another",
+  "same", "different", "various", "several", "both", "each", "every", "all", "any", "only", "just",
+  "also", "even", "still", "well", "back", "down", "here", "there", "where", "when", "what", "which",
+  "who", "whom", "whose", "while", "being", "been", "have", "has", "had", "does", "did", "done",
+  "will", "would", "could", "should", "might", "must", "can", "may", "not", "but", "yet", "nor",
+  "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "man", "woman",
+  "men", "women", "people", "person", "life", "world", "time", "day", "night", "year", "years",
+  "way", "thing", "things", "place", "story", "history", "show", "scene", "scenes", "image", "images",
+  "shot", "shots", "footage", "archive", "public", "domain", "english", "french", "german", "italian",
+  "japanese", "spanish", "american", "british", "watch", "online", "free", "download", "stream",
+  "created", "recorded", "filmed", "released", "based", "inspired", "using", "used", "uses", "takes"
+]);
 
 function shuffle(arr) {
   const a = arr.slice();
@@ -409,124 +190,517 @@ function shuffle(arr) {
   return a;
 }
 
+function randInt(min, max) {
+  return min + Math.floor(Math.random() * Math.max(1, max - min + 1));
+}
+
+function pickOne(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+async function fetchJson(url, timeoutMs = 4200) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": UA, Accept: "application/json" },
+      signal: ctrl.signal
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function normalizeTag(raw) {
+  let s = String(raw || "")
+    .replace(/[_/|]+/g, " ")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/["'“”‘’[\]{}:;,.!?]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!s) return "";
+  // Drop leading decade/nationality noise from Wikipedia categories: "1940s American experimental films" -> "experimental film"
+  s = s
+    .replace(/^(19|20)\d0s\s+/i, "")
+    .replace(/^(american|french|british|german|italian|japanese|soviet|russian|czech|polish|swedish|danish|canadian|mexican|brazilian|iranian|taiwanese|chinese|korean|spanish|austrian|belgian|dutch|swiss|australian|indian|hong kong)\s+(?=.*(film|cinema|animation|video|art|wave|noir|horror|drama|comedy|documentary|montage|surreal|dada|avant))/i, "")
+    .replace(/\b(films|movies|videos|works)\b$/i, (m) => (m.toLowerCase() === "videos" ? "video" : "film"))
+    .replace(/\s+/g, " ")
+    .trim();
+  const words = s.split(" ").filter(Boolean);
+  if (words.length === 0 || words.length > 3) return "";
+  if (s.length < 4 || s.length > 24) return "";
+  if (/[a-z]\d|\d[a-z]/i.test(s) && !/\b(16mm|8mm|35mm|3d|70s|80s|90s|60s)\b/i.test(s)) return "";
+  if (/^(switzerland|germany|france|italy|japan|spain|poland|russia|soviet|filmovat|visuals)$/i.test(s)) return "";
+  if (JUNK_SUBJECT_RE.test(s)) return "";
+  if (words.every((w) => STOPWORDS.has(w.toLowerCase()) || /^\d+$/.test(w))) return "";
+  return s.toUpperCase();
+}
+
+function splitSubjectArray(rawSubject) {
+  if (Array.isArray(rawSubject)) {
+    return rawSubject.flatMap((s) => String(s || "").split(/[;,]/));
+  }
+  if (typeof rawSubject === "string") {
+    return rawSubject.split(/[;,]/);
+  }
+  return [];
+}
+
+function extractArchiveSubjectTags(item) {
+  const titleLower = String(item.title || "").toLowerCase();
+  const creatorLower = String(item.creator || "").toLowerCase();
+  const rawList = splitSubjectArray(item.rawSubjects);
+  const scored = [];
+  const seen = new Set();
+
+  for (const raw of rawList) {
+    const clean = normalizeTag(raw);
+    if (!clean || seen.has(clean)) continue;
+    const lower = clean.toLowerCase();
+    // Skip tags that just parrot the film title or director name
+    if (titleLower.includes(lower) && lower.length >= 6) continue;
+    if (creatorLower && lower.length >= 5 && creatorLower.includes(lower)) continue;
+    // Skip multi-word person names (e.g. "JACK SMITH", "JEANNE MOREAU") unless they're movement/form terms
+    const words = lower.split(" ");
+    const looksLikeMovement = MOVEMENT_BOOST_RE.test(lower);
+    if (!looksLikeMovement && words.length === 2 && /^[a-z]+ [a-z]+$/.test(lower)) {
+      // Check if it looks like a proper person name (neither word is a known art/film noun or suffix)
+      if (!/(ism|ist|art|film|cinema|wave|music|video|photo|sound|light|space|time|city|urban|body|dream|myth|ritual|machine|glitch|noise|loop|tape|synth|color|form|motion|dance|poet|vision|optic|lens|shadow|mirror|memory|archive|essay|diary|punk|noir|horror|sci|cyber|media|digital|analog|abstract|surreal|kinetic|visual|sonic|plastic|organic|modern|minimal|folk|myth|magic|occult|neon|street|night|water|nature|forest|desert|ocean|sky|earth|glass|iron|steel|paper|ink|paint|draw|print|sculpt|stage|theater|theatre|circus|cabaret|jazz|techno|ambient|drone)/i.test(lower)) {
+        continue;
+      }
+    }
+    seen.add(clean);
+    let score = 1;
+    if (looksLikeMovement) score += 6;
+    if (words.length === 2) score += 2.5;
+    if (words.length === 3) score += 1.5;
+    if (/^(experimental film|avant-garde|video art|art film|short film)$/i.test(lower)) score -= 2.5;
+    scored.push({ tag: clean, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return scored.map((x) => x.tag);
+}
+
+// Open-vocabulary bigram/unigram extractor from title + description (zero AI)
+function extractTextTagCandidates(item) {
+  const text = `${item.title || ""} ${item.description || ""}`
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/[^a-zA-Z0-9\s-]/g, " ")
+    .toLowerCase();
+  const tokens = text.split(/\s+/).filter(Boolean);
+  const scores = new Map();
+
+  for (let i = 0; i < tokens.length; i++) {
+    const w1 = tokens[i];
+    if (w1.length < 4 || STOPWORDS.has(w1) || /^\d+$/.test(w1)) continue;
+    const isBoost1 = MOVEMENT_BOOST_RE.test(w1);
+    if (isBoost1) {
+      const u = normalizeTag(w1);
+      if (u) scores.set(u, (scores.get(u) || 0) + 2.5);
+    }
+    if (i + 1 < tokens.length) {
+      const w2 = tokens[i + 1];
+      if (w2.length >= 4 && !STOPWORDS.has(w2) && !/^\d+$/.test(w2) && w2 !== w1) {
+        const phrase = `${w1} ${w2}`;
+        if (MOVEMENT_BOOST_RE.test(phrase)) {
+          const p = normalizeTag(phrase);
+          if (p) scores.set(p, (scores.get(p) || 0) + 5.5);
+        }
+      }
+    }
+  }
+  return [...scores.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([tag]) => tag)
+    .slice(0, 4);
+}
+
+// Zero-AI edge-cached Wikipedia category lookup for film movements & genres
+async function lookupWikipediaFilmTag(query) {
+  const cleanQ = String(query || "").replace(/[^a-zA-Z0-9\s'-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  if (cleanQ.length < 4) return [];
+  const cacheUrl = `https://cirkular.internal/wp-tv-tag/v1/${encodeURIComponent(cleanQ.toLowerCase())}`;
+  try {
+    const cache = typeof caches !== "undefined" ? caches.default : null;
+    if (cache) {
+      const hit = await cache.match(cacheUrl);
+      if (hit) return await hit.json();
+    }
+    const url =
+      `https://en.wikipedia.org/w/api.php?action=query&generator=search` +
+      `&gsrsearch=${encodeURIComponent(`${cleanQ} film`)}&gsrlimit=1` +
+      `&prop=categories&cllimit=16&clshow=!hidden&format=json`;
+    const data = await fetchJson(url, 1500);
+    const page = Object.values(data?.query?.pages || {})[0];
+    const cats = (page?.categories || []).map((c) => String(c.title || "").replace(/^Category:/i, ""));
+    const tags = [];
+    for (const cat of cats) {
+      if (/\b(stubs|articles|pages|wikipedia|commons|directed by|screenplays|scored by|produced by|shot in|set in|language|black-and-white|silent short|independent films|all films|decade)\b/i.test(cat)) {
+        continue;
+      }
+      if (!MOVEMENT_BOOST_RE.test(cat) && !/\b(cinema|film|animation|documentary|video|art)\b/i.test(cat)) continue;
+      // Extract sharp phrase from category: e.g., "1940s avant-garde and experimental films" -> "AVANT-GARDE"
+      const parts = cat.split(/\band\b/i);
+      for (const part of parts) {
+        const cleaned = normalizeTag(part);
+        if (cleaned && !tags.includes(cleaned)) tags.push(cleaned);
+      }
+      if (tags.length >= 4) break;
+    }
+    if (cache) {
+      await cache.put(
+        cacheUrl,
+        new Response(JSON.stringify(tags), {
+          headers: { "content-type": "application/json", "cache-control": "public, max-age=604800" }
+        })
+      ).catch(() => {});
+    }
+    return tags;
+  } catch {
+    return [];
+  }
+}
+
+function buildTagCandidates(item, wikiTags = []) {
+  if (item.tag) return { canonical: item.tag, candidates: [item.tag] };
+  const titleText = String(item.title || "");
+  const fullText = `${titleText} ${item.creator || ""} ${item.subjects || ""} ${item.description || ""}`;
+  const candidates = [];
+  const push = (t) => {
+    const clean = String(t || "").trim().toUpperCase();
+    if (clean && !candidates.includes(clean)) candidates.push(clean);
+  };
+
+  let canonical = null;
+  for (const [re, tag] of CANONICAL_MOVEMENTS) {
+    if (re.test(`${titleText} ${item.id || ""}`)) {
+      canonical = tag;
+      push(tag);
+      break;
+    }
+  }
+
+  // 1. Real human-cataloged Internet Archive subject headings (strongest open-vocabulary signal!)
+  const archiveTags = extractArchiveSubjectTags(item);
+  for (const t of archiveTags.slice(0, 5)) push(t);
+
+  // 2. Real human-cataloged Wikipedia movement/genre categories
+  for (const t of wikiTags) push(t);
+
+  // 3. Auteur cinema movement
+  for (const [re, tag] of AUTEUR_MOVEMENTS) {
+    if (re.test(fullText)) {
+      push(tag);
+      break;
+    }
+  }
+
+  // 4. Open-vocabulary phrase extraction from title & description
+  for (const t of extractTextTagCandidates(item)) push(t);
+
+  // 5. Era + lane fallback (still real archival classification, never empty mood words like SIGNAL/TEXTURE)
+  const yearMatch = `${item.date || ""} ${titleText}`.match(/\b(19[1-9]\d|20[0-2]\d)\b/);
+  const decade = yearMatch ? `${yearMatch[1].slice(0, 3)}0S` : "";
+  const laneFallbacks = {
+    videoArt: [decade ? `${decade} VIDEO ART` : "VIDEO ART", "MOVING IMAGE", "ELECTRONIC ART", "MEDIA ART"],
+    experimental: [decade ? `${decade} AVANT-GARDE` : "AVANT-GARDE", "EXPERIMENTAL FILM", "UNDERGROUND FILM", "ARTISTS' FILM"],
+    arthouse: [decade ? `${decade} ARTHOUSE` : "WORLD CINEMA", "AUTEUR CINEMA", "ART FILM", "MODERNIST CINEMA"],
+    animation: [decade ? `${decade} ANIMATION` : "EXPERIMENTAL ANIMATION", "ABSTRACT ANIMATION", "STOP MOTION", "VISUAL MUSIC"],
+    auteur: [decade ? `${decade} AUTEUR` : "AUTEUR CINEMA", "ARCHIVAL CINEMA", "MOVING IMAGE", "ARTISTS' FILM"]
+  };
+  for (const t of (laneFallbacks[item.sourceKind] || laneFallbacks.experimental)) push(t);
+
+  return { canonical, candidates };
+}
+
+const MP4_CACHE = new Map();
+
+async function resolveMp4Url(identifier, requestedFile) {
+  if (!/^[A-Za-z0-9._-]{2,120}$/.test(identifier)) return null;
+  const cacheKey = requestedFile ? `${identifier}/${requestedFile}` : identifier;
+  if (MP4_CACHE.has(cacheKey)) return MP4_CACHE.get(cacheKey);
+  try {
+    const data = await fetchJson(`https://archive.org/metadata/${encodeURIComponent(identifier)}/files`, 3500);
+    const files = data?.result || [];
+    if (!files.length) return null;
+
+    const allMp4s = files.filter((f) => /\.mp4$/i.test(f.name || ""));
+    if (!allMp4s.length) return null;
+
+    // Prefer clean non-.ia.mp4 H.264 derivatives in the streamable sweet spot (3MB–240MB):
+    // skips 400KB promos/bumpers inside multi-file bundles AND skips 1.8GB stalls on mobile!
+    const cleanMp4s = allMp4s.filter((f) => !/\.ia\.mp4$/i.test(f.name));
+    const pool = cleanMp4s.length ? cleanMp4s : allMp4s;
+
+    let mp4 = null;
+    if (requestedFile) {
+      mp4 = files.find((f) => f.name === requestedFile && /\.mp4$/i.test(f.name));
+    }
+    if (!mp4) {
+      const sweetSpot = pool
+        .filter((f) => {
+          const sz = Number(f.size || 0);
+          return sz >= 3_000_000 && sz <= 240_000_000;
+        })
+        .sort((a, b) => Number(a.size || 0) - Number(b.size || 0));
+      const medium = pool
+        .filter((f) => {
+          const sz = Number(f.size || 0);
+          return sz >= 1_000_000 && sz <= 520_000_000;
+        })
+        .sort((a, b) => Number(a.size || 0) - Number(b.size || 0));
+      // Pick median of sweet spot so multi-file collections don't always pick the smallest intro bumper
+      mp4 = sweetSpot[Math.floor(sweetSpot.length / 2)]
+        || medium[0]
+        || pool.slice().sort((a, b) => Number(a.size || 9e12) - Number(b.size || 9e12)).find((f) => Number(f.size || 0) >= 400_000)
+        || pool[0];
+    }
+    if (!mp4) return null;
+
+    const stem = mp4.name.slice(0, -4).toLowerCase();
+    const subtitleNames = [".en.srt", ".eng.srt", ".en-us.srt", ".en-gb.srt", ".srt"];
+    const srt = subtitleNames
+      .map((suffix) => files.find((f) => f.name?.toLowerCase() === stem + suffix && !/asr|automatic speech/i.test(f.format || "")))
+      .find(Boolean);
+
+    const out = {
+      file: mp4.name,
+      mp4: `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(mp4.name)}`,
+      srt: srt ? `https://archive.org/download/${encodeURIComponent(identifier)}/${encodeURIComponent(srt.name)}` : ""
+    };
+    if (MP4_CACHE.size > 250) MP4_CACHE.clear();
+    MP4_CACHE.set(cacheKey, out);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+async function queryArchiveLane(query, sourceKind, { rows = 48, maxPage = 25, sorts = ["downloads desc", "avg_rating desc", "week desc", "publicdate desc"] } = {}) {
+  const sort = pickOne(sorts);
+  const page = randInt(1, maxPage);
+  const url =
+    `https://archive.org/advancedsearch.php?q=${encodeURIComponent(query)}` +
+    `&fl[]=identifier&fl[]=title&fl[]=subject&fl[]=description&fl[]=creator&fl[]=date` +
+    `&rows=${rows}&page=${page}&sort[]=${encodeURIComponent(sort)}&output=json`;
+  const cacheUrl = `https://cirkular.internal/ia-tv-lane/v1/${encodeURIComponent(`${sourceKind}|${sort}|${page}|${query.slice(0, 80)}`)}`;
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  if (cache) {
+    try {
+      const hit = await cache.match(cacheUrl);
+      if (hit) {
+        const cached = await hit.json();
+        if (Array.isArray(cached) && cached.length) return cached;
+      }
+    } catch {}
+  }
+  const data = await fetchJson(url, 6800);
+  const parsed = parseArchiveDocs(data?.response?.docs || [], sourceKind);
+  if (cache && parsed.length) {
+    await cache.put(
+      cacheUrl,
+      new Response(JSON.stringify(parsed), {
+        headers: { "content-type": "application/json", "cache-control": "public, max-age=900" }
+      })
+    ).catch(() => {});
+  }
+  return parsed;
+}
+
+function parseArchiveDocs(docs, sourceKind) {
+  const flatten = (val) => (Array.isArray(val) ? val.join(" ") : String(val || ""));
+  return (docs || [])
+    .filter((d) => {
+      if (!d?.identifier || !d?.title || !/^[A-Za-z0-9._-]{2,100}$/.test(d.identifier)) return false;
+      const meta = `${d.identifier} ${d.title} ${flatten(d.subject)} ${flatten(d.creator)} ${flatten(d.description).slice(0, 260)}`;
+      return !BLOCK_RE.test(meta);
+    })
+    .map((d) => ({
+      id: d.identifier,
+      title: String(d.title).replace(/\s+/g, " ").trim().toUpperCase().slice(0, 42),
+      rawSubjects: d.subject,
+      subjects: flatten(d.subject),
+      creator: flatten(d.creator),
+      date: String(d.date || ""),
+      description: flatten(d.description).replace(/<[^>]+>/g, " ").slice(0, 500),
+      sourceKind
+    }));
+}
+
 export async function onRequestGet({ request }) {
   const url = new URL(request.url);
 
-  // 1. Tight, high-taste avant-garde & video-art discovery (strictly excluding Prelinger corporate/old-timey reels)
+  // 1. Fresh, deep, zero-junk avant-garde / cinema / video-art discovery
   if (url.searchParams.get("list") === "1") {
+    const excludeParam = url.searchParams.get("exclude") || "";
+    const excludedIds = new Set(
+      excludeParam
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 300)
+    );
+
     try {
-      const ARTIST_GROUPS = [
-        '("Maya Deren" OR "Man Ray" OR "Luis Bunuel" OR "Salvador Dali" OR "Jean Cocteau" OR "Marcel Duchamp" OR "Fernand Leger")',
-        '("Andy Warhol" OR "Stan Brakhage" OR "Kenneth Anger" OR "Jonas Mekas" OR "Bruce Conner" OR "Nam June Paik" OR "Oskar Fischinger")',
-        '("Chris Marker" OR "Agnes Varda" OR "Jean-Luc Godard" OR "Andrei Tarkovsky" OR "Jean Vigo" OR "Dziga Vertov" OR "Carl Theodor Dreyer")',
-        '("Alejandro Jodorowsky" OR "Derek Jarman" OR "Chantal Akerman" OR "Norman McLaren" OR "Len Lye" OR "Hans Richter" OR "Rene Clair")',
-        '("Yayoi Kusama" OR "Marina Abramovic" OR "Basquiat" OR "Keith Haring" OR "David Lynch" OR "Shinya Tsukamoto" OR "Bill Viola")',
-        '("Wong Kar-wai" OR "Akira Kurosawa" OR "Yasujiro Ozu" OR "Federico Fellini" OR "Michelangelo Antonioni" OR "Ingmar Bergman" OR "Francois Truffaut")',
-        '("Louis Malle" OR "Vera Chytilova" OR "Sergei Parajanov" OR "Wim Wenders" OR "Fassbinder" OR "Pasolini" OR "Werner Herzog")',
-        '("Claire Denis" OR "Harmony Korine" OR "Gregg Araki" OR "Jean-Pierre Melville" OR "Abbas Kiarostami" OR "Takashi Miike" OR "Gus Van Sant")',
-        '("John Cassavetes" OR "Jim Jarmusch" OR "Hal Hartley" OR "Todd Haynes" OR "John Waters" OR "David Cronenberg" OR "Terry Gilliam")',
-        '("Kenji Mizoguchi" OR "Masaki Kobayashi" OR "Hiroshi Teshigahara" OR "Seijun Suzuki" OR "Nagisa Oshima" OR "Sion Sono" OR "Kiyoshi Kurosawa")',
-        '("Edward Yang" OR "Hou Hsiao-hsien" OR "Tsai Ming-liang" OR "Apichatpong Weerasethakul" OR "Park Chan-wook" OR "Bong Joon-ho" OR "Hong Sang-soo")',
-        '("Robert Bresson" OR "Eric Rohmer" OR "Jacques Rivette" OR "Jacques Demy" OR "Alain Resnais" OR "Marguerite Duras" OR "Leos Carax")',
-        '("Luchino Visconti" OR "Vittorio De Sica" OR "Roberto Rossellini" OR "Bernardo Bertolucci" OR "Dario Argento" OR "Mario Bava" OR "Elio Petri")',
-        '("Bela Tarr" OR "Krzysztof Kieslowski" OR "Andrzej Zulawski" OR "Milos Forman" OR "Jan Svankmajer" OR "Jiri Trnka" OR "Karel Zeman")',
-        '("Pedro Almodovar" OR "Victor Erice" OR "Carlos Saura" OR "Lucrecia Martel" OR "Glauber Rocha" OR "Raul Ruiz" OR "Patricio Guzman")',
-        '("Satyajit Ray" OR "Ritwik Ghatak" OR "Ousmane Sembene" OR "Djibril Diop Mambety" OR "Youssef Chahine" OR "Mohsen Makhmalbaf" OR "Jafar Panahi")',
-        '("Michael Snow" OR "Hollis Frampton" OR "Paul Sharits" OR "Tony Conrad" OR "Harry Smith" OR "Jordan Belson" OR "James Whitney")',
-        '("Shirley Clarke" OR "Barbara Hammer" OR "Carolee Schneemann" OR "Valie Export" OR "Martha Rosler" OR "Joan Jonas" OR "Pipilotti Rist")',
-        '("Vito Acconci" OR "Bruce Nauman" OR "Chris Burden" OR "John Baldessari" OR "Gordon Matta-Clark" OR "Richard Serra" OR "Robert Smithson")',
-        '("Matthew Barney" OR "Douglas Gordon" OR "Steve McQueen" OR "Isaac Julien" OR "Arthur Jafa" OR "Hito Steyerl" OR "Ryan Trecartin")',
-        '("Chris Cunningham" OR "Michel Gondry" OR "Spike Jonze" OR "Jonathan Glazer" OR "Gaspar Noe" OR "Nicolas Winding Refn" OR "Yorgos Lanthimos")',
-        '("Mika Rottenberg" OR "Cao Fei" OR "Camille Henrot" OR "Ed Atkins" OR "Jon Rafman" OR "Wu Tsang" OR "Korakrit Arunanondchai")',
-        '("Laure Prouvost" OR "Agnieszka Polska" OR "Cecile B. Evans" OR "Jacolby Satterwhite" OR "Sadie Benning" OR "Leslie Thornton" OR "Peggy Ahwesh")',
-        '("Su Friedrich" OR "Yvonne Rainer" OR "Trinh T. Minh-ha" OR "Coco Fusco" OR "Ana Mendieta" OR "Adrian Piper" OR "Dara Birnbaum")',
-        '("Lynn Hershman Leeson" OR "Steina Vasulka" OR "Woody Vasulka" OR "Peter Campus" OR "Gary Hill" OR "Tony Oursler" OR "Paul McCarthy")',
-        '("Mike Kelley" OR "Sophie Calle" OR "Francis Alys" OR "Santiago Sierra" OR "Teresa Margolles" OR "Alfredo Jaar" OR "Pierre Huyghe")',
-        '("Kahlil Joseph" OR "Garrett Bradley" OR "Martine Syms" OR "Sondra Perry" OR "Kara Walker" OR "Carrie Mae Weems" OR "Theaster Gates")',
-        '("Ai Weiwei" OR "Tino Sehgal" OR "Christian Marclay" OR "Tacita Dean" OR "William Kentridge" OR "Shirin Neshat" OR "Olafur Eliasson")',
-        '("Guy Debord" OR "Harun Farocki" OR "Ulrike Ottinger" OR "Werner Schroeter" OR "Philippe Garrel" OR "Jean Eustache" OR "Maurice Pialat")'
+      // Keep Solr queries lean (1-2 clauses, no bloated NOT subject chains — BLOCK_RE filters client-side in 0.01ms)
+      // and run ONLY 2 parallel Archive.org searches so Archive.org never rate-throttles concurrent queries!
+      const groupA = pickOne(AUTEUR_GROUPS);
+      const creatorClause = groupA.map((name) => `"${name}"`).join(" OR ");
+
+      const LANE_A_OPTIONS = [
+        () => queryArchiveLane(
+          `mediatype:movies AND format:"MPEG4" AND (creator:(${creatorClause}) OR title:(${creatorClause})) AND NOT collection:prelinger`,
+          "auteur",
+          { rows: 48, maxPage: 2, sorts: ["downloads desc", "avg_rating desc"] }
+        ),
+        () => queryArchiveLane(
+          `mediatype:movies AND format:"MPEG4" AND subject:("experimental film" OR "avant-garde") AND NOT collection:prelinger`,
+          "experimental",
+          { rows: 48, maxPage: 30 }
+        ),
+        () => queryArchiveLane(
+          `mediatype:movies AND format:"MPEG4" AND subject:("art film" OR "french new wave" OR "surrealism" OR "dada") AND NOT collection:prelinger`,
+          "arthouse",
+          { rows: 48, maxPage: 22 }
+        )
       ];
-      const group = ARTIST_GROUPS[Math.floor(Math.random() * ARTIST_GROUPS.length)];
-      const videoArtPage = 1 + Math.floor(Math.random() * 5);
-      const qArtist = encodeURIComponent(
-        `mediatype:movies AND format:"MPEG4" AND ${group} AND NOT collection:prelinger AND NOT subject:("ai-generated" OR "ai art" OR "generative art" OR "porn" OR "porno" OR "hentai" OR "trailer" OR "review" OR "podcast")`
-      );
-      const qVideoArt = encodeURIComponent(
-        `mediatype:movies AND format:"MPEG4" AND subject:"video art" AND NOT collection:prelinger AND NOT subject:("ai-generated" OR "ai art" OR "generative art" OR "porn" OR "porno" OR "hentai" OR "trailer" OR "review" OR "podcast")`
-      );
-      const [resArtist, resVideoArt] = await Promise.all([
-        fetch(`https://archive.org/advancedsearch.php?q=${qArtist}&fl[]=identifier&fl[]=title&fl[]=subject&fl[]=description&fl[]=creator&rows=40&sort[]=downloads+desc&output=json`),
-        fetch(`https://archive.org/advancedsearch.php?q=${qVideoArt}&fl[]=identifier&fl[]=title&fl[]=subject&fl[]=description&fl[]=creator&rows=40&page=${videoArtPage}&sort[]=downloads+desc&output=json`)
+
+      const LANE_B_OPTIONS = [
+        () => queryArchiveLane(
+          `mediatype:movies AND format:"MPEG4" AND subject:"video art" AND NOT collection:prelinger`,
+          "videoArt",
+          { rows: 48, maxPage: 45 }
+        ),
+        () => queryArchiveLane(
+          `mediatype:movies AND format:"MPEG4" AND subject:("experimental animation" OR "stop motion" OR "abstract animation") AND NOT collection:prelinger`,
+          "animation",
+          { rows: 48, maxPage: 30 }
+        ),
+        () => queryArchiveLane(
+          `mediatype:movies AND format:"MPEG4" AND subject:("avant garde" OR "underground film" OR "visual poetry") AND NOT collection:prelinger`,
+          "experimental",
+          { rows: 48, maxPage: 24 }
+        )
+      ];
+
+      const [laneA, laneB] = await Promise.all([
+        pickOne(LANE_A_OPTIONS)(),
+        pickOne(LANE_B_OPTIONS)()
       ]);
-      const dataArtist = resArtist.ok ? await resArtist.json() : null;
-      const dataVideoArt = resVideoArt.ok ? await resVideoArt.json() : null;
-      const BLOCK_RE = /(\bai\b|ai-generated|ai art|generative|artificial intelligence|deepfake|midjourney|sora|runway|stable diffusion|kling|bobsgame|porn|porno|hentai|onlyfans|ポルノ|エロ|trailer|podcast|reaction|review|lecture|webinar|gameplay)/i;
 
-      const flattenField = (val) => Array.isArray(val) ? val.join(" ") : String(val || "");
-      const parseDocs = (docs, sourceKind) => (docs || [])
-        .filter((d) => {
-          if (!d?.identifier || !d?.title || !/^[A-Za-z0-9._-]{2,100}$/.test(d.identifier)) return false;
-          const meta = `${d.title} ${flattenField(d.subject)}`;
-          return !BLOCK_RE.test(meta);
-        })
-        .map((d) => ({
-          id: d.identifier,
-          title: String(d.title).replace(/\s+/g, " ").trim().toUpperCase().slice(0, 38),
-          subjects: flattenField(d.subject),
-          creator: flattenField(d.creator),
-          description: flattenField(d.description).replace(/<[^>]+>/g, " ").slice(0, 600),
-          sourceKind
-        }));
+      // Interleave both lanes cleanly while honoring seen-exclusions and strict title-stem / creator diversity
+      const lanes = [shuffle(laneA), shuffle(laneB)];
+      const unseenCandidates = [];
+      const seenOverflow = [];
+      const pickedIds = new Set();
+      const pickedTitles = new Set();
+      const creatorCounts = new Map();
 
-      // Pre-resolve and verify that every returned channel actually has a playable MP4 file
-      const videoArtDocs = shuffle(parseDocs(dataVideoArt?.response?.docs, "videoArt")).slice(0, 8);
-      const artistDocs = shuffle(parseDocs(dataArtist?.response?.docs, "artist")).slice(0, 8);
-      const candidates = shuffle([...videoArtDocs, ...artistDocs]);
+      const titleStemKey = (t) =>
+        String(t || "")
+          .replace(/[\s_\-#.()]*\d+[\s_\-#.()]*$/g, "")
+          .replace(/[^A-Z0-9]/g, "")
+          .slice(0, 16);
+
+      let progress = true;
+      while (unseenCandidates.length < 18 && progress) {
+        progress = false;
+        for (const lane of lanes) {
+          while (lane.length) {
+            const item = lane.shift();
+            if (!item?.id) continue;
+            const tKey = titleStemKey(item.title);
+            if (pickedIds.has(item.id) || (tKey && pickedTitles.has(tKey))) continue;
+            const cKey = item.creator.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 24);
+            if (cKey && (creatorCounts.get(cKey) || 0) >= 1) continue;
+
+            pickedIds.add(item.id);
+            if (tKey) pickedTitles.add(tKey);
+            if (cKey) creatorCounts.set(cKey, (creatorCounts.get(cKey) || 0) + 1);
+
+            if (excludedIds.has(item.id)) {
+              seenOverflow.push(item);
+            } else {
+              unseenCandidates.push(item);
+              progress = true;
+              break;
+            }
+          }
+          if (unseenCandidates.length >= 18) break;
+        }
+      }
+
+      const toResolve = [...unseenCandidates, ...seenOverflow].slice(0, 16);
       const resolvedPool = await Promise.all(
-        candidates.slice(0, 14).map(async (item) => {
+        toResolve.map(async (item) => {
           const info = await resolveMp4Url(item.id);
           return info ? { ...item, file: info.file } : null;
         })
       );
 
-      const seenIds = new Set();
-      const seenTitles = new Set();
       const unique = [];
-      const addUnique = (item) => {
+      const finalIds = new Set();
+      const finalTitles = new Set();
+      const addFinal = (item) => {
         if (!item) return false;
-        const tKey = item.title.replace(/[^A-Z0-9]/g, "").slice(0, 20);
-        if (seenIds.has(item.id) || (tKey && seenTitles.has(tKey))) return false;
-        seenIds.add(item.id);
-        if (tKey) seenTitles.add(tKey);
+        const tKey = item.title.replace(/[^A-Z0-9]/g, "").slice(0, 22);
+        if (finalIds.has(item.id) || (tKey && finalTitles.has(tKey))) return false;
+        finalIds.add(item.id);
+        if (tKey) finalTitles.add(tKey);
         unique.push(item);
         return true;
       };
 
       for (const item of resolvedPool) {
         if (unique.length >= 12) break;
-        addUnique(item);
+        addFinal(item);
       }
-      for (const item of shuffle(FALLBACK_CHANNELS)) {
+      // Only use verified fallbacks (preferring unseen ones) if Archive.org is severely degraded
+      const freshFallbacks = shuffle(FALLBACK_CHANNELS.filter((c) => !excludedIds.has(c.id)));
+      const restFallbacks = shuffle(FALLBACK_CHANNELS.filter((c) => excludedIds.has(c.id)));
+      for (const item of [...freshFallbacks, ...restFallbacks]) {
         if (unique.length >= 12) break;
-        addUnique(item);
+        addFinal(item);
       }
+
       const combined = shuffle(unique).slice(0, 12);
-      const classified = combined.map((c) => classifyThemes(c));
-      const usedThemes = new Set();
-      const assignedThemes = new Array(combined.length);
-      // Reserve canonical title themes first so iconic works always keep their exact theme
+
+      // Zero-AI Wikipedia category enrichment for up to 4 films whose archival subjects are sparse
+      const wikiLookups = new Map();
+      const needsWiki = combined
+        .filter((c) => !c.tag && extractArchiveSubjectTags(c).length === 0)
+        .slice(0, 4);
+      if (needsWiki.length) {
+        await Promise.all(
+          needsWiki.map(async (c) => {
+            const tags = await lookupWikipediaFilmTag(c.title);
+            if (tags.length) wikiLookups.set(c.id, tags);
+          })
+        );
+      }
+
+      const classified = combined.map((c) => buildTagCandidates(c, wikiLookups.get(c.id) || []));
+      const usedTagKeys = new Set();
+      const assignedTags = new Array(combined.length);
+      const tagKey = (t) => String(t || "").toUpperCase().replace(/\b(FILM|VIDEO|CINEMA|ART)\b/g, "").replace(/[^A-Z0-9]/g, "") || String(t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+      // Reserve canonical film-history tags first
       classified.forEach((info, idx) => {
-        if (info.canonicalTheme && !usedThemes.has(info.canonicalTheme)) {
-          assignedThemes[idx] = info.canonicalTheme;
-          usedThemes.add(info.canonicalTheme);
+        if (info.canonical && !usedTagKeys.has(tagKey(info.canonical))) {
+          assignedTags[idx] = info.canonical;
+          usedTagKeys.add(tagKey(info.canonical));
         }
       });
       classified.forEach((info, idx) => {
-        if (assignedThemes[idx]) return;
-        const unused = info.candidates.find((w) => !usedThemes.has(w));
-        const chosen = unused || info.canonicalTheme || info.candidates[0] || "SIGNAL";
-        assignedThemes[idx] = chosen;
-        usedThemes.add(chosen);
+        if (assignedTags[idx]) return;
+        const unused = info.candidates.find((t) => !usedTagKeys.has(tagKey(t)));
+        const chosen = unused || info.canonical || info.candidates[0] || "MOVING IMAGE";
+        assignedTags[idx] = chosen;
+        usedTagKeys.add(tagKey(chosen));
       });
 
       const channels = combined.map((c, idx) => {
@@ -535,7 +709,7 @@ export async function onRequestGet({ request }) {
         return {
           id: num,
           identifier: c.id,
-          theme: assignedThemes[idx],
+          theme: assignedTags[idx],
           label: `CH.${num} / ${c.title}`,
           src: `/api/tv?id=${encodeURIComponent(c.id)}${fileParam}`
         };
@@ -550,25 +724,34 @@ export async function onRequestGet({ request }) {
         }
       });
     } catch {
-      const channels = shuffle(FALLBACK_CHANNELS).map((c, idx) => {
+      const channels = shuffle(FALLBACK_CHANNELS).slice(0, 12).map((c, idx) => {
         const num = String(idx + 1).padStart(2, "0");
         return {
           id: num,
           identifier: c.id,
-          theme: c.theme,
+          theme: c.tag,
           label: `CH.${num} / ${c.title}`,
           src: `/api/tv?id=${encodeURIComponent(c.id)}`
         };
       });
       return new Response(JSON.stringify({ channels }), {
         status: 200,
-        headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*" }
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "access-control-allow-origin": "*",
+          "cache-control": "no-store"
+        }
       });
     }
   }
 
-  // 2. Stream any resolved Internet Archive identifier (skip metadata round-trip when file param is provided)
-  const id = url.searchParams.get("id") || FALLBACK_CHANNELS[0].id;
+  // 2. Stream any resolved Internet Archive identifier (also honor legacy ?ch= gracefully)
+  let id = url.searchParams.get("id");
+  if (!id) {
+    const chParam = Number(url.searchParams.get("ch"));
+    const fbIdx = Number.isFinite(chParam) && chParam >= 1 && chParam <= FALLBACK_CHANNELS.length ? chParam - 1 : 0;
+    id = FALLBACK_CHANNELS[fbIdx].id;
+  }
   const directFile = url.searchParams.get("file");
   let resolved = null;
   if (directFile && !url.searchParams.get("subs") && /^[A-Za-z0-9._-]{2,120}$/.test(id)) {

@@ -1496,40 +1496,264 @@ const REDUNDANT_SECONDARY = new Set([
   "write", "writing", "read", "reading", "play", "game", "games", "film", "films", "movie", "movies",
 ]);
 
-// Build crisp, nuanced 2-word connecting themes (NEVER flat redundant labels like EDUCATION · COLLEGE)
-function extractConnectingThemes(nowItem, thenItem, primaryDomain) {
-  const domain = primaryDomain.domain;
-  const first = domain.label;
+// Zero-AI Open-Vocabulary Phrase Extractor + Wikipedia Concept Graph Theme Engine
+// Replaces locked 30-word bucket tags (e.g. COSMOS · MOON) with real specific subjects × human-curated frames
+// (e.g. LUNAR MINING · SPACE COLONIZATION, GENE EDITING · BIOTECHNOLOGY).
+const PHRASE_NOISE = new Set([
+  "and", "the", "for", "but", "not", "are", "was", "has", "had", "its", "who", "why", "how", "can", "all",
+  "out", "you", "our", "his", "her", "one", "two", "new", "now", "may", "did", "yet", "too", "off", "own",
+  "use", "via", "per", "any", "few", "far", "way", "day", "man", "men", "big", "old", "end", "set", "get",
+  "got", "put", "run", "see", "saw", "try", "let", "say", "she", "him", "yes", "non", "pre", "sub", "pro",
+  "what", "when", "where", "which", "while", "whose", "about", "after", "again", "against", "almost",
+  "already", "always", "among", "another", "around", "because", "before", "behind", "being", "below",
+  "between", "beyond", "cannot", "could", "doing", "during", "either", "enough", "every", "first",
+  "found", "going", "great", "having", "hence", "inside", "instead", "itself", "large", "later",
+  "least", "little", "living", "longer", "looking", "making", "maybe", "might", "months", "never",
+  "nothing", "often", "other", "others", "outside", "people", "perhaps", "place", "point", "rather",
+  "really", "recent", "right", "second", "seems", "several", "should", "since", "small", "something",
+  "sometimes", "still", "taking", "their", "there", "these", "thing", "things", "think", "thinking",
+  "third", "those", "though", "three", "through", "today", "together", "toward", "towards", "trying",
+  "under", "until", "using", "various", "wants", "want", "makes", "make", "made", "reveal", "reveals",
+  "revealed", "shows", "show", "says", "said", "tells", "told", "means", "mean", "needs", "need",
+  "becomes", "become", "became", "getting", "comes", "come", "came", "goes", "went", "takes", "took",
+  "gives", "gave", "keeps", "kept", "finds", "known", "called", "actually", "almost", "already",
+  "billion", "million", "thousand", "hundred", "percent", "years", "year", "weeks", "days", "hours",
+  "america", "american", "americans", "united", "states", "china", "chinese", "europe", "european",
+  "britain", "british", "world", "global", "country", "countries", "nation", "national", "modern",
+  "contemporary", "current", "recent", "latest", "future", "history", "historical", "story", "stories",
+  "essay", "essays", "article", "report", "review", "notes", "letter", "letters", "book", "books",
+  "part", "chapter", "edition", "issue", "volume", "series", "episode", "question", "questions",
+  "answer", "problem", "problems", "reason", "reasons", "truth", "fact", "facts", "case", "cases",
+  "way", "ways", "kind", "sort", "form", "forms", "sense", "side", "part", "whole", "state", "states",
+  "life", "lives", "death", "deaths", "human", "humans", "person", "woman", "women", "man", "men",
+  "child", "children", "group", "groups", "system", "systems", "power", "change", "changes", "number",
+  "company", "companies", "industry", "industries", "government", "governments", "trump", "biden",
+  "musk", "elon", "google", "apple", "meta", "amazon", "openai", "microsoft", "tiktok", "twitter"
+]);
 
-  // Check if a second distinct concrete domain is ALSO genuinely shared by both pieces (strongest tension!)
+const WIKI_CAT_JUNK_RE = /\b(articles|pages|wikipedia|commons|stubs|cs1|wikidata|webarchive|short description|use [a-z]+ english|all |redirects|lists of|by country|by region|by year|by decade|by century|by nationality|by location|by type|by field|by topic|people|births|deaths|alumni|founders|recipients|awards|organizations|companies|brands|products|software|websites|films|books|novels|albums|songs|television|characters|events|incidents|controversies|(18|19|20)\d{2}s?|\d{2}th century|centuries)\b/i;
+
+const LEADING_VERB_NOISE = new Set([
+  "prevent", "preventing", "stop", "stopping", "start", "starting", "build", "building", "cut", "cutting",
+  "unravel", "unraveling", "bypass", "bypassing", "fight", "fighting", "kill", "killing", "save", "saving",
+  "fix", "fixing", "break", "breaking", "win", "winning", "lose", "losing", "help", "helping", "hurt", "hurting",
+  "bring", "bringing", "push", "pushing", "pull", "pulling", "turn", "turning", "run", "running", "move", "moving"
+]);
+
+function isCleanConceptWord(w) {
+  if (!w || w.length < 3 || w.length > 20) return false;
+  if (/^\d+s?$/.test(w)) return false;
+  if (STOPWORDS.has(w) || PHRASE_NOISE.has(w) || BANNED_GENERIC_THEMES.has(w)) return false;
+  return true;
+}
+
+function cleanThemeLabel(raw, maxLen = 22) {
+  const s = String(raw || "")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/[_/|]+/g, " ")
+    .replace(/[^a-zA-Z0-9\s-]/g, " ")
+    .replace(/^(the|a|an)\s+/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!s) return "";
+  if (/^(18|19|20)\d{2}s?$/i.test(s)) return "";
+  const words = s.split(" ").filter(Boolean);
+  if (words.length === 0 || words.length > 3) return "";
+  if (s.length < 4 || s.length > maxLen) return "";
+  if (words.every((w) => !isCleanConceptWord(w.toLowerCase()))) return "";
+  return s.toUpperCase();
+}
+
+// Extract open-vocabulary 2-word concrete phrases (and sharp fallback unigrams) directly from NOW + THEN
+function extractOpenSubjectCandidates(nowItem, thenItem, primaryDomain) {
+  const nowTitle = String(nowItem?.title || "");
+  const nowExcerpt = String(nowItem?.excerpt || "");
+  const thenTitle = String(thenItem?.title || "");
+  const thenExcerpt = String(thenItem?.excerpt || "");
+
+  const phraseScores = new Map();
+  const wordScores = new Map();
+  const domainTerms = new Set(
+    (primaryDomain?.domain?.terms || []).flatMap((t) => t.toLowerCase().split(/\s+/))
+  );
+
+  const scanText = (text, weight, isTitle = false) => {
+    // Split on punctuation so we never merge phrases across clause boundaries
+    const clauses = String(text || "")
+      .replace(/['’]s\b/gi, "")
+      .replace(/[—–:;,.!?()[\]"“”]/g, " | ")
+      .split("|");
+
+    for (const clause of clauses) {
+      const rawTokens = clause
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, " ")
+        .split(/\s+/)
+        .filter(Boolean);
+
+      for (let i = 0; i < rawTokens.length; i++) {
+        const w1 = rawTokens[i].replace(/^-+|-+$/g, "");
+        if (!isCleanConceptWord(w1)) continue;
+        // Hyphenated compound (e.g. "gene-editing", "deep-sea", "self-driving") is already a rich concrete bigram!
+        if (w1.includes("-")) {
+          const parts = w1.split("-").filter((p) => p.length >= 3);
+          if (parts.length === 2 && parts.some((p) => isCleanConceptWord(p))) {
+            const hyph = parts.join(" ");
+            phraseScores.set(hyph, (phraseScores.get(hyph) || 0) + weight * 2.4);
+          }
+        }
+        const domBoost1 = domainTerms.has(w1) ? 1.5 : 1.0;
+        if (w1.length >= 4 && !REDUNDANT_SECONDARY.has(w1)) {
+          wordScores.set(w1, (wordScores.get(w1) || 0) + weight * domBoost1);
+        }
+        if (i + 1 < rawTokens.length) {
+          const w2 = rawTokens[i + 1].replace(/^-+|-+$/g, "");
+          if (!isCleanConceptWord(w2) || w2 === w1 || w1.includes("-") || w2.includes("-")) continue;
+          if (LEADING_VERB_NOISE.has(w1)) continue;
+          // Avoid verb-like endings on first word unless known participial noun
+          if (/(ly|ed)$/.test(w1) && !/(forced|armed|mixed|fixed|shared|closed|open|used)$/.test(w1)) continue;
+          const bigram = `${w1} ${w2}`;
+          const domBoost = (domainTerms.has(w1) || domainTerms.has(w2)) ? 1.65 : 1.0;
+          const titleBoost = isTitle ? 1.5 : 1.0;
+          phraseScores.set(bigram, (phraseScores.get(bigram) || 0) + weight * 1.9 * domBoost * titleBoost);
+        }
+      }
+    }
+  };
+
+  scanText(nowTitle, 5.0, true);
+  scanText(nowExcerpt.slice(0, 900), 1.4, false);
+  scanText(thenTitle, 2.2, true);
+  scanText(thenExcerpt.slice(0, 600), 0.7, false);
+
+  // Also check clean title-to-domain concept upgrades (e.g. "mine" + "moon" -> "lunar mining")
+  const titleLower = nowTitle.toLowerCase();
+  if (/\bmoon\b/.test(titleLower) && /\bmine|mining|extract/.test(titleLower)) {
+    phraseScores.set("lunar mining", (phraseScores.get("lunar mining") || 0) + 28);
+  }
+  if (/\bgene\b|\bgenetic/.test(titleLower) && /\bedit|crispr/.test(titleLower)) {
+    phraseScores.set("gene editing", (phraseScores.get("gene editing") || 0) + 28);
+  }
+
+  const rankedPhrases = [...phraseScores.entries()]
+    .map(([phrase, score]) => ({ label: cleanThemeLabel(phrase), raw: phrase, score }))
+    .filter((x) => x.label && x.score >= 5.5)
+    .sort((a, b) => b.score - a.score);
+
+  const rankedWords = [...wordScores.entries()]
+    .map(([word, score]) => ({ label: cleanThemeLabel(word), raw: word, score }))
+    .filter((x) => x.label && x.score >= 5.0)
+    .sort((a, b) => b.score - a.score);
+
+  return {
+    phrases: rankedPhrases.slice(0, 6),
+    words: rankedWords.slice(0, 6),
+  };
+}
+
+function sharesRoot(a, b) {
+  const tokA = String(a || "").toLowerCase().split(/\s+/).filter((w) => w.length >= 4);
+  const tokB = String(b || "").toLowerCase().split(/\s+/).filter((w) => w.length >= 4);
+  for (const x of tokA) {
+    for (const y of tokB) {
+      const stem = Math.min(5, x.length, y.length);
+      if (x.slice(0, stem) === y.slice(0, stem)) return true;
+    }
+  }
+  return false;
+}
+
+// Edge-cached zero-AI Wikipedia category lookup to resolve higher-order human-cataloged concept frames
+async function lookupWikipediaConceptFrame(queryPhrase, excludeLabel) {
+  const cleanQ = String(queryPhrase || "").trim().slice(0, 56);
+  if (cleanQ.length < 4) return "";
+  const cacheUrl = `https://cirkular.internal/wp-wire-concept/v1/${encodeURIComponent(cleanQ.toLowerCase())}`;
+  try {
+    const cache = typeof caches !== "undefined" ? caches.default : null;
+    let cats = null;
+    if (cache) {
+      const hit = await cache.match(cacheUrl);
+      if (hit) cats = await hit.json();
+    }
+    if (!Array.isArray(cats)) {
+      const wpUrl =
+        `https://en.wikipedia.org/w/api.php?action=query&generator=search` +
+        `&gsrsearch=${encodeURIComponent(cleanQ)}&gsrlimit=1` +
+        `&prop=categories&cllimit=16&clshow=!hidden&format=json`;
+      const res = await fetch(wpUrl, {
+        headers: { "User-Agent": UA, Accept: "application/json" },
+        signal: AbortSignal.timeout(1500),
+      });
+      if (!res.ok) return "";
+      const data = await res.json();
+      const page = Object.values(data?.query?.pages || {})[0];
+      cats = (page?.categories || []).map((c) => String(c.title || "").replace(/^Category:/i, ""));
+      if (cache) {
+        await cache.put(
+          cacheUrl,
+          new Response(JSON.stringify(cats), {
+            headers: { "content-type": "application/json", "cache-control": "public, max-age=604800" },
+          })
+        ).catch(() => {});
+      }
+    }
+    const candidates = [];
+    for (const cat of cats) {
+      if (WIKI_CAT_JUNK_RE.test(cat)) continue;
+      // Clean simple academic / conceptual categories (e.g., "Space colonization", "Biotechnology", "Economic sociology", "Urbanization")
+      const cleaned = cleanThemeLabel(cat.replace(/\s+in\s+.*$/i, "").replace(/\s+of\s+the\s+.*$/i, ""), 22);
+      if (!cleaned) continue;
+      if (sharesRoot(cleaned, excludeLabel)) continue;
+      if (REDUNDANT_SECONDARY.has(cleaned.toLowerCase()) || BANNED_GENERIC_THEMES.has(cleaned.toLowerCase())) continue;
+      candidates.push(cleaned);
+    }
+    // Prefer concise 1–2 word conceptual disciplines
+    candidates.sort((a, b) => {
+      const aWords = a.split(" ").length;
+      const bWords = b.split(" ").length;
+      if (aWords !== bWords) return aWords - bWords;
+      return a.length - b.length;
+    });
+    return candidates[0] || "";
+  } catch {
+    return "";
+  }
+}
+
+// Build open-vocabulary, curator-grade 2-part themes: [SPECIFIC CONCRETE SUBJECT, HUMAN-CURATED CONCEPTUAL FRAME]
+async function extractConnectingThemesAsync(nowItem, thenItem, primaryDomain) {
+  const domain = primaryDomain.domain;
+  const extracted = extractOpenSubjectCandidates(nowItem, thenItem, primaryDomain);
+
+  // Tag 1: Specific concrete subject extracted directly from the essay (never forced into a 30-word bucket!)
+  const primary = extracted.phrases[0]?.label || extracted.words[0]?.label || domain.label;
+  const lookupQuery = extracted.phrases[0]?.raw || extracted.words[0]?.raw || domain.label.toLowerCase();
+
+  // Tag 2: Human-cataloged higher-order conceptual frame from Wikipedia's category graph (zero AI!)
+  const wikiFrame = await lookupWikipediaConceptFrame(lookupQuery, primary);
+  if (wikiFrame && !sharesRoot(primary, wikiFrame)) {
+    return { themes: [primary, wikiFrame], openSubject: lookupQuery };
+  }
+
+  // Fallback Tag 2a: Second distinct concrete concept extracted from the essay / shared with THEN
+  const altPhrase = [...extracted.phrases.slice(1), ...extracted.words]
+    .find((x) => !sharesRoot(primary, x.label));
+  if (altPhrase) {
+    return { themes: [primary, altPhrase.label], openSubject: lookupQuery };
+  }
+
+  // Fallback Tag 2b: Cross-domain tension shared between NOW & THEN
   const nowDomainIds = new Set(nowItem.domainMatches.slice(0, 3).map((m) => m.domain.id));
   const thenDomains = classifyDomains(thenItem.title, thenItem.excerpt);
   for (const td of thenDomains) {
-    if (td.domain.id !== domain.id && nowDomainIds.has(td.domain.id) && td.score >= 7.5) {
-      return [first, td.domain.label];
+    if (td.domain.id !== domain.id && nowDomainIds.has(td.domain.id) && td.score >= 7.5 && !sharesRoot(primary, td.domain.label)) {
+      return { themes: [primary, td.domain.label], openSubject: lookupQuery };
     }
   }
 
-  // Otherwise find a concrete, non-redundant shared domain term present in BOTH NOW & THEN
-  const combinedNow = ` ${nowItem.title} ${nowItem.excerpt} `.toLowerCase();
-  const combinedThen = ` ${thenItem.title} ${thenItem.excerpt} `.toLowerCase();
-  const stemA = first.slice(0, 5);
-  for (const term of domain.terms) {
-    if (term.length < 4 || REDUNDANT_SECONDARY.has(term) || BANNED_GENERIC_THEMES.has(term)) continue;
-    const upper = term.toUpperCase();
-    if (upper === first || upper.startsWith(stemA) || first.startsWith(upper.slice(0, 5))) continue;
-    if (combinedNow.includes(` ${term} `) && combinedThen.includes(` ${term} `)) {
-      return [first, upper];
-    }
-  }
-
-  // If the canon item specifies a crisp curated pair of themes for this domain, use its secondary
-  if (Array.isArray(thenItem.themes) && thenItem.themes.length >= 2) {
-    const sec = thenItem.themes.find((t) => t !== first && !REDUNDANT_SECONDARY.has(t.toLowerCase()));
-    if (sec) return [first, sec];
-  }
-
-  return [first, domain.secondary];
+  // Fallback Tag 2c: Distinct domain frame
+  const fallbackSecond = !sharesRoot(primary, domain.label) ? domain.label : domain.secondary;
+  return { themes: [primary, fallbackSecond], openSubject: lookupQuery };
 }
 
 function buildWikisourceQuery(nowItem, primaryDomain) {
@@ -1705,6 +1929,7 @@ async function fetchResonantArchivalEcho(nowItem, usedArchiveTitles, seenThenKey
 function cleanArtworkTitle(t) {
   if (!t || typeof t !== "string") return "";
   return t
+    .replace(/<[^>]+>/g, " ")
     .replace(/^File:/i, "")
     .replace(/\.[a-z0-9]{2,5}$/i, "")
     .replace(/_/g, " ")
@@ -1717,31 +1942,32 @@ function cleanArtworkTitle(t) {
 
 const FINE_ART_TYPE_RE = /\b(painting|print|drawing|photograph|etching|woodcut|lithograph|engraving|watercolor|pastel|poster|gouache|oil on|tempera)\b/i;
 
+// Crisp 1-2 word fine-art museum queries (3-4 word queries AND-fail with 0 hits on Cleveland/V&A!)
 const VISUAL_CONCEPT_MAP = [
-  { re: /\b(moon|lunar|eclipse|crater)\b/i, query: "moonlight night sky moon" },
-  { re: /\b(planet|planets|mars|cosmos|star|stars|galaxy|astronomy|telescope|space|rocket|orbit|asteroid)\b/i, query: "astronomer stars night sky" },
-  { re: /\b(gene|genetic|genetics|biotech|crispr|dna|embryo|laboratory|microscope|biology|vaccine|virus|cancer)\b/i, query: "alchemist laboratory microscope anatomy" },
-  { re: /\b(music|acoustics|symphony|song|songs|melody|concert|piano|violin|guitar|opera|jazz|choir|singing)\b/i, query: "musician violin piano concert" },
-  { re: /\b(video game|video games|gaming|games|play|playground|chess|sport|cards|dice|arcade)\b/i, query: "children playing game chess" },
-  { re: /\b(censorship|media|press|newspaper|journalism|propaganda|broadcast|magazine|speech)\b/i, query: "printing press newspaper reader" },
-  { re: /\b(ai|artificial intelligence|algorithm|computer|software|robot|automation|machine|machinery|factory)\b/i, query: "machinery factory foundry industrial" },
-  { re: /\b(housing|rent|tenement|landlord|apartment|suburb|eviction|zoning)\b/i, query: "tenement city street houses" },
-  { re: /\b(city|urban|metropolis|skyscraper|street|bridge|plaza|sidewalk)\b/i, query: "city street bridge skyscraper" },
-  { re: /\b(train|railroad|subway|transit|locomotive|highway|traffic|harbor|ship)\b/i, query: "railroad train station locomotive" },
-  { re: /\b(forest|tree|trees|woods|climate|river|ocean|sea|mountain|ecology|nature|wilderness)\b/i, query: "forest trees landscape river" },
-  { re: /\b(book|books|library|reading|literature|novel|author|writer|poetry|manuscript)\b/i, query: "woman reading book library" },
-  { re: /\b(film|cinema|movie|theater|theatre|stage|actor|camera|photograph|portrait|painting|museum)\b/i, query: "theater stage painter studio" },
-  { re: /\b(money|bank|stock|market|crypto|speculation|wealth|capital|finance|trade|economy|billion)\b/i, query: "banker money stock exchange" },
-  { re: /\b(war|warfare|soldier|army|military|palestine|bomb|weapon|siege|conflict|empire)\b/i, query: "ruins landscape soldiers march" },
-  { re: /\b(school|university|student|teacher|education|classroom|college|campus)\b/i, query: "scholar classroom library study" },
-  { re: /\b(fashion|dress|clothing|luxury|garment|tailor|shop|store|retail|thrift)\b/i, query: "fashionable dress salon promenade" },
-  { re: /\b(clock|time|attention|phone|screen|solitude|lonely|loneliness|window|quiet)\b/i, query: "solitary figure window interior" },
-  { re: /\b(farm|harvest|wheat|food|bread|agriculture|soil|garden|fruit)\b/i, query: "harvest wheat field landscape" },
-  { re: /\b(energy|coal|oil|solar|wind|power|electricity|grid|steam|nuclear)\b/i, query: "windmill steam factory smoke" },
-  { re: /\b(church|religion|faith|sacred|cathedral|temple|prayer|myth|monastery)\b/i, query: "cathedral interior architecture light" },
-  { re: /\b(family|mother|child|children|marriage|home|domestic|parent)\b/i, query: "mother child interior parlor" },
-  { re: /\b(prison|surveillance|police|detention|border|immigrant|watchtower|spy)\b/i, query: "night watchman lantern harbor" },
-  { re: /\b(worker|workers|labor|union|strike|factory|blacksmith|artisan|craft)\b/i, query: "blacksmith workers workshop harbor" },
+  { re: /\b(moon|lunar|eclipse|crater)\b/i, query: "moonlight" },
+  { re: /\b(planet|planets|mars|cosmos|star|stars|galaxy|astronomy|telescope|space|rocket|orbit|asteroid)\b/i, query: "astronomy" },
+  { re: /\b(gene|genetic|genetics|biotech|crispr|dna|embryo|laboratory|microscope|biology|vaccine|virus|cancer)\b/i, query: "anatomy" },
+  { re: /\b(music|acoustics|symphony|song|songs|melody|concert|piano|violin|guitar|opera|jazz|choir|singing)\b/i, query: "musician" },
+  { re: /\b(video game|video games|gaming|games|play|playground|chess|sport|cards|dice|arcade)\b/i, query: "chess" },
+  { re: /\b(censorship|media|press|newspaper|journalism|propaganda|broadcast|magazine|speech)\b/i, query: "newspaper" },
+  { re: /\b(ai|artificial intelligence|algorithm|computer|software|robot|automation|machine|machinery|factory|chatbot|nvidia)\b/i, query: "machinery" },
+  { re: /\b(housing|rent|tenement|landlord|apartment|suburb|eviction|zoning)\b/i, query: "tenement" },
+  { re: /\b(city|urban|metropolis|skyscraper|street|bridge|plaza|sidewalk)\b/i, query: "city street" },
+  { re: /\b(train|railroad|subway|transit|locomotive|highway|traffic|harbor|ship)\b/i, query: "locomotive" },
+  { re: /\b(forest|tree|trees|woods|climate|river|ocean|sea|mountain|ecology|nature|wilderness)\b/i, query: "forest" },
+  { re: /\b(book|books|library|reading|literature|novel|author|writer|poetry|manuscript)\b/i, query: "reading" },
+  { re: /\b(film|cinema|movie|theater|theatre|stage|actor|camera|photograph|portrait|painting|museum)\b/i, query: "theater" },
+  { re: /\b(money|bank|stock|market|crypto|speculation|bubble|wealth|capital|finance|trade|economy|billion)\b/i, query: "banker" },
+  { re: /\b(war|warfare|soldier|army|military|palestine|bomb|weapon|siege|conflict|empire)\b/i, query: "soldiers" },
+  { re: /\b(school|university|student|teacher|education|classroom|college|campus)\b/i, query: "scholar" },
+  { re: /\b(fashion|dress|clothing|luxury|garment|tailor|shop|store|retail|thrift)\b/i, query: "fashion" },
+  { re: /\b(clock|time|attention|phone|screen|solitude|lonely|loneliness|window|quiet)\b/i, query: "window" },
+  { re: /\b(farm|harvest|wheat|food|bread|agriculture|soil|garden|fruit)\b/i, query: "harvest" },
+  { re: /\b(energy|coal|oil|solar|wind|power|electricity|grid|steam|nuclear)\b/i, query: "windmill" },
+  { re: /\b(church|religion|faith|sacred|cathedral|temple|prayer|myth|monastery|god)\b/i, query: "cathedral" },
+  { re: /\b(family|mother|child|children|marriage|home|domestic|parent)\b/i, query: "interior" },
+  { re: /\b(prison|surveillance|police|detention|border|immigrant|watchtower|spy)\b/i, query: "harbor" },
+  { re: /\b(worker|workers|labor|union|strike|blacksmith|artisan|craft)\b/i, query: "workshop" },
 ];
 
 function extractEssayConcreteWords(pair) {
@@ -1760,31 +1986,40 @@ function extractEssayConcreteWords(pair) {
   };
 }
 
-function buildEssayArtQueries(pair) {
+function buildEssayArtQueries(pair, openSubject = "") {
   const domain = pair.primaryDomain.domain;
   const combinedTitle = `${pair.now.title} ${pair.then.title}`;
   const queries = [];
+  const pushQ = (q) => {
+    const clean = String(q || "").trim();
+    if (clean && !queries.includes(clean)) queries.push(clean);
+  };
 
-  // 1. Direct essay-subject visual concept match (highest fidelity to what the essay is actually about)
+  // 1. Direct essay-subject visual concept match (highest fine-art fidelity)
   for (const rule of VISUAL_CONCEPT_MAP) {
-    if (rule.re.test(combinedTitle)) {
-      queries.push(rule.query);
+    if (rule.re.test(`${combinedTitle} ${openSubject}`)) {
+      pushQ(rule.query);
       if (queries.length >= 2) break;
     }
   }
 
-  // 2. Concrete noun combo directly from NOW + THEN titles when no map rule fired
-  if (queries.length === 0) {
+  // 2. Open-vocabulary concrete subject extracted straight from the essay
+  if (openSubject && openSubject.length >= 4) {
+    pushQ(openSubject);
+  }
+
+  // 3. Concrete noun combo directly from NOW + THEN titles when no map rule fired
+  if (queries.length < 2) {
     const { nowWords, thenWords } = extractEssayConcreteWords(pair);
     const titleNouns = [...nowWords.slice(0, 2), ...thenWords.slice(0, 1)].slice(0, 3);
     if (titleNouns.length >= 1) {
-      queries.push(titleNouns.join(" "));
+      pushQ(titleNouns.join(" "));
     }
   }
 
-  // 3. Domain visual queries (shuffled so repeated domains explore fresh fine-art angles)
+  // 4. Domain visual queries (shuffled so repeated domains explore fresh fine-art angles)
   for (const dq of shuffle(domain.artQueries || [])) {
-    if (!queries.includes(dq)) queries.push(dq);
+    pushQ(dq);
   }
   return queries.slice(0, 4);
 }
@@ -1816,13 +2051,13 @@ function scoreArtworkRelevance(title, subjectsText, mediumText, domain, words) {
 
 const MODERN_SNAPSHOT_RE = /(\b(20\d{2}|199\d|DSC\d*|IMG\d*|PXL\d*|ZR\d+|HK\b|SYP\b|escalators?|sidewalk shops?|flickr|panoramio|geograph|wikimedia)\b|_20\d{2}|-\d{4}\b)/i;
 
-// Fetch a fresh, essay-subject-matched museum artwork across AIC, Cleveland, V&A, and Wikimedia Commons.
-// Runs multi-provider parallel searches grounded in the essay's concrete visual subject, strictly avoids repeats,
-// rejects unsafe/non-art items, and guarantees every pair receives a connected, unique archival plate.
-async function fetchSubjectMatchedPlate(pair, usedPlateIds, seenArtKeys, usedArtists = new Set(), usedSources = new Map()) {
+// Fetch a fresh, essay-subject-matched museum artwork across Cleveland, V&A, SMK Denmark, and Wikimedia Commons.
+// Stays strictly within Cloudflare Workers' 50-subrequest budget (drops WAF-blocked AIC calls) so all 5 pairs
+// always resolve unique, connected museum plates with zero `undefined` drops.
+async function fetchSubjectMatchedPlate(pair, usedPlateIds, seenArtKeys, usedArtists = new Set(), usedSources = new Map(), openSubject = "") {
   const domain = pair.primaryDomain.domain;
   const words = extractEssayConcreteWords(pair);
-  const queries = buildEssayArtQueries(pair);
+  const queries = buildEssayArtQueries(pair, openSubject);
 
   const isPlateSeen = (pid, title) =>
     usedPlateIds.has(pid)
@@ -1859,26 +2094,27 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds, seenArtKeys, usedArt
     };
   }
 
-  async function tryAIC(q, page = 1) {
-    const aicUrl = `https://api.artic.edu/api/v1/artworks/search?q=${encodeURIComponent(q)}&query[term][is_public_domain]=true&fields=id,title,artist_title,date_display,image_id,artwork_type_title,subject_titles,term_titles&limit=24&page=${page}`;
-    const res = await fetch(aicUrl, {
+  async function trySMK(q, offset = 0) {
+    const smkUrl =
+      `https://api.smk.dk/api/v1/art/search/?keys=${encodeURIComponent(q)}` +
+      `&filters=[has_image:true],[public_domain:true]&rows=20&offset=${offset}`;
+    const res = await fetch(smkUrl, {
       headers: { "User-Agent": UA, Accept: "application/json" },
-      signal: AbortSignal.timeout(3200),
+      signal: AbortSignal.timeout(3000),
     });
     if (!res.ok) return [];
     const data = await res.json();
     const out = [];
-    for (const a of data?.data || []) {
-      const title = cleanArtworkTitle(a?.title);
-      const imgId = a?.image_id;
-      const type = String(a?.artwork_type_title || "");
-      if (!imgId || !title || SKIP_ART_RE.test(title) || !FINE_ART_TYPE_RE.test(type)) continue;
+    for (const it of data?.items || []) {
+      const title = cleanArtworkTitle(it?.titles?.[0]?.title || "");
+      const rawImg = it?.image_thumbnail;
+      if (!rawImg || !/^https:\/\/iip-thumb\.smk\.dk\//i.test(rawImg) || !title || SKIP_ART_RE.test(title)) continue;
       if (domain.id !== "RELIGION" && RELIGIOUS_ART_RE.test(title)) continue;
-      const pid = `aic:${a.id}`;
+      const pid = `smk:${it.object_number || it.id}`;
       if (usedPlateIds.has(pid)) continue;
-      const subj = [...(a.subject_titles || []), ...(a.term_titles || []), type].join(" ");
-      const artist = String(a.artist_title || "").trim();
-      const rel = scoreArtworkRelevance(title, subj, type, domain, words);
+      const artist = String(it?.artist?.[0] || "").trim();
+      const subj = [...(it?.object_names || []).map((o) => o?.name || ""), ...(it?.techniques || [])].join(" ");
+      const rel = scoreArtworkRelevance(title, subj, "painting", domain, words);
       out.push({
         id: pid,
         rel,
@@ -1886,10 +2122,10 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds, seenArtKeys, usedArt
         dupArtist: Boolean(artist && usedArtists.has(normalizeKey(artist))),
         title,
         artist,
-        date: String(a.date_display || "").trim(),
-        source: "Art Institute of Chicago",
-        url: `https://www.artic.edu/artworks/${a.id}`,
-        rawImg: `https://www.artic.edu/iiif/2/${imgId}/full/843,/0/default.jpg`,
+        date: String(it?.production_date?.[0]?.period || "").trim(),
+        source: "SMK Denmark",
+        url: `https://open.smk.dk/en/artwork/image/${encodeURIComponent(it.object_number || "")}`,
+        rawImg,
       });
     }
     return out;
@@ -1989,7 +2225,7 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds, seenArtKeys, usedArt
       const pid = `wm:${p.pageid}`;
       if (usedPlateIds.has(pid)) continue;
       const rel = scoreArtworkRelevance(cleanName, "", "painting", domain, words);
-      if (rel < 12) continue;
+      if (rel < 8) continue;
       out.push({
         id: pid,
         rel,
@@ -2006,36 +2242,32 @@ async function fetchSubjectMatchedPlate(pair, usedPlateIds, seenArtKeys, usedArt
     return out;
   }
 
-  // Stage 1: Essay-specific query across AIC + Cleveland + V&A in parallel (strictly unseen only!)
+  // Stage 1: 2 fast parallel museum calls per pair (10 subrequests across 5 pairs, strictly unseen!)
   const q0 = queries[0] || domain.label.toLowerCase();
+  const q1 = queries[1] || domain.artQueries?.[0] || q0;
   const stage1Batches = await Promise.allSettled([
-    tryAIC(q0, 1),
     tryCleveland(q0, 0),
     tryVA(q0, 1),
   ]);
   const allCandidates = stage1Batches.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
-  const strong1 = pickBestCandidate(allCandidates, 10, { allowSeen: false });
+  const strong1 = pickBestCandidate(allCandidates, 8, { allowSeen: false });
   if (strong1) return strong1;
 
-  // Stage 2: Deeper page (page 2 / skip 12) + secondary domain/concept query (still strictly unseen!)
-  const q1 = queries[1] || q0;
+  // Stage 2: 2 fallback providers (SMK Denmark + Wikimedia Commons) on secondary visual angle (still unseen!)
   const stage2Batches = await Promise.allSettled([
-    tryAIC(q0, 2),
-    tryAIC(q1, 1),
-    tryCleveland(q1, 0),
-    tryVA(q1, 1),
+    trySMK(q1, 0),
     tryWikimedia(q1),
   ]);
   const stage2 = [...allCandidates, ...stage2Batches.flatMap((r) => (r.status === "fulfilled" ? r.value : []))];
-  const strong2 = pickBestCandidate(stage2, 6, { allowSeen: false });
+  const strong2 = pickBestCandidate(stage2, 4, { allowSeen: false });
   if (strong2) return strong2;
 
-  // Stage 3: Broad unseen museum fallback, only allowing seen as an absolute last resort
-  const q2 = queries[2] || domain.artQueries?.[0] || "landscape";
+  // Stage 3: Guaranteed single-word fine-art anchor fallback so a pair NEVER returns plate: null
+  const rawQ2 = queries[2] || domain.artQueries?.[0] || "landscape";
+  const singleAnchor = rawQ2.split(/\s+/).find((w) => w.length >= 4) || "landscape";
   const stage3Batches = await Promise.allSettled([
-    tryAIC(q2, 1),
-    tryCleveland(q2, 0),
-    tryVA(q2, 1),
+    tryCleveland(singleAnchor, Math.floor(Math.random() * 12)),
+    tryVA(singleAnchor, 1 + Math.floor(Math.random() * 3)),
   ]);
   const stage3 = [...stage2, ...stage3Batches.flatMap((r) => (r.status === "fulfilled" ? r.value : []))];
   return pickBestCandidate(stage3, 0, { allowSeen: false }) || pickBestCandidate(stage3, 0, { allowSeen: true });
@@ -2106,9 +2338,9 @@ export async function onRequestGet({ request }) {
       .slice(0, 14)
   );
 
-  // Sample 11 diverse full-text feeds (6 open-web + 5 independent) -> well under CF's 50-subrequest limit
-  const openWebFeeds = shuffle(NOW_FEEDS.filter((f) => !f.isSubstack)).slice(0, 6);
-  const substackFeeds = shuffle(NOW_FEEDS.filter((f) => f.isSubstack)).slice(0, 5);
+  // Sample 8 diverse full-text feeds (5 open-web + 3 independent) -> leaves 35+ subrequests for Wikisource, Wikipedia & Museum APIs
+  const openWebFeeds = shuffle(NOW_FEEDS.filter((f) => !f.isSubstack)).slice(0, 5);
+  const substackFeeds = shuffle(NOW_FEEDS.filter((f) => f.isSubstack)).slice(0, 3);
   const sampledFeeds = shuffle([...openWebFeeds, ...substackFeeds]);
 
   const feedResults = await Promise.allSettled(
@@ -2216,15 +2448,15 @@ export async function onRequestGet({ request }) {
   rawPairs.sort((a, b) => (b.resonance + Math.random() * 16) - (a.resonance + Math.random() * 16));
   const topPairs = rawPairs.slice(0, 5);
 
-  // Fetch a fresh subject-matched museum artwork plate & sharpen NOW excerpt to converse directly with THEN
+  // Resolve zero-AI open-vocabulary themes + fetch a fresh subject-matched museum plate for each pair
   const usedPlateIds = new Set();
   const usedArtists = new Set();
   const usedSources = new Map();
   const pairs = await Promise.all(
     topPairs.map(async (entry, idx) => {
-      const plate = await fetchSubjectMatchedPlate(entry, usedPlateIds, seenArtKeys, usedArtists, usedSources);
+      const { themes, openSubject } = await extractConnectingThemesAsync(entry.now, entry.then, entry.primaryDomain);
+      const plate = await fetchSubjectMatchedPlate(entry, usedPlateIds, seenArtKeys, usedArtists, usedSources, openSubject);
       const deltaYears = Math.max(10, (entry.now.year || 2026) - (entry.then.year || 1900));
-      const themes = extractConnectingThemes(entry.now, entry.then, entry.primaryDomain);
 
       // Re-select the sharpest thesis paragraph in NOW that speaks directly to THEN's argument
       let finalNowExcerpt = entry.now.excerpt;

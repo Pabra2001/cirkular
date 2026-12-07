@@ -200,7 +200,7 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
   }
   try {
     const seenIds = readSeenIds();
-    const excludeParam = seenIds.slice(-140).join(',');
+    const excludeParam = seenIds.slice(-240).join(',');
     const query = excludeParam
       ? `/api/history?exclude=${encodeURIComponent(excludeParam)}&t=${Date.now()}`
       : `/api/history?t=${Date.now()}`;
