@@ -346,7 +346,6 @@
       display: inline-block;
       align-self: flex-start;
       width: fit-content;
-      max-width: 100%;
       padding: 3px 6px;
       border-radius: 5px;
       background: #050604;
@@ -355,8 +354,6 @@
       letter-spacing: .07em;
       text-transform: uppercase;
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     /* Clean venue-only pin on the upper map strip while full detail sheet is already open */
@@ -2362,12 +2359,18 @@
       const ow = focusPopEl.offsetWidth || 1;
       const rw = focusPopEl.getBoundingClientRect().width || ow;
       const scale = rw / ow || 1;
-      // Lock 2-line body width cleanly to the right edge of kicker (e.g. TICKETS) / black pill — zero stray spillover!
+      // Pass 1: cap body text cleanly to kicker / pill right edge (no artificial minEdge bloat!)
       const kW = measureTextMaxLineWidth(focusPopKickerEl, scale);
-      const mW = focusPopMetaEl ? focusPopMetaEl.offsetWidth : 0;
-      const minEdge = window.innerWidth <= 820 ? 104 : 114;
-      const edgeW = Math.ceil(Math.max(kW, mW, minEdge)) + 1;
-      focusPopInfoEl.style.width = `${edgeW}px`;
+      const mW = focusPopMetaEl ? Math.max(focusPopMetaEl.offsetWidth, focusPopMetaEl.scrollWidth) : 0;
+      const capW = Math.ceil(Math.max(kW, mW)) + 1;
+      if (capW > 30) focusPopInfoEl.style.width = `${capW}px`;
+      // Pass 2: re-measure actual wrapped blurb lines inside capW so right padding is dead-even to the pixel
+      const ow2 = focusPopEl.offsetWidth || 1;
+      const rw2 = focusPopEl.getBoundingClientRect().width || ow2;
+      const scale2 = rw2 / ow2 || 1;
+      const bW = measureTextMaxLineWidth(focusPopBlurbEl, scale2);
+      const finalW = Math.ceil(Math.max(kW, bW, mW)) + 1;
+      if (finalW > 30) focusPopInfoEl.style.width = `${finalW}px`;
     }
 
     function fitPopPhrase(text, maxChars = 34) {
