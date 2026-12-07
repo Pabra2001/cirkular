@@ -982,6 +982,15 @@
     .m-row.is-active .m-row-top { align-items: center; }
     .m-row.is-active .m-row-l { align-items: center; }
     .m-row.is-active .m-row-l .dot { margin-top: 0; }
+    .m-row-arrow {
+      display: inline-grid;
+      place-items: center;
+      flex-shrink: 0;
+      margin-left: auto;
+      color: #050604;
+      transition: transform .14s ease;
+    }
+    .m-row.is-active:hover .m-row-arrow { transform: translateX(3px); }
     .m-row-top {
       width: 100%;
       display: flex;
@@ -3430,7 +3439,7 @@
           row.type = "button";
           row.className = `m-row${active ? " is-active" : ""}`;
           row.innerHTML = active
-            ? `<div class="m-row-top"><div class="m-row-l"><span class="dot ${dotCls}"></span><span class="m-row-t">TAP TO VIEW DETAILS</span></div></div>`
+            ? `<div class="m-row-top"><div class="m-row-l"><span class="dot ${dotCls}"></span><span class="m-row-t">TAP TO VIEW DETAILS</span></div><span class="m-row-arrow" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 12h17M14 5l7 7-7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg></span></div>`
             : `
             <div class="m-row-top">
               <div class="m-row-l"><span class="dot ${dotCls}"></span><span class="m-row-t">${ev.title}</span></div>
