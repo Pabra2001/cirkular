@@ -875,6 +875,7 @@
     const radioMotion = {
       spread: 1.0,
       spreadVel: 0,
+      danceLevel: 0,
       retractPhase: Math.random() * Math.PI * 2,
       subPhase: Math.random() * Math.PI * 2,
       curlPhase: Math.random() * 100.0,
@@ -1223,8 +1224,9 @@
     function sampleDanceDNA(dna, g, sub, curl, sec, vibe, bass, mid, high, kick, zAmp) {
       const a = g * dna.dir;
       const b = sub * dna.dir;
-      const v = 0.16 + 0.84 * vibe;
-      const bounce = (Math.sin(a * 2.0) * dna.bounceAmt + kick * 0.045) * vibe;
+      const dl = radioMotion.danceLevel;
+      const v = (0.12 + 0.88 * vibe) * dl;
+      const bounce = (Math.sin(a * 2.0) * dna.bounceAmt + kick * 0.045) * vibe * dl;
       const tw = Math.sin(a * 0.85 + dna.phase.core) * dna.twistAmt * v;
 
       // Smooth incommensurate multi-octave organic curl so no single beat ever traces an identical path
@@ -1257,8 +1259,8 @@
         dz += Math.sin(tw * twSign) * 0.24 * signX * zAmp;
         dx += (Math.cos(tw) - 1.0) * 0.22 * signX;
 
-        // High-frequency airy sparkle
-        dy += Math.sin(sec * 2.9 + idx * 1.9 + b) * dna.sparkleAmt * (0.2 + high);
+        // High-frequency airy sparkle (only while live music is actually playing)
+        dy += Math.sin(sec * 2.9 + idx * 1.9 + b) * dna.sparkleAmt * (0.2 + high) * dl;
 
         const c = curlAt(idx);
         return [dx + c[0], dy + c[1], dz + c[2]];
@@ -1297,7 +1299,8 @@
       const g = radioMotion.retractPhase;
       const sub = radioMotion.subPhase;
       const curl = radioMotion.curlPhase;
-      const idleFloat = Math.sin(sec * 1.08 + radioMotion.seedOffset) * 0.024;
+      const dl = radioMotion.danceLevel;
+      const idleFloat = Math.sin(sec * 0.92 + radioMotion.seedOffset) * (0.008 + 0.014 * dl);
 
       // Smoothly crossfade between previous improvised DanceDNA & newly invented DanceDNA
       const mA = sampleDanceDNA(radioMotion.prevDNA, g, sub, curl, sec, vibe, bass, mid, high, kick, zAmp);
@@ -1316,8 +1319,8 @@
       const dTR = mix3(mA.dTR, mB.dTR);
       const dBL = mix3(mA.dBL, mB.dBL);
       const dBR = mix3(mA.dBR, mB.dBR);
-      const yawAmt = (lerp(mA.yaw, mB.yaw, w) + Math.sin(sec * 0.39 + radioMotion.seedOffset) * 0.055 * zAmp) * motionScale;
-      const pitchAmt = (lerp(mA.pitch, mB.pitch, w) + Math.cos(sec * 0.47 + radioMotion.seedOffset) * 0.038 * zAmp) * motionScale;
+      const yawAmt = (lerp(mA.yaw, mB.yaw, w) + Math.sin(sec * 0.39 + radioMotion.seedOffset) * 0.055 * dl * zAmp) * motionScale;
+      const pitchAmt = (lerp(mA.pitch, mB.pitch, w) + Math.cos(sec * 0.47 + radioMotion.seedOffset) * 0.038 * dl * zAmp) * motionScale;
 
       const expandScale = radioMotion.spread;
       const sCore = springs.core;
@@ -1397,23 +1400,30 @@
       const drop = Math.min(1.0, audio.drop);
       const musicAlive = audio.playing && (energy > 0.02 || bass > 0.025 || mid > 0.025 || high > 0.025 || kick > 0.025);
 
-      // 1) Incommensurate groove & organic curl clocks — never traces the same path twice
-      const grooveSpeed = musicAlive ? (1.20 + energy * 1.65 + bass * 0.65) : 0.72;
+      // Smoothly ramp choreography up when music is alive, and calm cleanly to stillness when paused/silent
+      const dlTarget = musicAlive ? 1.0 : 0.0;
+      const dlTau = musicAlive ? 0.22 : 0.36;
+      radioMotion.danceLevel += (dlTarget - radioMotion.danceLevel) * (1 - Math.exp(-dt / dlTau));
+
+      // 1) Incommensurate groove & organic curl clocks — advance only while music is alive
+      const grooveSpeed = musicAlive ? (1.20 + energy * 1.65 + bass * 0.65) : (0.18 * radioMotion.danceLevel);
       radioMotion.retractPhase += dt * grooveSpeed;
       radioMotion.subPhase += dt * grooveSpeed * 0.6180339;
-      radioMotion.curlPhase += dt * (0.48 + energy * 0.85);
+      radioMotion.curlPhase += dt * (musicAlive ? (0.48 + energy * 0.85) : (0.12 * radioMotion.danceLevel));
 
-      // Continuously invent a brand-new DanceDNA genome every musical phrase (or strong drop)
+      // Continuously invent a brand-new DanceDNA genome every musical phrase (only while music is alive)
       if (radioMotion.moveBlend < 1.0) {
         radioMotion.moveBlend = Math.min(1.0, radioMotion.moveBlend + dt / 1.45);
       }
-      radioMotion.moveTimer -= dt * (musicAlive ? (0.85 + energy * 0.65) : 0.38);
-      const bigDropSwitch = musicAlive && drop > 0.60 && kick > 0.62 && radioMotion.moveTimer < 2.2 && radioMotion.moveBlend >= 0.98;
-      if ((radioMotion.moveTimer <= 0 || bigDropSwitch) && radioMotion.moveBlend >= 0.98) {
-        radioMotion.prevDNA = radioMotion.currDNA;
-        radioMotion.currDNA = inventDanceDNA(radioMotion.currDNA.symmetry, { bass, mid, high, energy });
-        radioMotion.moveBlend = 0.0;
-        radioMotion.moveTimer = 3.6 + Math.random() * 3.4;
+      if (musicAlive) {
+        radioMotion.moveTimer -= dt * (0.85 + energy * 0.65);
+        const bigDropSwitch = drop > 0.60 && kick > 0.62 && radioMotion.moveTimer < 2.2 && radioMotion.moveBlend >= 0.98;
+        if ((radioMotion.moveTimer <= 0 || bigDropSwitch) && radioMotion.moveBlend >= 0.98) {
+          radioMotion.prevDNA = radioMotion.currDNA;
+          radioMotion.currDNA = inventDanceDNA(radioMotion.currDNA.symmetry, { bass, mid, high, energy });
+          radioMotion.moveBlend = 0.0;
+          radioMotion.moveTimer = 3.6 + Math.random() * 3.4;
+        }
       }
 
       // Playful call-and-response lobe accents on crisp beats/highs (single lobe or opposing diagonal pair)

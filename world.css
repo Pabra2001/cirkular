@@ -1194,11 +1194,22 @@ html.app-embedded .catalog-pagination {
   margin-top: 0 !important;
   margin-bottom: 0 !important;
 }
+@keyframes ck-art-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 html.app-embedded .art-dialog {
-  --art-safe-top: max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px));
+  --art-safe-top: max(env(safe-area-inset-top, 0px), var(--app-safe-top-inset, var(--app-safe-top, 0px)));
   --art-safe-right: max(env(safe-area-inset-right, 0px), var(--app-safe-right, 0px));
   --art-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px));
   --art-safe-left: max(env(safe-area-inset-left, 0px), var(--app-safe-left, 0px));
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  overflow: hidden !important;
   padding: 0 !important;
   background: #000 !important;
 }
@@ -1206,6 +1217,7 @@ html.app-embedded .art-dialog[open] {
   display: grid !important;
   grid-template-rows: calc(36px + var(--art-safe-top)) minmax(0, 1fr) auto !important;
   gap: 0 !important;
+  animation: ck-art-fade 150ms cubic-bezier(.22, 1, .36, 1) both;
 }
 html.app-embedded .art-dialog .art-controls {
   position: static !important;
@@ -1264,7 +1276,7 @@ html.mac-widget .art-dialog .art-video {
   object-fit: contain !important;
 }
 html.app-embedded .art-dialog .art-close {
-  position: fixed !important;
+  position: absolute !important;
   top: var(--art-safe-top) !important;
   right: calc(4px + var(--art-safe-right)) !important;
   width: 36px !important;

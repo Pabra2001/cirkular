@@ -442,6 +442,7 @@
         height: 100dvh;
         border-radius: 0;
         box-shadow: none;
+        transition: none;
         grid-template-rows: calc(40px + max(env(safe-area-inset-top, 0px), var(--sim-safe-top, 0px))) minmax(0, 1fr);
       }
       .app-bar { padding: max(env(safe-area-inset-top, 0px), var(--sim-safe-top, 0px)) 16px 0; }
@@ -823,7 +824,7 @@
         frameTv.src = isStandaloneTouchApp ? `${frameTv.dataset.src}&standalone=1` : frameTv.dataset.src;
       }
       if (mobileAudio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=safe-1";
+        frameRadio.src = "/radio/?embed=app&rev=safe-2";
         radioLoaded = true;
       }
     }
@@ -868,7 +869,7 @@
       }
       activeMode = mode;
       if (isRadio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=safe-1";
+        frameRadio.src = "/radio/?embed=app&rev=safe-2";
         radioLoaded = true;
       }
       if (isNow) {
@@ -885,7 +886,7 @@
       }
       if (isArchive) {
         if (!archiveLoaded) {
-          frameArchive.src = "/world?embed=app&rev=safe-1#history";
+          frameArchive.src = "/world?embed=app&rev=safe-2#history";
           archiveLoaded = true;
         } else if (prevMode !== "archive") {
           frameArchive.contentWindow?.cirkularRefreshArchive?.();
@@ -956,6 +957,7 @@
         const style = frame?.contentDocument?.documentElement?.style;
         if (!style) continue;
         style.setProperty("--app-safe-top", frameTop);
+        style.setProperty("--app-safe-top-inset", insets.top);
         style.setProperty("--app-safe-right", insets.right);
         style.setProperty("--app-safe-bottom", insets.bottom);
         style.setProperty("--app-safe-left", insets.left);
@@ -992,6 +994,7 @@
       if (on && !videoOnly && !archiveFull) { shell.requestFullscreen?.().catch(() => {}); }
       else if (!on && document.fullscreenElement) { document.exitFullscreen().catch(() => {}); }
     }
+    window.__ckSetArchiveFullscreen = (on) => setCardFullscreen(Boolean(on), false, Boolean(on));
     document.addEventListener("fullscreenchange", () => {
       if (!document.fullscreenElement) {
         shell.classList.remove("is-fs", "is-archive-fs");

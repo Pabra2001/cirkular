@@ -486,7 +486,7 @@ function renderCollection() {
         centerSlide(itemIndex, reducedMotion.matches ? 'instant' : 'smooth');
         return;
       }
-      if (isCompactMacWidget()) {
+      if (isCompactMacWidget() || document.documentElement.classList.contains('app-embedded')) {
         selectedIndex = itemIndex;
         inspect(itemIndex);
         return;
@@ -508,17 +508,24 @@ function inspect(itemIndex) {
     : items[itemIndex];
   const src = localArt.has(file) ? file : `https://prnce.pages.dev/cirkular-world/media/${file}`;
   const moving = (localArt.has(src) && !src.startsWith('data:image/')) || src.endsWith('.mp4');
+  const wasOpen = dialog.open;
+  const keepInvert = wasOpen
+    ? dialog.querySelector('button[data-art="invert"]')?.getAttribute('aria-pressed') === 'true'
+    : true;
+  const colorSrc = localColor.get(src) || (!localRawSrc.has(src) && collection === 'history' ? src.replace(/(?:-lime)?\.webp$/, '-color.webp') : '');
   artVideo.pause();
   artwork.hidden = moving;
   artVideo.hidden = !moving;
   if (moving) {
-    artVideo.src = src;
     artVideo.dataset.treated = src;
     artVideo.dataset.color = localArt.has(src) ? localColor.get(src) || '' : src.replace('-full.mp4', '-color.mp4');
+    artVideo.src = (keepInvert && artVideo.dataset.color) ? artVideo.dataset.color : src;
     artVideo.play().catch(() => {});
-  } else artwork.src = src;
+  } else {
+    artwork.src = (keepInvert && colorSrc) ? colorSrc : src;
+  }
   artwork.dataset.treated = src;
-  artwork.dataset.source = localColor.get(src) || (!localRawSrc.has(src) && collection === 'history' ? src.replace(/(?:-lime)?\.webp$/, '-color.webp') : '');
+  artwork.dataset.source = colorSrc;
   artwork.alt = `${collection} artwork ${itemIndex + 1}`;
   download.href = src;
   download.download = localArt.has(src) ? 'cirkular-compost.' + (src.endsWith('#mp4') ? 'mp4' : 'webm') : file;
@@ -581,12 +588,8 @@ function inspect(itemIndex) {
   }
   fsDotPill?.setCount(items.length);
   fsDotPill?.sync(itemIndex);
-  const wasOpen = dialog.open;
   const miniArt = wasOpen ? (dialog.dataset.miniArt === 'true') : isCompactMacWidget();
   dialog.dataset.miniArt = String(miniArt);
-  const keepInvert = wasOpen
-    ? dialog.querySelector('button[data-art="invert"]')?.getAttribute('aria-pressed') === 'true'
-    : true;
 
   const muteBtn = dialog.querySelector('button[data-art="mute"]');
   if (muteBtn) {
@@ -623,8 +626,8 @@ function inspect(itemIndex) {
     control.setAttribute('aria-pressed', 'false');
     dialog.dataset[control.dataset.art] = 'false';
   }
-  if (!dialog.open) dialog.showModal();
   setFullView(true);
+  if (!dialog.open) dialog.showModal();
   if (miniArt) reportMiniArchiveArt(true);
 }
 function selectCollection(next, startIndex = 2) {
@@ -1323,6 +1326,10 @@ function setFullView(on, notifyParent = true) {
   dialog.dataset.fullview = String(fullViewActive);
   if (notifyParent && window.self !== window.top) {
     try {
+      if (typeof window.parent.__ckSetArchiveFullscreen === 'function') {
+        window.parent.__ckSetArchiveFullscreen(fullViewActive);
+        return;
+      }
       window.parent.postMessage({ ckArchiveFullscreen: fullViewActive }, location.origin);
     } catch {}
   }

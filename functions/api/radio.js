@@ -180,8 +180,8 @@ const CHANNELS = {
     region: "asia",
     url: "https://www.vos.com.cn/",
     streams: [
-      "https://lhttp-hw.qtfm.cn/live/20500139/64k.mp3",
       "https://stream.zeno.fm/w66d3dp6ynhvv",
+      "https://lhttp-hw.qtfm.cn/live/20500139/64k.mp3",
     ],
   },
   bangkok: {
@@ -266,8 +266,8 @@ const CHANNELS = {
     region: "latam",
     url: "https://www.facebook.com/lasalsamaestra/",
     streams: [
-      "https://stream.zeno.fm/c1skkw28pfeuv",
       "https://emiteradio.com/proxy/cumbia90s?mp=/stream",
+      "https://stream.zeno.fm/c1skkw28pfeuv",
     ],
   },
   cumbia: {
@@ -691,7 +691,7 @@ const CHANNELS = {
     country: "DE",
     region: "europe",
     url: "https://www.byte.fm/",
-    streams: ["https://bytefm.cast.addradio.de/bytefm/main/mid/stream", "https://cashmereradio.out.airtime.pro/cashmereradio_b"],
+    streams: ["https://cashmereradio.out.airtime.pro/cashmereradio_b", "https://bytefm.cast.addradio.de/bytefm/main/mid/stream"],
   },
   tilos: {
     id: "tilos",
@@ -782,7 +782,7 @@ const CHANNELS = {
     country: "AU",
     region: "oceania",
     url: "https://www.pbsfm.org.au/",
-    streams: ["https://playerservices.streamtheworld.com/api/livestream-redirect/3PBS_FMAAC.aac", "https://streamer.fbiradio.com/stream"],
+    streams: ["https://streamer.fbiradio.com/stream", "https://playerservices.streamtheworld.com/api/livestream-redirect/3PBS_FMAAC.aac"],
   },
   rtrfm: {
     id: "rtrfm",
@@ -993,16 +993,26 @@ export async function onRequestGet(context) {
   const channel = CHANNELS[chKey] || CHANNELS.oroko;
 
   for (const streamUrl of channel.streams) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3500);
     try {
       const upstream = await fetch(streamUrl, {
+        signal: ctrl.signal,
         headers: {
           "User-Agent": "CIRKULAR-RADIO/3.0",
           Accept: "audio/mpeg, audio/*;q=0.9, */*;q=0.8",
         },
         redirect: "follow",
       });
+      clearTimeout(timer);
 
       if (upstream.ok && upstream.body) {
+        const rawType = (upstream.headers.get("content-type") || "").toLowerCase();
+        // Reject dead/parked HTML or JSON error pages that return HTTP 200
+        if (rawType.includes("text/html") || rawType.includes("application/json") || rawType.includes("text/plain") || rawType.includes("xml")) {
+          try { upstream.body.cancel(); } catch {}
+          continue;
+        }
         const contentType = upstream.headers.get("content-type") || "audio/mpeg";
         return new Response(upstream.body, {
           status: 200,
@@ -1015,6 +1025,7 @@ export async function onRequestGet(context) {
         });
       }
     } catch {
+      clearTimeout(timer);
       // Try next fallback stream
     }
   }

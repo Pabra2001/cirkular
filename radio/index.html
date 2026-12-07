@@ -572,7 +572,7 @@
   </nav>
   <a class="radio-get-app" id="btn-radio-app" href="https://github.com/Pabra2001/cirkular/releases/download/v1.8.6/CIRKULAR-Mac-1.8.6.dmg" style="display:inline-flex;align-items:center;gap:5px;"><span id="btn-radio-app-label">WIDGET</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M12 4v11m0 0l-5-5m5 5l5-5M4 20h16"/></svg></a>
 
-  <script src="../cirkular-3d-engine.js?v=14"></script>
+  <script src="../cirkular-3d-engine.js?v=15"></script>
   <script>
     (() => {
       let isPlaying = false;
@@ -1014,6 +1014,9 @@
       let lastAudioFrame = 0;
       let output = null;
       let zeroSignalTimer = 0;
+      let audioAdvancing = false;
+      let lastMediaTime = 0;
+      let silentWatchdog = 0;
       // On iOS/iPadOS, native HTMLAudioElement (without createMediaElementSource) stays inside
       // Apple CoreMedia/AVPlayer so Lock Screen controls & background playback survive closing/locking!
       const nativeIosBackgroundAudio = isIOS;
@@ -1039,7 +1042,17 @@
         const shouldMute = Boolean((embedded || overviewEmbedded) && muted);
         if (output) output.gain.value = !isPlaying || shouldMute ? 0 : 1;
         // Once routed through Web Audio, mute after the analyser so the visualizer still receives the stream.
-        if (audioEl) audioEl.muted = shouldMute && !(portfolioEmbedded && mediaSource);
+        if (audioEl) {
+          audioEl.muted = shouldMute && !(portfolioEmbedded && mediaSource);
+          audioEl.volume = 1;
+        }
+      }
+
+      function unmuteForUserAction() {
+        if (!portfolioEmbedded && !overviewEmbedded && muted) {
+          muted = false;
+          updateOutput();
+        }
       }
 
       function syncEngineActive(active) {
@@ -1310,13 +1323,30 @@
         audioEl.setAttribute("playsinline", "");
         updateOutput();
         audioEl.addEventListener("playing", () => {
-          if (!webAudioStreamActive && !pausedByUser) setPlaying(true);
+          if (!webAudioStreamActive && !pausedByUser) {
+            silentWatchdog = 0;
+            if (!ctx || ctx.state === "running") setPlaying(true);
+          }
         });
+        audioEl.addEventListener("timeupdate", () => {
+          if (!webAudioStreamActive && !audioEl.paused && audioEl.currentTime > lastMediaTime + 0.02) {
+            lastMediaTime = audioEl.currentTime;
+            audioAdvancing = true;
+            silentWatchdog = 0;
+          }
+        });
+        for (const ev of ["waiting", "stalled", "emptied"]) {
+          audioEl.addEventListener(ev, () => {
+            if (!webAudioStreamActive) audioAdvancing = false;
+          });
+        }
         audioEl.addEventListener("pause", () => {
+          audioAdvancing = false;
           if (!webAudioStreamActive && isPlaying && audioEl.paused) setPlaying(false);
         });
         for (const event of ["ended", "error"]) {
           audioEl.addEventListener(event, () => {
+            audioAdvancing = false;
             if (!webAudioStreamActive && isPlaying && (audioEl.ended || audioEl.error)) setPlaying(false);
           });
         }
@@ -1403,9 +1433,14 @@
 
         // Wait briefly for AudioContext to enter running state inside user gesture
         if (ctx.state !== "running") {
-          try { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 350))]); } catch {}
+          try { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 400))]); } catch {}
         }
-        if (pendingStart === attempt) setPlaying(true);
+        if (ctx.state !== "running") {
+          try { res.body.cancel(); } catch {}
+          const err = new Error("AudioContext suspended");
+          err.name = "NotAllowedError";
+          throw err;
+        }
 
         const reader = res.body.getReader();
         let rawBuf = new Uint8Array(0);
@@ -1414,6 +1449,7 @@
         let pendingSamples = 0;
         let lastSr = 44100;
         let decodedCount = 0;
+        let consecutiveDecodeErrors = 0;
         const FRAMES_PER_CHUNK = 32; // ~0.84s smooth chunks (fewer splices, zero stutter)
         const LEAD_FRAME_COUNT = 3;  // 3 lead frames prime MP3 bit reservoir cleanly
         const XFADE = 0.022;         // 22ms smooth boundary crossfade (eliminates clicks/pops)
@@ -1471,6 +1507,11 @@
           };
           src.start(playAt, startOff, playDur);
           decodedCount++;
+          consecutiveDecodeErrors = 0;
+          silentWatchdog = 0;
+          if (!isPlaying && !pausedByUser && webAudioStreamActive) {
+            setPlaying(true);
+          }
         };
 
         // Background pump loop reading live MP3 stream
@@ -1526,6 +1567,10 @@
                     await scheduleBatch(batch, bSamples, lastSr);
                   } catch {
                     leadFrames = [];
+                    consecutiveDecodeErrors++;
+                    if (consecutiveDecodeErrors >= 3) {
+                      throw new Error("MP3 decode failed");
+                    }
                   }
                 }
               }
@@ -1554,10 +1599,22 @@
 
       async function startElementPlayback(url) {
         const el = ensureMediaElement();
+        lastMediaTime = 0;
+        audioAdvancing = false;
+        silentWatchdog = 0;
         if (!el.hasAttribute("src") || el.error || el.ended || url) {
           el.src = url || `/api/radio?ch=${encodeURIComponent(station)}&t=${Date.now()}`;
         }
         unlockAudioContext();
+        if (!nativeIosBackgroundAudio && ctx && ctx.state !== "running") {
+          try { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 400))]); } catch {}
+          if (ctx.state !== "running") {
+            el.pause();
+            const err = new Error("AudioContext suspended");
+            err.name = "NotAllowedError";
+            throw err;
+          }
+        }
         await el.play();
       }
 
@@ -1569,7 +1626,11 @@
 
       function setPlaying(playing) {
         isPlaying = playing;
-        if (!playing) zeroSignalTimer = 0;
+        if (!playing) {
+          zeroSignalTimer = 0;
+          audioAdvancing = false;
+          silentWatchdog = 0;
+        }
         if (navigator.mediaSession) navigator.mediaSession.playbackState = playing ? "playing" : "paused";
         syncPlaybackButton();
         updateOutput();
@@ -1733,7 +1794,11 @@
           try { audioEl.pause(); } catch {}
         }
         isPlaying = false;
+        audioAdvancing = false;
+        lastMediaTime = 0;
+        silentWatchdog = 0;
         pausedByUser = false;
+        unmuteForUserAction();
         station = selectStation(step);
         updateStationHud();
         startStream();
@@ -1794,6 +1859,7 @@
         if (!isPlaying && !pendingStart) {
           pausedByUser = false;
           if (portfolioEmbedded) muted = portfolioMuteRequested;
+          else unmuteForUserAction();
           startStream();
           return;
         }
@@ -1829,6 +1895,7 @@
 
       // Ensure iOS/mobile tap gestures always unlock AudioContext & start playback reliably
       function onUserGestureUnlock() {
+        unmuteForUserAction();
         unlockAudioContext();
         if (!isPlaying && !pendingStart && !pausedByUser && !portfolioEmbedded) {
           startStream();
@@ -1905,6 +1972,7 @@
           autoStart: !homePlayer && !appEmbedded && !useRadioLoader && !overviewEmbedded,
           onInteract: (kind) => {
             if (kind === "down") {
+              unmuteForUserAction();
               unlockAudioContext();
               if (!isPlaying && !pendingStart && !pausedByUser && !portfolioEmbedded) {
                 startStream();
@@ -1973,40 +2041,68 @@
         lastAudioFrame = now;
 
         const portfolioNativePlayback = portfolioEmbedded && !webAudioStreamActive && !mediaSource;
-        if (overviewEmbedded || ((nativeIosBackgroundAudio || portfolioNativePlayback) && isPlaying)) {
-          // Use the native playback animation while the browser has not unlocked the analyser.
-          const t = now * 0.001;
-          const bpm = 116;
-          const beatPhase = (t * bpm) / 60;
-          const beatFrac = beatPhase - Math.floor(beatPhase);
-          const barPhase = (beatPhase / 4) % 4;
-
-          const kickPulse = Math.exp(-beatFrac * 6.5) * (0.78 + 0.22 * Math.sin(t * 0.7));
-          const offBeat = Math.exp(-(((beatPhase + 0.5) % 1) * 8.5)) * 0.55;
-          const synLow = Math.min(1.15, 0.34 + kickPulse * 0.72 + Math.sin(t * 1.9) * 0.14);
-          const synMid = Math.min(1.1, 0.38 + offBeat * 0.48 + 0.24 * Math.sin(t * 2.7 + 0.6) + 0.14 * Math.cos(t * 1.1));
-          const synHigh = Math.min(1.05, 0.26 + Math.pow(0.5 + 0.5 * Math.sin(beatPhase * Math.PI * 4), 3) * 0.56 + 0.12 * Math.sin(t * 5.3));
-          const synEnergy = Math.min(1.1, 0.48 + 0.26 * Math.sin(t * 0.65) + kickPulse * 0.28);
-          const synDrop = Math.max(0, Math.min(1, 0.42 + 0.38 * Math.sin(barPhase * Math.PI * 0.5)));
+        const shouldMuteNow = Boolean((embedded || overviewEmbedded) && muted);
+        if (overviewEmbedded || nativeIosBackgroundAudio || portfolioNativePlayback) {
+          // On iOS native <audio> (where WebKit blocks AnalyserNode PCM), ONLY dance when audio is genuinely
+          // unpaused, unmuted, buffered, and advancing — never fake dancing on silence or stalled streams!
+          const iosActuallyAudible = overviewEmbedded
+            || (portfolioNativePlayback && isPlaying)
+            || (isPlaying && !shouldMuteNow && audioEl && !audioEl.paused && !audioEl.muted && audioEl.readyState >= 3 && audioAdvancing);
+          if (!overviewEmbedded && isPlaying && !pausedByUser && !shouldMuteNow && !iosActuallyAudible) {
+            silentWatchdog += dt;
+            if (silentWatchdog > 6.5 && failStreak < 4) {
+              silentWatchdog = 0;
+              failStreak++;
+              stopStreamForTabSwitch();
+              station = selectStation(1);
+              updateStationHud();
+              setTimeout(() => { if (!pausedByUser) startStream(); }, 250);
+            }
+          } else {
+            silentWatchdog = 0;
+          }
 
           const sm = (cur, target, att, rel) => {
             const tau = target > cur ? att : rel;
             return cur + (target - cur) * (1 - Math.exp(-dt / tau));
           };
-          bass = sm(bass, synLow, 0.032, 0.14);
-          mids = sm(mids, synMid, 0.05, 0.18);
-          highs = sm(highs, synHigh, 0.038, 0.14);
-          energy = sm(energy, synEnergy, 0.075, 0.24);
-          drop = sm(drop, synDrop, 0.3, 0.6);
+          if (iosActuallyAudible) {
+            const t = now * 0.001;
+            const bpm = 116;
+            const beatPhase = (t * bpm) / 60;
+            const beatFrac = beatPhase - Math.floor(beatPhase);
+            const barPhase = (beatPhase / 4) % 4;
 
-          const curBeat = Math.floor(beatPhase);
-          if (curBeat > beatCount) {
-            beatCount = curBeat;
-            kickEnv = Math.min(1.0, 0.68 + 0.28 * Math.sin(t * 0.9));
+            const kickPulse = Math.exp(-beatFrac * 6.5) * (0.78 + 0.22 * Math.sin(t * 0.7));
+            const offBeat = Math.exp(-(((beatPhase + 0.5) % 1) * 8.5)) * 0.55;
+            const synLow = Math.min(1.15, 0.34 + kickPulse * 0.72 + Math.sin(t * 1.9) * 0.14);
+            const synMid = Math.min(1.1, 0.38 + offBeat * 0.48 + 0.24 * Math.sin(t * 2.7 + 0.6) + 0.14 * Math.cos(t * 1.1));
+            const synHigh = Math.min(1.05, 0.26 + Math.pow(0.5 + 0.5 * Math.sin(beatPhase * Math.PI * 4), 3) * 0.56 + 0.12 * Math.sin(t * 5.3));
+            const synEnergy = Math.min(1.1, 0.48 + 0.26 * Math.sin(t * 0.65) + kickPulse * 0.28);
+            const synDrop = Math.max(0, Math.min(1, 0.42 + 0.38 * Math.sin(barPhase * Math.PI * 0.5)));
+
+            bass = sm(bass, synLow, 0.032, 0.14);
+            mids = sm(mids, synMid, 0.05, 0.18);
+            highs = sm(highs, synHigh, 0.038, 0.14);
+            energy = sm(energy, synEnergy, 0.075, 0.24);
+            drop = sm(drop, synDrop, 0.3, 0.6);
+
+            const curBeat = Math.floor(beatPhase);
+            if (curBeat > beatCount) {
+              beatCount = curBeat;
+              kickEnv = Math.min(1.0, 0.68 + 0.28 * Math.sin(t * 0.9));
+            } else {
+              kickEnv *= Math.exp(-dt / 0.16);
+            }
+            smoothBeatCount += (beatCount - smoothBeatCount) * (1 - Math.exp(-dt / 0.14));
           } else {
+            bass = sm(bass, 0, 0.05, 0.22);
+            mids = sm(mids, 0, 0.05, 0.22);
+            highs = sm(highs, 0, 0.05, 0.22);
+            energy = sm(energy, 0, 0.05, 0.24);
+            drop = sm(drop, 0, 0.15, 0.35);
             kickEnv *= Math.exp(-dt / 0.16);
           }
-          smoothBeatCount += (beatCount - smoothBeatCount) * (1 - Math.exp(-dt / 0.14));
 
           radioEngine?.setAudioFeatures({
             bass,
@@ -2016,7 +2112,7 @@
             kick: kickEnv,
             drop,
             beatCount: smoothBeatCount,
-            playing: true,
+            playing: iosActuallyAudible,
           });
 
           audioReactiveRaf = requestAnimationFrame(updateAudioReactive);
@@ -2061,6 +2157,20 @@
         }
 
         const live = rawVol > 0.002 || rawLow > 0.012 || rawMid > 0.012;
+        const desktopAudible = Boolean(isPlaying && !shouldMuteNow && (!ctx || ctx.state === "running") && live);
+        if (isPlaying && !pausedByUser && !shouldMuteNow && (!ctx || ctx.state === "running") && !live) {
+          silentWatchdog += dt;
+          if (silentWatchdog > 6.5 && failStreak < 4) {
+            silentWatchdog = 0;
+            failStreak++;
+            stopStreamForTabSwitch();
+            station = selectStation(1);
+            updateStationHud();
+            setTimeout(() => { if (!pausedByUser) startStream(); }, 250);
+          }
+        } else if (live) {
+          silentWatchdog = 0;
+        }
         if (live) {
           // Adaptive auto-gain so quiet drone and punchy dub/punk/jazz react equally vividly
           const decay = Math.exp(-dt * 0.28);
@@ -2109,7 +2219,7 @@
           kick: kickEnv,
           drop,
           beatCount: smoothBeatCount,
-          playing: isPlaying,
+          playing: desktopAudible,
         });
 
         if (visualDesired && shellVisible && !document.hidden) {
