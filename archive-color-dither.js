@@ -1,5 +1,5 @@
 // Keep the dither dots visible when the rendered artwork is fitted to the card.
-const ARCHIVE_DETAIL_MAX_SIDE = 704;
+const ARCHIVE_MAX_SIDE = 560;
 
 // Archive's original four-level Floyd–Steinberg palette. Only two rows are diffused at a time.
 export function ditherArchiveColor({ data, width, height }) {
@@ -47,15 +47,50 @@ export function ditherArchiveColor({ data, width, height }) {
   }
 }
 
-export function drawArchiveDetail(canvas, source) {
+export function prepareArchiveDither(canvas, source) {
   const sourceWidth = source.naturalWidth || source.width;
   const sourceHeight = source.naturalHeight || source.height;
-  const scale = Math.min(1, ARCHIVE_DETAIL_MAX_SIDE / Math.max(sourceWidth, sourceHeight));
+  const scale = Math.min(1, ARCHIVE_MAX_SIDE / Math.max(sourceWidth, sourceHeight));
   canvas.width = Math.max(1, Math.round(sourceWidth * scale));
   canvas.height = Math.max(1, Math.round(sourceHeight * scale));
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+export function drawArchiveGreen(canvas, srcData, [greenRed, greenGreen, greenBlue]) {
+  const { width: w, height: h } = srcData;
+  const ctx = canvas.getContext('2d');
+  const limeImg = ctx.createImageData(w, h);
+  const ld = limeImg.data;
+  const luma = new Float32Array(w * h);
+  for (let i = 0, p = 0; i < luma.length; i++, p += 4) {
+    luma[i] = 0.299 * srcData.data[p] + 0.587 * srcData.data[p + 1] + 0.114 * srcData.data[p + 2];
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = y * w + x;
+      const old = luma[idx];
+      const val = old >= 122 ? 255 : 0;
+      const err = old - val;
+      if (x + 1 < w) luma[idx + 1] += err * 7 / 16;
+      if (y + 1 < h) {
+        if (x > 0) luma[idx + w - 1] += err * 3 / 16;
+        luma[idx + w] += err * 5 / 16;
+        if (x + 1 < w) luma[idx + w + 1] += err * 1 / 16;
+      }
+      const p = idx * 4;
+      if (val > 0) {
+        ld[p] = greenRed; ld[p + 1] = greenGreen; ld[p + 2] = greenBlue; ld[p + 3] = 255;
+      } else {
+        ld[p] = 6; ld[p + 1] = 7; ld[p + 2] = 5; ld[p + 3] = 255;
+      }
+    }
+  }
+  ctx.putImageData(limeImg, 0, 0);
+}
+
+export function drawArchiveColor(canvas, pixels) {
   ditherArchiveColor(pixels);
-  ctx.putImageData(pixels, 0, 0);
+  canvas.getContext('2d').putImageData(pixels, 0, 0);
 }
