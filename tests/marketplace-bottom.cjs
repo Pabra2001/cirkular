@@ -43,6 +43,8 @@ async function run() {
     });
 
     const setGap = gap => page.evaluate(gap => window.setTestViewportGap(gap), gap);
+    const backdrops = () => page.evaluate(() => [document.documentElement, document.body]
+      .map(element => getComputedStyle(element).backgroundColor));
     const selectTab = async tab => {
       await page.locator('#btn-' + tab).click();
       await page.waitForFunction(() => !document.querySelector('.track').getAnimations().length);
@@ -71,6 +73,8 @@ async function run() {
     const gap = await page.locator('#frame-shop').evaluate(frame => innerHeight - frame.getBoundingClientRect().bottom);
     assert.equal(gap, 34, 'The test must expose the 34px below the Marketplace frame');
     assert.deepEqual(await bottomPixel(), lime, 'Marketplace must fill the 34px iOS viewport gap with lime');
+    assert.deepEqual(await backdrops(), ['rgb(172, 255, 7)', 'rgb(172, 255, 7)'],
+      'The root and body both supply Marketplace lime to the installed app');
 
     await input.focus();
     await setGap(34);
@@ -80,6 +84,7 @@ async function run() {
     assert.deepEqual(await bottomPixel(), lime, 'The bottom edge stays lime after dismissing the keyboard');
     await selectTab('radio');
     assert.deepEqual(await bottomPixel(), [5, 6, 4, 255], 'Radio keeps its own background');
+    assert.deepEqual(await backdrops(), ['rgb(5, 6, 4)', 'rgb(5, 6, 4)']);
     await selectTab('shop');
     assert.deepEqual(await bottomPixel(), lime, 'Returning to Marketplace restores the lime bottom edge');
     console.log('Marketplace bottom edge passed at full height, with a 34px gap, after keyboard dismissal, and after returning from Radio.');
