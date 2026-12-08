@@ -69,9 +69,9 @@ async function run() {
     await page.goto(origin + '/app/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !window.__ckAppIntroActive);
     assert.deepEqual(await page.locator('.mode-btn').evaluateAll(buttons => buttons.map(button => button.id)),
-      ['btn-tv', 'btn-archive', 'btn-radio', 'btn-shop', 'btn-wire', 'btn-now']);
+      ['btn-tv', 'btn-archive', 'btn-radio', 'btn-wire', 'btn-shop', 'btn-now']);
     await selectTab('shop');
-    assert.equal(await visiblePaneLeft('shop'), 0, 'The fourth tab displays Marketplace');
+    assert.equal(await visiblePaneLeft('shop'), 0, 'The fifth tab displays Marketplace');
     const input = page.frameLocator('#frame-shop').locator('#sourcing-input');
     await input.waitFor();
     assert.deepEqual(await bottomPixel(), lime, 'Full-height Marketplace reaches the bottom pixel');
@@ -130,7 +130,7 @@ async function run() {
       assert.equal(await visiblePaneLeft('shop'), 0);
     }
     assert.deepEqual(await bottomPixel(), lime);
-    console.log('Marketplace bottom edge passed at full height, below the visual viewport, after keyboard dismissal, and during TV and Radio slides. The fourth tab opens Marketplace.');
+    console.log('Marketplace bottom edge passed at full height, below the visual viewport, after keyboard dismissal, and during TV and Radio slides. The fifth tab opens Marketplace.');
   } finally {
     await browser.close();
   }
