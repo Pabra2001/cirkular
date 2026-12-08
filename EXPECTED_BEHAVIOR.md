@@ -32,6 +32,8 @@ Non-negotiable product & engineering contracts for `cirkular.pages.dev`. Every f
 - `"consume consciously"` launch blur MUST have generous padding and filter bounds so the neon-lime glow melts cleanly into `#000` with zero hard edge bars on iPhone, iPad, and desktop.
 - Embedded app headers (`tv`, `radio`, `archive`, `wire`) share one unified `36px` bar / `12px` wordmark / `11px` suffix / `4.5px` live dot scale.
 - In the iPhone Home Screen app, Marketplace lime extends to the bottom edge even when the visual viewport stops above the layout viewport. Check the bottom pixel after keyboard dismissal and when returning from Radio. The [Marketplace bottom edge check](tests/marketplace-bottom.cjs) reproduces the 34px gap.
+- Marketplace tab changes slide directly between the selected panes. Search results keep their search field. Full listings use one back arrow that returns to the same result with the query intact. The results and detail panels fit the app viewport with room for the bottom safe area, and long details scroll within the panel.
+- The Marketplace photo viewer blurs the underlying page to the drawable edge. On an iPhone Home Screen install with a native band outside the viewport, the viewer blends to the same color the app paints behind the home indicator. The Marketplace regression check covers tab slides, listing back navigation, the fullscreen edge, and closing back to lime.
 - Mobile Archive fullscreen `.art-dialog` MUST stay horizontally scroll-locked (`width: 100vw`, `overflow: hidden`, `touch-action: none`) with a pixel-centered geometric SVG `×`.
 - Smallest Mac widget pill (`<= 225px`) for `CIRKULAR.wire` renders the compact editorial micro-card without clipped chrome.
 

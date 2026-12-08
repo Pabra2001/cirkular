@@ -515,9 +515,15 @@ function installPhotoViewer() {
   }
 
   function notifyPhotoFullscreen(open) {
-    if (window.parent !== window && matchMedia('(pointer: coarse)').matches) {
-      window.parent.postMessage({ type: 'ck-marketplace-photo', open }, location.origin);
-    }
+    if (window.parent === window || !matchMedia('(pointer: coarse)').matches) return;
+    try {
+      // Resize the app pane before the dialog paints, including its backdrop.
+      if (window.parent.__ckSetShopPhotoFullscreen) {
+        window.parent.__ckSetShopPhotoFullscreen(open);
+        return;
+      }
+    } catch { /* The Marketplace can also be embedded on another origin. */ }
+    window.parent.postMessage({ type: 'ck-marketplace-photo', open }, location.origin);
   }
 
   closeButton.addEventListener('click', () => dialog.close());
@@ -558,8 +564,8 @@ function installPhotoViewer() {
       sourceStrip = button.closest('.result-card, .product-detail').querySelector('.result-thumbs');
       const card = button.closest('.result-card, .product-detail');
       card.dispatchEvent(new Event('retrylistingphotos'));
-      dialog.showModal();
       notifyPhotoFullscreen(true);
+      dialog.showModal();
       loadFilmstrip();
       (event.detail ? fullPhoto : closeButton).focus({ preventScroll: true });
     });
@@ -943,6 +949,7 @@ function changeResults(update, direction) {
 }
 
 function animateMarketplaceHeader({ hold = false } = {}) {
+  if (document.documentElement.hasAttribute('data-listing-view')) return;
   if (reduceNavigationMotion.matches || !matchMedia('(width > 680px)').matches) return;
   const header = back.closest('header');
   header.classList.remove('market-header-entering');
@@ -1025,6 +1032,13 @@ async function fetchPhotoListings(file, sequence) {
   }
 }
 
+function setListingHeader(itemId, query, byPhoto) {
+  document.documentElement.toggleAttribute('data-listing-view', Boolean(itemId));
+  if (itemId) marketHeader.classList.remove('market-header-entering');
+  back.href = itemId ? searchUrl(query, null, byPhoto) : returnHref;
+  back.setAttribute('aria-label', itemId ? 'Back to results' : returnLabel);
+}
+
 async function renderLocation({ focus = false, refresh = false, motion = false, photoFile } = {}) {
   results.querySelector('.photo-dialog[open]')?.close();
   panelTransition?.skipTransition();
@@ -1038,6 +1052,7 @@ async function renderLocation({ focus = false, refresh = false, motion = false, 
   const sequence = ++searchSequence;
   const itemId = params.get('item');
   const byPhoto = params.has('photo');
+  if (!results.childElementCount) setListingHeader(itemId, query, byPhoto);
   let photoSearch = history.state?.photoSearch;
   const directEbay = /^ebay-v1\|\d{9,15}\|\d{1,15}$/.test(itemId || '');
   const fetchText = !byPhoto && !directEbay && (refresh || query !== loadedQuery);
@@ -1071,10 +1086,9 @@ async function renderLocation({ focus = false, refresh = false, motion = false, 
       if (sequence !== searchSequence) return;
       products = [];
       loadedQuery = undefined;
-      back.href = returnHref;
-      back.setAttribute('aria-label', returnLabel);
       changeResults(() => {
         if (sequence !== searchSequence) return;
+        setListingHeader(itemId, query, byPhoto);
         form.removeAttribute('data-searching');
         results.innerHTML = '<div class="empty-panel"><div class="empty-copy"><h2>Live search is temporarily unavailable.</h2><p>Try your search again in a moment.</p></div></div>';
         status.textContent = 'Live search is temporarily unavailable.';
@@ -1121,8 +1135,7 @@ async function renderLocation({ focus = false, refresh = false, motion = false, 
   changeResults(() => {
     if (sequence !== searchSequence) return;
     form.removeAttribute('data-searching');
-    back.href = itemId ? searchUrl(query, null, byPhoto) : returnHref;
-    back.setAttribute('aria-label', itemId ? 'Back to results' : returnLabel);
+    setListingHeader(itemId, query, byPhoto);
     if (inDetail) {
       lastViewedListing = selected.id;
       results.innerHTML = renderListing(selected);
@@ -1181,11 +1194,25 @@ document.addEventListener('click', event => {
   const link = event.target.closest('.result-open, .browse-photos a, .market-results-back, .back-arrow[aria-label="Back to results"]');
   if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  const state = new URL(link.href).searchParams.has('photo') ? history.state : null;
+  const state = new URL(link.href).searchParams.has('photo') ? { photoSearch: history.state?.photoSearch } : {};
+  if (link.matches('.market-results-back, .back-arrow')) {
+    if (history.state?.returnToResults === link.href) {
+      history.back();
+    } else {
+      history.replaceState(state, '', link.href);
+      renderLocation({ focus: true, motion: true });
+    }
+    return;
+  }
+  if (link.matches('.result-open')) {
+    const resultsUrl = new URL(link.href);
+    resultsUrl.searchParams.delete('item');
+    state.returnToResults = resultsUrl.href;
+  }
   navigate(link.href, {}, state);
 });
 
-window.addEventListener('popstate', () => renderLocation({motion: true}));
+window.addEventListener('popstate', () => renderLocation({focus: true, motion: true}));
 const arrivalParams = new URLSearchParams(location.search);
 const inPersistentShell = arrivalParams.get('shell') === '1' && window.self !== window.top;
 if (arrivalParams.get('from') === 'world' && !arrivalParams.get('q')) {

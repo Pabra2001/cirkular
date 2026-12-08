@@ -43,6 +43,7 @@
       font-display: block;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    :root { --shop-photo-edge: #2e410c; }
     html, body {
       position: fixed;
       inset: 0;
@@ -269,6 +270,9 @@
       border-radius: 0;
       grid-template-rows: minmax(0, 1fr);
     }
+    .widget-shell.is-shop-photo-fs {
+      height: max(100dvh, var(--app-photo-viewport-height, 0px));
+    }
     .widget-shell.is-shop-photo-fs #frame-shop { border-radius: 0; }
     .safe-area-probe {
       position: fixed;
@@ -298,6 +302,7 @@
       height: 100%;
       transition: transform var(--ck-motion-slide) var(--ck-motion-ease);
     }
+    .track.is-direct-sliding { transition: none; }
     .track.is-archive { transform: translateX(-100%); }
     .track.is-radio { transform: translateX(-200%); }
     .track.is-wire { transform: translateX(-300%); }
@@ -465,7 +470,8 @@
       html:has(.track:is(.is-archive, .is-wire, .is-now)),
       body:has(.track:is(.is-archive, .is-wire, .is-now)) { background: #000; }
       /* The installed iPhone app also uses the page background behind the home indicator. */
-      :is(html, body):has(.track.is-shop):not(:has(.is-shop-photo-fs)) { background: var(--cirkular-green); }
+      :is(html, body):has(.track.is-shop) { background: var(--cirkular-green); }
+      :is(html, body):has(.widget-shell.is-shop-photo-fs) { background: var(--shop-photo-edge); }
       body { padding: 0; gap: 0; grid-template-rows: 1fr; }
       .page-top, .caption, .win-controls { display: none; }
       .widget-shell {
@@ -844,6 +850,48 @@
       retryVisibleTv();
     });
 
+    const modeFrames = { tv: frameTv, archive: frameArchive, radio: frameRadio, shop: frameShop, wire: frameWire, now: frameNow };
+    let cancelDirectSlide;
+
+    function setTrackMode(previous, next) {
+      cancelDirectSlide?.();
+      const outgoing = modeFrames[previous];
+      const incoming = modeFrames[next];
+      const width = track.clientWidth;
+      const styles = getComputedStyle(track);
+      const duration = parseFloat(styles.getPropertyValue("--ck-motion-slide"));
+      const easing = styles.getPropertyValue("--ck-motion-ease").trim();
+      const distance = incoming.offsetLeft - outgoing.offsetLeft;
+      const direct = duration > 0 && width > 0 && Math.abs(distance) > width
+        && (previous === "shop" || next === "shop");
+
+      // For a jump across tabs, put the outgoing pane next to the destination for this slide.
+      // Otherwise the track shows the intervening panes, including any that have yet to load.
+      if (direct) track.classList.add("is-direct-sliding");
+      for (const mode of ["archive", "radio", "shop", "wire", "now"]) {
+        track.classList.toggle(`is-${mode}`, mode === next);
+      }
+      if (!direct) return track.getAnimations().find(animation => animation.transitionProperty === "transform");
+
+      const step = Math.sign(distance) * width;
+      outgoing.style.translate = `${distance - step}px`;
+      outgoing.style.zIndex = "1";
+      const end = getComputedStyle(track).transform;
+      const slide = track.animate([{ transform: `translateX(${step}px) ${end}` }, { transform: end }],
+        { duration, easing });
+      const cleanUp = () => {
+        if (cancelDirectSlide !== cleanUp) return;
+        cancelDirectSlide = undefined;
+        slide.cancel();
+        outgoing.style.removeProperty("translate");
+        outgoing.style.removeProperty("z-index");
+        track.classList.remove("is-direct-sliding");
+      };
+      cancelDirectSlide = cleanUp;
+      slide.finished.then(cleanUp, cleanUp);
+      return slide;
+    }
+
     function setMode(mode, fromTap = false) {
       const prevMode = activeMode;
       const isRadio = mode === "radio";
@@ -874,7 +922,7 @@
         }
       }
       if (isShop && !shopLoaded) {
-        frameShop.src = "/marketplace/?embed=1&rev=matched-wordmark";
+        frameShop.src = "/marketplace/?embed=1&rev=listing-viewport";
         shopLoaded = true;
       }
       if (isArchive) {
@@ -893,16 +941,10 @@
           frameWire.contentWindow?.cirkularRefreshWire?.();
         }
       }
-      track.classList.toggle("is-radio", isRadio);
-      track.classList.toggle("is-now", isNow);
-      track.classList.toggle("is-shop", isShop);
-      track.classList.toggle("is-archive", isArchive);
-      track.classList.toggle("is-wire", isWire);
       if (!isShop) shell.classList.remove("is-shop-photo-fs");
-      outgoingRadioSlide = prevMode === "radio" && isShop
-        ? track.getAnimations().find(animation => animation.transitionProperty === "transform") : undefined;
+      const slide = setTrackMode(prevMode, mode);
+      outgoingRadioSlide = prevMode === "radio" && isShop ? slide : undefined;
       if (outgoingRadioSlide) {
-        const slide = outgoingRadioSlide;
         slide.finished.catch(() => {}).then(() => {
           if (outgoingRadioSlide !== slide) return;
           outgoingRadioSlide = undefined;
@@ -911,7 +953,6 @@
       }
       syncStationAudio(!document.hidden, retuneRadio, fromTap && isTv);
       if (isTv && prevMode !== "tv") {
-        const slide = track.getAnimations().find(animation => animation.transitionProperty === "transform");
         const replayTv = () => {
           if (activeMode === "tv") frameTv.contentWindow?.cirkularRefreshTv?.({ replayIntro: true });
         };
@@ -991,7 +1032,9 @@
       if (isIosHomeScreen && viewportHeight > 0) {
         appStyle.setProperty("--app-viewport-height", `${viewportHeight}px`);
       }
-      const topHidden = shell.matches(".is-archive-fs, .is-video-fs, .is-shop-photo-fs");
+      const shopPhotoOpen = shell.classList.contains("is-shop-photo-fs");
+      if (shopPhotoOpen) appStyle.setProperty("--app-photo-viewport-height", `${innerHeight}px`);
+      const topHidden = shopPhotoOpen || shell.matches(".is-archive-fs, .is-video-fs");
       const frameTop = topHidden ? insets.top : "0px";
       for (const frame of [frameTv, frameRadio, frameShop, frameArchive, frameWire, frameNow]) {
         const root = frame?.contentDocument?.documentElement;
@@ -1004,6 +1047,7 @@
         style.setProperty("--app-safe-left", insets.left);
         if (frame === frameShop) {
           root.toggleAttribute("data-app-bottom-outside", isIosHomeScreen && Boolean(shopInsets.insetIsOutsideViewport));
+          if (shopPhotoOpen) style.setProperty("--app-photo-edge", getComputedStyle(shell).getPropertyValue("--shop-photo-edge"));
         }
         if (isIosHomeScreen && frame !== frameShop) {
           root.setAttribute("data-app-home-screen", "");
@@ -1021,11 +1065,15 @@
       }
     }
     window.__ckSyncSafeAreas = syncAllFrameSafeAreas;
+    window.__ckSetShopPhotoFullscreen = open => {
+      if (activeMode !== "shop") return;
+      shell.classList.toggle("is-shop-photo-fs", open === true);
+      syncAllFrameSafeAreas();
+    };
     window.addEventListener("message", event => {
       if (event.origin !== location.origin || event.source !== frameShop.contentWindow ||
-          event.data?.type !== "ck-marketplace-photo" || activeMode !== "shop") return;
-      shell.classList.toggle("is-shop-photo-fs", event.data.open === true);
-      syncAllFrameSafeAreas();
+          event.data?.type !== "ck-marketplace-photo") return;
+      window.__ckSetShopPhotoFullscreen(event.data.open);
     });
     for (const frame of [frameTv, frameRadio, frameShop, frameArchive, frameWire, frameNow]) {
       frame?.addEventListener("load", syncAllFrameSafeAreas);

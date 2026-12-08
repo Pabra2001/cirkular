@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="../transitions.css?rev=canvas-12">
   <script src="../cirkular-nav.js?rev=10"></script>
   <script defer src="https://prnce.pages.dev/cirkular-product/data/live_index.js"></script>
-  <script type="module" src="/marketplace/app.js?rev=focus-photos"></script>
+  <script type="module" src="/marketplace/app.js?rev=listing-viewport"></script>
 <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-search.css?rev=matched-caret-inset">
 <script type="module" src="/marketplace/search-hints.js?rev=inline-caret"></script>
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-gestures.css?rev=1">
@@ -581,7 +581,18 @@
     }
     @keyframes market-live-pulse { 50% { opacity: .15; } }
 
-    .mp-embedded .back-arrow { display: none !important; }
+    .mp-embedded:not([data-listing-view]) .market-header .back-arrow,
+    [data-listing-view] #sourcing-form { display: none; }
+
+    [data-listing-view] .market-header {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: start;
+    }
+
+    html[data-listing-view] main[data-search-start] {
+      align-content: start;
+      padding-block-start: var(--market-top);
+    }
 
     .result-card .result-copy h2 { min-block-size: 0; }
 
@@ -631,26 +642,6 @@
     @media (max-width: 680px), (orientation: portrait) and (max-width: 1120px) {
       .market-frame:has(.listing-carousel, .product-detail) { overflow: clip; }
 
-      html.mp-embedded:has(.product-detail) {
-        overflow-y: hidden;
-      }
-      .mp-embedded .product-detail {
-        /* The panel margin and the copy's 6px padding already clear part of the inset. */
-        padding-block-end: max(9px, calc(max(var(--shop-safe-bottom, 0px), var(--app-safe-bottom, 0px)) - var(--market-top) - 6px));
-      }
-      .mp-embedded .market-frame:has(.product-detail) {
-        block-size: calc(100dvh - 2 * var(--market-top));
-      }
-      .mp-embedded .market-frame:has(.product-detail) #marketplace-results {
-        min-block-size: 0;
-        overflow-y: auto;
-        overscroll-behavior-y: contain;
-      }
-
-      .mp-embedded .market-frame:has(.listing-carousel, .product-detail) {
-        border-end-start-radius: 36px;
-        border-end-end-radius: 36px;
-      }
       .ck-market-reload { display: none; }
 
       .mp-embedded[data-market-landing] main[data-search-start]:not(:has(.listing-carousel, .product-detail)) {
@@ -723,35 +714,66 @@
       .mp-embedded .market-landing-title { margin-bottom: 18px; }
     }
 
-    @media (max-width: 680px) {
-      .mp-embedded main:has(.listing-carousel, .product-detail) {
-        height: 100dvh;
-        min-height: 0;
-        padding-block: var(--market-top);
-        grid-template-rows: minmax(0, 1fr);
-      }
+    .mp-embedded:has(.listing-carousel, .product-detail) { overflow-y: hidden; }
 
-      .mp-embedded[data-app-bottom-outside] main:has(.listing-carousel, .product-detail) {
-        padding-block-end: 2px;
-      }
+    .mp-embedded main:has(.listing-carousel, .product-detail) {
+      height: 100dvh;
+      min-height: 0;
+      padding-block: var(--market-top) max(4px, var(--app-safe-bottom, 0px));
+      padding-inline: var(--app-safe-left, 0px) var(--app-safe-right, 0px);
+      grid-template-rows: minmax(0, 1fr);
+    }
 
-      .mp-embedded .market-frame:has(.listing-carousel, .product-detail) {
-        block-size: 100%;
-        min-block-size: 0;
-        border-radius: 27px;
-      }
+    .mp-embedded .market-frame:has(.listing-carousel, .product-detail) {
+      min-block-size: 0;
+      block-size: 100%;
+      margin-inline: var(--market-gutter);
+      border-radius: 27px;
+      background: var(--black);
+      overflow: clip;
+    }
 
-      .mp-embedded .market-frame:has(.listing-carousel, .product-detail) .market-header {
-        padding-block-start: 0;
-        background: transparent;
-        border-radius: 0;
-      }
+    .mp-embedded .market-frame:has(.listing-carousel, .product-detail) .market-header {
+      margin: 0;
+      max-width: none;
+      width: 100%;
+      padding-block: 0;
+      background: transparent;
+      border-radius: 0;
+    }
 
-      .mp-embedded .market-frame:has(.listing-carousel, .product-detail) #marketplace-results {
-        padding-block-end: max(8px, calc(var(--app-safe-bottom, 0px) - var(--market-top)));
-      }
+    .mp-embedded[data-listing-view] .market-header .back-arrow {
+      margin-inline-start: 9px;
+      margin-block-start: 6px;
+      width: 44px;
+      height: 44px;
+    }
 
-      .mp-embedded .product-detail { padding-block-end: 12px; }
+    .mp-embedded .market-frame:has(.listing-carousel, .product-detail) #marketplace-results {
+      min-block-size: 0;
+      padding: 9px 0 8px;
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+    }
+
+    .mp-embedded .market-frame:has(.product-detail) #marketplace-results {
+      align-content: stretch;
+    }
+
+    @media (min-width: 681px) {
+      .mp-embedded .market-frame:has(.listing-carousel) #marketplace-results {
+        grid-template-rows: minmax(min-content, 1fr) auto;
+        align-content: stretch;
+      }
+      .mp-embedded .listing-carousel { display: grid; padding-block: 0; }
+      .mp-embedded .result-media::before { aspect-ratio: auto; }
+    }
+
+    @media (min-width: 681px) and (max-height: 590px) {
+      .mp-embedded .result-copy { padding: 8px 16px; gap: 5px; }
+      .mp-embedded .result-copy h2 { font-size: clamp(20px, 4dvh, 28px); }
+      .mp-embedded .product-detail { grid-template-columns: minmax(0, .65fr) minmax(0, 1fr); }
+      .mp-embedded .product-photo { max-height: none; height: min(300px, 65dvh); }
     }
 
     /* Touch pinch-to-zoom & pan inside Marketplace product photo lightbox */
@@ -761,6 +783,8 @@
       overscroll-behavior: none !important;
       touch-action: none !important;
     }
+    /* WebKit can omit backdrop-filter on a dialog inside the app's transformed iframe. */
+    main:has(.photo-dialog[open]) { filter: blur(20px); }
     .photo-dialog,
     .photo-dialog > img {
       overflow: hidden;
@@ -779,6 +803,7 @@
     .photo-dialog .photo-expand {
       z-index: 20 !important;
       top: calc(8px + var(--photo-safe-top));
+      right: max(10px, var(--app-safe-right, 0px));
     }
 
     .photo-dialog {
@@ -786,11 +811,25 @@
       position: fixed;
       inset: 0;
       width: 100%;
-      height: 100dvh;
+      height: 100%;
       padding-block: calc(56px + var(--photo-safe-top)) max(16px, env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px));
+      padding-inline: max(16px, var(--app-safe-left, 0px)) max(16px, var(--app-safe-right, 0px));
     }
 
-    .photo-dialog::backdrop { position: fixed; inset: 0; -webkit-backdrop-filter: blur(20px); }
+    .photo-dialog::backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: #0b0d0833;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    /* Match the canvas color below WebKit's drawable viewport on affected Home Screen installs. */
+    [data-app-bottom-outside] .photo-dialog::backdrop {
+      background-image: linear-gradient(to bottom, transparent, var(--app-photo-edge, transparent) 100%);
+      background-size: 100% 44px;
+      background-position: bottom;
+      background-repeat: no-repeat;
+    }
     .photo-dialog > img:focus { outline: none; }
 
     .photo-open,
@@ -816,7 +855,11 @@
 
     .photo-dialog .result-thumbs button {
       position: relative;
+      width: 46px;
       border: 0;
+    }
+    @media (max-width: 680px) and (max-height: 590px) {
+      .photo-dialog .result-thumbs button { width: 38px; }
     }
 
     .photo-dialog .result-thumbs button img {
@@ -838,6 +881,7 @@
   </style>
   <script>
     const marketParams = new URLSearchParams(location.search);
+    document.documentElement.toggleAttribute("data-listing-view", Boolean(marketParams.get("item")));
     const isShellOrOverview = marketParams.get("shell") === "1" || marketParams.get("embed") === "overview";
     if (!isShellOrOverview && (marketParams.has("embed") || window.self !== window.top)) {
       document.documentElement.classList.add("mp-embedded");
