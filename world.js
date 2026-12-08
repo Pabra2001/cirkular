@@ -567,7 +567,7 @@ function renderCollection() {
         stepArtwork(position < 0 ? -1 : 1);
         return;
       }
-      if (itemIndex !== selectedIndex && !isCompactMacWidget()) {
+      if (itemIndex !== selectedIndex) {
         centerSlide(itemIndex, reducedMotion.matches ? 'instant' : 'smooth');
         return;
       }
@@ -916,17 +916,6 @@ const mainDotPill = createAppleDotPill(
   (dir) => stepArtwork(dir)
 );
 
-document.getElementById('archive-mini-prev')?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  try { window.webkit?.messageHandlers?.haptic?.postMessage(null); } catch {}
-  stepArtwork(-1);
-});
-document.getElementById('archive-mini-next')?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  try { window.webkit?.messageHandlers?.haptic?.postMessage(null); } catch {}
-  stepArtwork(1);
-});
-
 new ResizeObserver(() => {
   if (strip.clientWidth && strip.querySelector('[data-centered]')) centerSlide(selectedIndex, 'instant');
 }).observe(strip);
@@ -942,20 +931,47 @@ let spatialLastScroll = -1;
 let spatialIdleFrames = 0;
 let pendingWrap;
 
+function positionArchiveCard(card, distance, width, pitch) {
+  const offset = distance / pitch;
+  const depth = Math.abs(offset);
+  const side = Math.sign(offset);
+  if (depth >= 1.62) {
+    card.style.visibility = 'hidden';
+    return;
+  }
+  card.style.visibility = '';
+
+  // Give the turning edges room to pass when the incoming card takes the front.
+  const near = Math.min(depth, 1);
+  const outward = 1 - (1 - near) ** 3;
+  const clearance = Math.sin(Math.PI * near) ** 2;
+  const x = side * width * (.424 * outward + .034 * clearance + .53 * Math.max(0, depth - 1));
+  const easing = near * near * (3 - 2 * near);
+
+  card.style.setProperty('--arc-x', `${x - distance}px`);
+  card.style.setProperty('--arc-y', `${width * .047 * near}px`);
+  card.style.setProperty('--arc-turn', `${-side * outward * 36}deg`);
+  card.style.setProperty('--arc-scale', String(1 - .26 * easing));
+  card.style.setProperty('--arc-opacity', String(1 - Math.max(0, depth - 1.08) / .54));
+  card.style.zIndex = String(1000 - Math.round(depth * 100));
+}
+
 function syncSpatialCenterColor() {
   const children = strip.children;
   const n = children.length;
   if (!n || !strip.clientWidth) return;
   const viewCenter = strip.scrollLeft + strip.clientWidth * 0.5;
-  const pitch = n > 1
-    ? Math.max(1, Math.abs(children[1].offsetLeft - children[0].offsetLeft))
-    : Math.max(1, children[0].offsetWidth);
+  const firstLeft = children[0].offsetLeft;
+  const width = children[0].offsetWidth;
+  const pitch = Math.max(1, n > 1 ? children[1].offsetLeft - firstLeft : width);
   const falloff = pitch * 0.92;
+  const distances = Array.from(children, card => card.offsetLeft + card.offsetWidth * 0.5 - viewCenter);
 
   for (let i = 0; i < n; i++) {
     const card = children[i];
-    const cardCenter = card.offsetLeft + card.offsetWidth * 0.5;
-    const dist = Math.abs(cardCenter - viewCenter);
+    const distance = distances[i];
+    positionArchiveCard(card, distance, width, pitch);
+    const dist = Math.abs(distance);
     const raw = dist >= falloff ? 0 : (1 - dist / falloff);
     const mix = raw * raw * (3 - 2 * raw);
     const rounded = mix < 0.002 ? 0 : (mix > 0.998 ? 1 : Number(mix.toFixed(4)));
@@ -1017,6 +1033,10 @@ function nearestCatalogIndex() {
   return bestIdx;
 }
 
+function catalogScrollTarget(card) {
+  return card.offsetLeft + (card.offsetWidth - strip.clientWidth) / 2;
+}
+
 function centerSlide(index, behavior) {
   pendingWrap = undefined;
   const cards = catalogCards();
@@ -1024,10 +1044,11 @@ function centerSlide(index, behavior) {
   const norm = ((index % cards.length) + cards.length) % cards.length;
   const card = cards[norm];
   if (!card) return;
-  const offset = card.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+  const motion = reducedMotion.matches ? 'instant' : behavior;
   selectedIndex = norm;
-  strip.scrollTo({ left: strip.scrollLeft + offset + (card.offsetWidth - strip.clientWidth) / 2, behavior });
+  strip.scrollTo({ left: catalogScrollTarget(card), behavior: motion });
   updateGalleryFocus(card);
+  if (motion === 'instant') syncSpatialCenterColor();
   revealMuseumCardColor(card);
   kickSpatialScroll();
 }
@@ -1059,13 +1080,12 @@ function stepArtwork(direction) {
   const dir = direction >= 0 ? 1 : -1;
   const next = (selectedIndex + dir + count) % count;
   const wrapped = (dir > 0 && next === 0) || (dir < 0 && next === count - 1);
-  if (wrapped && !reducedMotion.matches) {
+  if (wrapped && count >= 5 && !reducedMotion.matches) {
     // Seamless infinite wrap via the adjacent edge clone card, then snap silently to real index
     const allBtns = [...strip.children];
     const cloneBtn = dir > 0 ? allBtns[allBtns.length - 2] : allBtns[1];
     if (cloneBtn) {
-      const off = cloneBtn.getBoundingClientRect().left - strip.getBoundingClientRect().left;
-      const left = strip.scrollLeft + off + (cloneBtn.offsetWidth - strip.clientWidth) / 2;
+      const left = catalogScrollTarget(cloneBtn);
       pendingWrap = { index: next, left };
       revealMuseumCardColor(cloneBtn);
       revealMuseumCardColor(catalogCards()[next]);
