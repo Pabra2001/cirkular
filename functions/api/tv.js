@@ -393,7 +393,7 @@ export async function onRequestGet({ request }) {
           .slice(0, 16);
 
       let progress = true;
-      while (unseenCandidates.length < 18 && progress) {
+      while (progress) {
         progress = false;
         for (const lane of lanes) {
           while (lane.length) {
@@ -418,11 +418,17 @@ export async function onRequestGet({ request }) {
               break;
             }
           }
-          if (unseenCandidates.length >= 18) break;
         }
       }
 
-      const toResolve = [...unseenCandidates, ...seenOverflow].slice(0, 16);
+      // Give each theme one playability check before using spare checks on alternates.
+      const firstByTheme = new Map();
+      const alternates = [];
+      for (const item of [...unseenCandidates, ...seenOverflow]) {
+        if (firstByTheme.has(item.theme)) alternates.push(item);
+        else firstByTheme.set(item.theme, item);
+      }
+      const toResolve = [...firstByTheme.values(), ...alternates].slice(0, 16);
       const resolvedPool = await Promise.all(
         toResolve.map(async (item) => {
           const info = await resolveMp4Url(item.id);
@@ -433,13 +439,19 @@ export async function onRequestGet({ request }) {
       const unique = [];
       const finalIds = new Set();
       const finalTitles = new Set();
+      const finalThemes = new Set();
+      const titleKey = (title) => title.replace(/[^A-Z0-9]/g, "").slice(0, 22);
+      const curatedTitleThemes = new Map(FALLBACK_CHANNELS.map((item) => [titleKey(item.title), item.tag]));
       const addFinal = (item) => {
         if (!item) return false;
         const theme = item.theme ?? item.tag;
-        const tKey = item.title.replace(/[^A-Z0-9]/g, "").slice(0, 22);
-        if (finalIds.has(item.id) || (tKey && finalTitles.has(tKey))) return false;
+        const tKey = titleKey(item.title);
+        const curatedTheme = curatedTitleThemes.get(tKey);
+        if (!theme || finalThemes.has(theme) || finalIds.has(item.id) || (tKey && finalTitles.has(tKey))) return false;
+        if (curatedTheme && curatedTheme !== theme) return false;
         finalIds.add(item.id);
         if (tKey) finalTitles.add(tKey);
+        finalThemes.add(theme);
         unique.push({ ...item, theme });
         return true;
       };
