@@ -258,7 +258,7 @@ export function matchAndRankProducts(listings, brief) {
     if (coreTerms.length && !coreTerms.some(term => identityWords.has(term))) continue;
 
     // Respect explicit budget ceiling
-    if (brief.hasExplicitBudget && item.price > brief.maxBudget) continue;
+    if (brief.hasExplicitBudget && listingCost(item) > brief.maxBudget) continue;
 
     // Respect explicit size & department
     const sizeCheck = checkSizeMatch(item, brief.size);
@@ -297,8 +297,12 @@ export function matchAndRankProducts(listings, brief) {
     });
   }
 
-  matched.sort((a, b) => b.score - a.score || a.price - b.price);
+  matched.sort((a, b) => b.score - a.score || listingCost(a) - listingCost(b));
   return matched;
+}
+
+function listingCost(item) {
+  return item.price + (Number.isFinite(item.shippingEst) ? item.shippingEst : 0);
 }
 
 /* ==========================================================================
@@ -378,6 +382,20 @@ function searchUrl(query, item, byPhoto = false) {
 
 function formatPrice(price) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(price);
+}
+
+const countryNames = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' });
+
+function listingSeller(item) {
+  const country = /^[A-Z]{2}$/.test(item.shipsFrom ?? '') ? countryNames.of(item.shipsFrom) : '';
+  return country ? `${item.marketplace} · ${country}` : item.marketplace;
+}
+
+function listingPrice(item) {
+  const price = formatPrice(item.price);
+  if (item.marketplace !== 'eBay' || !Number.isFinite(item.shippingEst)) return price;
+  const shipping = item.shippingEst === 0 ? 'Free shipping' : `+ ${formatPrice(item.shippingEst)} shipping`;
+  return `${price} <small class="listing-shipping">${shipping}</small>`;
 }
 
 function analysisRows(item) {
@@ -525,11 +543,11 @@ function renderListing(item) {
       <p class="product-brand">${escapeText(item.brand)}</p>
       <div class="product-heading">
         <h1>${escapeText(listingName(item))}</h1>
-        <p class="product-price">${formatPrice(item.price)}</p>
+        <p class="product-price">${listingPrice(item)}</p>
         ${photoThumbnails}
       </div>
       <dl class="product-facts"><div><dt>Fit from the listing</dt><dd>${escapeText(item.fitSummary)}</dd></div>
-        <div><dt>Seller marketplace</dt><dd>${escapeText(item.marketplace)}</dd></div>
+        <div><dt>${item.shipsFrom ? 'Marketplace & origin' : 'Seller marketplace'}</dt><dd>${escapeText(listingSeller(item))}</dd></div>
         <div><dt>Condition</dt><dd>${escapeText(listingConditions.get(String(item.conditionTag ?? '').trim().toLowerCase()) || item.conditionTag || 'Not stated by seller')}</dd></div>
         <div><dt>Listed materials</dt><dd>${escapeText(materials.join(', ') || 'Not stated by seller')}</dd></div></dl>
       <details class="product-analysis"${matchMedia('(min-width: 681px)').matches ? ' open' : ''}>
@@ -737,9 +755,9 @@ function renderResults(query, byPhoto) {
           ${photoExpandButton}
         </div>
         <div class="result-copy">
-          <p class="result-seller">${escapeText(item.marketplace)}</p>
+          <p class="result-seller">${escapeText(listingSeller(item))}</p>
           <h2>${escapeText(listingName(item))}</h2>
-          <strong>${formatPrice(item.price)}</strong>
+          <strong>${listingPrice(item)}</strong>
           ${photoThumbnails}
           <a class="action result-open" href="${escapeText(searchUrl(query, item, byPhoto))}">View listing <span aria-hidden="true">→</span></a>
         </div>
@@ -818,7 +836,7 @@ function jeansVariety(listings) {
     return [
       title.match(/\b(?:black|white|gray|grey|light wash|dark wash|medium wash|indigo|blue|pink|brown|cream)\b/)?.[0],
       title.match(/\b(?:wide[ -]leg|flare|bootcut|straight|skinny|baggy|relaxed|loose|slim|tapered|boyfriend)\b/)?.[0].replace('-', ' '),
-      item.brand?.toLowerCase(), item.marketplace, item.price,
+      item.brand?.toLowerCase(), item.marketplace, listingCost(item),
     ];
   };
   const chosen = [];

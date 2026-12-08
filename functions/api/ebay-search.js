@@ -1,4 +1,4 @@
-import {ebayListing, getEbayToken} from './source.js';
+import {ebayDeliveryContext, ebayMarketplaceListings, getEbayToken} from './source.js';
 
 const responseHeaders = {'Cache-Control':'no-store'};
 const reply = (data, status = 200) => Response.json(data, {status, headers:responseHeaders});
@@ -36,7 +36,9 @@ export async function onRequestPost({request, env}) {
       (retailPrice != null && (!Number.isFinite(retailPrice) || retailPrice < 0))) return reply({error:'Invalid filters'}, 400);
   const url = new URL('https://api.ebay.com/buy/browse/v1/item_summary/' + (image ? 'search_by_image' : 'search'));
   const price = retailPrice > 1 ? ',price:[1..' + (Math.floor(retailPrice * 100 + 1e-6) / 100).toFixed(2) + '],priceCurrency:USD' : '';
-  url.search = new URLSearchParams({filter:'conditions:{USED}' + price, limit:'24'});
+  const delivery = ebayDeliveryContext(request);
+  const region = format === 'marketplace' ? `${image ? '' : ',itemLocationRegion:WORLDWIDE'},${delivery.filter}` : '';
+  url.search = new URLSearchParams({filter:'conditions:{USED}' + price + region, limit:'24'});
   if (!image) {
     url.searchParams.set('q', query.trim());
     if (attempt) url.searchParams.set('offset', String(attempt * 24));
@@ -45,16 +47,15 @@ export async function onRequestPost({request, env}) {
     const token = await getEbayToken(env);
     const result = await fetch(url, {
       method:image ? 'POST' : 'GET',
-      headers:{Authorization:'Bearer ' + token, 'X-EBAY-C-MARKETPLACE-ID':'EBAY_US', 'Content-Type':'application/json'},
+      headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json',
+        ...(format === 'marketplace' ? delivery.headers : {'X-EBAY-C-MARKETPLACE-ID':'EBAY_US'})},
       body:image ? JSON.stringify({image}) : undefined, signal:AbortSignal.timeout(6500)
     });
     if (!result.ok) return reply({error:'eBay search unavailable'}, 502);
     const {itemSummaries = []} = await result.json();
     if (format === 'marketplace') {
       const retrievedAt = new Date().toISOString();
-      return reply({listings:itemSummaries
-        .filter(item => item?.itemId && item.itemWebUrl && item.price?.currency === 'USD')
-        .map(item => ebayListing(item, retrievedAt))});
+      return reply({listings:ebayMarketplaceListings(itemSummaries, retrievedAt)});
     }
     return reply({itemSummaries:itemSummaries.map(({itemId,title,price,condition,itemWebUrl,image,thumbnailImages,additionalImages,localizedAspects,shippingOptions}) =>
       ({itemId,title,price,condition,itemWebUrl,image,thumbnailImages,additionalImages,localizedAspects,shippingOptions}))});
