@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#000000">
+  <style>
+    @media (display-mode: standalone) {
+      :root { background: #050604; color-scheme: dark; }
+    }
+  </style>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CIRKULAR">
@@ -289,12 +294,14 @@
       .mode-btn { width: 38px; height: 22px; }
       .mode-shop { display: grid; }
       #frame-shop { display: block; border-radius: 18px 18px 0 0; }
-      .track.is-shop { transform: translateX(-200%); }
+      .track.is-shop { transform: translateX(-100%); }
+      .track.is-radio { transform: translateX(-200%); }
       .track.is-archive { transform: translateX(-300%); }
       .track.is-wire { transform: translateX(-400%); }
       .track.is-now { transform: translateX(-500%); }
       .widget-shell:has(.track.is-shop) .app-bar { border-bottom-color: transparent; }
     }
+    #frame-tv[data-loading] { visibility: hidden; }
     .pane {
       flex: 0 0 100%;
       min-width: 0;
@@ -435,8 +442,15 @@
 
     /* Fullscreen standalone mobile PWA mode — zero green frame, pure edge-to-edge app */
     @media (display-mode: standalone) {
+      html {
+        --app-canvas-height: var(--app-viewport-height, 100dvh);
+      }
+      html:has(.track.is-shop):not(:has(.is-shop-photo-fs)) {
+        --market-extension: var(--app-market-extension, 0px);
+        --app-canvas-height: calc(var(--app-viewport-height, 100dvh) + var(--market-extension));
+      }
       html, body {
-        height: var(--app-viewport-height, 100dvh);
+        height: var(--app-canvas-height);
         max-height: none;
         background: #050604;
         overflow: hidden;
@@ -449,12 +463,14 @@
       .page-top, .caption, .win-controls { display: none; }
       .widget-shell {
         width: 100%;
-        height: var(--app-viewport-height, 100dvh);
+        height: var(--app-canvas-height);
         border-radius: 0;
         box-shadow: none;
         transition: none;
         grid-template-rows: calc(40px + max(env(safe-area-inset-top, 0px), var(--sim-safe-top, 0px))) minmax(0, 1fr);
       }
+      .track.is-shop { height: calc(100% - var(--market-extension, 0px)); }
+      .track.is-shop #frame-shop { height: calc(100% + var(--market-extension, 0px)); }
       .app-bar { padding: max(env(safe-area-inset-top, 0px), var(--sim-safe-top, 0px)) 16px 0; }
       .mode-pills { width: 100%; justify-content: space-between; gap: 0; }
     }
@@ -556,18 +572,18 @@
               <path d="M8 21h8"/>
             </svg>
           </button>
+          <button class="mode-btn mode-shop" id="btn-shop" type="button" role="tab" aria-pressed="false" aria-label="Shop CIRKULAR marketplace">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 8h14l-1 12H6L5 8z"/>
+              <path d="M9 8V6a3 3 0 0 1 6 0v2"/>
+            </svg>
+          </button>
           <button class="mode-btn" id="btn-radio" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Radio">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="8" width="18" height="12" rx="2"/>
               <path d="M7 8l10-4"/>
               <circle cx="8.5" cy="14" r="2"/>
               <path d="M14 12h4M14 16h4"/>
-            </svg>
-          </button>
-          <button class="mode-btn mode-shop" id="btn-shop" type="button" role="tab" aria-pressed="false" aria-label="Shop CIRKULAR marketplace">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 8h14l-1 12H6L5 8z"/>
-              <path d="M9 8V6a3 3 0 0 1 6 0v2"/>
             </svg>
           </button>
           <button class="mode-btn" id="btn-archive" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Archive">
@@ -607,9 +623,9 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=drawer-rise" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
-          <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
+          <iframe class="pane" id="frame-tv" data-loading src="about:blank" data-src="/tv/?embed=app&rev=drawer-rise" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
+          <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
           <iframe class="pane" id="frame-wire" src="about:blank" title="CIRKULAR Wire"></iframe>
           <iframe class="pane" id="frame-now" src="about:blank" title="CIRKULAR Now"></iframe>
@@ -709,7 +725,11 @@
       }
     }
     {
-      frameTv.addEventListener("load", introduceTvChannels);
+      frameTv.addEventListener("load", () => {
+        if (!frameTv.contentDocument || frameTv.contentDocument.URL === "about:blank") return;
+        frameTv.removeAttribute("data-loading");
+        introduceTvChannels();
+      });
       window.addEventListener("ck-app-intro-done", () => {
         retryVisibleTv();
         introduceTvChannels();
@@ -872,7 +892,7 @@
         }
       }
       if (isShop && !shopLoaded) {
-        frameShop.src = "/marketplace/?embed=1&rev=search-inset";
+        frameShop.src = "/marketplace/?embed=1&rev=shared-search";
         shopLoaded = true;
       }
       if (isArchive) {
@@ -960,6 +980,7 @@
         top: cs.paddingTop || "0px",
         right: cs.paddingRight || "0px",
         bottom: insetIsOutsideViewport ? "0px" : cs.paddingBottom || "0px",
+        insetIsOutsideViewport,
         left: cs.paddingLeft || "0px",
       };
     }
@@ -984,10 +1005,14 @@
       }
       const viewportHeight = shopKeyboardLayout?.height ?? visualHeight;
       const insets = readResolvedSafeAreas(viewportHeight);
-      const shopBottom = viewportHeight === window.innerHeight
-        ? insets.bottom : readResolvedSafeAreas(window.innerHeight).bottom;
+      const marketExtension = isIosHomeScreen && insets.insetIsOutsideViewport
+        && !shell.classList.contains("is-shop-photo-fs") ? screen.height - viewportHeight : 0;
+      const shopBottom = marketExtension > 0
+        ? getComputedStyle(safeAreaProbe).paddingBottom
+        : viewportHeight === window.innerHeight ? insets.bottom : readResolvedSafeAreas(window.innerHeight).bottom;
       if (isIosHomeScreen && viewportHeight > 0) {
         appStyle.setProperty("--app-viewport-height", `${viewportHeight}px`);
+        appStyle.setProperty("--app-market-extension", `${marketExtension}px`);
       }
       const topHidden = shell.matches(".is-archive-fs, .is-video-fs, .is-shop-photo-fs");
       const frameTop = topHidden ? insets.top : "0px";

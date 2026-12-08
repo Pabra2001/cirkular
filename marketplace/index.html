@@ -378,10 +378,10 @@
     .market-search .photo-search {
       position: relative;
       display: grid;
-      flex: 0 0 44px;
+      flex: 0 0 var(--search-control-size);
       align-self: center;
       place-items: center;
-      min-height: 44px;
+      min-height: var(--search-control-size);
       padding: 0;
       border: 0;
       border-radius: 6px;
@@ -406,26 +406,33 @@
       .market-search .search-field input::placeholder { font-size: 12px; }
     }
 
+    #sourcing-form {
+      --search-height: 54px;
+      --search-inset: 5px;
+      --search-control-size: calc(var(--search-height) - 2 * var(--search-inset));
+      padding: 0;
+    }
+
+    #sourcing-form .search-brand { margin-inline-start: var(--search-inset); }
+
     #sourcing-form .search-entry {
-      --search-button-width: 44px;
-      --search-inset: 2px;
-      --search-end-padding: 8px;
-      padding-inline-end: var(--search-end-padding);
+      padding-block: var(--search-inset);
+      padding-inline-end: var(--search-inset);
     }
 
     #sourcing-form .search-entry::before {
       inset-block: var(--search-inset);
       inset-inline-end: var(--search-inset);
-      inset-inline-start: calc(100% - var(--search-end-padding) - var(--search-button-width));
+      inset-inline-start: calc(100% - var(--search-inset) - var(--search-control-size));
       visibility: visible;
       transition: inset-inline-start var(--search-wipe) ease;
     }
 
     #sourcing-form .search-submit {
       display: grid;
-      flex: 0 0 44px;
+      flex: 0 0 var(--search-control-size);
       place-items: center;
-      min-height: 44px;
+      min-height: var(--search-control-size);
       margin: 0;
       padding: 0;
       background: transparent;
@@ -498,8 +505,8 @@
     .search-submit-face {
       display: grid;
       place-items: center;
-      width: 38px;
-      height: 38px;
+      width: calc(var(--search-control-size) - 6px);
+      aspect-ratio: 1;
       border: 2px solid transparent;
       border-radius: 50%;
       background-clip: padding-box;
@@ -681,12 +688,6 @@
         padding: 0;
       }
 
-      .mp-embedded #sourcing-form .search-entry {
-        --search-inset: 5px;
-        --search-end-padding: var(--search-inset);
-        padding-block: var(--search-inset);
-      }
-
       .mp-embedded .market-search .search-field input { font-size: 16px; }
 
       .mp-embedded .empty-panel {
@@ -718,11 +719,11 @@
       .mp-embedded .market-frame:has(.listing-carousel, .product-detail) {
         block-size: 100%;
         min-block-size: 0;
-        border-radius: 26px;
+        border-radius: 27px;
       }
 
       .mp-embedded .market-frame:has(.listing-carousel, .product-detail) .market-header {
-        padding-block-start: 4px;
+        padding-block-start: 0;
         background: transparent;
         border-radius: 0;
       }
