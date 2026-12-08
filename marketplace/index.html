@@ -566,6 +566,21 @@
     }
 
     .market-landing-title { display: none; }
+    .market-live-dot {
+      flex: 0 0 4.5px;
+      inline-size: 4.5px;
+      block-size: 4.5px;
+      margin-inline-start: 3px;
+      border-radius: 50%;
+      background: #000;
+      transform: translateY(-7px);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .market-live-dot { animation: market-live-pulse 1.4s ease-in-out infinite; }
+    }
+    @keyframes market-live-pulse { 50% { opacity: .15; } }
+
     .mp-embedded .back-arrow { display: none !important; }
 
     .result-card .result-copy h2 { min-block-size: 0; }
@@ -864,7 +879,7 @@
   <main data-search-start>
     <div class="market-frame">
       <h1 class="market-landing-title" aria-label="CIRKULAR.marketplace">
-        <span class="market-landing-mark" aria-hidden="true"></span><span aria-hidden="true">.marketplace</span>
+        <span class="market-landing-mark" aria-hidden="true"></span><span aria-hidden="true">.marketplace</span><span class="market-live-dot" aria-hidden="true"></span>
       </h1>
       <header class="market-header">
         <a class="back-arrow" href="../" aria-label="Back to Cirkular home">
