@@ -565,8 +565,7 @@
       font-display: swap;
     }
 
-    .market-landing-title,
-    .market-listing-brand { display: none; }
+    .market-landing-title { display: none; }
 
     .market-wordmark {
       display: block;
@@ -603,30 +602,56 @@
     @media (min-width: 681px) {
       html:not(.mp-embedded):has(.listing-carousel, .product-detail) { scrollbar-gutter: stable; }
 
-      html:not(.mp-embedded) .market-frame:has(.listing-carousel, .product-detail) #marketplace-results {
+      html:not(.mp-embedded) .market-frame:has(.listing-carousel) #marketplace-results {
         align-content: start;
         padding-block-start: 7px;
       }
 
-      html:not(.mp-embedded)[data-listing-view] .market-header {
-        grid-template-columns: auto minmax(0, 1fr);
+      html:not(.mp-embedded) .market-frame:has(.product-detail) {
+        position: relative;
+        grid-template-rows: minmax(0, 1fr);
       }
 
-      html:not(.mp-embedded)[data-listing-view] .market-listing-brand {
-        display: flex;
-        align-items: baseline;
-        justify-self: end;
-        color: var(--black);
-        font: 700 14px/1 "Cirkular Inter", sans-serif;
-        letter-spacing: -.01em;
+      html:not(.mp-embedded) .market-frame:has(.product-detail) .market-header {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline: var(--market-gutter);
+        margin: 0;
+        padding-block: 0;
+        pointer-events: none;
       }
 
-      .market-listing-brand .market-wordmark { block-size: 14px; }
+      html:not(.mp-embedded) .market-frame:has(.product-detail) .back-arrow { pointer-events: auto; }
+
+      html:not(.mp-embedded) .market-frame:has(.product-detail) #marketplace-results {
+        /* Center the card when it fits and give the overlay arrow a clear strip on short windows. */
+        grid-template-rows: minmax(60px, 1fr) auto minmax(0, 1fr);
+        align-content: stretch;
+      }
+
+      html:not(.mp-embedded) #marketplace-results .product-detail { grid-row: 2; }
+    }
+
+    @media (min-width: 681px) and (hover: hover) and (pointer: fine) {
+      html:not(.mp-embedded) main:has(.product-detail) .market-header .back-arrow {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      html:not(.mp-embedded) main:has(.product-detail):hover:not(:has(.product-detail:hover, .photo-dialog[open])) .market-header .back-arrow,
+      html:not(.mp-embedded) main:has(.product-detail) .market-header .back-arrow:focus-visible {
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
+
+    @media (min-width: 681px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+      html:not(.mp-embedded) main:has(.product-detail) .market-header .back-arrow { transition: opacity 140ms ease; }
     }
 
     @media (min-width: 960px) {
-      html:not(.mp-embedded) .market-frame:has(.listing-carousel, .product-detail) #marketplace-results {
-        /* Reserve the results card's square image, card padding and pagination in both views. */
+      html:not(.mp-embedded) .market-frame:has(.listing-carousel) #marketplace-results {
+        /* Center the results card and its pagination beneath the search header. */
         --market-card-inline-size: min(1212px, calc(100% - 72px));
         --market-result-height: calc((var(--market-card-inline-size) - 28px) / 1.85 + 28px);
         --market-header-height: 71px;
@@ -976,9 +1001,6 @@
           </div>
           <input id="sourcing-photo" type="file" accept="image/*" hidden>
         </form>
-        <span class="market-listing-brand">
-          <span class="market-wordmark" aria-hidden="true"></span><span class="screen-reader">CIRKULAR</span><span>.marketplace</span><span class="market-live-dot" aria-hidden="true"></span>
-        </span>
       </header>
       <section id="marketplace-results" aria-label="Marketplace listings" aria-busy="true"></section>
     </div>
