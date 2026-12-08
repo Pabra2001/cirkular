@@ -1,8 +1,14 @@
 const suggestions = [
-  ['Levi’s straight-leg jeans', 'Levi’s straight jeans', 'Levi’s jeans', 'Blue jeans'],
-  ['Brown leather jacket', 'Leather jacket', 'Waxed coat'],
-  ['Black boots under $80', 'Black boots', 'Tall boots'],
-  ['Vintage silver ring', 'Silver ring', 'Onyx ring'],
+  ['Kapital Century Denim jacket', 'Kapital Century Denim', 'Kapital denim'],
+  ['Jean Paul Gaultier mesh top', 'Gaultier mesh top', 'Gaultier mesh'],
+  ['Vintage Helmut Lang denim', 'Helmut Lang denim', 'Helmut Lang'],
+  ['Issey Miyake Pleats Please top', 'Pleats Please top', 'Pleats Please'],
+  ['Evisu painted denim jeans', 'Evisu painted denim', 'Evisu denim'],
+  ['Vivienne Westwood orb ring', 'Westwood orb ring', 'Westwood ring'],
+  ['Maison Margiela Tabi boots', 'Margiela Tabi boots', 'Margiela Tabi'],
+  ['Prada Sport nylon jacket', 'Prada Sport jacket', 'Prada Sport'],
+  ['Hysteric Glamour graphic tee', 'Hysteric Glamour tee', 'Hysteric Glamour'],
+  ['Junya Watanabe patchwork denim', 'Junya patchwork denim', 'Junya denim'],
 ];
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
