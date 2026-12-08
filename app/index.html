@@ -605,7 +605,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=bottom-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=channel-roll" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
@@ -886,9 +886,6 @@
           frameWire.contentWindow?.cirkularRefreshWire?.();
         }
       }
-      if (isTv && prevMode !== "tv") {
-        frameTv.contentWindow?.cirkularRefreshTv?.();
-      }
       track.classList.toggle("is-radio", isRadio);
       track.classList.toggle("is-now", isNow);
       track.classList.toggle("is-shop", isShop);
@@ -906,6 +903,14 @@
         });
       }
       syncStationAudio(!document.hidden, retuneRadio, fromTap && isTv);
+      if (isTv && prevMode !== "tv") {
+        const slide = track.getAnimations().find(animation => animation.transitionProperty === "transform");
+        const replayTv = () => {
+          if (activeMode === "tv") frameTv.contentWindow?.cirkularRefreshTv?.({ replayIntro: true });
+        };
+        if (slide) slide.finished.then(replayTv, () => {});
+        else replayTv();
+      }
       if (isTv) introduceTvChannels();
       btnTv.setAttribute("aria-pressed", String(isTv));
       btnRadio.setAttribute("aria-pressed", String(isRadio));
