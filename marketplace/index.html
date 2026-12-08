@@ -15,7 +15,7 @@
   <script defer src="https://prnce.pages.dev/cirkular-product/data/live_index.js"></script>
   <script type="module" src="/marketplace/app.js?rev=focus-photos"></script>
 <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-search.css?rev=matched-caret-inset">
-<script type="module" src="/marketplace/search-hints.js?rev=curated-landing"></script>
+<script type="module" src="/marketplace/search-hints.js?rev=inline-caret"></script>
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-gestures.css?rev=1">
   <script defer src="https://prnce.pages.dev/cirkular-gestures.js?rev=1"></script>
   <script src="../cirkular-touch-zoom.js?rev=fit-floor"></script>
@@ -456,16 +456,41 @@
     }
 
     #sourcing-form input:focus { caret-color: var(--search-black); animation: none; }
-    .search-field[data-hint-caret]:has(input:placeholder-shown:not(:focus))::after {
+    .search-hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      color: #858585;
+      visibility: hidden;
+      overflow: hidden;
+      pointer-events: none;
+      white-space: pre;
+    }
+
+    .search-field[data-hint-caret]:has(input:placeholder-shown:not(:focus)) .search-hint {
+      visibility: visible;
+    }
+
+    .market-search .search-field[data-hint-caret] input:placeholder-shown:not(:focus)::placeholder {
+      color: transparent;
+    }
+
+    .search-hint-text {
+      position: relative;
+      flex: none;
+    }
+
+    .search-hint-text::after {
       content: '';
       position: absolute;
-      inset-inline-start: var(--hint-caret-left);
+      inset-inline-start: 100%;
+      margin-inline-start: 2px;
       inset-block-start: 50%;
       width: 1px;
-      height: var(--hint-caret-height, 12px);
+      height: .85em;
       transform: translateY(-50%);
       background: #90938a;
-      pointer-events: none;
     }
 
     #sourcing-form .search-submit:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
@@ -508,7 +533,7 @@
         animation: ck-search-blink 440ms steps(1, end) infinite;
       }
 
-      .search-field[data-hint-caret]:has(input:placeholder-shown:not(:focus))::after {
+      .search-hint-text::after {
         animation: ck-hint-caret 1s steps(1, end) infinite;
       }
     }
@@ -845,6 +870,7 @@
           <div class="search-entry">
             <div class="search-field">
               <input name="q" type="search" id="sourcing-input" maxlength="240" aria-label="Search secondhand" placeholder="Kapital denim" required>
+              <span class="search-hint" aria-hidden="true"><span class="search-hint-text"></span></span>
               <button class="search-clear" type="button" aria-label="Clear search"></button>
             </div>
             <button type="button" class="photo-search" aria-label="Search eBay by photo" title="Search by photo">
