@@ -901,7 +901,7 @@
       top: 0;
     }
     html.app-embedded .shell {
-      --wire-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px));
+      --wire-safe-bottom: var(--app-viewport-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px)));
       height: 100dvh;
       min-height: 0;
       padding-top: 36px;

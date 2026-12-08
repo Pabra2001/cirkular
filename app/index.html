@@ -232,7 +232,7 @@
     }
     .win-x { font: 600 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
     .widget-shell:is(.is-fs, :fullscreen) {
-      width: 100vw; height: 100dvh; max-width: none; border-radius: 0; box-shadow: none;
+      width: 100vw; height: var(--app-viewport-height, 100dvh); max-width: none; border-radius: 0; box-shadow: none;
     }
     .widget-shell.is-fs { position: fixed; inset: 0; z-index: 99999; }
     .widget-shell.is-video-fs {
@@ -434,14 +434,19 @@
 
     /* Fullscreen standalone mobile PWA mode — zero green frame, pure edge-to-edge app */
     @media (display-mode: standalone) {
-      html, body { background: #050604; overflow: hidden; }
+      html, body {
+        height: var(--app-viewport-height, 100dvh);
+        max-height: none;
+        background: #050604;
+        overflow: hidden;
+      }
       html:has(.track:is(.is-archive, .is-wire, .is-now)),
       body:has(.track:is(.is-archive, .is-wire, .is-now)) { background: #000; }
       body { padding: 0; gap: 0; grid-template-rows: 1fr; }
       .page-top, .caption, .win-controls { display: none; }
       .widget-shell {
         width: 100%;
-        height: 100dvh;
+        height: var(--app-viewport-height, 100dvh);
         border-radius: 0;
         box-shadow: none;
         transition: none;
@@ -621,7 +626,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=theme-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" src="about:blank" data-src="/tv/?embed=app&rev=bottom-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
@@ -817,6 +822,7 @@
     const isStandaloneTouchApp = window.self === window.top
       && (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true)
       && (matchMedia("(pointer: coarse)").matches || matchMedia("(any-pointer: coarse)").matches);
+    const isIosHomeScreen = isStandaloneTouchApp && navigator.standalone === true;
 
     function bootAppFramesIfAwake() {
       if (!shellVisible && isOverviewApp) return;
@@ -824,7 +830,7 @@
         frameTv.src = isStandaloneTouchApp ? `${frameTv.dataset.src}&standalone=1` : frameTv.dataset.src;
       }
       if (mobileAudio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=safe-2";
+        frameRadio.src = "/radio/?embed=app&rev=bottom-1";
         radioLoaded = true;
       }
     }
@@ -869,12 +875,12 @@
       }
       activeMode = mode;
       if (isRadio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=safe-2";
+        frameRadio.src = "/radio/?embed=app&rev=bottom-1";
         radioLoaded = true;
       }
       if (isNow) {
         if (!nowLoaded) {
-          frameNow.src = "/now/?embed=app&rev=safe-2";
+          frameNow.src = "/now/?embed=app&rev=bottom-1";
           nowLoaded = true;
         } else if (prevMode !== "now") {
           frameNow.contentWindow?.cirkularRefreshNow?.();
@@ -886,7 +892,7 @@
       }
       if (isArchive) {
         if (!archiveLoaded) {
-          frameArchive.src = "/world?embed=app&rev=safe-2#history";
+          frameArchive.src = "/world?embed=app&rev=bottom-1#history";
           archiveLoaded = true;
         } else if (prevMode !== "archive") {
           frameArchive.contentWindow?.cirkularRefreshArchive?.();
@@ -894,7 +900,7 @@
       }
       if (isWire) {
         if (!wireLoaded) {
-          frameWire.src = "/wire/?embed=app&rev=safe-1";
+          frameWire.src = "/wire/?embed=app&rev=bottom-1";
           wireLoaded = true;
         } else if (prevMode !== "wire") {
           frameWire.contentWindow?.cirkularRefreshWire?.();
@@ -933,7 +939,7 @@
     safeAreaProbe.setAttribute("aria-hidden", "true");
     document.body.appendChild(safeAreaProbe);
 
-    function readResolvedSafeAreas() {
+    function readResolvedSafeAreas(viewportHeight) {
       const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
       const isCardFs = shell.classList.contains("is-fs")
         || shell.classList.contains("is-archive-fs")
@@ -946,10 +952,10 @@
       const cs = getComputedStyle(safeAreaProbe);
       const top = parseFloat(cs.paddingTop);
       const bottom = parseFloat(cs.paddingBottom);
-      const missingHeight = screen.height - innerHeight;
+      const missingHeight = screen.height - viewportHeight;
       // On affected iOS Home Screen installs the viewport already stops above the home area.
       const insetIsOutsideViewport = standalone && navigator.standalone === true
-        && innerHeight > innerWidth && Math.abs(screen.width - innerWidth) <= 1
+        && viewportHeight > innerWidth && Math.abs(screen.width - innerWidth) <= 1
         && top > 0 && missingHeight >= bottom && Math.abs(missingHeight - top) <= 2;
       return {
         top: cs.paddingTop || "0px",
@@ -960,18 +966,33 @@
     }
 
     function syncAllFrameSafeAreas() {
-      const insets = readResolvedSafeAreas();
-      document.documentElement.style.setProperty("--app-layout-safe-bottom", insets.bottom);
+      const visualViewport = window.visualViewport;
+      const viewportHeight = isIosHomeScreen && visualViewport?.scale === 1
+        ? Math.floor(Math.min(window.innerHeight, visualViewport.height + visualViewport.offsetTop))
+        : window.innerHeight;
+      const insets = readResolvedSafeAreas(viewportHeight);
+      const shopBottom = viewportHeight === window.innerHeight
+        ? insets.bottom : readResolvedSafeAreas(window.innerHeight).bottom;
+      const appStyle = document.documentElement.style;
+      appStyle.setProperty("--app-layout-safe-bottom", shopBottom);
+      if (isIosHomeScreen && viewportHeight > 0) {
+        appStyle.setProperty("--app-viewport-height", `${viewportHeight}px`);
+      }
       const topHidden = shell.classList.contains("is-archive-fs") || shell.classList.contains("is-video-fs");
       const frameTop = topHidden ? insets.top : "0px";
       for (const frame of [frameTv, frameRadio, frameShop, frameArchive, frameWire, frameNow]) {
-        const style = frame?.contentDocument?.documentElement?.style;
-        if (!style) continue;
+        const root = frame?.contentDocument?.documentElement;
+        if (!root) continue;
+        const style = root.style;
         style.setProperty("--app-safe-top", frameTop);
         style.setProperty("--app-safe-top-inset", insets.top);
         style.setProperty("--app-safe-right", insets.right);
-        style.setProperty("--app-safe-bottom", insets.bottom);
+        style.setProperty("--app-safe-bottom", frame === frameShop ? shopBottom : insets.bottom);
         style.setProperty("--app-safe-left", insets.left);
+        if (isIosHomeScreen && frame !== frameShop) {
+          root.setAttribute("data-app-home-screen", "");
+          style.setProperty("--app-viewport-bottom-inset", insets.bottom);
+        }
       }
       if (shell.classList.contains("is-video-fs")) {
         const tvStyle = frameTv.contentDocument?.documentElement?.style;
@@ -989,6 +1010,8 @@
     }
     window.addEventListener("resize", syncAllFrameSafeAreas);
     window.addEventListener("orientationchange", syncAllFrameSafeAreas);
+    window.addEventListener("pageshow", syncAllFrameSafeAreas);
+    if (isIosHomeScreen) window.visualViewport?.addEventListener("resize", syncAllFrameSafeAreas);
     syncAllFrameSafeAreas();
 
     // Fullscreen request from TV or Archive inside the card (CSS fullscreen always, native fullscreen as a bonus)

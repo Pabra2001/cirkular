@@ -1139,6 +1139,11 @@ html.app-embedded .catalog-strip {
     gap: clamp(12px, 2vw, 22px) !important;
   }
 }
+html.app-embedded[data-app-home-screen] .catalog-stage {
+  grid-template-rows: minmax(0, 1fr) auto !important;
+  align-content: stretch !important;
+  padding-bottom: calc(6px + var(--app-viewport-bottom-inset)) !important;
+}
 html:not(.app-embedded) .catalog-stage {
   gap: clamp(1.4rem, 2.8svh, 2rem) !important;
 }

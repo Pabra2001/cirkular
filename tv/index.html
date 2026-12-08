@@ -27,6 +27,7 @@
       --lime: var(--cirkular-green);
       --lime-dim: rgb(var(--cirkular-green-rgb) / .42);
       --rule: 1px solid rgb(var(--cirkular-green-rgb) / .55);
+      --tv-drawer-inset: var(--app-viewport-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px)));
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     * { box-sizing: border-box; }
@@ -625,9 +626,10 @@
         min-height: 0;
       }
       .sidebar-lower {
-        padding: 12px 16px calc(12px + max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px)));
+        padding: 12px 16px calc(12px + var(--tv-drawer-inset));
         gap: 12px;
       }
+      html[data-app-home-screen] .sidebar-lower { padding-bottom: calc(4px + var(--tv-drawer-inset)); }
       .privacy-block { display: none; }
       .fader-wrap { padding-left: 0; }
       .fader-track { height: 74px; }
@@ -678,7 +680,7 @@
     .tv-embedded .tv-get-app,
     html.mac-widget .tv-get-app { display: none !important; }
     .app-embedded #tv-grid,
-    .portfolio-embedded #tv-grid { --sidebar-h: calc(218px + max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px))); }
+    .portfolio-embedded #tv-grid { --sidebar-h: calc(218px + var(--tv-drawer-inset)); }
     @media (max-width: 820px) and (min-height: 500px), (orientation: portrait) and (max-width: 1120px) and (min-height: 500px) {
       html.app-standalone-mobile:not(.mac-widget, .portfolio-embedded) #tv-grid:not([data-drawer-resized]) {
         --sidebar-h: auto;

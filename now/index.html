@@ -1452,7 +1452,7 @@
     /* CIRKULAR.app Embedded Contract: ALWAYS centered CIRKULAR.now•, 36px bar, zero back button */
     html.app-embedded .now-shell {
       --now-safe-top: 0px;
-      --now-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px));
+      --now-safe-bottom: var(--app-viewport-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px)));
       grid-template-rows: 36px minmax(0, 1fr) calc(44px + var(--now-safe-bottom));
     }
     html.app-embedded .now-shell.is-detail-open {
