@@ -283,8 +283,8 @@
       height: 100%;
       transition: transform var(--ck-motion-slide) var(--ck-motion-ease);
     }
-    .track.is-radio { transform: translateX(-100%); }
-    .track.is-archive { transform: translateX(-200%); }
+    .track.is-archive { transform: translateX(-100%); }
+    .track.is-radio { transform: translateX(-200%); }
     .track.is-wire { transform: translateX(-300%); }
     .track.is-now { transform: translateX(-400%); }
     @media (pointer: coarse) {
@@ -294,10 +294,8 @@
       .mode-btn { width: 38px; height: 22px; }
       .mode-btn svg { width: 16px; height: 16px; }
       .mode-shop { display: grid; }
-      #frame-shop { display: block; border-radius: 18px 18px 0 0; }
-      .track.is-shop { transform: translateX(-100%); }
-      .track.is-radio { transform: translateX(-200%); }
-      .track.is-archive { transform: translateX(-300%); }
+      #frame-shop { display: block; border-radius: 18px 18px 0 0; background: var(--cirkular-green); }
+      .track.is-shop { transform: translateX(-300%); }
       .track.is-wire { transform: translateX(-400%); }
       .track.is-now { transform: translateX(-500%); }
       .widget-shell:has(.track.is-shop) .app-bar { border-bottom-color: transparent; }
@@ -443,15 +441,8 @@
 
     /* Fullscreen standalone mobile PWA mode — zero green frame, pure edge-to-edge app */
     @media (display-mode: standalone) {
-      html {
-        --app-canvas-height: var(--app-viewport-height, 100dvh);
-      }
-      html:has(.track.is-shop):not(:has(.is-shop-photo-fs)) {
-        --market-extension: var(--app-market-extension, 0px);
-        --app-canvas-height: calc(var(--app-viewport-height, 100dvh) + var(--market-extension));
-      }
       html, body {
-        height: var(--app-canvas-height);
+        height: var(--app-viewport-height, 100dvh);
         max-height: none;
         background: #050604;
         overflow: hidden;
@@ -464,14 +455,12 @@
       .page-top, .caption, .win-controls { display: none; }
       .widget-shell {
         width: 100%;
-        height: var(--app-canvas-height);
+        height: var(--app-viewport-height, 100dvh);
         border-radius: 0;
         box-shadow: none;
         transition: none;
         grid-template-rows: calc(40px + max(env(safe-area-inset-top, 0px), var(--sim-safe-top, 0px))) minmax(0, 1fr);
       }
-      .track.is-shop { height: calc(100% - var(--market-extension, 0px)); }
-      .track.is-shop #frame-shop { height: calc(100% + var(--market-extension, 0px)); }
       .app-bar { padding: max(env(safe-area-inset-top, 0px), var(--sim-safe-top, 0px)) 16px 0; }
       .mode-pills { width: 100%; justify-content: space-between; gap: 0; }
     }
@@ -570,14 +559,14 @@
           <button class="mode-btn" id="btn-tv" type="button" role="tab" aria-pressed="true" aria-label="CIRKULAR TV">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="14" rx="2.7"/><path d="M9 21h6"/></svg>
           </button>
-          <button class="mode-btn mode-shop" id="btn-shop" type="button" role="tab" aria-pressed="false" aria-label="Shop CIRKULAR marketplace">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8.5h14l1 11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5zM9 9V6a3 3 0 0 1 6 0v3"/></svg>
+          <button class="mode-btn" id="btn-archive" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Archive">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M6.5 4.5h11M10 12h4"/></svg>
           </button>
           <button class="mode-btn" id="btn-radio" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Radio">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 15.7a7.2 7.2 0 0 1 0-7.4m11.6 0a7.2 7.2 0 0 1 0 7.4M3.2 18a11 11 0 0 1 0-12m17.6 0a11 11 0 0 1 0 12"/><circle cx="12" cy="12" r="1.85" fill="currentColor" stroke="none"/></svg>
           </button>
-          <button class="mode-btn" id="btn-archive" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Archive">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M6.5 4.5h11M10 12h4"/></svg>
+          <button class="mode-btn mode-shop" id="btn-shop" type="button" role="tab" aria-pressed="false" aria-label="Shop CIRKULAR marketplace">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8.5h14l1 11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5zM9 9V6a3 3 0 0 1 6 0v3"/></svg>
           </button>
           <button class="mode-btn" id="btn-wire" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Wire">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.8h15M4.5 12h15M4.5 17.2h9"/></svg>
@@ -602,9 +591,9 @@
       <div class="deck">
         <div class="track" id="track">
           <iframe class="pane" id="frame-tv" data-loading src="about:blank" data-src="/tv/?embed=app&rev=drawer-rise" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
-          <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
-          <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
+          <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
+          <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-wire" src="about:blank" title="CIRKULAR Wire"></iframe>
           <iframe class="pane" id="frame-now" src="about:blank" title="CIRKULAR Now"></iframe>
         </div>
@@ -870,7 +859,7 @@
         }
       }
       if (isShop && !shopLoaded) {
-        frameShop.src = "/marketplace/?embed=1&rev=shared-search";
+        frameShop.src = "/marketplace/?embed=1&rev=rounded-panel";
         shopLoaded = true;
       }
       if (isArchive) {
@@ -983,14 +972,9 @@
       }
       const viewportHeight = shopKeyboardLayout?.height ?? visualHeight;
       const insets = readResolvedSafeAreas(viewportHeight);
-      const marketExtension = isIosHomeScreen && insets.insetIsOutsideViewport
-        && !shell.classList.contains("is-shop-photo-fs") ? screen.height - viewportHeight : 0;
-      const shopBottom = marketExtension > 0
-        ? getComputedStyle(safeAreaProbe).paddingBottom
-        : viewportHeight === window.innerHeight ? insets.bottom : readResolvedSafeAreas(window.innerHeight).bottom;
+      const shopInsets = viewportHeight === window.innerHeight ? insets : readResolvedSafeAreas(window.innerHeight);
       if (isIosHomeScreen && viewportHeight > 0) {
         appStyle.setProperty("--app-viewport-height", `${viewportHeight}px`);
-        appStyle.setProperty("--app-market-extension", `${marketExtension}px`);
       }
       const topHidden = shell.matches(".is-archive-fs, .is-video-fs, .is-shop-photo-fs");
       const frameTop = topHidden ? insets.top : "0px";
@@ -1001,8 +985,11 @@
         style.setProperty("--app-safe-top", frameTop);
         style.setProperty("--app-safe-top-inset", insets.top);
         style.setProperty("--app-safe-right", insets.right);
-        style.setProperty("--app-safe-bottom", frame === frameShop ? shopBottom : insets.bottom);
+        style.setProperty("--app-safe-bottom", frame === frameShop ? shopInsets.bottom : insets.bottom);
         style.setProperty("--app-safe-left", insets.left);
+        if (frame === frameShop) {
+          root.toggleAttribute("data-app-bottom-outside", isIosHomeScreen && Boolean(shopInsets.insetIsOutsideViewport));
+        }
         if (isIosHomeScreen && frame !== frameShop) {
           root.setAttribute("data-app-home-screen", "");
           style.setProperty("--app-viewport-bottom-inset", insets.bottom);

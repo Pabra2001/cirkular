@@ -69,9 +69,9 @@ async function run() {
     await page.goto(origin + '/app/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !window.__ckAppIntroActive);
     assert.deepEqual(await page.locator('.mode-btn').evaluateAll(buttons => buttons.map(button => button.id)),
-      ['btn-tv', 'btn-shop', 'btn-radio', 'btn-archive', 'btn-wire', 'btn-now']);
+      ['btn-tv', 'btn-archive', 'btn-radio', 'btn-shop', 'btn-wire', 'btn-now']);
     await selectTab('shop');
-    assert.equal(await visiblePaneLeft('shop'), 0, 'The second tab displays Marketplace');
+    assert.equal(await visiblePaneLeft('shop'), 0, 'The fourth tab displays Marketplace');
     const input = page.frameLocator('#frame-shop').locator('#sourcing-input');
     await input.waitFor();
     assert.deepEqual(await bottomPixel(), lime, 'Full-height Marketplace reaches the bottom pixel');
@@ -96,16 +96,37 @@ async function run() {
     assert.deepEqual(await bottomPixel(), lime, 'Returning to Marketplace restores the lime bottom edge');
     await page.evaluate(() => Object.defineProperty(screen, 'height', {value: innerHeight + 47, configurable: true}));
     await setGap(0);
-    const phoneEdge = await page.locator('#frame-shop').evaluate(frame => ({
-      panelBottom: Math.round(frame.getBoundingClientRect().bottom),
-      screenBottom: screen.height,
-      bottomInset: frame.contentDocument.documentElement.style.getPropertyValue('--app-safe-bottom'),
-    }));
-    assert.equal(phoneEdge.panelBottom, phoneEdge.screenBottom, 'Marketplace uses the full phone height when iOS subtracts the top inset');
-    assert.equal(phoneEdge.bottomInset, '34px', 'The Marketplace content clears the home indicator');
-    await selectTab('radio');
-    assert.equal(await page.locator('#frame-radio').evaluate(frame => Math.round(frame.getBoundingClientRect().bottom) - innerHeight), 0);
-    console.log('Marketplace bottom edge passed at full height, with a 34px gap, after keyboard dismissal, and after returning from Radio. Tab order and the iPhone home indicator space passed.');
+    const measurePhone = () => page.evaluate(() => {
+      const frame = document.querySelector('#frame-shop');
+      const root = frame.contentDocument.documentElement;
+      const deck = frame.closest('.deck').getBoundingClientRect();
+      return {
+        deck: Math.round(deck.height),
+        viewport: innerHeight,
+        frameBottom: Math.round(frame.getBoundingClientRect().bottom),
+        outside: root.hasAttribute('data-app-bottom-outside'),
+        bottomInset: root.style.getPropertyValue('--app-safe-bottom'),
+        background: getComputedStyle(frame).backgroundColor,
+      };
+    });
+    const phoneEdge = await measurePhone();
+    assert.equal(phoneEdge.frameBottom, phoneEdge.viewport, 'Marketplace content stays inside the drawable phone viewport');
+    assert.equal(phoneEdge.outside, true, 'The fixture models a native band beneath that viewport');
+    assert.equal(phoneEdge.bottomInset, '0px', 'The native band does not add a second inset to the page');
+    assert.equal(phoneEdge.background, 'rgb(172, 255, 7)', 'An unloaded Marketplace pane has the same lime backing as its page');
+    for (const from of ['tv', 'radio']) {
+      await selectTab(from);
+      assert.equal(await visiblePaneLeft(from), 0);
+      const outgoing = await measurePhone();
+      await page.locator('#btn-shop').evaluate(button => button.click());
+      const incoming = await measurePhone();
+      assert.equal(incoming.deck, outgoing.deck, `${from} to Marketplace keeps the deck height when the slide starts`);
+      assert.equal(incoming.frameBottom, outgoing.frameBottom, `${from} to Marketplace keeps the same pane bottom`);
+      await page.waitForFunction(() => !document.querySelector('.track').getAnimations().length);
+      assert.equal(await visiblePaneLeft('shop'), 0);
+    }
+    assert.deepEqual(await bottomPixel(), lime);
+    console.log('Marketplace bottom edge passed at full height, below the visual viewport, after keyboard dismissal, and during TV and Radio slides. The fourth tab opens Marketplace.');
   } finally {
     await browser.close();
   }
