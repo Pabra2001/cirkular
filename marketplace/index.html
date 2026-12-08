@@ -408,16 +408,17 @@
 
     #sourcing-form .search-entry {
       --search-button-width: 44px;
+      --search-inset: 2px;
       --search-end-padding: 8px;
       padding-inline-end: var(--search-end-padding);
     }
 
     #sourcing-form .search-entry::before {
-      inset-block: 2px;
-      inset-inline-end: var(--search-end-padding);
+      inset-block: var(--search-inset);
+      inset-inline-end: var(--search-inset);
       inset-inline-start: calc(100% - var(--search-end-padding) - var(--search-button-width));
       visibility: visible;
-      transition: inset-inline-start var(--search-wipe) ease, inset-inline-end var(--search-wipe) ease;
+      transition: inset-inline-start var(--search-wipe) ease;
     }
 
     #sourcing-form .search-submit {
@@ -432,20 +433,25 @@
       transition: none;
     }
 
+    #sourcing-form .photo-search {
+      --search-ink-delay: calc(var(--search-wipe) / 8);
+      transition: color 0s calc(var(--search-wipe) * .8);
+    }
+
     #sourcing-form .search-entry:is(:focus-within, :has(input:not(:placeholder-shown)))::before,
-    #sourcing-form[data-searching] .search-entry::before { inset-inline: 2px; }
+    #sourcing-form[data-searching] .search-entry::before { inset-inline-start: var(--search-inset); }
 
     #sourcing-form .search-entry:is(:focus-within, :has(input:not(:placeholder-shown))) :is(input, .photo-search),
     #sourcing-form[data-searching] :is(input, .photo-search) {
       color: var(--search-black);
-      transition: color 0s var(--search-wipe);
+      transition: color 0s var(--search-ink-delay, var(--search-wipe));
     }
 
     @media (hover: hover) {
-      #sourcing-form .search-entry:hover::before { inset-inline: 2px; }
+      #sourcing-form .search-entry:hover::before { inset-inline-start: var(--search-inset); }
       #sourcing-form .search-entry:hover :is(input, .photo-search) {
         color: var(--search-black);
-        transition: color 0s var(--search-wipe);
+        transition: color 0s var(--search-ink-delay, var(--search-wipe));
       }
     }
 
@@ -629,19 +635,6 @@
         background: transparent;
       }
 
-      .mp-embedded[data-market-landing] #sourcing-form,
-      .mp-embedded[data-market-landing] #sourcing-form .search-entry {
-        background: transparent;
-      }
-
-      .mp-embedded[data-market-landing] #sourcing-form .search-entry {
-        box-shadow: inset 0 0 0 2px var(--search-black);
-      }
-
-      .mp-embedded[data-market-landing] #sourcing-form :is(input, .photo-search, .search-submit) {
-        color: var(--search-black);
-      }
-      .mp-embedded[data-market-landing] #sourcing-form input::placeholder { color: #55584d; }
       .mp-embedded[data-market-landing] #marketplace-results:not(:has(.listing-carousel, .product-detail)) {
         display: none;
       }
@@ -661,6 +654,12 @@
       .mp-embedded .market-header .market-search {
         width: 100%;
         padding: 0;
+      }
+
+      .mp-embedded #sourcing-form .search-entry {
+        --search-inset: 5px;
+        --search-end-padding: var(--search-inset);
+        padding-block: var(--search-inset);
       }
 
       .mp-embedded .market-search .search-field input { font-size: 16px; }
