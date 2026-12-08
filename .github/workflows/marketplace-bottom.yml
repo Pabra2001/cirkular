@@ -1,0 +1,26 @@
+name: Marketplace bottom edge
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  marketplace-bottom:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/cirkular-browser" --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/cirkular-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Test the iPhone Marketplace bottom edge
+        run: NODE_PATH="$RUNNER_TEMP/cirkular-browser/node_modules" node tests/marketplace-bottom.cjs
