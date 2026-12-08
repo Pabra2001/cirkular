@@ -615,9 +615,12 @@
       html:not(.mp-embedded) .market-frame:has(.product-detail) .market-header {
         position: absolute;
         inset-block-start: 0;
-        inset-inline: var(--market-gutter);
+        inset-inline: 0 auto;
+        inline-size: var(--market-gutter);
+        min-inline-size: max-content;
+        justify-items: center;
         margin: 0;
-        padding-block: 0;
+        padding: 0 8px;
         pointer-events: none;
       }
 
