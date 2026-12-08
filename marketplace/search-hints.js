@@ -12,27 +12,23 @@ const suggestions = [
 ];
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const measure = document.createElement('canvas').getContext('2d');
 
 for (const field of document.querySelectorAll('.market-search .search-field')) {
   const input = field.querySelector('input');
   const clear = field.querySelector('.search-clear');
+  const hint = field.querySelector('.search-hint');
+  const hintText = hint?.querySelector('.search-hint-text');
+  if (!hintText) continue;
   let examples = [];
   let example = 0;
   let length = 0;
   let deleting = true;
   let timer;
-  let textWidth;
-  let caretStart;
-  let availableWidth;
-  let centered;
 
   function setHint(value) {
     const text = value.trimEnd();
     input.placeholder = text || '\u00a0';
-    const width = textWidth(text);
-    const centerOffset = centered ? (availableWidth - width) / 2 : 0;
-    field.style.setProperty('--hint-caret-left', `${caretStart + centerOffset + width + 2}px`);
+    hintText.textContent = text;
   }
 
   clear.addEventListener('click', () => {
@@ -69,22 +65,23 @@ for (const field of document.querySelectorAll('.market-search .search-field')) {
       return;
     }
     const style = getComputedStyle(input);
-    const hint = getComputedStyle(input, '::placeholder');
-    const spacing = parseFloat(hint.letterSpacing) || 0;
-    caretStart = parseFloat(style.paddingInlineStart);
-    centered = style.textAlign === 'center';
-    availableWidth = input.clientWidth - caretStart - parseFloat(style.paddingInlineEnd);
-    const font = `${hint.fontStyle} ${hint.fontWeight} ${hint.fontSize} ${hint.fontFamily}`;
-    textWidth = text => {
-      measure.font = font;
-      return measure.measureText(text).width + spacing * text.length;
+    const placeholder = getComputedStyle(input, '::placeholder');
+    const availableWidth = input.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
+    Object.assign(hint.style, {
+      paddingInlineStart: style.paddingInlineStart,
+      paddingInlineEnd: style.paddingInlineEnd,
+      font: `${placeholder.fontStyle} ${placeholder.fontWeight} ${placeholder.fontSize}/${placeholder.lineHeight} ${placeholder.fontFamily}`,
+      letterSpacing: placeholder.letterSpacing,
+      justifyContent: style.textAlign === 'center' ? 'center' : 'flex-start',
+    });
+    const fits = text => {
+      hintText.textContent = text;
+      return parseFloat(getComputedStyle(hintText).width) <= availableWidth - 4;
     };
-    const fits = text => textWidth(text) <= availableWidth - 4;
     examples = suggestions.map(variants => variants.find(fits)).filter(Boolean);
     example = 0;
     length = examples[0]?.length ?? 0;
     deleting = true;
-    field.style.setProperty('--hint-caret-height', `${parseFloat(hint.fontSize) * .85}px`);
     field.toggleAttribute('data-hint-caret', examples.length > 0);
     setHint(examples[0] || '');
     if (examples.length && !reducedMotion.matches) timer = setTimeout(tick, 2200);
