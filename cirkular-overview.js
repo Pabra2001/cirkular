@@ -1183,15 +1183,31 @@
           syncBoardFullHeight(sat.id, iframe);
         }
       };
-      iframe.addEventListener("load", () => {
-        if (!iframe.isConnected || iframe.contentDocument?.URL === "about:blank") return;
+      function revealBoard() {
+        const doc = iframe.contentDocument;
+        if (!iframe.isConnected || !doc?.body || doc.URL === "about:blank") return;
         board.classList.add("is-loaded");
         iframe.contentWindow?.postMessage({ type: "ck-shell-state", visible: isOpen && !isEntering }, location.origin);
         if (sat.fullLength) {
           syncHeight();
           setTimeout(syncHeight, 700);
         }
-      });
+      }
+      iframe.addEventListener("load", revealBoard);
+
+      // The iframe's load event can wait for images, streams, and nested frames.
+      // Attach to the new document as soon as navigation commits.
+      const deadline = performance.now() + mountDelay + 10000;
+      function watchDocument() {
+        if (!iframe.isConnected || board.classList.contains("is-loaded")) return;
+        const doc = iframe.contentDocument;
+        if (doc && doc.URL !== "about:blank") {
+          doc.addEventListener("DOMContentLoaded", revealBoard, { once: true });
+          if (doc.readyState !== "loading") revealBoard();
+        } else if (performance.now() < deadline) {
+          setTimeout(watchDocument, 100);
+        }
+      }
 
       if (mountDelay) {
         setTimeout(() => { if (iframe.isConnected) iframe.src = sat.embedSrc; }, mountDelay);
@@ -1199,6 +1215,7 @@
         iframe.src = sat.embedSrc;
       }
       stage.appendChild(iframe);
+      watchDocument();
       if (sat.fullLength) {
         setTimeout(syncHeight, 450);
         setTimeout(syncHeight, 1300);
