@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="../transitions.css?rev=canvas-12">
   <script src="../cirkular-nav.js?rev=10"></script>
   <script defer src="https://prnce.pages.dev/cirkular-product/data/live_index.js"></script>
-  <script type="module" src="/marketplace/app.js?rev=solid-photo-icon"></script>
+  <script type="module" src="/marketplace/app.js?rev=independent-photo-viewer"></script>
 <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-search.css?rev=matched-caret-inset">
 <script type="module" src="/marketplace/search-hints.js?rev=inline-caret"></script>
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-gestures.css?rev=1">
@@ -641,10 +641,16 @@
         pointer-events: none;
       }
 
-      html:not(.mp-embedded) main:has(.product-detail):hover:not(:has(.product-detail:hover, .photo-dialog[open])) .market-header .back-arrow,
+      html:not(.mp-embedded) main:not([data-listing-entry]):has(.product-detail):hover:not(:has(.product-detail:hover, .photo-dialog[open])) .market-header .back-arrow,
       html:not(.mp-embedded) main:has(.product-detail) .market-header .back-arrow:focus-visible {
         opacity: 1;
         pointer-events: auto;
+      }
+
+      html:not(.mp-embedded) main[data-listing-entry] .market-header .back-arrow:not(:focus-visible) {
+        opacity: 0;
+        pointer-events: none;
+        transition: none;
       }
     }
 
@@ -905,6 +911,8 @@
 
     .photo-expand.photo-open[data-photo-ink="black"] { color: #000; }
     .photo-expand.photo-open:not([data-photo-ink]) { background: var(--black, #0b0d08); }
+    .result-media > .result-photo,
+    .product-photo > img { cursor: zoom-in; }
 
     .photo-dialog .result-thumbs { scrollbar-width: none; }
     .photo-dialog .result-thumbs::-webkit-scrollbar { display: none; }

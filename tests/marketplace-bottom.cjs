@@ -17,7 +17,11 @@ async function run() {
         return route.fulfill({ contentType: 'text/css', body: `
           .product-photo { position: relative; margin: 0; width: 100%; height: 180px; }
           .product-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+          .result-photo { display: block; width: 100%; height: 96px; object-fit: cover; }
           .photo-expand { position: absolute; right: 10px; bottom: 10px; display: grid; width: 44px; height: 44px; place-items: center; }
+          .result-thumbs:not([hidden]) { display: flex; gap: 7px; }
+          .result-thumbs button { flex: 0 0 44px; height: 44px; padding: 0; }
+          .result-thumbs img { width: 100%; height: 100%; object-fit: cover; }
         ` });
       }
       if (url.origin !== origin) return route.abort();
@@ -33,6 +37,7 @@ async function run() {
           id: `ebay-v1|92018260442${index}|0`,
           title, price: 150 + index, brand: 'Kapital', marketplace: 'eBay', shipsFrom: 'JP', shipsTo: 'US',
           image: `${origin}/fixture-photo.svg?photo=${index}`,
+          images: [`${origin}/fixture-photo.svg?photo=${index}-alternate`],
           url: `https://www.ebay.com/itm/92018260442${index}`,
         }));
         return route.fulfill({ json: { listings } });
@@ -188,9 +193,18 @@ async function run() {
       assert.equal(stroke, ink === 'black' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)');
     }
     console.log('All four photo arrows share the same black or white stroke.');
-    await expand.click();
+    const listingThumbnails = shop.locator('.product-detail .result-thumbs button');
+    await listingThumbnails.nth(1).click();
+    const originalPhoto = await hero.getAttribute('src');
+    await hero.tap();
     const photo = shop.getByRole('dialog', { name: 'Full listing photo' });
     await photo.waitFor();
+    const fullscreenImage = photo.locator(':scope > img');
+    assert.equal(await fullscreenImage.getAttribute('src'), originalPhoto);
+    await photo.getByRole('button', { name: 'Photo 1', exact: true }).tap();
+    assert.notEqual(await fullscreenImage.getAttribute('src'), originalPhoto);
+    assert.equal(await hero.getAttribute('src'), originalPhoto, 'Fullscreen leaves the listing photo unchanged');
+    assert.equal(await listingThumbnails.nth(1).getAttribute('aria-pressed'), 'true');
     const edge = await photo.evaluate(dialog => {
       const child = getComputedStyle(dialog, '::backdrop');
       return {
@@ -208,6 +222,11 @@ async function run() {
     await photo.getByRole('button', { name: 'Close full photo' }).click();
     await page.locator('.widget-shell.is-shop-photo-fs').waitFor({ state: 'hidden' });
     assert.deepEqual(await bottomPixel(), lime, 'Closing the photo restores the Marketplace edge');
+    await expand.click();
+    await photo.waitFor();
+    assert.equal(await fullscreenImage.getAttribute('src'), originalPhoto);
+    await photo.getByRole('button', { name: 'Close full photo' }).click();
+    console.log('Tapping the listing photo opens fullscreen. Fullscreen thumbnails leave the listing photo and selection intact.');
     await back.click();
     await shop.getByRole('search').waitFor();
     await shop.getByRole('link', { name: /View listing/ }).first().waitFor();
