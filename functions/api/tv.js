@@ -88,9 +88,18 @@ async function fetchJson(url, timeoutMs = 4200) {
   }
 }
 
+// The series synopsis identifies the rivalry as the premise of these shorts.
+// https://press.wbd.com/sg/media-release/cartoon-network/wbd-unveils-new-tom-and-jerry-series-set-asia
+const ARCHIVE_THEME_OVERRIDES = new Map([
+  ["tom-and-jerry-in-singapore", "RIVALRY"],
+  ["t-js-ep.-02-skys-the-limit", "RIVALRY"],
+  ["tj-singapore-special-shorts", "RIVALRY"]
+]);
+
+// Match what a synopsis or subject heading says the work explores, across story and form.
 const THEMES_BY_CONTENT = [
   ["DOUBLING", /\b(?:doppelg[aä]ngers?|double identity|split identity|mirror images?|twins?)\b/gi],
-  ["MEMORY", /\b(?:memor(?:y|ies)|remember(?:ing|s)?|recollections?|amnesia|flashbacks?)\b/gi],
+  ["MEMORY", /\b(?:memor(?:y|ies|ia|oire)|remember(?:ing|s)?|recollections?|amnesia|flashbacks?)\b/gi],
   ["DESIRE", /\b(?:desire[sd]?|longing|lust|yearning|obsession|unrequited)\b/gi],
   ["DISPLACEMENT", /\b(?:displacement|exiles?|exiled|refugees?|diasporas?|forced migration)\b/gi],
   ["ALIENATION", /\b(?:alienation|loneliness|isolation|estrangement|solitude)\b/gi],
@@ -99,7 +108,7 @@ const THEMES_BY_CONTENT = [
   ["SURVEILLANCE", /\b(?:surveillance|panopticon|voyeurism|spying|being watched|wiretap)\b/gi],
   ["GRIEF", /\b(?:grief|mourning|bereavement|widowhood|grieving)\b/gi],
   ["MORTALITY", /\b(?:mortality|death|dying|afterlife|impermanence)\b/gi],
-  ["IDENTITY", /\b(?:identit(?:y|ies)|selfhood|self[- ]portraits?|belonging|assimilation)\b/gi],
+  ["IDENTITY", /\b(?:identit(?:y|ies|e|ad)|selfhood|self[- ]portraits?|assimilation)\b/gi],
   ["RITUAL", /\b(?:rituals?|ceremonies|sacraments?|devotion|pilgrimages?)\b/gi],
   ["KINSHIP", /\b(?:kinship|motherhood|fatherhood|parenthood|familial|family bonds?)\b/gi],
   ["SPIRITUALITY", /\b(?:spirituality|spiritual practices?|religious devotion|transcendence)\b/gi],
@@ -110,7 +119,7 @@ const THEMES_BY_CONTENT = [
   ["METAMORPHOSIS", /\b(?:metamorphosis|metamorphoses|mutations?|transfigurations?|morphing)\b/gi],
   ["DISTORTION", /\b(?:distort(?:ed|ion|ions|ing)|warped|warping|deformation)\b/gi],
   ["INTERFERENCE", /\b(?:interference|signal noise|feedback loops?|cross[- ]talk)\b/gi],
-  ["ILLUSION", /\b(?:illusions?|perceptual|misperception|hallucinations?|optical tricks?)\b/gi],
+  ["ILLUSION", /\b(?:illusions?|misperception|hallucinations?|optical tricks?)\b/gi],
   ["REPETITION", /\b(?:repetition|repeating patterns?|repeated gestures?|cycles? of repetition)\b/gi],
   ["GEOMETRY", /\b(?:geometry|geometric forms?|symmetry|tessellation|geometric patterns?)\b/gi],
   ["RHYTHM", /\b(?:rhythms?|rhythmic|syncopation|polyrhythms?)\b/gi],
@@ -118,63 +127,80 @@ const THEMES_BY_CONTENT = [
   ["AFTERIMAGES", /\b(?:afterimages?|optography|retinal images?|visual persistence)\b/gi],
   ["LUMINOSITY", /\b(?:luminosity|luminous|light and shadow|phosphorescence)\b/gi],
   ["DREAMING", /\b(?:dreams?|dreaming|dreamlike|nightmares?|oneiric|subconscious)\b/gi],
+  ["RIVALRY", /\b(?:rivalr(?:y|ies)|arch[- ]rivals?|cat[- ]and[- ]mouse|rivalite|rivalidad)\b/gi],
+  ["MISCHIEF", /\b(?:mischief|practical jokes?|comic sabotage|playful trickery)\b/gi],
+  ["PLAY", /\b(?:playfulness|rules of play|make[- ]believe|pretend play|jeu d'enfance)\b/gi],
+  ["CONFINEMENT", /\b(?:confinement|imprisonment|captivity|solitary confinement|trapped in a room)\b/gi],
+  ["BELONGING", /\b(?:belonging|finding community|feeling at home|search for a home|sentiment d'appartenance)\b/gi],
+  ["HOMECOMING", /\b(?:homecoming|returns? to (?:the|their|her|his) hometown|return from exile|returns? home after)\b/gi],
+  ["SOLIDARITY", /\b(?:solidarity|solidarite|solidaridad|solidariedade|mutual aid|collective action)\b/gi],
+  ["CARE", /\b(?:caregiving|care work|looking after one another|caring for (?:an aging parent|the sick))\b/gi],
+  ["INTIMACY", /\b(?:intimacy|intimite|intimidad|emotional closeness|physical closeness|tenderness)\b/gi],
+  ["ROMANCE", /\b(?:romance|courtship|follies of love|falling in love|romantic relationships?)\b/gi],
+  ["INHERITANCE", /\b(?:inheritance|intergenerational|family legacy|passed down through generations)\b/gi],
+  ["ABSENCE", /\b(?:absence|vanishing presence|empty rooms? left behind|conspicuous absence)\b/gi],
+  ["WAITING", /\b(?:waiting|anticipation|time spent waiting|waiting for someone who never comes)\b/gi],
+  ["BORDERS", /\b(?:border crossings?|border regimes?|checkpoints?|contested borders?|fronteras?)\b/gi],
+  ["COLONIALISM", /\b(?:colonialism[oe]?|decolonisation|decolonization|colonial rule|colonial violence|settler colonialism)\b/gi],
+  ["CENSORSHIP", /\b(?:censorship|censure|censura|banned by the state|suppression of speech|state censorship)\b/gi],
+  ["PROPAGANDA", /\b(?:propaganda|manufactured consent|wartime messaging|state messaging)\b/gi],
+  ["DISSENT", /\b(?:dissent|dissidence|disidencia|acts of defiance|refusal to comply)\b/gi],
+  ["GENTRIFICATION", /\b(?:gentrificacion|gentrification|displacement of tenants|demolition of public housing)\b/gi],
+  ["EXTRACTION", /\b(?:resource extraction|strip mining|clear[- ]cut logging|extractivism|extractivismo)\b/gi],
+  ["ECOLOGY", /\b(?:ecology|ecologia|ecologie|ecosystems?|ecological interdependence|more[- ]than[- ]human worlds?)\b/gi],
+  ["EXTINCTION", /\b(?:extinction|extincion|disappearance of a species|last surviving population)\b/gi],
+  ["REPAIR", /\b(?:repair|mending|repairing broken objects|visible mending|acts of repair)\b/gi],
+  ["HANDWORK", /\b(?:handwork|manual craft|hand[- ]woven textiles?|weaving by hand|hand[- ]stitched)\b/gi],
+  ["MACHINERY", /\b(?:machinery|automated assembly|assembly lines?|mechanisation|mechanization|industrial machines?)\b/gi],
+  ["COLLAGE", /\b(?:collages?|found[- ]footage montage|cut[- ]up technique|photomontages?)\b/gi],
+  ["CHOREOGRAPHY", /\b(?:choreograph(?:y|ic|ed)|coreografia|movement scores?|movement in unison|gestural scores?)\b/gi],
+  ["DURATION", /\b(?:duration|durational|long takes?|real[- ]time observation|time passing in a single shot)\b/gi],
+  ["ATTENTION", /\b(?:attention|sustained looking|close observation|trained attention|ways of looking)\b/gi],
+  ["SILENCE", /\b(?:silence|silencio|enforced silence|wordlessness|silence as a form)\b/gi],
+  ["LISTENING", /\b(?:listening|deep listening|acoustic attention|active listening|listening practices?)\b/gi],
+  ["TRANSLATION", /\b(?:translation|traduccion|traducao|mistranslation|untranslatability|between languages)\b/gi],
+  ["EMBODIMENT", /\b(?:embodiment|bodily autonomy|physical agency|bodily memory|lived experience of the body)\b/gi],
+  ["DISGUISE", /\b(?:disguises?|masquerades?|costume as camouflage|concealing (?:one's|their) identity)\b/gi],
+  ["GRAVITY", /\b(?:gravity|weightlessness|suspended bodies|defying gravity|microgravity)\b/gi],
+  ["SCALE", /\b(?:changes? of scale|shifts? in scale|miniatures against|sense of scale|microscopic worlds?)\b/gi],
+  ["EROSION", /\b(?:erosion|eroding landscapes?|coastal loss|wearing away of|weathering and decay)\b/gi],
 ];
 
-function themeFor({ id, tag, title, subjects, description }) {
-  if (tag) return tag;
-  const curated = FALLBACK_CHANNELS.find((channel) => channel.id.toLowerCase() === id.toLowerCase());
+function normalizeClues(text = "") {
+  return text.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[’‘]/g, "'").replace(/[‐‑–—]/g, "-");
+}
+
+function themeFor({ id, sourceTitle, title, subjects, description }) {
+  const key = id.toLowerCase();
+  const curated = FALLBACK_CHANNELS.find((channel) => channel.id.toLowerCase() === key);
   if (curated) return curated.tag;
+  const override = ARCHIVE_THEME_OVERRIDES.get(key);
+  if (override) return override;
+
+  const name = normalizeClues(sourceTitle || title);
+  const topics = normalizeClues(subjects).split(/[;,|]/).map((topic) => topic.trim());
+  const synopsis = normalizeClues(description)
+    .split(/\b(?:content list|footage sources|music credits|soundtrack credits)\b/i, 1)[0]
+    .replace(/\bin (?:loving )?memory of[^.!?;]*/gi, "")
+    .replace(/\blabou?r of love\b/gi, "");
+  const framing = synopsis.match(/\b(?:about|explor(?:e[sd]?|ing)|examin(?:e[sd]?|ing)|meditation on|study of|themes? of|(?:s')?interroge|aborde|trata de|reflexion sobre)\s+[^.!?;]{1,96}/gi) || [];
 
   let theme = "";
   let bestScore = 0;
   for (const [word, pattern] of THEMES_BY_CONTENT) {
-    const score = Number(Boolean(title?.match(pattern))) * 2
-      + Number(Boolean(subjects?.match(pattern))) * 3
-      + Math.min(description?.match(pattern)?.length || 0, 3) * 2;
+    const inTitle = Boolean(name.match(pattern));
+    const inSubjects = topics.some((topic) => topic.match(pattern)?.some((clue) => clue.length === topic.length || clue.includes(" ")));
+    const framed = framing.some((clause) => clause.match(pattern));
+    const mentions = new Set(synopsis.toLowerCase().match(pattern));
+    const distinctPhrase = [...mentions].some((clue) => clue.includes(" "));
+    if (!inSubjects && !framed && !distinctPhrase && mentions.size < 2 && !(inTitle && mentions.size)) continue;
+    const score = Number(inTitle) * 2 + Number(inSubjects) * 4 + Number(framed) * 5 + Math.min(mentions.size, 3) * 2;
     if (score > bestScore) {
       bestScore = score;
       theme = word;
     }
   }
   return theme;
-}
-
-const KEYWORD_PATTERN = /\p{L}[\p{L}\p{M}]*(?:[-'’]\p{L}[\p{L}\p{M}]*)*/gu;
-const KEYWORD_STOPWORDS = new Set((
-  "about above across after all also among and another are around before being below between but can could did does during each " +
-  "for from had has have here how into its just made may more most much new not now off one only other our out over said see she " +
-  "some than that the their them then there these they this those through too two under until upon use used using very was were " +
-  "what when where which while who will with would you your " +
-  "animation animated archive archival art arthouse auteur avant avant-garde case category cinema cinematic clip collection " +
-  "content copy credits digital edition experimental feature features file film filmmaker filmmaking films footage format french full " +
-  "gallery genre grade internet language medium media minutes movie movies original part produced public release restored " +
-  "scan screening short shorts silent source student subtitles test title transfer underground unknown uncredited untitled upload " +
-  "version video videos visual work works year years"
-).split(" "));
-
-function filmmakerKeyword({ creator, rawCreator }) {
-  const credit = Array.isArray(rawCreator) ? rawCreator[0] : creator;
-  // Archive credits can be written as either "Surname, Given name" or "Given name Surname".
-  const name = String(credit || "").normalize("NFC").split(/[,;]/, 1)[0].trim();
-  if (name && !/^(?:unknown\b|uncredited\b|anonymous\b|n\/a$|none$|not (?:available|specified)$)/i.test(name)) {
-    const words = name.match(KEYWORD_PATTERN);
-    if (words?.length) return words.at(-1).toUpperCase();
-  }
-  return "";
-}
-
-function detailKeyword({ sourceTitle, title, subjects, description }) {
-  const scores = new Map();
-  const fields = [[sourceTitle || title, 4], [subjects, 3], [description, 1]];
-  for (const [text, weight] of fields) {
-    const words = new Set(text?.normalize("NFC").toLowerCase().match(KEYWORD_PATTERN));
-    for (const word of words) {
-      if (word.length < 3 || word.length > 22 || word.split("-").every((part) => KEYWORD_STOPWORDS.has(part))) continue;
-      scores.set(word, (scores.get(word) || 0) + weight);
-    }
-  }
-  const [best] = [...scores].sort(([a, scoreA], [b, scoreB]) => scoreB - scoreA || b.length - a.length);
-  return best?.[0].toUpperCase() || "";
 }
 
 const MP4_CACHE = new Map();
@@ -247,7 +273,7 @@ async function queryArchiveLane(query, sourceKind, { rows = 48, maxPage = 25, so
     `https://archive.org/advancedsearch.php?q=${encodeURIComponent(query)}` +
     `&fl[]=identifier&fl[]=title&fl[]=subject&fl[]=description&fl[]=creator&fl[]=date` +
     `&rows=${rows}&page=${page}&sort[]=${encodeURIComponent(sort)}&output=json`;
-  const cacheUrl = `https://cirkular.internal/ia-tv-lane/v1/${encodeURIComponent(`${sourceKind}|${sort}|${page}|${query.slice(0, 80)}`)}`;
+  const cacheUrl = `https://cirkular.internal/ia-tv-lane/v2/${encodeURIComponent(`${sourceKind}|${sort}|${page}|${query.slice(0, 80)}`)}`;
   const cache = typeof caches !== "undefined" ? caches.default : null;
   if (cache) {
     try {
@@ -283,12 +309,10 @@ function parseArchiveDocs(docs, sourceKind) {
       id: d.identifier,
       title: String(d.title).replace(/\s+/g, " ").trim().toUpperCase().slice(0, 42),
       sourceTitle: String(d.title),
-      rawSubjects: d.subject,
-      subjects: flatten(d.subject),
-      rawCreator: d.creator,
+      subjects: Array.isArray(d.subject) ? d.subject.join("; ") : flatten(d.subject),
       creator: flatten(d.creator),
       date: String(d.date || ""),
-      description: flatten(d.description).replace(/<[^>]+>/g, " ").slice(0, 500),
+      description: flatten(d.description).replace(/<[^>]+>|https?:\/\/\S+/gi, " ").replace(/\s+/g, " ").trim().slice(0, 1800),
       sourceKind
     }));
 }
@@ -376,8 +400,7 @@ export async function onRequestGet({ request }) {
             const item = lane.shift();
             if (!item?.id) continue;
             const theme = themeFor(item);
-            const keyword = theme ? "" : filmmakerKeyword(item) || detailKeyword(item);
-            if (!theme && !keyword) continue;
+            if (!theme) continue;
             const tKey = titleStemKey(item.title);
             if (pickedIds.has(item.id) || (tKey && pickedTitles.has(tKey))) continue;
             const cKey = item.creator.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 24);
@@ -388,9 +411,9 @@ export async function onRequestGet({ request }) {
             if (cKey) creatorCounts.set(cKey, (creatorCounts.get(cKey) || 0) + 1);
 
             if (excludedIds.has(item.id)) {
-              seenOverflow.push({ ...item, theme, keyword });
+              seenOverflow.push({ ...item, theme });
             } else {
-              unseenCandidates.push({ ...item, theme, keyword });
+              unseenCandidates.push({ ...item, theme });
               progress = true;
               break;
             }
@@ -442,7 +465,6 @@ export async function onRequestGet({ request }) {
           id: num,
           identifier: c.id,
           theme: c.theme,
-          keyword: c.keyword || "",
           label: `CH.${num} / ${c.title}`,
           src: `/api/tv?id=${encodeURIComponent(c.id)}${fileParam}`
         };
