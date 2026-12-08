@@ -537,21 +537,19 @@ function installPhotoViewer() {
   const filmstrip = dialog.querySelector('.result-thumbs');
   let sourcePhoto;
   let sourceStrip;
+  let fullscreenPhotoId;
   fullPhoto.addEventListener('error', () => useListingPhotoFallback(fullPhoto));
-
-  function syncFilmstrip() {
-    if (!dialog.open) return;
-    showListingPhoto(fullPhoto, sourcePhoto.dataset.photoFallback || sourcePhoto.src, 1600);
-    fullPhoto.alt = sourcePhoto.alt;
-    filmstrip.hidden = sourceStrip.hidden || !sourceStrip.querySelector('button');
-  }
 
   function loadFilmstrip() {
     if (!dialog.open) return;
-    const buttons = [...sourceStrip.querySelectorAll('button')];
-    syncPhotoStrip(filmstrip, buttons.map(button => [button.dataset.photoId, button.querySelector('img').src]),
-      buttons.findIndex(button => button.getAttribute('aria-pressed') === 'true'));
-    syncFilmstrip();
+    const buttons = [...sourceStrip.children];
+    const selected = buttons.find(button => button.dataset.photoId === fullscreenPhotoId);
+    const active = selected || buttons.find(button => button.getAttribute('aria-pressed') === 'true');
+    syncPhotoStrip(filmstrip, buttons.map(button => [button.dataset.photoId, button.firstElementChild.src]),
+      buttons.indexOf(active));
+    filmstrip.hidden = sourceStrip.hidden || buttons.length === 0;
+    showListingPhoto(fullPhoto, selected?.firstElementChild.src || sourcePhoto.dataset.photoFallback || sourcePhoto.src, 1600);
+    fullPhoto.alt = sourcePhoto.alt;
   }
 
   function notifyPhotoFullscreen(open) {
@@ -577,10 +575,10 @@ function installPhotoViewer() {
   filmstrip.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button) return;
-    sourceStrip.children[Array.from(filmstrip.children).indexOf(button)].click();
+    fullscreenPhotoId = button.dataset.photoId;
     filmstrip.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
     button.setAttribute('aria-pressed', 'true');
-    syncFilmstrip();
+    showListingPhoto(fullPhoto, button.firstElementChild.src, 1600);
   });
   const updateContrast = new Map();
   photoContrastObserver = new ResizeObserver(entries => {
@@ -622,16 +620,21 @@ function installPhotoViewer() {
     });
     if (photo.complete && !photo.naturalWidth) useListingPhotoFallback(photo);
     if (photo.complete) loadInk();
-    button.addEventListener('click', event => {
+    const openPhoto = event => {
+      if (dialog.open) return;
       sourcePhoto = photo;
-      sourceStrip = button.closest('.result-card, .product-detail').querySelector('.result-thumbs');
       const card = button.closest('.result-card, .product-detail');
+      sourceStrip = card.querySelector('.result-thumbs');
+      fullscreenPhotoId = undefined;
       card.dispatchEvent(new Event('retrylistingphotos'));
+      if (event.currentTarget === photo) button.focus({ preventScroll: true });
       notifyPhotoFullscreen(true);
       dialog.showModal();
       loadFilmstrip();
       (event.detail ? fullPhoto : closeButton).focus({ preventScroll: true });
-    });
+    };
+    button.addEventListener('click', openPhoto);
+    photo.addEventListener('click', openPhoto);
   }
   return dialog;
 }
@@ -963,7 +966,21 @@ function jeansVariety(listings) {
 }
 
 const reduceNavigationMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const desktopListingHover = matchMedia('(min-width: 681px) and (hover: hover) and (pointer: fine)');
 let panelTransition;
+let listingEntryPointer;
+
+function clearListingEntry() {
+  listingEntryPointer = undefined;
+  delete marketplace.dataset.listingEntry;
+}
+
+marketplace.addEventListener('pointermove', event => {
+  if (!listingEntryPointer || (event.clientX === listingEntryPointer.x && event.clientY === listingEntryPointer.y)) return;
+  if (!results.querySelector('.product-detail') || panelTransition ||
+      results.getAnimations().some(animation => animation.playState === 'running')) return;
+  clearListingEntry();
+});
 
 function changeResults(update, direction) {
   panelTransition?.skipTransition();
@@ -1152,6 +1169,7 @@ async function renderLocation({ focus = false, refresh = false, motion = false, 
       loadedQuery = undefined;
       changeResults(() => {
         if (sequence !== searchSequence) return;
+        clearListingEntry();
         setListingHeader(itemId, query, byPhoto);
         form.removeAttribute('data-searching');
         results.innerHTML = '<div class="empty-panel"><div class="empty-copy"><h2>Live search is temporarily unavailable.</h2><p>Try your search again in a moment.</p></div></div>';
@@ -1200,6 +1218,7 @@ async function renderLocation({ focus = false, refresh = false, motion = false, 
     if (sequence !== searchSequence) return;
     form.removeAttribute('data-searching');
     setListingHeader(itemId, query, byPhoto);
+    if (!inDetail) clearListingEntry();
     if (inDetail) {
       lastViewedListing = selected.id;
       results.innerHTML = renderListing(selected);
@@ -1272,6 +1291,11 @@ document.addEventListener('click', event => {
     const resultsUrl = new URL(link.href);
     resultsUrl.searchParams.delete('item');
     state.returnToResults = resultsUrl.href;
+    if (desktopListingHover.matches && !document.documentElement.classList.contains('mp-embedded')) {
+      // The layout changes under the pointer. Wait for movement before treating it as hover.
+      listingEntryPointer = { x: event.clientX, y: event.clientY };
+      marketplace.dataset.listingEntry = '';
+    }
   }
   navigate(link.href, {}, state);
 });
