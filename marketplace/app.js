@@ -293,7 +293,6 @@ export function matchAndRankProducts(listings, brief) {
       ...item,
       kore,
       fitSummary: listingFitSummary(item),
-      fullKeywordMatch: coreTerms.length > 0 && matchedTerms === coreTerms.length,
       score: Math.round(score),
     });
   }
@@ -307,6 +306,7 @@ export function matchAndRankProducts(listings, brief) {
    ========================================================================== */
 
 const form = document.querySelector('#sourcing-form');
+const LISTING_LIMIT = 5;
 const input = document.querySelector('#sourcing-input');
 const photoInput = document.querySelector('#sourcing-photo');
 const photoButton = form.querySelector('.photo-search');
@@ -344,7 +344,6 @@ if (new URLSearchParams(location.search).get('typing') === 'center') form.datase
 const returnHref = back.getAttribute('href');
 const returnLabel = back.getAttribute('aria-label');
 let products = [];
-let moreProducts = [];
 let loadedQuery;
 let searchSequence = 0;
 
@@ -421,21 +420,24 @@ function listingName(item) {
   return (title || item.title).split(/\s+/).slice(0, 7).join(' ').replace(/[\s(\[,:;–—-]+$/, '');
 }
 
+const photoExpandPath = 'M4 4l6 6m4 4 6 6M20 4l-6 6m-4 4-6 6M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5';
 const photoExpandButton = `<button type="button" class="photo-expand" aria-label="Expand listing photo">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true">
-              <path d="M4 4l6 6m4 4 6 6M20 4l-6 6m-4 4-6 6M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-linejoin="round" aria-hidden="true">
+              <path d="${photoExpandPath}" stroke="#0b0d08" stroke-width="4" stroke-linecap="round"/>
+              <path d="${photoExpandPath}" stroke="currentColor" stroke-width="2"/>
             </svg>
           </button>`;
 const photoThumbnails = `<div class="result-thumbs" role="group" aria-label="Listing photos" hidden></div>`;
 const photoDialog = `<dialog class="photo-dialog" aria-label="Full listing photo">
-      <button type="button" class="photo-expand" aria-label="Close full photo" autofocus>×</button>
-      <img alt="">
+      <img alt="" tabindex="-1">
+      <button type="button" class="photo-expand" aria-label="Close full photo">×</button>
       ${photoThumbnails}
     </dialog>`;
 
 function installPhotoViewer() {
   const dialog = results.querySelector('.photo-dialog');
   const fullPhoto = dialog.querySelector(':scope > img');
+  const closeButton = dialog.querySelector('.photo-expand');
   const filmstrip = dialog.querySelector('.result-thumbs');
   let sourcePhoto;
   let sourceStrip;
@@ -455,7 +457,14 @@ function installPhotoViewer() {
     syncFilmstrip();
   }
 
-  dialog.querySelector('.photo-expand').addEventListener('click', () => dialog.close());
+  function notifyPhotoFullscreen(open) {
+    if (window.parent !== window && matchMedia('(pointer: coarse)').matches) {
+      window.parent.postMessage({ type: 'ck-marketplace-photo', open }, location.origin);
+    }
+  }
+
+  closeButton.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => notifyPhotoFullscreen(false));
   dialog.addEventListener('click', event => {
     if (event.target === dialog) dialog.close();
   });
@@ -471,13 +480,15 @@ function installPhotoViewer() {
     syncFilmstrip();
   });
   for (const button of results.querySelectorAll('.result-media .photo-expand, .product-photo .photo-expand')) {
-    button.addEventListener('click', () => {
+    button.addEventListener('click', event => {
       sourcePhoto = button.parentElement.querySelector('img');
       sourceStrip = button.closest('.result-card, .product-detail').querySelector('.result-thumbs');
       const card = button.closest('.result-card, .product-detail');
       card.dispatchEvent(new Event('retrylistingphotos'));
       dialog.showModal();
+      notifyPhotoFullscreen(true);
       loadFilmstrip();
+      (event.detail ? fullPhoto : closeButton).focus({ preventScroll: true });
     });
   }
   return dialog;
@@ -708,16 +719,12 @@ function installListingGestures(track, dialog, step) {
 }
 
 function renderResults(query, byPhoto) {
-  const expanded = history.state?.expandedListings;
-  const displayed = expanded ? [...products, ...moreProducts] : products;
-  const moreCount = expanded ? 0 : moreProducts.length;
-  const dotsMarkup = displayed.length > 1 ? `<div class="listing-dots cirkular-pagination" role="group" aria-label="Browse listings">
-    ${displayed.map((item, index) => `<button type="button" aria-label="Listing ${index + 1}: ${escapeText(listingName(item))}"></button>`).join('')}
+  const dotsMarkup = products.length > 1 ? `<div class="listing-dots cirkular-pagination" role="group" aria-label="Browse listings">
+    ${products.map((item, index) => `<button type="button" aria-label="Listing ${index + 1}: ${escapeText(listingName(item))}"></button>`).join('')}
   </div>` : '';
-  const moreMarkup = moreCount ? `<button type="button" class="action more-listings">See ${moreCount} more</button>` : '';
   results.innerHTML = `<section class="listing-carousel" aria-labelledby="listing-heading">
     <h1 id="listing-heading" class="screen-reader">Cirkular search results</h1>
-    <div class="result-track" aria-label="Matching listings">${displayed.map(item =>
+    <div class="result-track" aria-label="Matching listings">${products.map(item =>
       `<article class="result-card">
         <div class="result-media">
           <img class="result-photo" src="${safeUrl(item.image)}" alt="${escapeText(listingName(item))}">
@@ -734,21 +741,13 @@ function renderResults(query, byPhoto) {
     ).join('')}</div>
     ${photoDialog}
   </section>
-    ${moreProducts.length ? `<div class="listing-navigation">${dotsMarkup}${moreMarkup}</div>` : dotsMarkup}`;
-  status.textContent = `${displayed.length} secondhand listings`;
-  results.querySelector('.more-listings')?.addEventListener('click', () => {
-    if (results.getAttribute('aria-busy') === 'true') return;
-    history.replaceState({ ...history.state, expandedListings: true }, '');
-    lastViewedListing = moreProducts[0].id;
-    listingGestures?.abort();
-    renderResults(query, byPhoto);
-    results.querySelector('.listing-dots [aria-current="true"]')?.focus({ preventScroll: true });
-  });
+    ${dotsMarkup}`;
+  status.textContent = `${products.length} secondhand listings`;
   const track = results.querySelector('.result-track');
   const dots = [...results.querySelectorAll('.listing-dots button')];
   const cards = [...track.children];
   const dialog = installPhotoViewer();
-  const start = Math.max(0, displayed.findIndex(item => item.id === lastViewedListing));
+  const start = Math.max(0, products.findIndex(item => item.id === lastViewedListing));
   let active = -1;
 
   let frame;
@@ -759,7 +758,7 @@ function renderResults(query, byPhoto) {
     if (index === active) return;
     active = index;
     dots.forEach((dot, i) => dot.setAttribute('aria-current', String(i === index)));
-    loadPhotos(cards[index], displayed[index]);
+    loadPhotos(cards[index], products[index]);
     cancelAnimationFrame(frame);
     if (!animate || reducedMotion.matches) {
       track.scrollLeft = position(index);
@@ -796,13 +795,18 @@ function renderResults(query, byPhoto) {
   goTo(start, false);
 }
 
-function jeansVariety(listings) {
+function distinctListingPhotos(listings) {
   const seenPhotos = new Set();
-  const candidates = listings.filter(item => {
-    if (seenPhotos.has(item.image)) return false;
-    seenPhotos.add(item.image);
+  return listings.filter(item => {
+    const photo = listingPhotoId(item.image);
+    if (seenPhotos.has(photo)) return false;
+    seenPhotos.add(photo);
     return true;
   });
+}
+
+function jeansVariety(listings) {
+  const candidates = listings.slice();
   const features = item => {
     const title = item.title.toLowerCase();
     return [
@@ -814,7 +818,7 @@ function jeansVariety(listings) {
   const chosen = [];
   const used = Array.from({length: 5}, () => new Set());
   const weights = [5, 5, 2, 2, 25];
-  while (chosen.length < 3 && candidates.length) {
+  while (chosen.length < LISTING_LIMIT && candidates.length) {
     let best = 0;
     let bestScore = -Infinity;
     candidates.forEach((item, index) => {
@@ -955,9 +959,9 @@ async function fetchPhotoListings(file, sequence) {
     });
     if (!response.ok) throw new Error(`Photo search ${response.status}`);
     const { listings } = await response.json();
-    return listings
-      .filter(item => item?.id && item.title && Number.isFinite(item.price) && safeUrl(item.image) && safeUrl(item.url))
-      .slice(0, 3)
+    const eligible = listings.filter(item => item?.id && item.title && Number.isFinite(item.price) && safeUrl(item.image) && safeUrl(item.url));
+    return distinctListingPhotos(eligible)
+      .slice(0, LISTING_LIMIT)
       .map(item => ({ ...item, kore: evaluateListingWithKore(item), fitSummary: listingFitSummary(item) }));
   } catch {
     throw new Error('eBay photo search is temporarily unavailable. Try again in a moment.');
@@ -965,11 +969,15 @@ async function fetchPhotoListings(file, sequence) {
 }
 
 async function renderLocation({ focus = false, refresh = false, motion = false, photoFile } = {}) {
+  results.querySelector('.photo-dialog[open]')?.close();
   panelTransition?.skipTransition();
   listingGestures?.abort();
   const params = new URLSearchParams(location.search);
   const query = (params.get('q') ?? '').trim().slice(0, input.maxLength);
-  input.value = query;
+  if (input.value !== query) {
+    input.value = query;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
   const sequence = ++searchSequence;
   const itemId = params.get('item');
   const byPhoto = params.has('photo');
@@ -979,7 +987,6 @@ async function renderLocation({ focus = false, refresh = false, motion = false, 
   form.toggleAttribute('data-searching', fetchText && Boolean(query));
   if (byPhoto) {
     loadedQuery = undefined;
-    moreProducts = [];
     if (photoFile) {
       listingPhotos.clear();
       results.setAttribute('aria-busy', 'true');
@@ -1006,7 +1013,6 @@ async function renderLocation({ focus = false, refresh = false, motion = false, 
     } catch {
       if (sequence !== searchSequence) return;
       products = [];
-      moreProducts = [];
       loadedQuery = undefined;
       back.href = returnHref;
       back.setAttribute('aria-label', returnLabel);
@@ -1021,24 +1027,18 @@ async function renderLocation({ focus = false, refresh = false, motion = false, 
       return;
     }
     if (sequence !== searchSequence) return;
-    products = /^(?:denim\s+)?jeans$/i.test(query) ? jeansVariety(ranked) : ranked.slice(0, 3);
+    const distinct = distinctListingPhotos(ranked);
+    products = /^(?:denim\s+)?jeans$/i.test(query) ? jeansVariety(distinct) : distinct.slice(0, LISTING_LIMIT);
     const bestEbayMatch = ranked.find(item => item.marketplace === 'eBay');
     if (bestEbayMatch && !products.some(item => item.marketplace === 'eBay')) {
-      products.splice(2, 1, bestEbayMatch);
-    }
-    const photos = new Set(products.map(item => listingPhotoId(item.image)));
-    moreProducts = [];
-    for (const item of ranked) {
-      if (moreProducts.length === 2) break;
-      const photo = listingPhotoId(item.image);
-      if (!item.fullKeywordMatch || photos.has(photo)) continue;
-      photos.add(photo);
-      moreProducts.push(item);
+      const ebayPhoto = listingPhotoId(bestEbayMatch.image);
+      const samePhoto = products.findIndex(item => listingPhotoId(item.image) === ebayPhoto);
+      products.splice(samePhoto < 0 ? LISTING_LIMIT - 1 : samePhoto, 1, bestEbayMatch);
     }
     loadedQuery = query;
   }
 
-  let selected = [...products, ...moreProducts].find(item => item.id === itemId);
+  let selected = products.find(item => item.id === itemId);
   if (!selected && itemId?.startsWith('ebay-')) {
     try {
       const response = await fetch('/api/source?' + new URLSearchParams({listing:itemId}), {
@@ -1118,7 +1118,7 @@ document.addEventListener('click', event => {
   const link = event.target.closest('.result-open, .browse-photos a, .market-results-back, .back-arrow[aria-label="Back to results"]');
   if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  const state = link.matches('.browse-photos a') ? null : history.state;
+  const state = new URL(link.href).searchParams.has('photo') ? history.state : null;
   navigate(link.href, {}, state);
 });
 

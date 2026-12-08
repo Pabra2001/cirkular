@@ -231,10 +231,10 @@
       cursor: default;
     }
     .win-x { font: 600 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .widget-shell:is(.is-fs, :fullscreen) {
+    .widget-shell:is(.is-fs, .is-shop-photo-fs, :fullscreen) {
       width: 100vw; height: var(--app-viewport-height, 100dvh); max-width: none; border-radius: 0; box-shadow: none;
     }
-    .widget-shell.is-fs { position: fixed; inset: 0; z-index: 99999; }
+    .widget-shell:is(.is-fs, .is-shop-photo-fs) { position: fixed; inset: 0; z-index: 99999; }
     .widget-shell.is-video-fs {
       border-radius: 0;
       grid-template-rows: minmax(0, 1fr);
@@ -244,11 +244,12 @@
       --tv-safe-left: env(safe-area-inset-left, 0px);
     }
     .widget-shell.is-video-fs .app-bar,
-    .widget-shell.is-archive-fs .app-bar { display: none; }
-    .widget-shell.is-archive-fs {
+    .widget-shell:is(.is-archive-fs, .is-shop-photo-fs) .app-bar { display: none; }
+    .widget-shell:is(.is-archive-fs, .is-shop-photo-fs) {
       border-radius: 0;
       grid-template-rows: minmax(0, 1fr);
     }
+    .widget-shell.is-shop-photo-fs #frame-shop { border-radius: 0; }
     .safe-area-probe {
       position: fixed;
       top: 0;
@@ -454,28 +455,6 @@
       }
       .app-bar { padding: max(env(safe-area-inset-top, 0px), var(--sim-safe-top, 0px)) 16px 0; }
       .mode-pills { width: 100%; justify-content: space-between; gap: 0; }
-      html:has(.track.is-shop) {
-        --shop-safe-bottom: var(--app-layout-safe-bottom, env(safe-area-inset-bottom, 0px));
-        --shop-height: calc(100dvh + max(0px, var(--shop-safe-bottom) - 14px));
-        height: var(--shop-height);
-        max-height: none;
-        min-height: var(--shop-height);
-      }
-      html:has(.track.is-shop), body:has(.track.is-shop) {
-        background: var(--cirkular-green);
-      }
-      body:has(.track.is-shop),
-      .widget-shell:has(.track.is-shop) {
-        height: var(--shop-height);
-        max-height: none;
-      }
-      .widget-shell:has(.track.is-shop) {
-        align-self: start;
-        background: #000;
-      }
-      .widget-shell:has(.track.is-shop) .deck {
-        clip-path: inset(0 round 18px 18px 0 0);
-      }
     }
   </style>
 </head>
@@ -704,6 +683,7 @@
     let shopLoaded = false;
     let archiveLoaded = false;
     let activeMode = "tv";
+    let outgoingRadioSlide;
 
     function retryVisibleTv() {
       if (!mobileAudio || activeMode !== "tv" || document.hidden) return;
@@ -767,7 +747,7 @@
     function syncStationAudio(visible, retuneRadio = false, activateTvAudio = false) {
       const effectiveVisible = visible && shellVisible;
       const tvActive = effectiveVisible && activeMode === "tv";
-      const radioVisual = effectiveVisible && activeMode === "radio";
+      const radioVisual = effectiveVisible && (activeMode === "radio" || Boolean(outgoingRadioSlide));
       // Never kill Radio audio when iPad/iOS backgrounds or locks the screen!
       // Only stop Radio audio when switching back to TV (radioKeepAlive=false) or never opened.
       const radioAudio = !isOverviewApp && (activeMode === "radio"
@@ -887,7 +867,7 @@
         }
       }
       if (isShop && !shopLoaded) {
-        frameShop.src = "/marketplace/?embed=1&rev=safe-1";
+        frameShop.src = "/marketplace/?embed=1&rev=fit-deck";
         shopLoaded = true;
       }
       if (isArchive) {
@@ -909,12 +889,23 @@
       if (isTv && prevMode !== "tv") {
         frameTv.contentWindow?.cirkularRefreshTv?.();
       }
-      syncStationAudio(!document.hidden, retuneRadio, fromTap && isTv);
       track.classList.toggle("is-radio", isRadio);
       track.classList.toggle("is-now", isNow);
       track.classList.toggle("is-shop", isShop);
       track.classList.toggle("is-archive", isArchive);
       track.classList.toggle("is-wire", isWire);
+      if (!isShop) shell.classList.remove("is-shop-photo-fs");
+      outgoingRadioSlide = prevMode === "radio" && isShop
+        ? track.getAnimations().find(animation => animation.transitionProperty === "transform") : undefined;
+      if (outgoingRadioSlide) {
+        const slide = outgoingRadioSlide;
+        slide.finished.catch(() => {}).then(() => {
+          if (outgoingRadioSlide !== slide) return;
+          outgoingRadioSlide = undefined;
+          syncStationAudio(!document.hidden);
+        });
+      }
+      syncStationAudio(!document.hidden, retuneRadio, fromTap && isTv);
       btnTv.setAttribute("aria-pressed", String(isTv));
       btnRadio.setAttribute("aria-pressed", String(isRadio));
       btnNow.setAttribute("aria-pressed", String(isNow));
@@ -941,9 +932,7 @@
 
     function readResolvedSafeAreas(viewportHeight) {
       const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-      const isCardFs = shell.classList.contains("is-fs")
-        || shell.classList.contains("is-archive-fs")
-        || shell.classList.contains("is-video-fs");
+      const isCardFs = shell.matches(".is-fs, .is-archive-fs, .is-video-fs, .is-shop-photo-fs");
       const hasSim = Boolean(getComputedStyle(document.documentElement).getPropertyValue("--sim-safe-top").trim()
         || getComputedStyle(document.documentElement).getPropertyValue("--sim-safe-bottom").trim());
       if (!standalone && !isCardFs && !hasSim) {
@@ -974,11 +963,10 @@
       const shopBottom = viewportHeight === window.innerHeight
         ? insets.bottom : readResolvedSafeAreas(window.innerHeight).bottom;
       const appStyle = document.documentElement.style;
-      appStyle.setProperty("--app-layout-safe-bottom", shopBottom);
       if (isIosHomeScreen && viewportHeight > 0) {
         appStyle.setProperty("--app-viewport-height", `${viewportHeight}px`);
       }
-      const topHidden = shell.classList.contains("is-archive-fs") || shell.classList.contains("is-video-fs");
+      const topHidden = shell.matches(".is-archive-fs, .is-video-fs, .is-shop-photo-fs");
       const frameTop = topHidden ? insets.top : "0px";
       for (const frame of [frameTv, frameRadio, frameShop, frameArchive, frameWire, frameNow]) {
         const root = frame?.contentDocument?.documentElement;
@@ -1005,6 +993,12 @@
       }
     }
     window.__ckSyncSafeAreas = syncAllFrameSafeAreas;
+    window.addEventListener("message", event => {
+      if (event.origin !== location.origin || event.source !== frameShop.contentWindow ||
+          event.data?.type !== "ck-marketplace-photo" || activeMode !== "shop") return;
+      shell.classList.toggle("is-shop-photo-fs", event.data.open === true);
+      syncAllFrameSafeAreas();
+    });
     for (const frame of [frameTv, frameRadio, frameShop, frameArchive, frameWire, frameNow]) {
       frame?.addEventListener("load", syncAllFrameSafeAreas);
     }

@@ -5,7 +5,6 @@ const suggestions = [
   ['Vintage silver ring', 'Silver ring', 'Onyx ring'],
 ];
 
-const mobile = matchMedia('(max-width: 680px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const measure = document.createElement('canvas').getContext('2d');
 
@@ -17,6 +16,18 @@ for (const field of document.querySelectorAll('.market-search .search-field')) {
   let length = 0;
   let deleting = true;
   let timer;
+  let textWidth;
+  let caretStart;
+  let availableWidth;
+  let centered;
+
+  function setHint(value) {
+    const text = value.trimEnd();
+    input.placeholder = text || '\u00a0';
+    const width = textWidth(text);
+    const centerOffset = centered ? (availableWidth - width) / 2 : 0;
+    field.style.setProperty('--hint-caret-left', `${caretStart + centerOffset + width + 2}px`);
+  }
 
   clear.addEventListener('click', () => {
     input.value = '';
@@ -30,15 +41,9 @@ for (const field of document.querySelectorAll('.market-search .search-field')) {
       timer = setTimeout(tick, 1000);
       return;
     }
-    if (mobile.matches) {
-      example = (example + 1) % examples.length;
-      input.placeholder = examples[example];
-      timer = setTimeout(tick, 2200);
-      return;
-    }
     const text = examples[example];
     length += deleting ? -1 : 1;
-    input.placeholder = text.slice(0, length).trimEnd() || '\u00a0';
+    setHint(text.slice(0, length));
     if (length === 0) {
       deleting = false;
       example = (example + 1) % examples.length;
@@ -53,23 +58,33 @@ for (const field of document.querySelectorAll('.market-search .search-field')) {
 
   function reset() {
     clearTimeout(timer);
-    if (input.value) return;
+    if (input.value) {
+      field.removeAttribute('data-hint-caret');
+      return;
+    }
     const style = getComputedStyle(input);
     const hint = getComputedStyle(input, '::placeholder');
     const spacing = parseFloat(hint.letterSpacing) || 0;
-    const availableWidth = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 4;
-    measure.font = `${hint.fontStyle} ${hint.fontWeight} ${hint.fontSize} ${hint.fontFamily}`;
-    const fits = text => measure.measureText(text).width + spacing * text.length <= availableWidth;
+    caretStart = parseFloat(style.paddingInlineStart);
+    centered = style.textAlign === 'center';
+    availableWidth = input.clientWidth - caretStart - parseFloat(style.paddingInlineEnd);
+    const font = `${hint.fontStyle} ${hint.fontWeight} ${hint.fontSize} ${hint.fontFamily}`;
+    textWidth = text => {
+      measure.font = font;
+      return measure.measureText(text).width + spacing * text.length;
+    };
+    const fits = text => textWidth(text) <= availableWidth - 4;
     examples = suggestions.map(variants => variants.find(fits)).filter(Boolean);
     example = 0;
     length = examples[0]?.length ?? 0;
     deleting = true;
-    input.placeholder = examples[0] || '\u00a0';
+    field.style.setProperty('--hint-caret-height', `${parseFloat(hint.fontSize) * .85}px`);
+    field.toggleAttribute('data-hint-caret', examples.length > 0);
+    setHint(examples[0] || '');
     if (examples.length && !reducedMotion.matches) timer = setTimeout(tick, 2200);
   }
 
   input.addEventListener('input', reset);
-  mobile.addEventListener('change', reset);
   reducedMotion.addEventListener('change', reset);
   new ResizeObserver(reset).observe(input);
   document.fonts.ready.then(reset);
