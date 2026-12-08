@@ -3753,22 +3753,14 @@
         mobileEventRowsEl.appendChild(msg);
       } else {
         const tz = currentZone?.tz || "America/New_York";
-        const dayPeriodFor = (ev) => {
-          if (statusUrgencyRank(ev) === 0) return "LIVE";
-          if (!Number.isFinite(ev.startMs)) return "NIGHT";
-          const hr = Number(new Date(ev.startMs).toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: tz }));
-          if (hr < 12) return "MORNING";
-          if (hr < 17) return "AFTERNOON";
-          return "NIGHT";
+        const hourInCity = new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz });
+        const dayPeriodFor = (timestamp) => {
+          const hour = Number(hourInCity.format(timestamp));
+          return hour < 12 ? 0 : hour < 17 ? 1 : 2;
         };
-        const formatMobileDayHeading = (ev, groupKey, isFirstSection) => {
-          if (currentHorizon === "now") {
-            if (isFirstSection) return "TODAY";
-            if (groupKey === "LIVE") return "LIVE NOW";
-            if (groupKey === "NIGHT") return "TONIGHT";
-            if (groupKey === "MORNING" || groupKey === "AFTERNOON") return groupKey;
-            return "TODAY";
-          }
+        const currentPeriod = dayPeriodFor(Date.now());
+        const formatMobileDayHeading = (ev, groupKey) => {
+          if (currentHorizon === "now") return groupKey;
           const d = Number.isFinite(ev.startMs) ? new Date(ev.startMs) : new Date();
           const wk = d.toLocaleString("en-US", { weekday: "long", timeZone: tz }).toUpperCase();
           const md = d.toLocaleString("en-US", { month: "short", day: "numeric", timeZone: tz }).toUpperCase();
@@ -3788,61 +3780,57 @@
           return raw.replace(/^TODAY\s*·\s*/i, "");
         };
 
-        // Pre-count items per section: TODAY splits into LIVE NOW / MORNING / AFTERNOON / NIGHT in TIME mode!
         const groupKeyFor = (ev) => {
-          if (currentHorizon === "now") {
-            if (statusUrgencyRank(ev) === 0) return "LIVE";
-            return sortMode === "time" ? dayPeriodFor(ev) : eventDayKey(ev);
-          }
-          return eventDayKey(ev);
+          if (currentHorizon !== "now") return eventDayKey(ev);
+          if (sortMode !== "time" || statusUrgencyRank(ev) === 0 || !Number.isFinite(ev.startMs)) return "TODAY";
+          const period = dayPeriodFor(ev.startMs);
+          if (period <= currentPeriod) return "TODAY";
+          return period === 1 ? "AFTERNOON" : "TONIGHT";
         };
-        const groupCounts = new Map();
+        const groups = new Map();
+        if (currentHorizon === "now") groups.set("TODAY", []);
         for (const ev of visibleEvents) {
-          const gk = groupKeyFor(ev);
-          groupCounts.set(gk, (groupCounts.get(gk) || 0) + 1);
+          const key = groupKeyFor(ev);
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(ev);
         }
-
-        let lastGroupKey = null;
-        let sectionIndex = 0;
-        for (const ev of visibleEvents) {
-          const gk = groupKeyFor(ev);
-          if (gk !== lastGroupKey) {
-            lastGroupKey = gk;
-            const head = document.createElement("div");
-            head.className = "m-day-head";
-            const cnt = groupCounts.get(gk) || 1;
-            head.innerHTML = `<span>${formatMobileDayHeading(ev, gk, sectionIndex === 0)}</span><span class="m-day-count">${cnt} ${cnt === 1 ? "EVENT" : "EVENTS"}</span>`;
-            sectionIndex += 1;
-            mobileEventRowsEl.appendChild(head);
+        for (const [groupKey, events] of groups) {
+          if (!events.length) continue;
+          const head = document.createElement("div");
+          head.className = "m-day-head";
+          const count = events.length;
+          head.innerHTML = `<span>${formatMobileDayHeading(events[0], groupKey)}</span><span class="m-day-count">${count} ${count === 1 ? "EVENT" : "EVENTS"}</span>`;
+          mobileEventRowsEl.appendChild(head);
+          for (const ev of events) {
+            const active = hasUserFocused && ev.id === selectedId;
+            const urg = statusUrgencyRank(ev);
+            const dotCls = urg === 0 ? "live" : urg <= 1 ? "" : urg === 2 ? "mid" : "far";
+            const timePart = formatMobileRowTime(ev, true);
+            const venuePart = ev.shortPlace || "";
+            const metaLine = timePart && venuePart ? `${timePart} · ${venuePart}` : (timePart || venuePart);
+            const row = document.createElement("button");
+            row.type = "button";
+            row.dataset.nowEvent = ev.id;
+            row.className = `m-row${active ? " is-active" : ""}`;
+            row.innerHTML = `
+              <div class="m-row-top">
+                <div class="m-row-l"><span class="dot ${dotCls}"></span><span class="m-row-t">${ev.title}</span></div>
+                <span class="m-row-d">${formatDistance(ev.distanceFeet)}</span>
+              </div>
+              <div class="m-row-sub">
+                <span class="m-row-meta">${metaLine}</span>
+                <span class="m-row-arrow" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 12h17M14 5l7 7-7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg></span>
+              </div>
+            `;
+            row.addEventListener("click", () => {
+              if (hasUserFocused && selectedId === ev.id) {
+                setDetailOpen(true);
+              } else {
+                selectAndGlide(ev);
+              }
+            });
+            mobileEventRowsEl.appendChild(row);
           }
-          const active = hasUserFocused && ev.id === selectedId;
-          const urg = statusUrgencyRank(ev);
-          const dotCls = urg === 0 ? "live" : urg <= 1 ? "" : urg === 2 ? "mid" : "far";
-          const timePart = formatMobileRowTime(ev, true);
-          const venuePart = ev.shortPlace || "";
-          const metaLine = timePart && venuePart ? `${timePart} · ${venuePart}` : (timePart || venuePart);
-          const row = document.createElement("button");
-          row.type = "button";
-          row.dataset.nowEvent = ev.id;
-          row.className = `m-row${active ? " is-active" : ""}`;
-          row.innerHTML = `
-            <div class="m-row-top">
-              <div class="m-row-l"><span class="dot ${dotCls}"></span><span class="m-row-t">${ev.title}</span></div>
-              <span class="m-row-d">${formatDistance(ev.distanceFeet)}</span>
-            </div>
-            <div class="m-row-sub">
-              <span class="m-row-meta">${metaLine}</span>
-              <span class="m-row-arrow" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 12h17M14 5l7 7-7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg></span>
-            </div>
-          `;
-          row.addEventListener("click", () => {
-            if (hasUserFocused && selectedId === ev.id) {
-              setDetailOpen(true);
-            } else {
-              selectAndGlide(ev);
-            }
-          });
-          mobileEventRowsEl.appendChild(row);
         }
       }
 
