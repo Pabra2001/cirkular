@@ -254,7 +254,7 @@
       display: grid;
       grid-template-rows: 1fr;
       opacity: 1;
-      transition: grid-template-rows 440ms cubic-bezier(.22, 1, .36, 1), opacity 240ms ease;
+      transition: grid-template-rows var(--ck-motion-slide) var(--ck-motion-ease), opacity var(--ck-motion-swap) ease;
     }
     .wire-row-inner {
       overflow: hidden;
@@ -270,7 +270,7 @@
       display: grid;
       grid-template-rows: 0fr;
       opacity: 0;
-      transition: grid-template-rows 480ms cubic-bezier(.22, 1, .36, 1), opacity 320ms cubic-bezier(.22, 1, .36, 1);
+      transition: grid-template-rows var(--ck-motion-slide) var(--ck-motion-ease), opacity var(--ck-motion-swap) var(--ck-motion-ease);
     }
     .wire-panel-inner {
       overflow: hidden;
@@ -285,7 +285,7 @@
       display: grid;
       grid-template-columns: 1fr var(--axis-w) 1fr;
       transform: translateY(14px);
-      transition: transform 480ms cubic-bezier(.22, 1, .36, 1);
+      transition: transform var(--ck-motion-slide) var(--ck-motion-ease);
     }
     .wire-item.is-open .hero {
       transform: translateY(0);
@@ -1906,8 +1906,11 @@
         }
       }
 
+      let pairChange = 0;
+
       function setActivePair(nextIdx, { scrollIntoView = false } = {}) {
         if (!pairs.length || nextIdx < 0 || nextIdx >= pairs.length) return;
+        const change = ++pairChange;
         activeIdx = nextIdx;
         itemEls.forEach((el, idx) => {
           const open = idx === activeIdx;
@@ -1931,18 +1934,19 @@
         }
 
         if (scrollIntoView && !isEmbedded && !isPortfolio) {
-          const targetEl = itemEls[activeIdx];
-          if (targetEl) {
+          const targetEl = activeItemEl;
+          const panel = targetEl?.querySelector(".wire-panel");
+          const sizeTransition = panel?.getAnimations().find(animation => animation.transitionProperty === "grid-template-rows");
+          const align = () => {
+            if (change !== pairChange || !targetEl?.isConnected) return;
             const headerH = window.innerWidth <= 860 ? 50 : 52;
-            // After sibling collapse settles, gently keep the newly expanded topic framed under the fixed top bar
-            setTimeout(() => {
-              const r = targetEl.getBoundingClientRect();
-              if (r.top < headerH || r.top > window.innerHeight * 0.45) {
-                const destY = Math.max(0, window.scrollY + r.top - headerH);
-                window.scrollTo({ top: destY, behavior: reduceMotion ? "auto" : "smooth" });
-              }
-            }, 140);
-          }
+            const top = targetEl.getBoundingClientRect().top;
+            if (top < headerH || top > window.innerHeight * 0.45) {
+              window.scrollTo({ top: Math.max(0, window.scrollY + top - headerH), behavior: reduceMotion ? "instant" : "smooth" });
+            }
+          };
+          if (sizeTransition) sizeTransition.finished.then(align, () => {});
+          else align();
         }
       }
 

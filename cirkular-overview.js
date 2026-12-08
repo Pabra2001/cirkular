@@ -1373,10 +1373,10 @@
       const tx = vw * 0.5 - targetCenterX * diveScale;
       const ty = -targetTopY * diveScale;
 
-      world.style.transition = "transform 460ms cubic-bezier(0.22, 1, 0.36, 1)";
+      world.style.transition = "transform var(--ck-motion-slide) var(--ck-motion-ease)";
       world.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${diveScale.toFixed(5)})`;
 
-      setTimeout(() => {
+      const finish = () => {
         setOverviewFramesVisible(false);
         if (window.__ckShell) {
           // Instant handoff into the Persistent 2D Canvas Shell — ZERO reload, ZERO duplicate swipe!
@@ -1398,7 +1398,10 @@
           try { sessionStorage.setItem("ck-vt-skip", "1"); } catch {}
           location.href = sat.href;
         }
-      }, 420);
+      };
+      const dive = world.getAnimations().find(animation => animation.transitionProperty === "transform");
+      if (dive) dive.finished.then(finish, finish);
+      else finish();
     }
 
     // Mouse-wheel zoom

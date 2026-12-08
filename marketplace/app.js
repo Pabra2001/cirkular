@@ -443,6 +443,21 @@ function listingName(item) {
   return (title || item.title).split(/\s+/).slice(0, 7).join(' ').replace(/[\s(\[,:;–—-]+$/, '');
 }
 
+function showListingPhoto(image, src) {
+  if (!src || image.src === src) return;
+  const alreadyVisible = image.naturalWidth > 0;
+  image.src = src;
+  if (!alreadyVisible || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  image.decode().then(() => {
+    if (image.src !== src || !image.isConnected || document.hidden) return;
+    image.getAnimations().find(animation => animation.id === 'listing-photo')?.cancel();
+    const arrival = image.animate([{ opacity: .62 }, { opacity: 1 }], {
+      duration: 280, easing: 'cubic-bezier(.22, 1, .36, 1)',
+    });
+    arrival.id = 'listing-photo';
+  }, () => {});
+}
+
 const photoExpandButton = `<button type="button" class="photo-expand photo-open" aria-label="Expand listing photo"></button>`;
 const photoThumbnails = `<div class="result-thumbs" role="group" aria-label="Listing photos" hidden></div>`;
 const photoDialog = `<dialog class="photo-dialog" aria-label="Full listing photo">
@@ -461,7 +476,7 @@ function installPhotoViewer() {
 
   function syncFilmstrip() {
     if (!dialog.open) return;
-    if (fullPhoto.src !== sourcePhoto.src) fullPhoto.src = sourcePhoto.src;
+    showListingPhoto(fullPhoto, sourcePhoto.src);
     fullPhoto.alt = sourcePhoto.alt;
     filmstrip.hidden = sourceStrip.hidden || !sourceStrip.querySelector('button');
   }
@@ -673,7 +688,7 @@ function showListingPhotos(card, item, images) {
     strip.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
     button.setAttribute('aria-pressed', 'true');
     const src = unique.get(button.dataset.photoId);
-    if (src && photo.src !== src) photo.src = src;
+    showListingPhoto(photo, src);
   };
   results.querySelector('.photo-dialog').dispatchEvent(new CustomEvent('listingphotosready', {detail: strip}));
 }
@@ -779,7 +794,6 @@ function renderResults(query, byPhoto) {
   const start = Math.max(0, products.findIndex(item => item.id === lastViewedListing));
   let active = -1;
 
-  let frame;
   const position = index => index * track.getBoundingClientRect().width;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -787,21 +801,8 @@ function renderResults(query, byPhoto) {
     if (index === active) return;
     active = index;
     dots.forEach((dot, i) => dot.setAttribute('aria-current', String(i === index)));
+    track.scrollTo({ left: position(index), behavior: animate && !reducedMotion.matches ? 'smooth' : 'instant' });
     loadPhotos(cards[index], products[index]);
-    cancelAnimationFrame(frame);
-    if (!animate || reducedMotion.matches) {
-      track.scrollLeft = position(index);
-      return;
-    }
-    const from = track.scrollLeft;
-    const started = performance.now();
-    function slide(now) {
-      if (!track.isConnected) return;
-      const progress = Math.min(1, (now - started) / 180);
-      track.scrollLeft = from + (position(index) - from) * (1 - (1 - progress) ** 3);
-      if (progress < 1) frame = requestAnimationFrame(slide);
-    }
-    frame = requestAnimationFrame(slide);
   }
 
   dots.forEach((dot, index) => dot.addEventListener('click', () => goTo(index)));
@@ -812,13 +813,11 @@ function renderResults(query, byPhoto) {
   if (cards.length > 1) {
     installListingGestures(track, dialog, direction => goTo(Math.max(0, Math.min(cards.length - 1, active + direction))));
     const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      track.scrollLeft = position(active);
+      track.scrollTo({ left: position(active), behavior: 'instant' });
     });
     observer.observe(track);
     listingGestures.signal.addEventListener('abort', () => {
       observer.disconnect();
-      cancelAnimationFrame(frame);
     }, {once: true});
   }
   goTo(start, false);
@@ -878,7 +877,7 @@ function changeResults(update, direction) {
     delete marketplace.dataset.searchStart;
     update();
     if (!reduceNavigationMotion.matches) {
-      const options = {duration: 240, easing: 'cubic-bezier(.22,.8,.25,1)'};
+      const options = {duration: 420, easing: 'cubic-bezier(.22, 1, .36, 1)'};
       marketHeader.animate([
         {transform: `translateY(${start - marketHeader.getBoundingClientRect().top}px)`},
         {transform: 'translateY(0)'},
@@ -910,7 +909,7 @@ function changeResults(update, direction) {
     results.animate([
       {clipPath: backwards ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)'},
       {clipPath: 'inset(0)'},
-    ], {duration: 160, easing: 'cubic-bezier(.22,.8,.25,1)'});
+    ], {duration: 280, easing: 'cubic-bezier(.22, 1, .36, 1)'});
   }
 }
 

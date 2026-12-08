@@ -407,7 +407,7 @@
       padding: 4px 0;
       transition: color .14s ease;
     }
-    .sort-seg button:hover { color: rgb(var(--cirkular-green-rgb, 172 255 7) / .82); }
+    .sort-seg button:not([data-free-toggle]):hover { color: rgb(var(--cirkular-green-rgb, 172 255 7) / .82); }
     .sort-seg button[aria-pressed="true"] {
       color: var(--lime);
       font-weight: 700;
@@ -658,7 +658,7 @@
       border-top: 1px solid var(--rule-strong);
       overflow: hidden;
       transition:
-        height .44s cubic-bezier(.22, 1, .36, 1),
+        height var(--ck-motion-slide) var(--ck-motion-ease),
         border-top-color .30s ease,
         background-color .30s ease,
         box-shadow .44s cubic-bezier(.22, 1, .36, 1);
@@ -736,7 +736,7 @@
       justify-content: space-between;
       background: transparent;
       color: var(--lime);
-      transition: background .16s ease, color .16s ease;
+      transition: background-color 200ms var(--ck-motion-ease), color 180ms ease;
       min-width: 0;
       cursor: pointer;
     }
@@ -826,6 +826,9 @@
       text-decoration-thickness: 1.4px;
       padding: 2px 0;
     }
+    .ev-col:not(.is-active) .ev-details-btn,
+    .ev-col.is-active .ev-short-entry,
+    .m-row:not(.is-active) .m-row-arrow { display: none; }
     .ev-details-btn:hover { opacity: .72; }
 
     /* Desktop 3-Column Wire-Style Expanded Event Detail Sheet (smooth grow-in morph!) */
@@ -838,10 +841,10 @@
       background: var(--black);
       min-height: 0;
       opacity: 0;
-      transform: translateY(20px);
+      transform: translateY(14px);
       visibility: hidden;
       pointer-events: none;
-      transition: opacity .34s cubic-bezier(.22, 1, .36, 1) .05s, transform .42s cubic-bezier(.22, 1, .36, 1), visibility .38s;
+      transition: opacity var(--ck-motion-swap) var(--ck-motion-ease), transform var(--ck-motion-slide) var(--ck-motion-ease), visibility var(--ck-motion-slide);
     }
     .now-shell.is-detail-open .detail-sheet {
       opacity: 1;
@@ -1076,6 +1079,7 @@
        MOBILE & CIRKULAR.APP EMBEDDED LAYOUT
        ========================================================================= */
     .mobile-list { display: none; }
+    #mobile-event-rows { display: contents; }
     .mobile-detail { display: none; }
     .m-detail-foot { display: none; width: 100%; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
     .m-detail-close {
@@ -1137,7 +1141,7 @@
       gap: 6px;
       background: transparent;
       cursor: pointer;
-      transition: background .16s ease, color .16s ease;
+      transition: background-color 200ms var(--ck-motion-ease), color 180ms ease;
     }
     .m-row:not(.is-active):hover {
       background: rgb(var(--cirkular-green-rgb, 172 255 7) / .06);
@@ -1298,7 +1302,7 @@
         transform: translateY(26px) scale(.985);
         visibility: hidden;
         pointer-events: none;
-        transition: opacity .32s cubic-bezier(.22, 1, .36, 1), transform .38s cubic-bezier(.22, 1, .36, 1), visibility .36s;
+        transition: opacity var(--ck-motion-swap) var(--ck-motion-ease), transform var(--ck-motion-slide) var(--ck-motion-ease), visibility var(--ck-motion-slide);
       }
       .now-shell.is-detail-open .mobile-detail {
         opacity: 1;
@@ -1495,7 +1499,7 @@
       transform: translateY(24px) scale(.985);
       visibility: hidden;
       pointer-events: none;
-      transition: opacity .30s cubic-bezier(.22, 1, .36, 1), transform .36s cubic-bezier(.22, 1, .36, 1), visibility .34s;
+      transition: opacity var(--ck-motion-swap) var(--ck-motion-ease), transform var(--ck-motion-slide) var(--ck-motion-ease), visibility var(--ck-motion-slide);
     }
     html.app-embedded .now-shell.is-detail-open .mobile-detail {
       opacity: 1;
@@ -2112,7 +2116,17 @@
         </div>
 
         <!-- Mobile & CIRKULAR.app Banded List -->
-        <div class="mobile-list" id="mobile-list" role="list"></div>
+        <div class="mobile-list" id="mobile-list" role="list">
+          <div class="m-band-bar">
+            <button type="button" class="rail-locate-btn" id="m-locate-btn">⌖ NEAR ME</button>
+            <div class="sort-seg" role="group" aria-label="Filter and sort">
+              <button type="button" data-free-toggle aria-pressed="false">FREE</button><span class="sort-divider">·</span>
+              <button type="button" data-sort="time" aria-pressed="true">TIME</button><span class="sort-sep">/</span>
+              <button type="button" data-sort="nearest" aria-pressed="false">NEAREST</button>
+            </div>
+          </div>
+          <div id="mobile-event-rows"></div>
+        </div>
       </section>
 
       <!-- Mobile, iPad Portrait & CIRKULAR.app Smooth Growing Detail Sheet -->
@@ -2483,7 +2497,7 @@
       dragVelX = 0;
       dragVelY = 0;
       const distM = haversineMeters(mapCenter[0], mapCenter[1], lat, lng);
-      const dur = Math.min(720, Math.max(420, 420 + (distM / 1609) * 55));
+      const dur = Math.min(720, 390 + (distM / 1609) * 60);
       // Subtle graceful zoom-out arc on longer cross-neighborhood jumps
       const arcDip = distM > 2200 ? Math.min(0.42, (distM / 1609) * 0.08) : 0;
       flyState = {
@@ -2901,83 +2915,59 @@
       }
     }
 
+    const pendingFlyers = new Map();
+    const flyerSource = ev => ev.flyerDataUrl || (ev.imageUrl ? `/api/now?img=${encodeURIComponent(ev.imageUrl)}` : null);
+
+    function getFlyerBitmap(ev, mode, maxSide) {
+      const src = flyerSource(ev);
+      const key = `${src || ev.id}|${maxSide}|${mode}`;
+      if (flyerBitmapCache.has(key)) return Promise.resolve(flyerBitmapCache.get(key));
+      if (pendingFlyers.has(key)) return pendingFlyers.get(key);
+
+      let loaded = Promise.resolve(null);
+      if (src) {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.src = src;
+        loaded = img.decode().then(() => img, () => null);
+      }
+      const bitmap = loaded.then(img => {
+        if (img) {
+          return buildDitheredCanvas(img.naturalWidth / img.naturalHeight, maxSide, mode,
+            (ctx, w, h) => ctx.drawImage(img, 0, 0, w, h));
+        }
+        const aspects = { touki: 0.72, riso: 1.32, exchange: 1, sound: 1, talk: 0.76 };
+        return buildDitheredCanvas(ev.flyerAspect || aspects[ev.flyerTheme] || 0.75, maxSide, mode,
+          (ctx, w, h) => drawProceduralPoster(ctx, w, h, ev));
+      }).then(bmp => {
+        if (flyerBitmapCache.size >= 40) flyerBitmapCache.delete(flyerBitmapCache.keys().next().value);
+        flyerBitmapCache.set(key, bmp);
+        return bmp;
+      }).finally(() => pendingFlyers.delete(key));
+      pendingFlyers.set(key, bitmap);
+      return bitmap;
+    }
+
     function warmFlyerCache(ev, maxSide = 680) {
       if (!ev) return;
-      const imgSrc = ev.flyerDataUrl
-        ? ev.flyerDataUrl
-        : ev.imageUrl
-          ? `/api/now?img=${encodeURIComponent(ev.imageUrl)}`
-          : null;
-      if (!imgSrc) return;
-      const key = `${imgSrc}|${maxSide}|color`;
-      if (flyerBitmapCache.has(key)) return;
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        if (flyerBitmapCache.has(key)) return;
-        const aspect = (img.naturalWidth || img.width || 3) / (img.naturalHeight || img.height || 4);
-        try {
-          const bmp = buildDitheredCanvas(aspect, maxSide, "color", (o, sw, sh) => o.drawImage(img, 0, 0, sw, sh));
-          if (flyerBitmapCache.size > 40) flyerBitmapCache.delete(flyerBitmapCache.keys().next().value);
-          flyerBitmapCache.set(key, bmp);
-        } catch {}
+      const preload = () => {
+        if (shellVisible && !document.hidden && detailOpen) getFlyerBitmap(ev, "color", maxSide).catch(() => {});
       };
-      img.src = imgSrc;
+      if (window.requestIdleCallback) requestIdleCallback(preload);
+      else setTimeout(preload, 300);
     }
 
     function renderDitheredFlyer(canvas, ev, mode = "color", maxSide = 680) {
       if (!canvas || !ev) return;
-      const defaultAspects = { touki: 0.72, riso: 1.32, exchange: 1.0, sound: 1.0, talk: 0.76 };
-      const renderFallback = () => {
-        const a = ev.flyerAspect || defaultAspects[ev.flyerTheme] || 0.75;
-        const bmp = buildDitheredCanvas(a, maxSide, mode, (o, sw, sh) => drawProceduralPoster(o, sw, sh, ev));
+      const request = `${ev.id}|${flyerSource(ev)}|${maxSide}|${mode}`;
+      if (canvas.dataset.flyerReq === request) return;
+      canvas.dataset.flyerReq = request;
+      getFlyerBitmap(ev, mode, maxSide).then(bmp => {
+        if (canvas.dataset.flyerReq !== request) return;
         blitBitmapToCanvas(canvas, bmp);
-      };
-
-      const imgSrc = ev.flyerDataUrl
-        ? ev.flyerDataUrl
-        : ev.imageUrl
-          ? `/api/now?img=${encodeURIComponent(ev.imageUrl)}`
-          : null;
-
-      if (!imgSrc) {
-        renderFallback();
-        return;
-      }
-
-      const cacheKey = `${imgSrc}|${maxSide}|${mode}`;
-      const reqId = `${ev.id}:${cacheKey}`;
-      if (canvas.dataset.flyerReq === reqId && flyerBitmapCache.has(cacheKey)) {
-        canvas.style.opacity = "1";
-        return;
-      }
-      canvas.dataset.flyerReq = reqId;
-
-      const cached = flyerBitmapCache.get(cacheKey);
-      if (cached) {
-        blitBitmapToCanvas(canvas, cached);
-        return;
-      }
-
-      // Fade smoothly while real flyer fetches — NEVER flash fake procedural sunset poster before img.onload!
-      canvas.style.opacity = "0";
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        const naturalAspect = (img.naturalWidth || img.width || 3) / (img.naturalHeight || img.height || 4);
-        try {
-          const bmp = buildDitheredCanvas(naturalAspect, maxSide, mode, (o, sw, sh) => o.drawImage(img, 0, 0, sw, sh));
-          if (flyerBitmapCache.size > 40) flyerBitmapCache.delete(flyerBitmapCache.keys().next().value);
-          flyerBitmapCache.set(cacheKey, bmp);
-          if (canvas.dataset.flyerReq === reqId) blitBitmapToCanvas(canvas, bmp);
-        } catch {
-          if (canvas.dataset.flyerReq === reqId) renderFallback();
-        }
-      };
-      img.onerror = () => {
-        if (canvas.dataset.flyerReq === reqId) renderFallback();
-      };
-      img.src = imgSrc;
+      }, () => {
+        if (canvas.dataset.flyerReq === request) delete canvas.dataset.flyerReq;
+      });
     }
 
     function drawProceduralPoster(o, sw, sh, ev) {
@@ -3516,7 +3506,7 @@
     // -----------------------------------------------------------------------
     const shellEl = document.getElementById("now-shell");
     const railColsEl = document.getElementById("rail-cols");
-    const mobileListEl = document.getElementById("mobile-list");
+    const mobileEventRowsEl = document.getElementById("mobile-event-rows");
 
     function getSelectedEvent() {
       return visibleEvents.find((e) => e.id === selectedId) || visibleEvents[0] || null;
@@ -3620,21 +3610,21 @@
       }
     }
 
-    function selectAndGlide(ev, openDetailDirectly = false) {
+    function selectAndGlide(ev, { rebuild = false, direction = 0 } = {}) {
       if (!ev) return;
       const changed = selectedId !== ev.id || !hasUserFocused;
       selectedId = ev.id;
       hasUserFocused = true;
-      focusIntensity = 0.25;
-      if (changed) {
-        focusAnchorEl.classList.remove("is-visible");
-        void focusAnchorEl.offsetWidth;
+      if (changed) focusIntensity = 0.25;
+      glideCameraTo(ev.lat, ev.lng, Math.max(currentZone.zoom || 12.6, detailOpen ? 13.3 : 13.2));
+      if (rebuild) {
+        renderUI();
+        return;
       }
-      glideCameraTo(ev.lat, ev.lng, Math.max(currentZone.zoom || 12.6, 13.2));
-      if (openDetailDirectly) {
-        setDetailOpen(true);
+      for (const row of document.querySelectorAll("[data-now-event]")) {
+        row.classList.toggle("is-active", row.dataset.nowEvent === String(ev.id));
       }
-      renderUI();
+      renderSelectedEvent(direction);
     }
 
     function setSortMode(nextMode) {
@@ -3648,28 +3638,33 @@
       freeOnly = !freeOnly;
       filterEventsForHorizon();
       if (visibleEvents[0]) {
-        selectAndGlide(visibleEvents[0], false);
+        selectAndGlide(visibleEvents[0], { rebuild: true });
       } else {
         hasUserFocused = false;
         renderUI();
       }
     }
 
-    document.querySelectorAll("#desktop-sort-seg button[data-sort]").forEach((btn) => {
+    document.querySelectorAll(".sort-seg button[data-sort]").forEach((btn) => {
       btn.addEventListener("click", () => setSortMode(btn.dataset.sort));
     });
-    document.querySelectorAll("#desktop-sort-seg button[data-free-toggle]").forEach((btn) => {
+    document.querySelectorAll(".sort-seg button[data-free-toggle]").forEach((btn) => {
       btn.addEventListener("click", toggleFreeOnly);
     });
 
+    const mobileLocateBtn = document.getElementById("m-locate-btn");
+    mobileLocateBtn.addEventListener("click", triggerLocate);
+
     function renderUI() {
       filterEventsForHorizon();
+      mobileLocateBtn.textContent = localUserCoords ? "⌖ LOCAL" : "⌖ NEAR ME";
+      mobileLocateBtn.classList.toggle("is-active", Boolean(localUserCoords));
       document.getElementById("zone-btn").textContent = currentZone.label;
       document.getElementById("post-head-label").textContent = `POST · ${currentZone.shortLabel || currentZone.label}`;
-      document.querySelectorAll("#desktop-sort-seg button[data-sort]").forEach((b) =>
+      document.querySelectorAll(".sort-seg button[data-sort]").forEach((b) =>
         b.setAttribute("aria-pressed", String(b.dataset.sort === sortMode))
       );
-      document.querySelectorAll("#desktop-sort-seg button[data-free-toggle]").forEach((b) =>
+      document.querySelectorAll(".sort-seg button[data-free-toggle]").forEach((b) =>
         b.setAttribute("aria-pressed", String(freeOnly))
       );
 
@@ -3696,6 +3691,7 @@
           const statusCls = urg <= 1 ? "is-live" : urg === 2 ? "is-today" : "is-upcoming";
           const col = document.createElement("div");
           col.className = `ev-col${active ? " is-active" : ""}`;
+          col.dataset.nowEvent = ev.id;
           col.setAttribute("role", "listitem");
           col.setAttribute("tabindex", "0");
           col.innerHTML = `
@@ -3709,35 +3705,31 @@
             </div>
             <div class="ev-foot">
               <span>${ev.sourceName || ev.pillar}</span>
-              ${active
-                ? `<button type="button" class="ev-details-btn">DETAILS</button>`
-                : `<span>${ev.shortEntry}</span>`}
+              <button type="button" class="ev-details-btn">DETAILS</button>
+              <span class="ev-short-entry">${ev.shortEntry}</span>
             </div>
           `;
-          const detBtn = col.querySelector(".ev-details-btn");
-          if (detBtn) {
-            detBtn.addEventListener("click", (e) => {
-              e.stopPropagation();
-              setDetailOpen(true);
-            });
-          }
+          col.querySelector(".ev-details-btn").addEventListener("click", (e) => {
+            e.stopPropagation();
+            setDetailOpen(true);
+          });
           col.addEventListener("click", () => {
             if (hasUserFocused && selectedId === ev.id) {
               // If user panned away from this pin, clicking its card flies smoothly right back to it!
               if (!activePinInView) glideCameraTo(ev.lat, ev.lng, Math.max(currentZone.zoom || 12.6, 13.2));
               else setDetailOpen(true);
             } else {
-              selectAndGlide(ev, false);
+              selectAndGlide(ev);
             }
           });
           col.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" || e.key === " ") {
+            if (e.target === col && (e.key === "Enter" || e.key === " ")) {
               e.preventDefault();
               if (hasUserFocused && selectedId === ev.id) {
                 if (!activePinInView) glideCameraTo(ev.lat, ev.lng, Math.max(currentZone.zoom || 12.6, 13.2));
                 else setDetailOpen(true);
               } else {
-                selectAndGlide(ev, false);
+                selectAndGlide(ev);
               }
             }
           });
@@ -3746,19 +3738,19 @@
       }
 
       // 2. Mobile / CIRKULAR.app Organized List (Day-first + Distance-first, day headers + time/venue + TAP TO VIEW DETAILS)
-      mobileListEl.innerHTML = "";
+      mobileEventRowsEl.innerHTML = "";
       if (isLoading && !visibleEvents.length) {
         const msg = document.createElement("div");
         msg.className = "m-band";
         msg.style.padding = "20px 16px";
         msg.textContent = `SCANNING LIVE ACTIVITY…`;
-        mobileListEl.appendChild(msg);
+        mobileEventRowsEl.appendChild(msg);
       } else if (!visibleEvents.length) {
         const msg = document.createElement("div");
         msg.className = "m-band";
         msg.style.padding = "20px 16px";
         msg.textContent = `NO PUBLIC ACTIVITY IN ${currentZone.shortLabel || "AREA"} YET · TAP + POST`;
-        mobileListEl.appendChild(msg);
+        mobileEventRowsEl.appendChild(msg);
       } else {
         const tz = currentZone?.tz || "America/New_York";
         const dayPeriodFor = (ev) => {
@@ -3796,16 +3788,6 @@
           return raw.replace(/^TODAY\s*·\s*/i, "");
         };
 
-        const b = document.createElement("div");
-        b.className = "m-band-bar";
-        b.innerHTML = `<button type="button" class="rail-locate-btn${localUserCoords ? " is-active" : ""}" id="m-locate-btn">${localUserCoords ? "⌖ LOCAL" : "⌖ NEAR ME"}</button><div class="sort-seg" role="group" aria-label="Filter and sort"><button type="button" data-free-toggle aria-pressed="${freeOnly}">FREE</button><span class="sort-divider">·</span><button type="button" data-sort="time" aria-pressed="${sortMode === "time"}">TIME</button><span class="sort-sep">/</span><button type="button" data-sort="nearest" aria-pressed="${sortMode === "nearest"}">NEAREST</button></div>`;
-        mobileListEl.appendChild(b);
-        b.querySelector("#m-locate-btn").addEventListener("click", triggerLocate);
-        b.querySelector("[data-free-toggle]").addEventListener("click", toggleFreeOnly);
-        b.querySelectorAll("button[data-sort]").forEach((btn) => {
-          btn.addEventListener("click", () => setSortMode(btn.dataset.sort));
-        });
-
         // Pre-count items per section: TODAY splits into LIVE NOW / MORNING / AFTERNOON / NIGHT in TIME mode!
         const groupKeyFor = (ev) => {
           if (currentHorizon === "now") {
@@ -3831,7 +3813,7 @@
             const cnt = groupCounts.get(gk) || 1;
             head.innerHTML = `<span>${formatMobileDayHeading(ev, gk, sectionIndex === 0)}</span><span class="m-day-count">${cnt} ${cnt === 1 ? "EVENT" : "EVENTS"}</span>`;
             sectionIndex += 1;
-            mobileListEl.appendChild(head);
+            mobileEventRowsEl.appendChild(head);
           }
           const active = hasUserFocused && ev.id === selectedId;
           const urg = statusUrgencyRank(ev);
@@ -3841,6 +3823,7 @@
           const metaLine = timePart && venuePart ? `${timePart} · ${venuePart}` : (timePart || venuePart);
           const row = document.createElement("button");
           row.type = "button";
+          row.dataset.nowEvent = ev.id;
           row.className = `m-row${active ? " is-active" : ""}`;
           row.innerHTML = `
             <div class="m-row-top">
@@ -3849,21 +3832,27 @@
             </div>
             <div class="m-row-sub">
               <span class="m-row-meta">${metaLine}</span>
-              ${active ? `<span class="m-row-arrow" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 12h17M14 5l7 7-7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg></span>` : ""}
+              <span class="m-row-arrow" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 12h17M14 5l7 7-7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg></span>
             </div>
           `;
           row.addEventListener("click", () => {
             if (hasUserFocused && selectedId === ev.id) {
               setDetailOpen(true);
             } else {
-              selectAndGlide(ev, false);
+              selectAndGlide(ev);
             }
           });
-          mobileListEl.appendChild(row);
+          mobileEventRowsEl.appendChild(row);
         }
       }
 
-      // 3. Populate Desktop & Mobile Detail Views + Mac Micro-Pill
+      renderSelectedEvent();
+      if (shellVisible && !document.hidden) drawOrganicMap(pulsePhase);
+    }
+
+    let detailAnimations = [];
+    const detailColumns = document.querySelectorAll(".detail-sheet > div, .mobile-detail .m-content");
+    function renderSelectedEvent(direction = 0) {
       const ev = getSelectedEvent();
       if (ev) {
         const distLine = formatDistanceContext(ev.distanceFeet);
@@ -3936,17 +3925,27 @@
         mmpFoot.href = act.href || eventDetailUrl;
         document.getElementById("mmp-foot-txt").textContent = `${ev.sourceName || ev.pillar} · ${ev.shortEntry}`;
 
-        renderDitheredFlyer(document.getElementById("desktop-flyer-canvas"), ev, "color", 680);
-        renderDitheredFlyer(document.getElementById("mobile-flyer-canvas"), ev, "color", 680);
-        // Quietly pre-warm neighbor flyers so PREVIOUS/NEXT swaps are instant with zero glitch!
-        if (visibleEvents.length > 1) {
-          warmFlyerCache(visibleEvents[(idx + 1) % visibleEvents.length], 680);
-          warmFlyerCache(visibleEvents[(idx - 1 + visibleEvents.length) % visibleEvents.length], 680);
-          if (visibleEvents.length > 2) warmFlyerCache(visibleEvents[(idx + 2) % visibleEvents.length], 680);
+        if (detailOpen) showSelectedFlyer(ev);
+        if (direction && detailOpen && !reduceMotion) {
+          detailAnimations.forEach(animation => animation.cancel());
+          detailAnimations = [...detailColumns].filter(el => el.getClientRects().length).map(el =>
+            el.animate([
+              { opacity: .55, transform: `translateX(${direction * 16}px)` },
+              { opacity: 1, transform: "none" },
+            ], { duration: 280, easing: "cubic-bezier(.22, 1, .36, 1)" })
+          );
         }
       }
+    }
 
-      drawOrganicMap(pulsePhase);
+    function showSelectedFlyer(ev) {
+      renderDitheredFlyer(document.getElementById("desktop-flyer-canvas"), ev, "color", 680);
+      renderDitheredFlyer(document.getElementById("mobile-flyer-canvas"), ev, "color", 680);
+      if (visibleEvents.length > 1) {
+        const idx = visibleEvents.findIndex(item => item.id === ev.id);
+        warmFlyerCache(visibleEvents[(idx + 1) % visibleEvents.length], 680);
+        warmFlyerCache(visibleEvents[(idx - 1 + visibleEvents.length) % visibleEvents.length], 680);
+      }
     }
 
     function notifyHostDetailState() {
@@ -3957,7 +3956,9 @@
     }
 
     function setDetailOpen(open) {
+      if (detailOpen === Boolean(open)) return;
       detailOpen = Boolean(open);
+      detailAnimations.forEach(animation => animation.cancel());
       shellEl.classList.toggle("is-detail-open", detailOpen);
       notifyHostDetailState();
       targetOffsetY = computeTargetOffsetY();
@@ -3967,9 +3968,9 @@
         if (ev) {
           hasUserFocused = true;
           glideCameraTo(ev.lat, ev.lng, Math.max(currentZone.zoom || 12.6, 13.3));
+          showSelectedFlyer(ev);
         }
       }
-      drawOrganicMap(pulsePhase);
     }
 
     // -----------------------------------------------------------------------
@@ -4060,7 +4061,7 @@
       if (hit) {
         const ev = visibleEvents.find((item) => item.id === hit.id);
         if (hasUserFocused && selectedId === hit.id) setDetailOpen(!detailOpen);
-        else if (ev) selectAndGlide(ev, false);
+        else if (ev) selectAndGlide(ev);
       } else if (detailOpen) {
         setDetailOpen(false);
       } else if (hasUserFocused) {
@@ -4143,7 +4144,7 @@
         );
         filterEventsForHorizon();
         if (visibleEvents[0]) {
-          selectAndGlide(visibleEvents[0], false);
+          selectAndGlide(visibleEvents[0], { rebuild: true });
         } else {
           hasUserFocused = false;
           renderUI();
@@ -4157,7 +4158,7 @@
       const cur = getSelectedEvent();
       const idx = cur ? Math.max(0, visibleEvents.findIndex((e) => e.id === cur.id)) : 0;
       const next = (idx + delta + visibleEvents.length) % visibleEvents.length;
-      selectAndGlide(visibleEvents[next], detailOpen);
+      selectAndGlide(visibleEvents[next], { direction: delta });
     }
     document.getElementById("btn-prev-event").addEventListener("click", () => stepEvent(-1));
     document.getElementById("btn-next-event").addEventListener("click", () => stepEvent(1));
@@ -4520,7 +4521,7 @@
       );
       postModal.hidden = true;
       e.target.reset();
-      selectAndGlide(created, false);
+      selectAndGlide(created, { rebuild: true });
     });
 
     // Modal close handlers + Escape key
@@ -4591,11 +4592,11 @@
       // Silky quintic time-based Apple-Maps fly-to trajectory (zero stutter or mid-flight rebuilds!)
       if (flyState) {
         const rawT = reduceMotion ? 1 : Math.min(1, (now - flyState.startTime) / flyState.duration);
-        const ease = 1 - Math.pow(1 - rawT, 4); // Smooth quintic ease-out
+        const ease = rawT * rawT * (3 - 2 * rawT);
         mapCenter[0] = flyState.fromLat + (flyState.toLat - flyState.fromLat) * ease;
         mapCenter[1] = flyState.fromLng + (flyState.toLng - flyState.fromLng) * ease;
         const baseZ = flyState.fromZoom + (flyState.toZoom - flyState.fromZoom) * ease;
-        mapZoom = baseZ - flyState.arcDip * Math.sin(Math.PI * rawT);
+        mapZoom = baseZ - flyState.arcDip * Math.sin(Math.PI * ease) ** 2;
 
         if (now - lastTileReq > 180) {
           lastTileReq = now;

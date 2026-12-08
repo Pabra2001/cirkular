@@ -276,7 +276,7 @@
       display: flex;
       width: 100%;
       height: 100%;
-      transition: transform .28s cubic-bezier(.4, 0, .2, 1);
+      transition: transform var(--ck-motion-slide) var(--ck-motion-ease);
     }
     .track.is-radio { transform: translateX(-100%); }
     .track.is-archive { transform: translateX(-200%); }
@@ -699,20 +699,20 @@
         }
       });
     }
-    {
-      const intro = document.querySelector(".launch-intro");
-      function introduceTvChannels() {
-        const introHidden = !intro || !window.__ckAppIntroActive || getComputedStyle(intro).visibility === "hidden";
-        if (activeMode === "tv" && !document.hidden && introHidden) {
-          frameTv.contentWindow.cirkularIntroduceChannels?.();
-        }
+    const launchIntro = document.querySelector(".launch-intro");
+    function introduceTvChannels() {
+      const introHidden = !launchIntro || !window.__ckAppIntroActive || getComputedStyle(launchIntro).visibility === "hidden";
+      if (activeMode === "tv" && !document.hidden && introHidden) {
+        frameTv.contentWindow.cirkularIntroduceChannels?.();
       }
+    }
+    {
       frameTv.addEventListener("load", introduceTvChannels);
       window.addEventListener("ck-app-intro-done", () => {
         retryVisibleTv();
         introduceTvChannels();
       });
-      intro?.addEventListener("animationend", event => {
+      launchIntro?.addEventListener("animationend", event => {
         if (event.animationName !== "launch-reveal") return;
         retryVisibleTv();
         introduceTvChannels();
@@ -906,6 +906,7 @@
         });
       }
       syncStationAudio(!document.hidden, retuneRadio, fromTap && isTv);
+      if (isTv) introduceTvChannels();
       btnTv.setAttribute("aria-pressed", String(isTv));
       btnRadio.setAttribute("aria-pressed", String(isRadio));
       btnNow.setAttribute("aria-pressed", String(isNow));
