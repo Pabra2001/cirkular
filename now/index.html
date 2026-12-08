@@ -2254,6 +2254,7 @@
                   <option value="LISTENING">LISTENING</option>
                   <option value="PUBLIC TALK">PUBLIC TALK</option>
                   <option value="CULTURE">CULTURE</option>
+                  <option value="OTHER">OTHER</option>
                 </select>
                 <svg class="post-select-caret" width="9" height="6" viewBox="0 0 9 6" fill="none" aria-hidden="true">
                   <path d="M1 1L4.5 4.5L8 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/>
@@ -3766,7 +3767,7 @@
         };
         const currentPeriod = dayPeriodFor(Date.now());
         const formatMobileDayHeading = (ev, groupKey) => {
-          if (currentHorizon === "now") return groupKey;
+          if (currentHorizon === "now") return groupKey === "TODAY" ? "NOW" : groupKey;
           const d = Number.isFinite(ev.startMs) ? new Date(ev.startMs) : new Date();
           const wk = d.toLocaleString("en-US", { weekday: "long", timeZone: tz }).toUpperCase();
           const md = d.toLocaleString("en-US", { month: "short", day: "numeric", timeZone: tz }).toUpperCase();
