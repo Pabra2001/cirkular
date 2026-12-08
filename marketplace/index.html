@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="../transitions.css?rev=canvas-12">
   <script src="../cirkular-nav.js?rev=10"></script>
   <script defer src="https://prnce.pages.dev/cirkular-product/data/live_index.js"></script>
-  <script type="module" src="/marketplace/app.js?rev=listing-motion"></script>
+  <script type="module" src="/marketplace/app.js?rev=focus-photos"></script>
 <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-search.css?rev=matched-caret-inset">
 <script type="module" src="/marketplace/search-hints.js?rev=curated-landing"></script>
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-gestures.css?rev=1">
@@ -408,13 +408,16 @@
 
     #sourcing-form .search-entry {
       --search-button-width: 44px;
-      padding-inline-end: 8px;
+      --search-end-padding: 8px;
+      padding-inline-end: var(--search-end-padding);
     }
 
     #sourcing-form .search-entry::before {
-      inset: 2px;
-      visibility: hidden;
-      transition: none;
+      inset-block: 2px;
+      inset-inline-end: var(--search-end-padding);
+      inset-inline-start: calc(100% - var(--search-end-padding) - var(--search-button-width));
+      visibility: visible;
+      transition: inset-inline-start var(--search-wipe) ease, inset-inline-end var(--search-wipe) ease;
     }
 
     #sourcing-form .search-submit {
@@ -425,24 +428,24 @@
       margin: 0;
       padding: 0;
       background: transparent;
-      color: var(--search-white);
-      transition: color 0s;
-    }
-
-    #sourcing-form .search-entry:is(:focus-within, :has(input:not(:placeholder-shown)))::before,
-    #sourcing-form[data-searching] .search-entry::before { visibility: visible; }
-
-    #sourcing-form .search-entry:is(:focus-within, :has(input:not(:placeholder-shown))) :is(input, .photo-search, .search-submit),
-    #sourcing-form[data-searching] :is(input, .photo-search, .search-submit) {
       color: var(--search-black);
       transition: none;
     }
 
+    #sourcing-form .search-entry:is(:focus-within, :has(input:not(:placeholder-shown)))::before,
+    #sourcing-form[data-searching] .search-entry::before { inset-inline: 2px; }
+
+    #sourcing-form .search-entry:is(:focus-within, :has(input:not(:placeholder-shown))) :is(input, .photo-search),
+    #sourcing-form[data-searching] :is(input, .photo-search) {
+      color: var(--search-black);
+      transition: color 0s var(--search-wipe);
+    }
+
     @media (hover: hover) {
-      #sourcing-form .search-entry:hover::before { inset: 2px; visibility: visible; }
-      #sourcing-form .search-entry:hover :is(input, .photo-search, .search-submit) {
+      #sourcing-form .search-entry:hover::before { inset-inline: 2px; }
+      #sourcing-form .search-entry:hover :is(input, .photo-search) {
         color: var(--search-black);
-        transition: none;
+        transition: color 0s var(--search-wipe);
       }
     }
 
@@ -628,7 +631,11 @@
 
       .mp-embedded[data-market-landing] #sourcing-form,
       .mp-embedded[data-market-landing] #sourcing-form .search-entry {
-        background: var(--search-white);
+        background: transparent;
+      }
+
+      .mp-embedded[data-market-landing] #sourcing-form .search-entry {
+        box-shadow: inset 0 0 0 2px var(--search-black);
       }
 
       .mp-embedded[data-market-landing] #sourcing-form :is(input, .photo-search, .search-submit) {
@@ -759,6 +766,9 @@
       mask: var(--arrow-mask) right 21px bottom 21px / 22px 22px no-repeat;
       pointer-events: none;
     }
+
+    .photo-dialog .result-thumbs { scrollbar-width: none; }
+    .photo-dialog .result-thumbs::-webkit-scrollbar { display: none; }
 
     .photo-dialog .result-thumbs button {
       position: relative;

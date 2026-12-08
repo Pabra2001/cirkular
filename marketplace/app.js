@@ -443,13 +443,37 @@ function listingName(item) {
   return (title || item.title).split(/\s+/).slice(0, 7).join(' ').replace(/[\s(\[,:;–—-]+$/, '');
 }
 
-function showListingPhoto(image, src) {
-  if (!src || image.src === src) return;
+function listingPhotoForDisplay(src, size) {
+  const ebaySize = /^(https:\/\/i\.ebayimg\.com\/images\/g\/[^/?#]+\/)s-l\d+(\.(?:jpe?g|png|webp)(?:[?#].*)?)$/i;
+  const poshmarkSize = /^(https:\/\/di2ponv0v5otw\.cloudfront\.net\/posts\/\d{4}\/\d{2}\/\d{2}\/[a-f0-9]{24}\/)[sm]_/i;
+  return src?.replace(ebaySize, (_url, folder, suffix) => `${folder}s-l${size}${suffix}`)
+    .replace(poshmarkSize, '$1l_');
+}
+
+function listingPhotoAttributes(src) {
+  const display = listingPhotoForDisplay(src, 960);
+  const fallback = display !== src ? ` data-photo-fallback="${safeUrl(src)}"` : '';
+  return `src="${safeUrl(display)}"${fallback}`;
+}
+
+function useListingPhotoFallback(image) {
+  const fallback = image.dataset.photoFallback;
+  if (!fallback || image.src === fallback) return false;
+  delete image.dataset.photoFallback;
+  image.src = fallback;
+  return true;
+}
+
+function showListingPhoto(image, src, size = 960) {
+  const display = listingPhotoForDisplay(src, size);
+  if (!display || image.src === display) return;
   const alreadyVisible = image.naturalWidth > 0;
-  image.src = src;
+  if (display !== src) image.dataset.photoFallback = src;
+  else delete image.dataset.photoFallback;
+  image.src = display;
   if (!alreadyVisible || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   image.decode().then(() => {
-    if (image.src !== src || !image.isConnected || document.hidden) return;
+    if (image.src !== display || !image.isConnected || document.hidden) return;
     image.getAnimations().find(animation => animation.id === 'listing-photo')?.cancel();
     const arrival = image.animate([{ opacity: .62 }, { opacity: 1 }], {
       duration: 280, easing: 'cubic-bezier(.22, 1, .36, 1)',
@@ -473,10 +497,11 @@ function installPhotoViewer() {
   const filmstrip = dialog.querySelector('.result-thumbs');
   let sourcePhoto;
   let sourceStrip;
+  fullPhoto.addEventListener('error', () => useListingPhotoFallback(fullPhoto));
 
   function syncFilmstrip() {
     if (!dialog.open) return;
-    showListingPhoto(fullPhoto, sourcePhoto.src);
+    showListingPhoto(fullPhoto, sourcePhoto.dataset.photoFallback || sourcePhoto.src, 1600);
     fullPhoto.alt = sourcePhoto.alt;
     filmstrip.hidden = sourceStrip.hidden || !sourceStrip.querySelector('button');
   }
@@ -522,7 +547,11 @@ function installPhotoViewer() {
       }
     };
     photo.addEventListener('load', syncArrowContrast);
-    photo.addEventListener('error', syncArrowContrast);
+    photo.addEventListener('error', () => {
+      useListingPhotoFallback(photo);
+      syncArrowContrast();
+    });
+    if (photo.complete && !photo.naturalWidth) useListingPhotoFallback(photo);
     if (photo.complete) syncArrowContrast();
     button.addEventListener('click', event => {
       sourcePhoto = photo;
@@ -558,7 +587,7 @@ const listingConditions = new Map([
 function renderListing(item) {
   const materials = [...new Set([...(item.materials?.natural ?? []), ...(item.materials?.synthetic ?? [])])];
   return `<article class="product-detail">
-    <figure class="product-photo"><img src="${safeUrl(item.image)}" alt="${escapeText(item.title)}">${photoExpandButton}</figure>
+    <figure class="product-photo"><img ${listingPhotoAttributes(item.image)} alt="${escapeText(item.title)}">${photoExpandButton}</figure>
     <div class="product-copy">
       <p class="product-brand">${escapeText(item.brand)}</p>
       <div class="product-heading">
@@ -673,7 +702,7 @@ function showListingPhotos(card, item, images) {
     const identity = listingPhotoId(url);
     if (!unique.has(identity)) unique.set(identity, url);
   }
-  if (unique.size > 1 && photo.complete && !photo.naturalWidth) {
+  if (unique.size > 1 && photo.complete && !photo.naturalWidth && !useListingPhotoFallback(photo)) {
     unique.delete(listingPhotoId(photo.src));
     photo.src = unique.values().next().value;
   }
@@ -771,7 +800,7 @@ function renderResults(query, byPhoto) {
     <div class="result-track" aria-label="Matching listings">${products.map(item =>
       `<article class="result-card">
         <div class="result-media">
-          <img class="result-photo" src="${safeUrl(item.image)}" alt="${escapeText(listingName(item))}">
+          <img class="result-photo" ${listingPhotoAttributes(item.image)} alt="${escapeText(listingName(item))}">
           ${photoExpandButton}
         </div>
         <div class="result-copy">

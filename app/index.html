@@ -870,7 +870,7 @@
         }
       }
       if (isShop && !shopLoaded) {
-        frameShop.src = "/marketplace/?embed=1&rev=curated-landing";
+        frameShop.src = "/marketplace/?embed=1&rev=focus-photos";
         shopLoaded = true;
       }
       if (isArchive) {
@@ -962,15 +962,28 @@
       };
     }
 
+    let shopKeyboardLayout;
+
     function syncAllFrameSafeAreas() {
       const visualViewport = window.visualViewport;
-      const viewportHeight = isIosHomeScreen && visualViewport?.scale === 1
+      const visualHeight = isIosHomeScreen && visualViewport?.scale === 1
         ? Math.floor(Math.min(window.innerHeight, visualViewport.height + visualViewport.offsetTop))
         : window.innerHeight;
+      const appStyle = document.documentElement.style;
+      if (shopKeyboardLayout && shopKeyboardLayout.width !== innerWidth) shopKeyboardLayout = undefined;
+      const editingShop = isIosHomeScreen && activeMode === "shop"
+        && frameShop.contentDocument?.activeElement?.id === "sourcing-input";
+      // Keep the layout in place through the keyboard opening and the resize events after blur.
+      if (editingShop && !shopKeyboardLayout) {
+        const currentHeight = parseFloat(appStyle.getPropertyValue("--app-viewport-height")) || window.innerHeight;
+        shopKeyboardLayout = { width: innerWidth, height: Math.max(visualHeight, currentHeight) };
+      } else if (!editingShop && shopKeyboardLayout && visualHeight >= shopKeyboardLayout.height - 1) {
+        shopKeyboardLayout = undefined;
+      }
+      const viewportHeight = shopKeyboardLayout?.height ?? visualHeight;
       const insets = readResolvedSafeAreas(viewportHeight);
       const shopBottom = viewportHeight === window.innerHeight
         ? insets.bottom : readResolvedSafeAreas(window.innerHeight).bottom;
-      const appStyle = document.documentElement.style;
       if (isIosHomeScreen && viewportHeight > 0) {
         appStyle.setProperty("--app-viewport-height", `${viewportHeight}px`);
       }
