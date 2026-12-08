@@ -13,6 +13,13 @@ async function run() {
     const page = await browser.newPage({ ...devices['iPhone 14'], deviceScaleFactor: 1 });
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
+      if (url.pathname === '/cirkular-product/styles/marketplace.css') {
+        return route.fulfill({ contentType: 'text/css', body: `
+          .product-photo { position: relative; margin: 0; width: 100%; height: 180px; }
+          .product-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+          .photo-expand { position: absolute; right: 10px; bottom: 10px; display: grid; width: 44px; height: 44px; place-items: center; }
+        ` });
+      }
       if (url.origin !== origin) return route.abort();
       if (url.pathname === '/app/') {
         const html = await readFile(resolve(root, 'app/index.html'), 'utf8');
@@ -20,6 +27,18 @@ async function run() {
       }
       if (url.pathname === '/tv/' || url.pathname === '/radio/') {
         return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Media pane</title>' });
+      }
+      if (url.pathname === '/api/source') {
+        const listings = ['Kapital Denim Jeans Indigo', 'Kapital Straight Denim Jeans'].map((title, index) => ({
+          id: `ebay-v1|92018260442${index}|0`,
+          title, price: 150 + index, brand: 'Kapital', marketplace: 'eBay', shipsFrom: 'JP', shipsTo: 'US',
+          image: `${origin}/fixture-photo.svg?photo=${index}`,
+          url: `https://www.ebay.com/itm/92018260442${index}`,
+        }));
+        return route.fulfill({ json: { listings } });
+      }
+      if (url.pathname === '/fixture-photo.svg') {
+        return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="gold"/></svg>' });
       }
       const path = url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname;
       try {
@@ -131,6 +150,68 @@ async function run() {
     }
     assert.deepEqual(await bottomPixel(), lime);
     console.log('Marketplace bottom edge passed at full height, below the visual viewport, after keyboard dismissal, and during TV and Radio slides. The fourth tab opens Marketplace.');
+
+    await selectTab('tv');
+    const slidePanes = await page.evaluate(async () => {
+      document.querySelector('#btn-shop').click();
+      const slide = document.querySelector('.track').getAnimations()[0];
+      await slide.ready;
+      slide.pause();
+      const panes = [];
+      for (const progress of [.1, .2, .4]) {
+        slide.currentTime = slide.effect.getTiming().duration * progress;
+        panes.push(document.elementFromPoint(innerWidth / 2, innerHeight - 3).id);
+      }
+      slide.finish();
+      return panes;
+    });
+    assert.ok(slidePanes.every(id => id === 'frame-tv' || id === 'frame-shop'), `Unexpected intermediate pane: ${slidePanes}`);
+    console.log('TV to Marketplace renders only the outgoing and destination panes.');
+
+    const shop = page.frameLocator('#frame-shop');
+    await input.fill('Kapital denim');
+    await input.press('Enter');
+    await shop.getByRole('link', { name: /View listing/ }).first().click();
+    const back = shop.getByRole('link', { name: 'Back to results', exact: true });
+    await back.waitFor();
+    assert.equal(await shop.getByRole('search').isVisible(), false, 'The listing header contains the back arrow');
+    const expand = shop.getByRole('button', { name: 'Expand listing photo' });
+    const hero = shop.locator('.product-photo img');
+    for (const [fill, ink] of [['#ffd852', 'black'], ['#14283d', 'white']]) {
+      await hero.evaluate(async (image, color) => {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="${color}"/></svg>`;
+        image.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
+        await image.decode();
+      }, fill);
+      await shop.locator(`.photo-open[data-photo-ink="${ink}"]`).waitFor();
+      const stroke = await expand.locator('path').evaluate(path => getComputedStyle(path).stroke);
+      assert.equal(stroke, ink === 'black' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)');
+    }
+    console.log('All four photo arrows share the same black or white stroke.');
+    await expand.click();
+    const photo = shop.getByRole('dialog', { name: 'Full listing photo' });
+    await photo.waitFor();
+    const edge = await photo.evaluate(dialog => {
+      const child = getComputedStyle(dialog, '::backdrop');
+      return {
+        blur: getComputedStyle(dialog.closest('main')).filter,
+        gradient: child.backgroundImage,
+        shellColor: getComputedStyle(parent.document.body).backgroundColor,
+      };
+    });
+    assert.equal(edge.blur, 'blur(20px)');
+    assert.notEqual(edge.shellColor, 'rgb(5, 6, 4)');
+    assert.notEqual(edge.shellColor, 'rgb(172, 255, 7)');
+    assert.ok(edge.gradient.includes(edge.shellColor), 'Native area and drawable photo edge blend to the same color');
+    await setGap(34);
+    assert.equal((await measurePhone()).frameBottom, phoneEdge.viewport, 'Photo blur covers the drawable area below the visual viewport');
+    await photo.getByRole('button', { name: 'Close full photo' }).click();
+    await page.locator('.widget-shell.is-shop-photo-fs').waitFor({ state: 'hidden' });
+    assert.deepEqual(await bottomPixel(), lime, 'Closing the photo restores the Marketplace edge');
+    await back.click();
+    await shop.getByRole('search').waitFor();
+    await shop.getByRole('link', { name: /View listing/ }).first().waitFor();
+    console.log('Listing back arrow, fullscreen blur at the viewport edge, native edge blend, and return to search passed.');
   } finally {
     await browser.close();
   }
