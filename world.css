@@ -1432,10 +1432,6 @@ html.mac-widget:is(:hover, .mac-hover) .art-dialog[data-mini-art="true"] .art-cl
   opacity: 1 !important;
 }
 
-.archive-mini-nav {
-  display: none;
-}
-
 /* Progressive compact Mac widget modes for CIRKULAR.archive down to mini square pill */
 @media (max-width: 280px), (max-height: 360px) {
   html.mac-widget .catalog {
@@ -1449,44 +1445,6 @@ html.mac-widget:is(:hover, .mac-hover) .art-dialog[data-mini-art="true"] .art-cl
     align-content: center !important;
     gap: 8px !important;
     padding: 10px 0 8px !important;
-  }
-  html.mac-widget .archive-mini-nav {
-    position: absolute !important;
-    top: 50% !important;
-    transform: translateY(-50%) !important;
-    z-index: 6 !important;
-    display: inline-grid !important;
-    place-items: center !important;
-    width: 26px !important;
-    height: 26px !important;
-    padding: 0 !important;
-    border: 0 !important;
-    border-radius: 999px !important;
-    background: rgba(5, 6, 4, .76) !important;
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-    color: var(--cirkular-green) !important;
-    font: 600 15px/1 ui-monospace, SFMono-Regular, Menlo, monospace !important;
-    cursor: pointer !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
-    transition: opacity .18s ease, background .14s ease !important;
-  }
-  html.mac-widget:is(:hover, .mac-hover) .archive-mini-nav {
-    opacity: .88 !important;
-    pointer-events: auto !important;
-  }
-  html.mac-widget .archive-mini-nav:hover,
-  html.mac-widget .archive-mini-nav:focus-visible {
-    opacity: 1 !important;
-    background: rgba(5, 6, 4, .94) !important;
-    outline: none !important;
-  }
-  html.mac-widget .archive-mini-prev {
-    left: 4px !important;
-  }
-  html.mac-widget .archive-mini-next {
-    right: 4px !important;
   }
   html.mac-widget .catalog-strip {
     --slide-width: min(72vw, calc((100dvh - 42px) * 0.6707)) !important;
@@ -1596,5 +1554,35 @@ html:not(.app-embedded) .art-dialog .art-controls {
   }
   html:not(.app-embedded) .art-dialog :is(.art-image, .art-video) {
     max-width: 100% !important;
+  }
+}
+
+
+/* Archive Arc uses the existing scroll track for input and folds its side cards back. */
+.catalog .catalog-strip[data-collection] {
+  --slide-width: min(62vw, 43svh, 470px) !important;
+  position: relative;
+  padding-inline: calc((100% - var(--slide-width)) / 2) !important;
+}
+html.app-embedded .catalog .catalog-strip[data-collection] {
+  --slide-width: min(62vw, calc((100dvh - 122px) * .6707), 470px) !important;
+}
+.catalog .catalog-strip[data-collection] > button {
+  flex: 0 0 var(--slide-width);
+  width: var(--slide-width);
+  border-radius: var(--portfolio-video-radius);
+  opacity: var(--arc-opacity, 0) !important;
+  filter: brightness(calc(.42 + .58 * var(--center-mix)));
+  transform: translate(var(--arc-x, 0px), var(--arc-y, 0px)) perspective(740px)
+    rotateY(var(--arc-turn, 0deg)) scale(var(--arc-scale, 1));
+}
+@media (max-width: 280px), (max-height: 360px) {
+  html.mac-widget .catalog .catalog-strip[data-collection] {
+    --slide-width: min(62vw, calc((100dvh - 42px) * .6707)) !important;
+  }
+}
+@media (max-width: 205px), (max-height: 215px) {
+  html.mac-widget .catalog .catalog-strip[data-collection] {
+    --slide-width: min(62vw, calc(100dvh - 8px)) !important;
   }
 }
