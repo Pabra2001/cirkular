@@ -283,9 +283,9 @@
       height: 100%;
       transition: transform var(--ck-motion-slide) var(--ck-motion-ease);
     }
-    .track.is-archive { transform: translateX(-100%); }
-    .track.is-radio { transform: translateX(-200%); }
-    .track.is-wire { transform: translateX(-300%); }
+    .track.is-wire { transform: translateX(-100%); }
+    .track.is-archive { transform: translateX(-200%); }
+    .track.is-radio { transform: translateX(-300%); }
     .track.is-now { transform: translateX(-400%); }
     @media (pointer: coarse) {
       .app-bar { padding: 0 16px; }
@@ -295,8 +295,7 @@
       .mode-btn svg { width: 16px; height: 16px; }
       .mode-shop { display: grid; }
       #frame-shop { display: block; border-radius: 18px 18px 0 0; background: var(--cirkular-green); }
-      .track.is-shop { transform: translateX(-300%); }
-      .track.is-wire { transform: translateX(-400%); }
+      .track.is-shop { transform: translateX(-400%); }
       .track.is-now { transform: translateX(-500%); }
       .widget-shell:has(.track.is-shop) .app-bar { border-bottom-color: transparent; }
     }
@@ -559,6 +558,9 @@
           <button class="mode-btn" id="btn-tv" type="button" role="tab" aria-pressed="true" aria-label="CIRKULAR TV">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="14" rx="2.7"/><path d="M9 21h6"/></svg>
           </button>
+          <button class="mode-btn" id="btn-wire" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Wire">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.8h15M4.5 12h15M4.5 17.2h9"/></svg>
+          </button>
           <button class="mode-btn" id="btn-archive" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Archive">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M6.5 4.5h11M10 12h4"/></svg>
           </button>
@@ -567,9 +569,6 @@
           </button>
           <button class="mode-btn mode-shop" id="btn-shop" type="button" role="tab" aria-pressed="false" aria-label="Shop CIRKULAR marketplace">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8.5h14l1 11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5zM9 9V6a3 3 0 0 1 6 0v3"/></svg>
-          </button>
-          <button class="mode-btn" id="btn-wire" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Wire">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.8h15M4.5 12h15M4.5 17.2h9"/></svg>
           </button>
           <button class="mode-btn" id="btn-now" type="button" role="tab" aria-pressed="false" aria-label="CIRKULAR Now">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.75"/><circle cx="12" cy="12" r="2.75" fill="currentColor" stroke="none"/></svg>
@@ -591,10 +590,10 @@
       <div class="deck">
         <div class="track" id="track">
           <iframe class="pane" id="frame-tv" data-loading src="about:blank" data-src="/tv/?embed=app&rev=drawer-rise" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-wire" src="about:blank" title="CIRKULAR Wire"></iframe>
           <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
-          <iframe class="pane" id="frame-wire" src="about:blank" title="CIRKULAR Wire"></iframe>
           <iframe class="pane" id="frame-now" src="about:blank" title="CIRKULAR Now"></iframe>
         </div>
       </div>
@@ -859,7 +858,7 @@
         }
       }
       if (isShop && !shopLoaded) {
-        frameShop.src = "/marketplace/?embed=1&rev=rounded-panel";
+        frameShop.src = "/marketplace/?embed=1&rev=lower-rounded-panel";
         shopLoaded = true;
       }
       if (isArchive) {
