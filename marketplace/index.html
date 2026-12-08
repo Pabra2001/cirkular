@@ -565,7 +565,18 @@
       font-display: swap;
     }
 
-    .market-landing-title { display: none; }
+    .market-landing-title,
+    .market-listing-brand { display: none; }
+
+    .market-wordmark {
+      display: block;
+      block-size: 12px;
+      aspect-ratio: 1283 / 110;
+      background: currentColor;
+      -webkit-mask: url("../media/wordmark.svg") left center / contain no-repeat;
+      mask: url("../media/wordmark.svg") left center / contain no-repeat;
+    }
+
     .market-live-dot {
       flex: 0 0 4.5px;
       inline-size: 4.5px;
@@ -587,6 +598,42 @@
     [data-listing-view] .market-header {
       grid-template-columns: minmax(0, 1fr);
       justify-items: start;
+    }
+
+    @media (min-width: 681px) {
+      html:not(.mp-embedded):has(.listing-carousel, .product-detail) { scrollbar-gutter: stable; }
+
+      html:not(.mp-embedded) .market-frame:has(.listing-carousel, .product-detail) #marketplace-results {
+        align-content: start;
+        padding-block-start: 7px;
+      }
+
+      html:not(.mp-embedded)[data-listing-view] .market-header {
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+
+      html:not(.mp-embedded)[data-listing-view] .market-listing-brand {
+        display: flex;
+        align-items: baseline;
+        justify-self: end;
+        color: var(--black);
+        font: 700 14px/1 "Cirkular Inter", sans-serif;
+        letter-spacing: -.01em;
+      }
+
+      .market-listing-brand .market-wordmark { block-size: 14px; }
+    }
+
+    @media (min-width: 960px) {
+      html:not(.mp-embedded) .market-frame:has(.listing-carousel, .product-detail) #marketplace-results {
+        /* Reserve the results card's square image, card padding and pagination in both views. */
+        --market-card-inline-size: min(1212px, calc(100% - 72px));
+        --market-result-height: calc((var(--market-card-inline-size) - 28px) / 1.85 + 28px);
+        --market-header-height: 71px;
+        --market-pagination-height: 48px;
+        padding-block-start: max(0px, calc((100dvh - 2 * var(--market-top) - var(--market-header-height)
+          - var(--market-result-height) - var(--market-pagination-height)) / 2));
+      }
     }
 
     html[data-listing-view] main[data-search-start] {
@@ -658,15 +705,6 @@
         color: var(--black);
         font: 700 11px/1 "Cirkular Inter", sans-serif;
         letter-spacing: -.01em;
-      }
-
-      .market-landing-mark {
-        display: block;
-        height: 12px;
-        aspect-ratio: 1283 / 110;
-        background: currentColor;
-        -webkit-mask: url("../media/wordmark.svg") left center / contain no-repeat;
-        mask: url("../media/wordmark.svg") left center / contain no-repeat;
       }
 
       .mp-embedded[data-market-landing] .market-header {
@@ -913,7 +951,7 @@
   <main data-search-start>
     <div class="market-frame">
       <h1 class="market-landing-title" aria-label="CIRKULAR.marketplace">
-        <span class="market-landing-mark" aria-hidden="true"></span><span aria-hidden="true">.marketplace</span><span class="market-live-dot" aria-hidden="true"></span>
+        <span class="market-wordmark" aria-hidden="true"></span><span aria-hidden="true">.marketplace</span><span class="market-live-dot" aria-hidden="true"></span>
       </h1>
       <header class="market-header">
         <a class="back-arrow" href="../" aria-label="Back to Cirkular home">
@@ -938,6 +976,9 @@
           </div>
           <input id="sourcing-photo" type="file" accept="image/*" hidden>
         </form>
+        <span class="market-listing-brand">
+          <span class="market-wordmark" aria-hidden="true"></span><span class="screen-reader">CIRKULAR</span><span>.marketplace</span><span class="market-live-dot" aria-hidden="true"></span>
+        </span>
       </header>
       <section id="marketplace-results" aria-label="Marketplace listings" aria-busy="true"></section>
     </div>
