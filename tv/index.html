@@ -163,7 +163,15 @@
     }
     @media (prefers-reduced-motion: no-preference) {
       .app-embedded:not(.portfolio-embedded)[data-channel-intro] .channels {
-        clip-path: inset(100% 0 0);
+        visibility: hidden;
+      }
+      @media (max-width: 820px), (orientation: portrait) and (max-width: 1120px) {
+        .app-embedded:not(.mac-widget, .portfolio-embedded)[data-channel-intro="closed"] #tv-grid {
+          grid-template-rows: minmax(110px, 1fr) auto;
+        }
+        .app-embedded:not(.mac-widget, .portfolio-embedded)[data-channel-intro="closed"] .channels {
+          display: none;
+        }
       }
     }
     .channels.is-introducing-channels { scroll-snap-type: none; }
@@ -700,6 +708,14 @@
         block-size: var(--standalone-ch-row);
       }
     }
+    @media (prefers-reduced-motion: no-preference) {
+      html.app-embedded:not(.mac-widget, .portfolio-embedded)[data-channel-intro="opening"] #tv-grid .channels {
+        flex-shrink: 1;
+      }
+      .app-embedded:not(.mac-widget, .portfolio-embedded)[data-channel-intro] .sidebar-lower {
+        flex-shrink: 0;
+      }
+    }
     html.app-embedded body,
     html.mac-widget body,
     html.portfolio-embedded body {
@@ -887,7 +903,7 @@
       if (isOverview) document.documentElement.classList.add("overview-embedded");
       if (embed.get("embed") === "app") {
         document.documentElement.classList.add("app-embedded");
-        document.documentElement.setAttribute("data-channel-intro", "");
+        document.documentElement.setAttribute("data-channel-intro", "closed");
       }
       if (embed.get("embed") === "app" && embed.get("standalone") === "1") {
         document.documentElement.classList.add("app-standalone-mobile");
@@ -1457,17 +1473,18 @@
     let appSplashFinished = !embeddedInAppFrame;
     let channelIntroFrame = 0;
     let channelIntroTimer = 0;
-    let channelReveal;
+    let drawerOpening;
     let channelLeadRows = [];
     const channelIntroRoot = document.documentElement;
+    const channelGrid = document.getElementById("tv-grid");
 
     function stopChannelIntro({ keepLead = false } = {}) {
-      if (channelReveal) {
-        const reveal = channelReveal;
-        channelReveal = undefined;
-        reveal.cancel();
-        channelIntroRoot.removeAttribute("data-channel-intro");
+      if (drawerOpening) {
+        const opening = drawerOpening;
+        drawerOpening = undefined;
+        opening.cancel();
       }
+      if (!channelIntroPending) channelIntroRoot.removeAttribute("data-channel-intro");
       if (channelIntroTimer) clearTimeout(channelIntroTimer);
       channelIntroTimer = 0;
       if (channelIntroFrame) cancelAnimationFrame(channelIntroFrame);
@@ -1563,31 +1580,39 @@
       channelIntroFrame = requestAnimationFrame(step);
     }
 
+    function openDrawerAndRoll() {
+      if (!channelIntroRoot.hasAttribute("data-channel-intro")) {
+        rollChannelList({ startup: true });
+        return;
+      }
+      const closedRows = getComputedStyle(channelGrid).gridTemplateRows;
+      channelIntroRoot.setAttribute("data-channel-intro", "opening");
+      const openRows = getComputedStyle(channelGrid).gridTemplateRows;
+      if (closedRows === openRows || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        rollChannelList({ startup: true, preparedPosition: prepareChannelRoll() });
+        return;
+      }
+
+      // Move the physical divider with the drawer. The channel list starts rolling after the drawer reaches full height.
+      const opening = channelGrid.animate(
+        [{ gridTemplateRows: closedRows }, { gridTemplateRows: openRows }],
+        { delay: 120, duration: 520, easing: "cubic-bezier(.35, .02, .28, 1)", fill: "both" }
+      );
+      drawerOpening = opening;
+      opening.finished.then(() => {
+        if (drawerOpening !== opening) return;
+        rollChannelList({ startup: true, preparedPosition: prepareChannelRoll() });
+      }, () => {});
+    }
+
     function maybeStartChannelIntro() {
       if (!channelIntroPending || !channelIntroReady || !appSplashFinished
           || !shellVisible || !stationActive || document.hidden) return;
       channelIntroPending = false;
-      const run = () => {
-        channelIntroTimer = 0;
-        if (channelIntroRoot.hasAttribute("data-channel-intro")) {
-          const position = prepareChannelRoll();
-          const reveal = channelsEl.animate(
-            [{ clipPath: "inset(100% 0 0)" }, { clipPath: "inset(0)" }],
-            { duration: 320, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "both" }
-          );
-          channelReveal = reveal;
-          reveal.finished.then(() => {
-            if (channelReveal !== reveal) return;
-            rollChannelList({ startup: true, preparedPosition: position });
-          }, () => {});
-        } else {
-          rollChannelList({ startup: true });
-        }
-      };
       if (widgetChannelIntro) {
-        channelIntroTimer = setTimeout(run, 140);
+        channelIntroTimer = setTimeout(openDrawerAndRoll, 140);
       } else {
-        channelIntroFrame = requestAnimationFrame(run);
+        channelIntroFrame = requestAnimationFrame(openDrawerAndRoll);
       }
     }
 
@@ -2291,6 +2316,12 @@
         snapped = false;
         startY = e.clientY;
         startH = sidebar.getBoundingClientRect().height;
+        if (channelIntroRoot.hasAttribute("data-channel-intro")) {
+          channelIntroPending = false;
+          grid.dataset.drawerResized = "";
+          grid.style.setProperty("--sidebar-h", `${startH}px`);
+          stopChannelIntro();
+        }
         handle.classList.add("is-dragging");
         try { handle.setPointerCapture(e.pointerId); } catch {}
         e.preventDefault();
