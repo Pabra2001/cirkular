@@ -69,7 +69,7 @@ async function run() {
     await page.goto(origin + '/app/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !window.__ckAppIntroActive);
     assert.deepEqual(await page.locator('.mode-btn').evaluateAll(buttons => buttons.map(button => button.id)),
-      ['btn-tv', 'btn-wire', 'btn-radio', 'btn-shop', 'btn-archive', 'btn-now']);
+      ['btn-tv', 'btn-archive', 'btn-radio', 'btn-shop', 'btn-wire', 'btn-now']);
     await selectTab('shop');
     assert.equal(await visiblePaneLeft('shop'), 0, 'The fourth tab displays Marketplace');
     const input = page.frameLocator('#frame-shop').locator('#sourcing-input');
