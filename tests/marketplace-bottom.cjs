@@ -13,6 +13,13 @@ async function run() {
     const page = await browser.newPage({ ...devices['iPhone 14'], deviceScaleFactor: 1 });
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
+      if (url.pathname === '/cirkular-product/styles/marketplace.css') {
+        return route.fulfill({ contentType: 'text/css', body: `
+          .product-photo { position: relative; margin: 0; width: 100%; height: 180px; }
+          .product-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+          .photo-expand { position: absolute; right: 10px; bottom: 10px; display: grid; width: 44px; height: 44px; place-items: center; }
+        ` });
+      }
       if (url.origin !== origin) return route.abort();
       if (url.pathname === '/app/') {
         const html = await readFile(resolve(root, 'app/index.html'), 'utf8');
@@ -168,7 +175,20 @@ async function run() {
     const back = shop.getByRole('link', { name: 'Back to results', exact: true });
     await back.waitFor();
     assert.equal(await shop.getByRole('search').isVisible(), false, 'The listing header contains the back arrow');
-    await shop.getByRole('button', { name: 'Expand listing photo' }).click();
+    const expand = shop.getByRole('button', { name: 'Expand listing photo' });
+    const hero = shop.locator('.product-photo img');
+    for (const [fill, ink] of [['#ffd852', 'black'], ['#14283d', 'white']]) {
+      await hero.evaluate(async (image, color) => {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="${color}"/></svg>`;
+        image.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
+        await image.decode();
+      }, fill);
+      await shop.locator(`.photo-open[data-photo-ink="${ink}"]`).waitFor();
+      const stroke = await expand.locator('path').evaluate(path => getComputedStyle(path).stroke);
+      assert.equal(stroke, ink === 'black' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)');
+    }
+    console.log('All four photo arrows share the same black or white stroke.');
+    await expand.click();
     const photo = shop.getByRole('dialog', { name: 'Full listing photo' });
     await photo.waitFor();
     const edge = await photo.evaluate(dialog => {
