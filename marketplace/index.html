@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="../transitions.css?rev=canvas-12">
   <script src="../cirkular-nav.js?rev=10"></script>
   <script defer src="https://prnce.pages.dev/cirkular-product/data/live_index.js"></script>
-  <script type="module" src="/marketplace/app.js?rev=fit-deck"></script>
+  <script type="module" src="/marketplace/app.js?rev=photo-contrast"></script>
 <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-search.css?rev=matched-caret-inset">
 <script type="module" src="/marketplace/search-hints.js?rev=typing-caret"></script>
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-gestures.css?rev=1">
@@ -719,14 +719,22 @@
     .photo-dialog::backdrop { position: fixed; inset: 0; -webkit-backdrop-filter: blur(20px); }
     .photo-dialog > img:focus { outline: none; }
 
-    .photo-expand[aria-label="Expand listing photo"] {
+    .photo-open,
+    .photo-open:hover {
       background: transparent;
-      color: var(--white);
     }
 
-    .photo-expand[aria-label="Expand listing photo"]:hover {
-      background: transparent;
-      color: var(--green);
+    :is(.result-media, .product-photo):has(> .photo-open)::after {
+      --arrow-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4l6 6m4 4 6 6M20 4l-6 6m-4 4-6 6M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E");
+      content: '';
+      position: absolute;
+      inset: 0;
+      /* Match the photo's crop, then show only the black or white arrow pixels. */
+      background: #141710 var(--listing-photo, none) center / cover no-repeat;
+      filter: grayscale(1) brightness(1.08) invert(1) contrast(1000);
+      -webkit-mask: var(--arrow-mask) right 21px bottom 21px / 22px 22px no-repeat;
+      mask: var(--arrow-mask) right 21px bottom 21px / 22px 22px no-repeat;
+      pointer-events: none;
     }
 
     .photo-dialog .result-thumbs button {

@@ -420,13 +420,7 @@ function listingName(item) {
   return (title || item.title).split(/\s+/).slice(0, 7).join(' ').replace(/[\s(\[,:;–—-]+$/, '');
 }
 
-const photoExpandPath = 'M4 4l6 6m4 4 6 6M20 4l-6 6m-4 4-6 6M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5';
-const photoExpandButton = `<button type="button" class="photo-expand" aria-label="Expand listing photo">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-linejoin="round" aria-hidden="true">
-              <path d="${photoExpandPath}" stroke="#0b0d08" stroke-width="4" stroke-linecap="round"/>
-              <path d="${photoExpandPath}" stroke="currentColor" stroke-width="2"/>
-            </svg>
-          </button>`;
+const photoExpandButton = `<button type="button" class="photo-expand photo-open" aria-label="Expand listing photo"></button>`;
 const photoThumbnails = `<div class="result-thumbs" role="group" aria-label="Listing photos" hidden></div>`;
 const photoDialog = `<dialog class="photo-dialog" aria-label="Full listing photo">
       <img alt="" tabindex="-1">
@@ -479,9 +473,21 @@ function installPhotoViewer() {
     button.setAttribute('aria-pressed', 'true');
     syncFilmstrip();
   });
-  for (const button of results.querySelectorAll('.result-media .photo-expand, .product-photo .photo-expand')) {
+  for (const button of results.querySelectorAll('.photo-open')) {
+    const media = button.parentElement;
+    const photo = media.querySelector('img');
+    const syncArrowContrast = () => {
+      if (photo.naturalWidth) {
+        media.style.setProperty('--listing-photo', `url(${JSON.stringify(photo.currentSrc)})`);
+      } else {
+        media.style.removeProperty('--listing-photo');
+      }
+    };
+    photo.addEventListener('load', syncArrowContrast);
+    photo.addEventListener('error', syncArrowContrast);
+    if (photo.complete) syncArrowContrast();
     button.addEventListener('click', event => {
-      sourcePhoto = button.parentElement.querySelector('img');
+      sourcePhoto = photo;
       sourceStrip = button.closest('.result-card, .product-detail').querySelector('.result-thumbs');
       const card = button.closest('.result-card, .product-detail');
       card.dispatchEvent(new Event('retrylistingphotos'));
