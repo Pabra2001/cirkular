@@ -290,6 +290,7 @@
     }
     .deck {
       position: relative;
+      background: #000;
       width: 100%;
       height: 100%;
       overflow: hidden;
@@ -320,7 +321,7 @@
       .track.is-now { transform: translateX(-500%); }
       .widget-shell:has(.track.is-shop) .app-bar { border-bottom-color: transparent; }
     }
-    #frame-tv[data-loading] { visibility: hidden; }
+    #frame-tv[data-loading], #frame-archive[data-loading] { visibility: hidden; }
     .pane {
       flex: 0 0 100%;
       min-width: 0;
@@ -612,7 +613,7 @@
       <div class="deck">
         <div class="track" id="track">
           <iframe class="pane" id="frame-tv" data-loading src="about:blank" data-src="/tv/?embed=app&rev=drawer-rise" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
-          <iframe class="pane" id="frame-archive" src="about:blank" title="CIRKULAR Archive"></iframe>
+          <iframe class="pane" id="frame-archive" data-loading src="about:blank" title="CIRKULAR Archive"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
           <iframe class="pane" id="frame-wire" src="about:blank" title="CIRKULAR Wire"></iframe>
@@ -927,7 +928,7 @@
       }
       if (isArchive) {
         if (!archiveLoaded) {
-          frameArchive.src = "/world?embed=app&rev=bottom-1#history";
+          frameArchive.src = "/world?embed=app&rev=archive-stable-color#history";
           archiveLoaded = true;
         } else if (prevMode !== "archive") {
           frameArchive.contentWindow?.cirkularRefreshArchive?.();
@@ -1074,6 +1075,11 @@
       if (event.origin !== location.origin || event.source !== frameShop.contentWindow ||
           event.data?.type !== "ck-marketplace-photo") return;
       window.__ckSetShopPhotoFullscreen(event.data.open);
+    });
+    frameArchive.addEventListener("load", () => {
+      if (frameArchive.contentDocument?.documentElement.classList.contains("is-archive-route")) {
+        frameArchive.removeAttribute("data-loading");
+      }
     });
     for (const frame of [frameTv, frameRadio, frameShop, frameArchive, frameWire, frameNow]) {
       frame?.addEventListener("load", syncAllFrameSafeAreas);

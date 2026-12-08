@@ -1560,53 +1560,44 @@ html:not(.app-embedded) .art-dialog .art-controls {
 
 /* Archive Arc uses the existing scroll track for input and folds its side cards back. */
 .catalog .catalog-strip[data-collection] {
-  --arc-height-limit: max(96px, calc(100svh - 160px));
-  --arc-art-height: min(calc(var(--slide-width) / .60), var(--arc-height-limit));
   position: relative;
   padding-inline: calc((100% - var(--slide-width)) / 2) !important;
 }
 html:not(.app-embedded) .catalog .catalog-strip[data-collection] {
   --slide-width: min(65vw, 43svh, 470px) !important;
 }
+html.portfolio-embedded .catalog .catalog-strip[data-collection] {
+  --slide-width: min(76vw, calc(var(--portfolio-art-height) * .72), 360px) !important;
+}
 html.app-embedded .catalog .catalog-strip[data-collection] {
   --slide-width: min(65vw, calc((100dvh - 122px) * .6707), 470px) !important;
-  --arc-height-limit: max(88px, calc(100dvh - 112px - max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px))));
 }
 .catalog .catalog-strip[data-collection] > button {
   flex: 0 0 var(--slide-width);
   width: var(--slide-width);
-  height: var(--arc-art-height) !important;
   border-radius: var(--portfolio-video-radius);
   opacity: var(--arc-opacity, 0) !important;
   filter: brightness(calc(.42 + .58 * var(--center-mix)));
   transform: translate(var(--arc-x, 0px), var(--arc-y, 0px)) perspective(740px)
     rotateY(var(--arc-turn, 0deg)) scale(var(--arc-scale, 1));
 }
-.catalog .catalog-strip[data-collection] > button > :is(img, video) {
-  width: 100% !important;
-  height: 100% !important;
-  max-height: none !important;
-  object-fit: cover;
-}
-html.portfolio-embedded .catalog .catalog-strip[data-collection] {
-  --slide-width: min(76vw, calc(var(--portfolio-art-height) * .72), 360px) !important;
-  --arc-height-limit: var(--portfolio-art-height);
+@media (max-height: 579px) {
+  html.app-embedded:not(.mac-widget) .catalog-stage {
+    padding-bottom: max(32px, calc(24px + max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px)))) !important;
+  }
 }
 @media (min-height: 650px) {
   html.app-embedded[data-app-home-screen] .catalog .catalog-strip[data-collection] {
-    --arc-art-height: min(calc(var(--slide-width) / .57), var(--arc-height-limit));
     inset-block-start: -28px;
   }
 }
 @media (max-width: 280px), (max-height: 360px) {
   html.mac-widget .catalog .catalog-strip[data-collection] {
-    --slide-width: min(65vw, calc((100dvh - 42px) * .6707)) !important;
-    --arc-height-limit: max(70px, calc(100dvh - 44px));
+    --slide-width: min(62vw, calc((100dvh - 42px) * .6707)) !important;
   }
 }
 @media (max-width: 205px), (max-height: 215px) {
   html.mac-widget .catalog .catalog-strip[data-collection] {
-    --slide-width: min(65vw, calc(100dvh - 8px)) !important;
-    --arc-art-height: var(--slide-width);
+    --slide-width: min(62vw, calc(100dvh - 8px)) !important;
   }
 }
