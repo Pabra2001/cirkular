@@ -1,0 +1,15 @@
+{
+  // Workers Builds uses this file. Cloudflare Pages uses wrangler.jsonc.
+  "name": "cirkular",
+  "compatibility_date": "2026-11-26",
+  "main": ".wrangler/worker-preview/functions/index.js",
+  "build": {
+    "command": "node scripts/stage-worker-preview.mjs && wrangler pages functions build functions --outdir .wrangler/worker-preview/functions"
+  },
+  "assets": {
+    "directory": ".wrangler/worker-preview/public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "previews": {}
+}
