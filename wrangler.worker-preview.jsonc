@@ -1,5 +1,6 @@
 {
-  // Workers Builds uses this file. Cloudflare Pages uses wrangler.jsonc.
+  // Workers Builds Preview command: npx wrangler preview --config wrangler.worker-preview.jsonc
+  // Cloudflare Pages uses wrangler.jsonc.
   "name": "cirkular",
   "compatibility_date": "2026-11-26",
   "main": ".wrangler/worker-preview/functions/index.js",
