@@ -1542,6 +1542,13 @@
 
     let pendingInitialTune = false;
 
+    function resumePendingTune(fromTap = false) {
+      if (!pendingInitialTune) return false;
+      pendingInitialTune = false;
+      tuneChannel(activeCh, fromTap, true);
+      return true;
+    }
+
     function selectInitialChannel(idx) {
       if (!CHANNELS.length) return 0;
       const target = ((idx % CHANNELS.length) + CHANNELS.length) % CHANNELS.length;
@@ -1583,10 +1590,22 @@
     let tvBootGen = 0;
     let tvBooting = false;
     let lastLiveLineupAt = 0;
+    let replayChannelIntroOnRefresh = false;
+
+    function armReturnRoll() {
+      if (!replayChannelIntroOnRefresh) return false;
+      replayChannelIntroOnRefresh = false;
+      if (!shellVisible || !stationActive || document.hidden) return false;
+      channelIntroPending = true;
+      return true;
+    }
 
     async function bootChannels({ isRefresh = false } = {}) {
       if (tvBooting && isRefresh) return;
-      if (isRefresh && lastLiveLineupAt && (Date.now() - lastLiveLineupAt) < 18000) return;
+      if (isRefresh && lastLiveLineupAt && (Date.now() - lastLiveLineupAt) < 18000) {
+        if (armReturnRoll()) maybeStartChannelIntro();
+        return;
+      }
       const gen = ++tvBootGen;
       tvBooting = true;
       // Show live tuning status without flashing stale hardcoded titles on initial boot
@@ -1627,7 +1646,12 @@
       }
       if (gen !== tvBootGen) return;
       // On background/re-enter refresh, only replace the live dial if we actually got fresh live channels
-      if (isRefresh && !gotLive) return;
+      if (isRefresh && !gotLive) {
+        if (armReturnRoll()) maybeStartChannelIntro();
+        return;
+      }
+      const replayIntro = armReturnRoll();
+      stopChannelIntro();
       failedChannels.clear();
       const startIdx = Math.floor(Math.random() * CHANNELS.length);
       const chosen = selectInitialChannel(startIdx);
@@ -1637,10 +1661,16 @@
         return;
       }
       pendingInitialTune = false;
-      tuneChannel(chosen, false, !isRefresh);
+      tuneChannel(chosen, false, !isRefresh || replayIntro);
     }
 
-    window.cirkularRefreshTv = () => bootChannels({ isRefresh: true });
+    window.cirkularRefreshTv = ({ replayIntro = false } = {}) => {
+      if (replayIntro && canIntroduceChannels) {
+        appSplashFinished = true;
+        replayChannelIntroOnRefresh = true;
+      }
+      return bootChannels({ isRefresh: true });
+    };
 
     document.querySelectorAll(".fader-stop").forEach((b) => {
       b.addEventListener("click", () => setMode(b.dataset.mode));
@@ -1836,6 +1866,7 @@
         }
         stationActive = active;
         if (active) {
+          if (resumePendingTune(fromTap)) return;
           if (failedChannels.size >= CHANNELS.length) {
             failedChannels.clear();
             tuneRandomChannel();
@@ -1850,7 +1881,6 @@
           maybeStartChannelIntro();
         } else {
           tvLoaderEngine?.stop();
-          channelIntroRequested = false;
           stopChannelIntro();
           clearTimeout(reconnectTimer);
           reconnectTimer = undefined;
@@ -1867,6 +1897,7 @@
         if (stationActive === active) return;
         stationActive = active;
         if (active) {
+          if (resumePendingTune()) return;
           if (!videoFrameReady && !reduceMotion) tvLoaderEngine?.start();
           if (video.ended && CHANNELS.length > 1) advanceChannel();
           else playWithSmartAudio();
@@ -1874,6 +1905,7 @@
           maybeStartChannelIntro();
         } else {
           tvLoaderEngine?.stop();
+          stopChannelIntro();
           clearTimeout(reconnectTimer);
           reconnectTimer = undefined;
           clearPlaybackWatch();
