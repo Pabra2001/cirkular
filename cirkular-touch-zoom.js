@@ -47,7 +47,7 @@
       return { reset() {}, isZoomed: () => false, getScale: () => 1, recentlyInteracted: () => false, destroy() {} };
     }
 
-    const minScale = options.minScale ?? 1;
+    const minScale = Math.max(1, options.minScale ?? 1);
     const maxScale = options.maxScale ?? 5;
     const doubleTapScale = options.doubleTapScale ?? 2.6;
     const pixelated = Boolean(options.pixelated);
@@ -290,20 +290,15 @@
         e.stopPropagation();
         const dist = Math.max(10, touchDist(e.touches[0], e.touches[1]));
         const mid = touchMid(e.touches[0], e.touches[1]);
-        const nextScale = clamp(startScale * (dist / startDist), 0.9, maxScale);
+        const nextScale = clamp(startScale * (dist / startDist), minScale, maxScale);
         const relX = (startMid.x - baseCenter.x - startTx) / (startScale || 1);
         const relY = (startMid.y - baseCenter.y - startTy) / (startScale || 1);
         const rawTx = mid.x - baseCenter.x - relX * nextScale;
         const rawTy = mid.y - baseCenter.y - relY * nextScale;
         scale = nextScale;
-        if (nextScale > 1.0) {
-          const c = clampTranslation(rawTx, rawTy, nextScale);
-          tx = c.x;
-          ty = c.y;
-        } else {
-          tx = rawTx * 0.25;
-          ty = rawTy * 0.25;
-        }
+        const c = clampTranslation(rawTx, rawTy, nextScale);
+        tx = c.x;
+        ty = c.y;
         lastGestureAt = performance.now();
         applyTransform(false);
         return;

@@ -11,7 +11,7 @@
   <script src="../cirkular-nav.js?rev=10"></script>
   <link rel="stylesheet" href="../cirkular-gestures.css?rev=1">
   <script defer src="../cirkular-gestures.js?rev=1"></script>
-  <script src="../cirkular-touch-zoom.js?rev=1"></script>
+  <script src="../cirkular-touch-zoom.js?rev=fit-floor"></script>
   <script>
     (() => {
       const q = new URLSearchParams(location.search);
@@ -313,6 +313,14 @@
       text-overflow: ellipsis;
     }
 
+    .hero-now .kicker { gap: 18px; }
+    .kicker-date { flex-shrink: 0; }
+    .kicker-pub {
+      min-width: 0;
+      text-align: right;
+      text-transform: none;
+    }
+
     .hero-now h1 {
       font: 700 clamp(28px, 2.75vw, 40px)/1.02 var(--sans);
       letter-spacing: -.045em;
@@ -329,12 +337,6 @@
       text-decoration: underline;
       text-underline-offset: 4px;
       text-decoration-thickness: 1.5px;
-    }
-
-    .kicker-themes {
-      display: none;
-      color: var(--lime);
-      font-weight: 600;
     }
 
     .hero-now .copy {
@@ -1038,16 +1040,12 @@
     }
 
     /* Shared calm spacing for NOW & THEN bands */
-    html.app-embedded .kicker {
-      gap: 10px;
-    }
-    html.app-embedded .kicker-themes { display: none; }
-    html.app-embedded .kicker-pub { display: inline; }
-    html.app-embedded .kicker :is(.kicker-pub, .kicker-source) {
+    html.app-embedded .hero-then .kicker { gap: 10px; }
+    html.app-embedded .kicker .kicker-source {
       white-space: normal;
       text-align: right;
     }
-    html.app-embedded .kicker :is(.kicker-date, .kicker-year) { flex-shrink: 0; }
+    html.app-embedded .kicker .kicker-year { flex-shrink: 0; }
     html.app-embedded .hero .text-cta { white-space: normal; }
     html.app-embedded .mono { font-size: 9.5px; letter-spacing: .13em; }
 
@@ -2002,7 +2000,6 @@
                     <div>
                       <div class="kicker">
                         <span class="mono kicker-date" style="color:var(--white);"></span>
-                        <span class="mono kicker-themes"></span>
                         <span class="mono kicker-pub" style="color:rgba(255,255,255,.72);"></span>
                       </div>
                       <h1><a class="headline-link now-title-link" href="#" target="_blank" rel="noopener noreferrer"></a></h1>
@@ -2053,11 +2050,12 @@
           itemEl.querySelector(".row-years-apart").textContent = `${pair.deltaYears} YEARS APART`;
           itemEl.querySelector(".row-echo").textContent = pair.then.title;
 
-          // Populate expanded editorial hero — clean date on left, human author on right
+          // The compact header leaves room between the date and the author.
           const nowAuthor = String(pair.now.author || "").trim();
+          const byline = itemEl.querySelector(".kicker-pub");
           itemEl.querySelector(".kicker-date").textContent = pair.now.dateLabel;
-          itemEl.querySelector(".kicker-themes").textContent = themesLabel;
-          itemEl.querySelector(".kicker-pub").textContent = (nowAuthor || pair.now.publication).toUpperCase();
+          byline.textContent = nowAuthor ? nowAuthor.split(/\s+/).slice(0, 2).join(" ") : pair.now.publication;
+          if (nowAuthor && byline.textContent !== nowAuthor) byline.title = nowAuthor;
           const nowTitleLink = itemEl.querySelector(".now-title-link");
           nowTitleLink.textContent = pair.now.title;
           nowTitleLink.href = pair.now.url;
