@@ -38,8 +38,8 @@ const pendingMuseumDetails = new Map();
 const renderedMuseumDetails = new Map();
 const detailWorkerJobs = new Map();
 let detailWorker;
-let centeredMuseumImage;
-let centeredMuseumUrl;
+const museumCardLoads = new WeakMap();
+const museumCardUrls = new Set();
 let viewerMuseumUrl;
 
 function getDetailWorker() {
@@ -81,22 +81,18 @@ async function renderMuseumDetail(url) {
 function loadMuseumDetail(url) {
   if (renderedMuseumDetails.has(url)) return Promise.resolve(renderedMuseumDetails.get(url));
   if (pendingMuseumDetails.has(url)) return pendingMuseumDetails.get(url);
-  const pending = renderMuseumDetail(url).then(detail => {
-    if (detail) {
-      if (renderedMuseumDetails.size >= 4) renderedMuseumDetails.delete(renderedMuseumDetails.keys().next().value);
-      renderedMuseumDetails.set(url, detail);
-    }
+  const pending = renderMuseumDetail(url).catch(() => null).then(detail => {
+    if (renderedMuseumDetails.size >= 4) renderedMuseumDetails.delete(renderedMuseumDetails.keys().next().value);
+    renderedMuseumDetails.set(url, detail);
     return detail;
-  }, () => null).finally(() => pendingMuseumDetails.delete(url));
+  }).finally(() => pendingMuseumDetails.delete(url));
   pendingMuseumDetails.set(url, pending);
   return pending;
 }
 
-function clearCenteredMuseumImage() {
-  if (centeredMuseumUrl) URL.revokeObjectURL(centeredMuseumUrl);
-  if (centeredMuseumImage) centeredMuseumImage.src = centeredMuseumImage.dataset.previewSrc;
-  centeredMuseumUrl = undefined;
-  centeredMuseumImage = undefined;
+function clearMuseumCardUrls() {
+  for (const url of museumCardUrls) URL.revokeObjectURL(url);
+  museumCardUrls.clear();
 }
 
 function clearViewerMuseumImage() {
@@ -104,20 +100,37 @@ function clearViewerMuseumImage() {
   viewerMuseumUrl = undefined;
 }
 
-function showCenteredMuseumDetail(card) {
-  if (isOverviewArchive || document.hidden || document.body.dataset.scene !== 'catalog') return;
+function hasMuseumDetail(detail) {
+  return detail && Math.max(detail.width, detail.height) > MUSEUM_PREVIEW_MAX_SIDE;
+}
+
+function revealMuseumCardColor(card) {
   const image = card?.querySelector('.card-color[data-detail-src]');
-  if (image === centeredMuseumImage) return;
-  clearCenteredMuseumImage();
   if (!image) return;
-  centeredMuseumImage = image;
-  const detail = image.dataset.detailSrc;
-  loadMuseumDetail(detail).then(loaded => {
-    if (!loaded || image !== centeredMuseumImage || !image.isConnected || !card.hasAttribute('data-centered')) return;
-    if (Math.max(loaded.width, loaded.height) <= MUSEUM_PREVIEW_MAX_SIDE) return;
-    centeredMuseumUrl = URL.createObjectURL(loaded.blob);
-    image.src = centeredMuseumUrl;
+  if (museumCardLoads.has(image)) return museumCardLoads.get(image);
+  const pending = loadMuseumDetail(image.dataset.detailSrc).then(async detail => {
+    if (!image.isConnected) return;
+    const preview = image.dataset.previewSrc;
+    const detailUrl = hasMuseumDetail(detail) ? URL.createObjectURL(detail.blob) : null;
+    if (detailUrl) museumCardUrls.add(detailUrl);
+    image.src = detailUrl || preview;
+    try {
+      await image.decode();
+    } catch {
+      if (!image.isConnected || !detailUrl) return;
+      URL.revokeObjectURL(detailUrl);
+      museumCardUrls.delete(detailUrl);
+      image.src = preview;
+      await image.decode().catch(() => {});
+    }
+    if (!image.isConnected) return;
+    if (strip.style.visibility !== 'hidden' && !reducedMotion.matches) {
+      image.animate([{ opacity: 0 }, {}], { duration: 200, easing: 'ease-out' });
+    }
+    image.style.visibility = '';
   });
+  museumCardLoads.set(image, pending);
+  return pending;
 }
 
 function loadImageWithTimeout(url, timeoutMs = 4500) {
@@ -327,6 +340,7 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
     const results = new Array(items.length).fill(null);
     let nextIdx = 0;
     let readyCount = 0;
+    const firstTarget = Math.min(2, items.length - 1);
 
     async function worker() {
       while (nextIdx < items.length) {
@@ -338,6 +352,9 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
         if (preview) {
           results[i] = { item, preview };
           readyCount += 1;
+          if (i === firstTarget && !isOverviewArchive && document.body.dataset.scene === 'catalog' && collection === 'history') {
+            loadMuseumDetail(item.detailSrc || item.src);
+          }
         }
       }
     }
@@ -362,10 +379,19 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
       collections.history = fullBatch;
       if (document.body.dataset.scene === 'catalog' && collection === 'history') {
         renderCollection();
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          if (gen !== archiveLoadGen) return;
-          centerSlide(Math.min(2, fullBatch.length - 1), 'instant');
-          markArchiveReady();
+        const index = Math.min(2, fullBatch.length - 1);
+        const firstCard = catalogCards()[index];
+        const firstReveal = !hasExisting && firstCard?.querySelector('.card-color[data-detail-src]');
+        if (firstReveal) strip.style.visibility = 'hidden';
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        if (gen !== archiveLoadGen) return;
+        if (firstCard?.isConnected) {
+          centerSlide(index, 'instant');
+          if (firstReveal) await revealMuseumCardColor(firstCard);
+        }
+        if (gen !== archiveLoadGen) return;
+        if (firstCard?.isConnected) {
+          strip.style.visibility = '';
           if (!reducedMotion.matches && !hasExisting) {
             strip.animate(
               [
@@ -375,7 +401,8 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
               { duration: 420, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both' }
             );
           }
-        }));
+        }
+        markArchiveReady();
       } else {
         markArchiveReady();
       }
@@ -485,7 +512,8 @@ function showRoute() {
 function renderCollection() {
   const items = collections[collection];
   strip.dataset.collection = collection;
-  clearCenteredMuseumImage();
+  clearMuseumCardUrls();
+  strip.style.visibility = '';
   if (!items || !items.length) {
     strip.replaceChildren();
     return;
@@ -519,13 +547,15 @@ function renderCollection() {
       const colorSrc = localColor.get(src) || (!localRawSrc.has(src) && collection === 'history' ? src.replace(/(?:-lime)?\.webp$/, '-color.webp') : '');
       if (colorSrc) {
         const colorImg = new Image();
-        colorImg.src = colorSrc;
         colorImg.alt = '';
         colorImg.className = 'card-color';
         const detail = localMeta.get(src)?.detailSrc;
-        if (detail && detail !== colorSrc) {
+        if (detail && !isOverviewArchive) {
           colorImg.dataset.previewSrc = colorSrc;
           colorImg.dataset.detailSrc = detail;
+          colorImg.style.visibility = 'hidden';
+        } else {
+          colorImg.src = colorSrc;
         }
         colorImg.setAttribute('aria-hidden', 'true');
         button.append(colorImg);
@@ -566,19 +596,24 @@ function setColorArtwork(src) {
   const detail = localMeta.get(src)?.detailSrc;
   const setImage = (url) => {
     artwork.src = url;
+    artwork.style.visibility = '';
     download.href = url;
     if (url.startsWith('blob:')) download.download = 'cirkular-archive-color.png';
     else if (url.startsWith('data:')) download.download = 'cirkular-archive-color.webp';
     else download.download = new URL(url, location.href).pathname.split('/').pop();
   };
-  setImage(preview);
-  if (!detail) return;
+  if (!detail) {
+    setImage(preview);
+    return;
+  }
+  artwork.style.visibility = 'hidden';
+  artwork.removeAttribute('src');
+  download.removeAttribute('href');
   loadMuseumDetail(detail).then(next => {
-    if (!next || request !== colorRequest || !dialog.open || artwork.dataset.treated !== src
-        || dialog.querySelector('[data-art="invert"]').getAttribute('aria-pressed') !== 'true'
-        || Math.max(next.width, next.height) <= MUSEUM_PREVIEW_MAX_SIDE) return;
-    viewerMuseumUrl = URL.createObjectURL(next.blob);
-    setImage(viewerMuseumUrl);
+    if (request !== colorRequest || !dialog.open || artwork.dataset.treated !== src
+        || dialog.querySelector('[data-art="invert"]').getAttribute('aria-pressed') !== 'true') return;
+    if (hasMuseumDetail(next)) viewerMuseumUrl = URL.createObjectURL(next.blob);
+    setImage(viewerMuseumUrl || preview);
   });
 }
 function inspect(itemIndex, direction = 0) {
@@ -598,6 +633,7 @@ function inspect(itemIndex, direction = 0) {
     : true;
   const colorSrc = localColor.get(src) || (!localRawSrc.has(src) && collection === 'history' ? src.replace(/(?:-lime)?\.webp$/, '-color.webp') : '');
   artVideo.pause();
+  artwork.style.visibility = '';
   artwork.hidden = moving;
   artVideo.hidden = !moving;
   if (moving) {
@@ -605,8 +641,8 @@ function inspect(itemIndex, direction = 0) {
     artVideo.dataset.color = localArt.has(src) ? localColor.get(src) || '' : src.replace('-full.mp4', '-color.mp4');
     artVideo.src = (keepInvert && artVideo.dataset.color) ? artVideo.dataset.color : src;
     artVideo.play().catch(() => {});
-  } else {
-    artwork.src = (keepInvert && colorSrc) ? colorSrc : src;
+  } else if (!keepInvert || !colorSrc) {
+    artwork.src = src;
   }
   artwork.dataset.treated = src;
   artwork.dataset.source = colorSrc;
@@ -946,7 +982,7 @@ function trackSpatialScroll() {
       centerSlide(pendingWrap.index, 'instant');
     } else {
       const centered = strip.querySelector('[data-centered]');
-      if (centered?._ckCenterMix >= 0.98) showCenteredMuseumDetail(centered);
+      if (centered?._ckCenterMix >= 0.98) revealMuseumCardColor(centered);
     }
   }
 }
@@ -992,12 +1028,11 @@ function centerSlide(index, behavior) {
   selectedIndex = norm;
   strip.scrollTo({ left: strip.scrollLeft + offset + (card.offsetWidth - strip.clientWidth) / 2, behavior });
   updateGalleryFocus(card);
-  if (behavior === 'instant') showCenteredMuseumDetail(card);
+  revealMuseumCardColor(card);
   kickSpatialScroll();
 }
 
 function updateGalleryFocus(active) {
-  if (centeredMuseumImage?.parentElement !== active) clearCenteredMuseumImage();
   const cards = catalogCards();
   const idx = cards.indexOf(active);
   cards.forEach(card => {
@@ -1032,6 +1067,8 @@ function stepArtwork(direction) {
       const off = cloneBtn.getBoundingClientRect().left - strip.getBoundingClientRect().left;
       const left = strip.scrollLeft + off + (cloneBtn.offsetWidth - strip.clientWidth) / 2;
       pendingWrap = { index: next, left };
+      revealMuseumCardColor(cloneBtn);
+      revealMuseumCardColor(catalogCards()[next]);
       strip.scrollTo({ left, behavior: 'smooth' });
       kickSpatialScroll();
       selectedIndex = next;
@@ -1474,6 +1511,7 @@ dialog.querySelectorAll('button[data-art]').forEach(button => button.addEventLis
       ++colorRequest;
       clearViewerMuseumImage();
       artwork.src = treated;
+      artwork.style.visibility = '';
       download.href = treated;
       download.download = treated.startsWith('data:') ? 'cirkular-archive.webp' : new URL(treated).pathname.split('/').pop();
       return;
