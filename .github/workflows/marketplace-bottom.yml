@@ -18,9 +18,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Install Chromium
-        run: |
-          npm install --prefix "$RUNNER_TEMP/cirkular-browser" --no-audit --no-fund playwright@1.58.2
-          "$RUNNER_TEMP/cirkular-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Install browser test dependency
+        run: npm install --prefix "$RUNNER_TEMP/cirkular-browser" --no-audit --no-fund playwright@1.58.2
       - name: Test the iPhone Marketplace bottom edge
-        run: NODE_PATH="$RUNNER_TEMP/cirkular-browser/node_modules" node tests/marketplace-bottom.cjs
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/cirkular-browser/node_modules"
+          export CIRKULAR_CHROMIUM_PATH="$(command -v google-chrome)"
+          node tests/marketplace-bottom.cjs
