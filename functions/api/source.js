@@ -222,7 +222,7 @@ async function ebay(query, retrievedAt, env, page) {
   return (data.itemSummaries || []).filter(item => item.itemId && item.itemWebUrl && item.price?.currency === 'USD').map(item => ebayListing(item, retrievedAt));
 }
 
-function ebayListing(item, retrievedAt) {
+export function ebayListing(item, retrievedAt) {
   const title = cleanText(item.title);
   const aspects = Array.isArray(item.localizedAspects) ? item.localizedAspects : [];
   const size = aspects.find(aspect => /^(?:shoe |us |eu |uk )?size$/i.test(aspect.name))?.value;

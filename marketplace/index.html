@@ -13,9 +13,9 @@
   <link rel="stylesheet" href="../transitions.css?rev=canvas-12">
   <script src="../cirkular-nav.js?rev=10"></script>
   <script defer src="https://prnce.pages.dev/cirkular-product/data/live_index.js"></script>
-  <script type="module" src="/marketplace/app.js?rev=search-anim-1"></script>
+  <script type="module" src="/marketplace/app.js?rev=more-matches"></script>
 <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-search.css?rev=matched-caret-inset">
-<script type="module" src="https://prnce.pages.dev/cirkular-search.js?rev=rotating-examples"></script>
+<script type="module" src="/marketplace/search-hints.js?rev=full-phrases"></script>
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-gestures.css?rev=1">
   <script defer src="https://prnce.pages.dev/cirkular-gestures.js?rev=1"></script>
   <script src="../cirkular-touch-zoom.js?rev=1"></script>
@@ -132,8 +132,9 @@
       function recordDisplayedIds() {
         document.querySelectorAll('#marketplace-results .result-card a.result-open').forEach((link) => {
           try {
-            const id = new URL(link.href, location.origin).searchParams.get('item');
-            if (id) seenIds.add(id);
+            const params = new URL(link.href, location.origin).searchParams;
+            const id = params.get('item');
+            if (id && !params.has('photo')) seenIds.add(id);
           } catch {}
         });
       }
@@ -210,7 +211,8 @@
         });
       }
 
-      const RELOAD_SVG = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 8A5.2 5.2 0 1 1 11.7 4.3L13.5 6"/><path d="M13.5 2.5V6H10"/></svg>';
+      const RELOAD_SVG = '<svg class="market-control-icon reload-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.6 10A5.6 5.6 0 1 1 14 6L16 8m0-4v4h-4"/></svg>';
+      const CLEAR_SVG = '<svg class="market-control-icon clear-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8m0-8-8 8"/></svg>';
 
       const narrowMarket = matchMedia("(max-width: 680px), (orientation: portrait) and (max-width: 1120px)");
 
@@ -272,7 +274,7 @@
         fitEmbeddedCards(results);
         normalizeKoreLabels();
         recordDisplayedIds();
-        if (narrowMarket.matches) return;
+        if (narrowMarket.matches || new URLSearchParams(location.search).has('photo')) return;
         results.querySelectorAll(".result-card").forEach(card => {
           if (card.querySelector(".ck-market-reload")) return;
           const button = document.createElement("button");
@@ -295,7 +297,7 @@
         const form = document.getElementById("sourcing-form");
         const input = document.getElementById("sourcing-input");
         const action = form.querySelector(".search-clear");
-        action.innerHTML = RELOAD_SVG;
+        action.innerHTML = CLEAR_SVG + RELOAD_SVG;
         let editing = false;
 
         function updateSearchAction() {
@@ -335,7 +337,8 @@
         const syncResults = () => {
           if (results.getAttribute("aria-busy") !== "true") {
             action.removeAttribute("data-reloading");
-            document.documentElement.toggleAttribute("data-market-landing", !new URLSearchParams(location.search).get("q")?.trim());
+            const params = new URLSearchParams(location.search);
+            document.documentElement.toggleAttribute("data-market-landing", !params.get("q")?.trim() && !params.has("photo"));
           }
           injectReloadButtons(form, results);
           updateSearchAction();
@@ -350,12 +353,121 @@
     })();
   </script>
   <style>
-    .search-clear:not([data-action="reload"]) svg,
-    .search-clear[data-action="reload"]::before,
-    .search-clear[data-action="reload"]::after { display: none; }
+    .market-control-icon {
+      display: block;
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .search-clear:not([data-action="reload"]) .reload-icon,
+    .search-clear[data-action="reload"] .clear-icon,
+    .search-clear::before,
+    .search-clear::after { display: none; }
+
+    .market-search .search-clear { color: var(--search-black); }
+
+    .listing-navigation {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 4px 12px;
+      min-block-size: 42px;
+    }
+
+    .listing-navigation .listing-dots { padding: 0; }
+    .listing-navigation .more-listings { min-height: 36px; padding-inline: 12px; font-size: 12px; }
 
     .market-search .search-clear[data-action="reload"] {
       background-color: transparent;
+    }
+
+    .market-search .photo-search {
+      position: relative;
+      display: grid;
+      flex: 0 0 44px;
+      align-self: center;
+      place-items: center;
+      min-height: 44px;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--search-white);
+      cursor: pointer;
+    }
+
+    .photo-search .market-control-icon { stroke-linecap: square; }
+
+    .market-search .search-entry:is(:focus-within, :has(input:not(:placeholder-shown))) .photo-search {
+      color: var(--search-black);
+      transition: color 0s var(--search-wipe);
+    }
+
+    @media (hover: hover) {
+      .market-search .search-entry:hover .photo-search {
+        color: var(--search-black);
+        transition: color 0s var(--search-wipe);
+      }
+    }
+
+    .market-search .photo-search:focus-visible { outline-offset: -6px; }
+
+    @media (min-width: 681px) {
+      .market-header { grid-template-columns: minmax(0, 1fr) minmax(345px, 533px); }
+    }
+
+    @media (max-width: 360px) {
+      .market-search .search-field input:placeholder-shown { padding-inline: 12px 4px; }
+      .market-search .search-field input::placeholder { font-size: 12px; }
+    }
+
+    #sourcing-form .search-entry { --search-button-width: 44px; }
+
+    #sourcing-form .search-entry::before {
+      opacity: 0;
+      transition: inset-inline-start var(--search-wipe) ease, opacity var(--search-wipe) ease;
+    }
+
+    #sourcing-form .search-submit {
+      display: grid;
+      flex: 0 0 44px;
+      place-items: center;
+      min-height: 44px;
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      color: var(--search-white);
+      transition: color 0s;
+    }
+
+    #sourcing-form .search-entry:is(:focus-within, :has(input:not(:placeholder-shown)))::before { opacity: 1; }
+    #sourcing-form .search-entry:is(:focus-within, :has(input:not(:placeholder-shown))) .search-submit {
+      color: var(--search-black);
+      transition-delay: var(--search-wipe);
+    }
+
+    @media (hover: hover) {
+      #sourcing-form .search-entry:hover::before { opacity: 1; }
+      #sourcing-form .search-entry:hover .search-submit {
+        color: var(--search-black);
+        transition-delay: var(--search-wipe);
+      }
+    }
+
+    #sourcing-form .search-submit:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+
+    .search-submit-face {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
     }
 
     .market-search .search-clear[data-action="reload"]:focus-visible {
@@ -363,19 +475,38 @@
       outline-offset: -6px;
     }
 
+    #sourcing-form[data-searching] {
+      --search-sway-duration: 760ms;
+    }
+
+    .search-submit:is(:active, [data-touch-pressed]) .search-submit-face,
+    #sourcing-form[data-searching] .search-submit-face {
+      background-color: var(--green);
+      color: var(--black);
+    }
+
     @media (prefers-reduced-motion: no-preference) {
-      .search-clear[data-action="reload"][data-reloading] svg {
+      .search-clear[data-action="reload"][data-reloading] .reload-icon {
         animation: ck-m-spin 680ms linear infinite;
       }
 
-      body:has(#marketplace-results[aria-busy="true"]) #sourcing-input:not(:placeholder-shown) {
-        animation: ck-search-sway 760ms ease-in-out infinite alternate;
+      #sourcing-form[data-searching] #sourcing-input:not(:placeholder-shown) {
+        animation: ck-search-sway var(--search-sway-duration) ease-in-out infinite alternate;
+      }
+
+      #sourcing-form[data-searching] .search-submit-face {
+        animation: ck-search-color calc(2 * var(--search-sway-duration)) steps(1, end) infinite;
       }
     }
 
     @keyframes ck-search-sway {
       from { text-indent: 0; }
       to { text-indent: 8px; }
+    }
+
+    @keyframes ck-search-color {
+      0%, 100% { background-color: var(--green); color: var(--black); }
+      50% { background-color: var(--black); color: var(--search-white); }
     }
 
     @font-face {
@@ -387,12 +518,6 @@
 
     .market-landing-title { display: none; }
     .mp-embedded .back-arrow { display: none !important; }
-
-    .mp-embedded #sourcing-form .search-submit:is(:active, [data-touch-pressed]) {
-      background-color: var(--green);
-      color: var(--black);
-      transition-delay: 0s;
-    }
 
     .mp-embedded .result-card .result-copy {
       display: flex;
@@ -503,7 +628,6 @@
 
       .mp-embedded .search-entry {
         --search-inset: 5px;
-        --search-button-width: 81px;
       }
 
       .mp-embedded .search-entry::before {
@@ -513,17 +637,6 @@
 
       .mp-embedded .search-entry:is(:focus-within, :has(input:not(:placeholder-shown)))::before {
         inset-inline-start: var(--search-inset);
-      }
-
-      .mp-embedded .market-search .search-submit {
-        flex-basis: calc(var(--search-button-width) - var(--search-inset));
-        min-height: 44px;
-        margin: var(--search-inset);
-      }
-
-      .mp-embedded .market-search .search-entry:is(:focus-within, :has(input:not(:placeholder-shown))) .search-submit {
-        padding: var(--search-inset);
-        background-clip: content-box;
       }
 
       .mp-embedded .market-search .search-field input { font-size: 16px; }
@@ -625,11 +738,19 @@
           <span class="search-brand"><img src="https://prnce.pages.dev/cirkular-world/media/wordmark.svg" alt="Cirkular"><span>·&nbsp;Marketplace</span></span>
           <div class="search-entry">
             <div class="search-field">
-              <input name="q" type="search" id="sourcing-input" maxlength="240" aria-label="Search secondhand" placeholder="Levi’s straight-leg jeans" required>
+              <input name="q" type="search" id="sourcing-input" maxlength="240" aria-label="Search secondhand" placeholder="Blue jeans" required>
               <button class="search-clear" type="button" aria-label="Clear search"></button>
             </div>
-            <button class="action search-submit" type="submit">Search</button>
+            <button type="button" class="photo-search" aria-label="Search eBay by photo" title="Search by photo">
+              <svg class="market-control-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.2 5H3v10h4.2m5.6-10H17v10h-4.2"/></svg>
+            </button>
+            <button class="action search-submit" type="submit" aria-label="Search" title="Search">
+              <span class="search-submit-face" aria-hidden="true">
+                <svg class="market-control-icon" viewBox="0 0 20 20"><circle cx="8.8" cy="8.8" r="4.7"/><path d="m12.2 12.2 3.9 3.9"/></svg>
+              </span>
+            </button>
           </div>
+          <input id="sourcing-photo" type="file" accept="image/*" hidden>
         </form>
       </header>
       <section id="marketplace-results" aria-label="Marketplace listings" aria-busy="true"></section>

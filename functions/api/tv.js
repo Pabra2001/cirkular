@@ -139,6 +139,44 @@ function themeFor({ id, tag, title, subjects, description }) {
   return theme;
 }
 
+const KEYWORD_PATTERN = /\p{L}[\p{L}\p{M}]*(?:[-'’]\p{L}[\p{L}\p{M}]*)*/gu;
+const KEYWORD_STOPWORDS = new Set((
+  "about above across after all also among and another are around before being below between but can could did does during each " +
+  "for from had has have here how into its just made may more most much new not now off one only other our out over said see she " +
+  "some than that the their them then there these they this those through too two under until upon use used using very was were " +
+  "what when where which while who will with would you your " +
+  "animation animated archive archival art arthouse auteur avant avant-garde case category cinema cinematic clip collection " +
+  "content copy credits digital edition experimental feature features file film filmmaker filmmaking films footage format french full " +
+  "gallery genre grade internet language medium media minutes movie movies original part produced public release restored " +
+  "scan screening short shorts silent source student subtitles test title transfer underground unknown uncredited untitled upload " +
+  "version video videos visual work works year years"
+).split(" "));
+
+function filmmakerKeyword({ creator, rawCreator }) {
+  const credit = Array.isArray(rawCreator) ? rawCreator[0] : creator;
+  // Archive credits can be written as either "Surname, Given name" or "Given name Surname".
+  const name = String(credit || "").normalize("NFC").split(/[,;]/, 1)[0].trim();
+  if (name && !/^(?:unknown\b|uncredited\b|anonymous\b|n\/a$|none$|not (?:available|specified)$)/i.test(name)) {
+    const words = name.match(KEYWORD_PATTERN);
+    if (words?.length) return words.at(-1).toUpperCase();
+  }
+  return "";
+}
+
+function detailKeyword({ sourceTitle, title, subjects, description }) {
+  const scores = new Map();
+  const fields = [[sourceTitle || title, 4], [subjects, 3], [description, 1]];
+  for (const [text, weight] of fields) {
+    const words = new Set(text?.normalize("NFC").toLowerCase().match(KEYWORD_PATTERN));
+    for (const word of words) {
+      if (word.length < 3 || word.length > 22 || word.split("-").every((part) => KEYWORD_STOPWORDS.has(part))) continue;
+      scores.set(word, (scores.get(word) || 0) + weight);
+    }
+  }
+  const [best] = [...scores].sort(([a, scoreA], [b, scoreB]) => scoreB - scoreA || b.length - a.length);
+  return best?.[0].toUpperCase() || "";
+}
+
 const MP4_CACHE = new Map();
 
 async function resolveMp4Url(identifier, requestedFile) {
@@ -244,8 +282,10 @@ function parseArchiveDocs(docs, sourceKind) {
     .map((d) => ({
       id: d.identifier,
       title: String(d.title).replace(/\s+/g, " ").trim().toUpperCase().slice(0, 42),
+      sourceTitle: String(d.title),
       rawSubjects: d.subject,
       subjects: flatten(d.subject),
+      rawCreator: d.creator,
       creator: flatten(d.creator),
       date: String(d.date || ""),
       description: flatten(d.description).replace(/<[^>]+>/g, " ").slice(0, 500),
@@ -336,7 +376,8 @@ export async function onRequestGet({ request }) {
             const item = lane.shift();
             if (!item?.id) continue;
             const theme = themeFor(item);
-            if (!theme) continue;
+            const keyword = theme ? "" : filmmakerKeyword(item) || detailKeyword(item);
+            if (!theme && !keyword) continue;
             const tKey = titleStemKey(item.title);
             if (pickedIds.has(item.id) || (tKey && pickedTitles.has(tKey))) continue;
             const cKey = item.creator.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 24);
@@ -347,9 +388,9 @@ export async function onRequestGet({ request }) {
             if (cKey) creatorCounts.set(cKey, (creatorCounts.get(cKey) || 0) + 1);
 
             if (excludedIds.has(item.id)) {
-              seenOverflow.push({ ...item, theme });
+              seenOverflow.push({ ...item, theme, keyword });
             } else {
-              unseenCandidates.push({ ...item, theme });
+              unseenCandidates.push({ ...item, theme, keyword });
               progress = true;
               break;
             }
@@ -371,7 +412,7 @@ export async function onRequestGet({ request }) {
       const finalTitles = new Set();
       const addFinal = (item) => {
         if (!item) return false;
-        const theme = item.theme || item.tag;
+        const theme = item.theme ?? item.tag;
         const tKey = item.title.replace(/[^A-Z0-9]/g, "").slice(0, 22);
         if (finalIds.has(item.id) || (tKey && finalTitles.has(tKey))) return false;
         finalIds.add(item.id);
@@ -384,7 +425,7 @@ export async function onRequestGet({ request }) {
         if (unique.length >= 12) break;
         addFinal(item);
       }
-      // Fill spots left by unplayable or thematically undocumented archive entries.
+      // Fill remaining slots if discovery didn't find enough playable films.
       const freshFallbacks = shuffle(FALLBACK_CHANNELS.filter((c) => !excludedIds.has(c.id)));
       const restFallbacks = shuffle(FALLBACK_CHANNELS.filter((c) => excludedIds.has(c.id)));
       for (const item of [...freshFallbacks, ...restFallbacks]) {
@@ -401,6 +442,7 @@ export async function onRequestGet({ request }) {
           id: num,
           identifier: c.id,
           theme: c.theme,
+          keyword: c.keyword || "",
           label: `CH.${num} / ${c.title}`,
           src: `/api/tv?id=${encodeURIComponent(c.id)}${fileParam}`
         };

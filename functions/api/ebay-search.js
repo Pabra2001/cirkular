@@ -1,4 +1,4 @@
-import {getEbayToken} from './source.js';
+import {ebayListing, getEbayToken} from './source.js';
 
 const responseHeaders = {'Cache-Control':'no-store'};
 const reply = (data, status = 200) => Response.json(data, {status, headers:responseHeaders});
@@ -24,7 +24,7 @@ export async function onRequestPost({request, env}) {
     input = JSON.parse(text + decoder.decode());
   } catch { return reply({error:'Invalid search'}, 400); }
   if (!input || typeof input !== 'object') return reply({error:'Invalid search'}, 400);
-  const {image, query, retailPrice, attempt = 0} = input;
+  const {image, query, retailPrice, attempt = 0, format} = input;
   if (image !== undefined) {
     if (typeof image !== 'string' || !image.startsWith('/9j/') || !/^[A-Za-z0-9+/]+={0,2}$/.test(image) || query !== undefined) {
       return reply({error:'Expected one JPEG photo'}, 400);
@@ -50,6 +50,12 @@ export async function onRequestPost({request, env}) {
     });
     if (!result.ok) return reply({error:'eBay search unavailable'}, 502);
     const {itemSummaries = []} = await result.json();
+    if (format === 'marketplace') {
+      const retrievedAt = new Date().toISOString();
+      return reply({listings:itemSummaries
+        .filter(item => item?.itemId && item.itemWebUrl && item.price?.currency === 'USD')
+        .map(item => ebayListing(item, retrievedAt))});
+    }
     return reply({itemSummaries:itemSummaries.map(({itemId,title,price,condition,itemWebUrl,image,thumbnailImages,additionalImages,localizedAspects,shippingOptions}) =>
       ({itemId,title,price,condition,itemWebUrl,image,thumbnailImages,additionalImages,localizedAspects,shippingOptions}))});
   } catch { return reply({error:'eBay search unavailable'}, 502); }

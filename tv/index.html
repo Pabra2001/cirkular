@@ -1010,9 +1010,8 @@
     ];
 
     function formatChannelStatus(ch) {
-      if (!ch) return "";
-      const theme = String(ch.theme || "").trim().toUpperCase();
-      return /^[A-Z]+$/.test(theme) ? theme : "";
+      const keyword = String(ch?.theme || ch?.keyword || "").normalize("NFC").trim().toUpperCase();
+      return /^\p{L}[\p{L}\p{M}]*(?:[-'’]\p{L}[\p{L}\p{M}]*)*$/u.test(keyword) ? keyword : "";
     }
 
     const MODES = ["green", "color", "raw"];
