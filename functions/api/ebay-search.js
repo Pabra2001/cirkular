@@ -55,7 +55,7 @@ export async function onRequestPost({request, env}) {
     const {itemSummaries = []} = await result.json();
     if (format === 'marketplace') {
       const retrievedAt = new Date().toISOString();
-      return reply({listings:ebayMarketplaceListings(itemSummaries, retrievedAt)});
+      return reply({listings:ebayMarketplaceListings(itemSummaries, retrievedAt, delivery.country)});
     }
     return reply({itemSummaries:itemSummaries.map(({itemId,title,price,condition,itemWebUrl,image,thumbnailImages,additionalImages,localizedAspects,shippingOptions}) =>
       ({itemId,title,price,condition,itemWebUrl,image,thumbnailImages,additionalImages,localizedAspects,shippingOptions}))});

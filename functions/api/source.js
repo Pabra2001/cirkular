@@ -217,6 +217,7 @@ export function ebayDeliveryContext(incoming) {
     ? location.postalCode : '';
   const contextualLocation = encodeURIComponent(`country=${country}${postalCode ? `,zip=${postalCode}` : ''}`);
   return {
+    country,
     filter: `deliveryCountry:${country}`,
     headers: {
       'X-EBAY-C-MARKETPLACE-ID': 'EBAY_US',
@@ -238,7 +239,7 @@ async function ebay(query, retrievedAt, env, page, delivery) {
   const data = await (await request(url, {
     headers:{Authorization:`Bearer ${token}`, ...delivery.headers},
   })).json();
-  return ebayMarketplaceListings(data.itemSummaries ?? [], retrievedAt);
+  return ebayMarketplaceListings(data.itemSummaries ?? [], retrievedAt, delivery.country);
 }
 
 function usdAmount(amount) {
@@ -247,10 +248,10 @@ function usdAmount(amount) {
   return Number.isFinite(value) && value >= 0 ? money(value) : null;
 }
 
-export function ebayMarketplaceListings(items, retrievedAt) {
+export function ebayMarketplaceListings(items, retrievedAt, shipsTo) {
   return items
     .filter(item => item?.itemId && item.itemWebUrl && usdAmount(item.price) !== null)
-    .map(item => ebayListing(item, retrievedAt));
+    .map(item => ({ ...ebayListing(item, retrievedAt), shipsTo }));
 }
 
 export function ebayListing(item, retrievedAt) {

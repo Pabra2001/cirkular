@@ -293,6 +293,7 @@ export function matchAndRankProducts(listings, brief) {
       ...item,
       kore,
       fitSummary: listingFitSummary(item),
+      relevanceRatio,
       score: Math.round(score),
     });
   }
@@ -303,6 +304,10 @@ export function matchAndRankProducts(listings, brief) {
 
 function listingCost(item) {
   return item.price + (Number.isFinite(item.shippingEst) ? item.shippingEst : 0);
+}
+
+function shipsInternationally(item) {
+  return item.shipsFrom && item.shipsTo && item.shipsFrom !== item.shipsTo;
 }
 
 /* ==========================================================================
@@ -1053,6 +1058,12 @@ async function renderLocation({ focus = false, refresh = false, motion = false, 
     if (sequence !== searchSequence) return;
     const distinct = distinctListingPhotos(ranked);
     products = /^(?:denim\s+)?jeans$/i.test(query) ? jeansVariety(distinct) : distinct.slice(0, LISTING_LIMIT);
+    if (products.length === LISTING_LIMIT && !products.some(shipsInternationally)) {
+      const last = products.at(-1);
+      const international = distinct.find(item => shipsInternationally(item) && Number.isFinite(item.shippingEst)
+        && item.relevanceRatio >= last.relevanceRatio && listingCost(item) <= listingCost(last));
+      if (international) products[LISTING_LIMIT - 1] = international;
+    }
     const bestEbayMatch = ranked.find(item => item.marketplace === 'eBay');
     if (bestEbayMatch && !products.some(item => item.marketplace === 'eBay')) {
       const ebayPhoto = listingPhotoId(bestEbayMatch.image);
