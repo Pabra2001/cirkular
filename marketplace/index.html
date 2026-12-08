@@ -647,16 +647,16 @@
         display: flex;
         align-items: baseline;
         justify-content: center;
-        gap: 1px;
+        gap: 0;
         margin: 0 var(--market-gutter) 14px;
         color: var(--black);
-        font: 700 14px/1 "Cirkular Inter", sans-serif;
+        font: 700 11px/1 "Cirkular Inter", sans-serif;
         letter-spacing: -.01em;
       }
 
       .market-landing-mark {
         display: block;
-        height: clamp(12px, 4.65vw, 16px);
+        height: 12px;
         aspect-ratio: 1283 / 110;
         background: currentColor;
         -webkit-mask: url("../media/wordmark.svg") left center / contain no-repeat;
@@ -705,8 +705,7 @@
         width: calc(100% - 40px);
         margin-inline: auto;
       }
-      .mp-embedded .market-landing-mark { height: 18px; }
-      .mp-embedded .market-landing-title { font-size: 16px; margin-bottom: 18px; }
+      .mp-embedded .market-landing-title { margin-bottom: 18px; }
     }
 
     @media (max-width: 680px) {
