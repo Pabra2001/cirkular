@@ -443,6 +443,8 @@
       }
       html:has(.track:is(.is-archive, .is-wire, .is-now)),
       body:has(.track:is(.is-archive, .is-wire, .is-now)) { background: #000; }
+      /* Continue the Marketplace canvas into any space below the visual viewport. */
+      html:has(.track.is-shop):not(:has(.is-shop-photo-fs)) { background: var(--cirkular-green); }
       body { padding: 0; gap: 0; grid-template-rows: 1fr; }
       .page-top, .caption, .win-controls { display: none; }
       .widget-shell {
