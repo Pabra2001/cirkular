@@ -1,4 +1,4 @@
-import { drawArchiveDetail } from './archive-color-dither.js?rev=1';
+import { drawArchiveDetail } from './archive-color-dither.js?rev=2';
 
 self.addEventListener('message', async ({ data: { id, url } }) => {
   let bitmap;

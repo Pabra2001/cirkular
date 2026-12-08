@@ -1,5 +1,5 @@
 import { installCatalogUpload } from './catalog-upload.js?rev=brand-green';
-import { ditherArchiveColor, drawArchiveDetail } from './archive-color-dither.js?rev=1';
+import { ditherArchiveColor, drawArchiveDetail } from './archive-color-dither.js?rev=2';
 
 const [greenRed, greenGreen, greenBlue] = getComputedStyle(document.documentElement).getPropertyValue('--cirkular-green-rgb').trim().split(/\s+/).map(Number);
 
@@ -47,7 +47,7 @@ function getDetailWorker() {
   detailWorker = null;
   if (!window.Worker || !window.OffscreenCanvas || !window.createImageBitmap) return detailWorker;
   try {
-    detailWorker = new Worker(new URL('./archive-dither-worker.js?rev=1', import.meta.url), { type: 'module' });
+    detailWorker = new Worker(new URL('./archive-dither-worker.js?rev=2', import.meta.url), { type: 'module' });
     detailWorker.addEventListener('message', ({ data }) => {
       detailWorkerJobs.get(data.id)?.(data.blob ? data : null);
       detailWorkerJobs.delete(data.id);
