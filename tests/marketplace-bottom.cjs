@@ -49,6 +49,9 @@ async function run() {
       await page.locator('#btn-' + tab).click();
       await page.waitForFunction(() => !document.querySelector('.track').getAnimations().length);
     };
+    const visiblePaneLeft = name => page.locator('#frame-' + name).evaluate(
+      frame => Math.round(frame.getBoundingClientRect().left - frame.closest('.deck').getBoundingClientRect().left),
+    );
     const bottomPixel = async () => {
       const screenshot = await page.screenshot();
       return page.evaluate(async png => {
@@ -65,7 +68,10 @@ async function run() {
 
     await page.goto(origin + '/app/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !window.__ckAppIntroActive);
+    assert.deepEqual(await page.locator('.mode-btn').evaluateAll(buttons => buttons.map(button => button.id)),
+      ['btn-tv', 'btn-shop', 'btn-radio', 'btn-archive', 'btn-wire', 'btn-now']);
     await selectTab('shop');
+    assert.equal(await visiblePaneLeft('shop'), 0, 'The second tab displays Marketplace');
     const input = page.frameLocator('#frame-shop').locator('#sourcing-input');
     await input.waitFor();
     assert.deepEqual(await bottomPixel(), lime, 'Full-height Marketplace reaches the bottom pixel');
@@ -83,11 +89,23 @@ async function run() {
     await setGap(34);
     assert.deepEqual(await bottomPixel(), lime, 'The bottom edge stays lime after dismissing the keyboard');
     await selectTab('radio');
+    assert.equal(await visiblePaneLeft('radio'), 0, 'The third tab displays Radio');
     assert.deepEqual(await bottomPixel(), [5, 6, 4, 255], 'Radio keeps its own background');
     assert.deepEqual(await backdrops(), ['rgb(5, 6, 4)', 'rgb(5, 6, 4)']);
     await selectTab('shop');
     assert.deepEqual(await bottomPixel(), lime, 'Returning to Marketplace restores the lime bottom edge');
-    console.log('Marketplace bottom edge passed at full height, with a 34px gap, after keyboard dismissal, and after returning from Radio.');
+    await page.evaluate(() => Object.defineProperty(screen, 'height', {value: innerHeight + 47, configurable: true}));
+    await setGap(0);
+    const phoneEdge = await page.locator('#frame-shop').evaluate(frame => ({
+      panelBottom: Math.round(frame.getBoundingClientRect().bottom),
+      screenBottom: screen.height,
+      bottomInset: frame.contentDocument.documentElement.style.getPropertyValue('--app-safe-bottom'),
+    }));
+    assert.equal(phoneEdge.panelBottom, phoneEdge.screenBottom, 'Marketplace uses the full phone height when iOS subtracts the top inset');
+    assert.equal(phoneEdge.bottomInset, '34px', 'The Marketplace content clears the home indicator');
+    await selectTab('radio');
+    assert.equal(await page.locator('#frame-radio').evaluate(frame => Math.round(frame.getBoundingClientRect().bottom) - innerHeight), 0);
+    console.log('Marketplace bottom edge passed at full height, with a 34px gap, after keyboard dismissal, and after returning from Radio. Tab order and the iPhone home indicator space passed.');
   } finally {
     await browser.close();
   }
