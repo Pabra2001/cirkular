@@ -1610,6 +1610,13 @@
 
     let pendingInitialTune = false;
 
+    function resumePendingTune(fromTap = false) {
+      if (!pendingInitialTune) return false;
+      pendingInitialTune = false;
+      tuneChannel(activeCh, fromTap, true);
+      return true;
+    }
+
     function selectInitialChannel(idx) {
       if (!CHANNELS.length) return 0;
       const target = ((idx % CHANNELS.length) + CHANNELS.length) % CHANNELS.length;
@@ -1904,6 +1911,7 @@
         }
         stationActive = active;
         if (active) {
+          if (resumePendingTune(fromTap)) return;
           if (failedChannels.size >= CHANNELS.length) {
             failedChannels.clear();
             tuneRandomChannel();
@@ -1934,6 +1942,7 @@
         if (stationActive === active) return;
         stationActive = active;
         if (active) {
+          if (resumePendingTune()) return;
           if (!videoFrameReady && !reduceMotion) tvLoaderEngine?.start();
           if (video.ended && CHANNELS.length > 1) advanceChannel();
           else playWithSmartAudio();

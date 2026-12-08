@@ -702,7 +702,7 @@
     const launchIntro = document.querySelector(".launch-intro");
     function introduceTvChannels() {
       const introHidden = !launchIntro || !window.__ckAppIntroActive || getComputedStyle(launchIntro).visibility === "hidden";
-      if (activeMode === "tv" && !document.hidden && introHidden) {
+      if (activeMode === "tv" && introHidden) {
         frameTv.contentWindow.cirkularIntroduceChannels?.();
       }
     }
@@ -754,7 +754,10 @@
         || (radioKeepAlive && (activeMode === "now" || activeMode === "shop" || activeMode === "archive" || activeMode === "wire")));
       if (!tvActive) frameTv.contentWindow.cirkularSetActive?.(false);
       if (!radioAudio) frameRadio.contentWindow.cirkularSetActive?.(false, false, false);
-      if (tvActive) frameTv.contentWindow.cirkularSetActive?.(true, activateTvAudio);
+      if (tvActive) {
+        frameTv.contentWindow.cirkularSetActive?.(true, activateTvAudio);
+        introduceTvChannels();
+      }
       if (radioAudio) frameRadio.contentWindow.cirkularSetActive?.(true, retuneRadio, radioVisual);
       if (nowLoaded) {
         try { frameNow.contentWindow?.postMessage({ type: "ck-shell-state", visible: effectiveVisible && activeMode === "now" }, location.origin); } catch {}
@@ -906,7 +909,6 @@
         });
       }
       syncStationAudio(!document.hidden, retuneRadio, fromTap && isTv);
-      if (isTv) introduceTvChannels();
       btnTv.setAttribute("aria-pressed", String(isTv));
       btnRadio.setAttribute("aria-pressed", String(isRadio));
       btnNow.setAttribute("aria-pressed", String(isNow));
