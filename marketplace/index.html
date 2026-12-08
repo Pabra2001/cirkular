@@ -4,6 +4,7 @@
   <link rel="preconnect" href="https://prnce.pages.dev" crossorigin>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <style>html { background: #acff07; }</style>
   <meta name="description" content="Find secondhand pieces with Cirkular Marketplace.">
   <title>Cirkular Marketplace</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
@@ -714,6 +715,10 @@
         min-height: 0;
         padding-block: var(--market-top);
         grid-template-rows: minmax(0, 1fr);
+      }
+
+      .mp-embedded[data-app-bottom-outside] main:has(.listing-carousel, .product-detail) {
+        padding-block-end: 6px;
       }
 
       .mp-embedded .market-frame:has(.listing-carousel, .product-detail) {
