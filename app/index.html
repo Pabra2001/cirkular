@@ -434,7 +434,9 @@
 
     /* Fullscreen standalone mobile PWA mode — zero green frame, pure edge-to-edge app */
     @media (display-mode: standalone) {
-      html, body { background: #000; overflow: hidden; }
+      html, body { background: #050604; overflow: hidden; }
+      html:has(.track:is(.is-archive, .is-wire, .is-now)),
+      body:has(.track:is(.is-archive, .is-wire, .is-now)) { background: #000; }
       body { padding: 0; gap: 0; grid-template-rows: 1fr; }
       .page-top, .caption, .win-controls { display: none; }
       .widget-shell {
