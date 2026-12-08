@@ -1,5 +1,7 @@
-// Archive's original four-level Floyd–Steinberg palette. Keep only the two rows
-// being diffused so processing a print-sized image does not need a full RGB buffer.
+// Keep the dither dots visible when the rendered artwork is fitted to the card.
+const ARCHIVE_DETAIL_MAX_SIDE = 704;
+
+// Archive's original four-level Floyd–Steinberg palette. Only two rows are diffused at a time.
 export function ditherArchiveColor({ data, width, height }) {
   const stride = width * 3;
   let current = new Float32Array(stride);
@@ -48,7 +50,7 @@ export function ditherArchiveColor({ data, width, height }) {
 export function drawArchiveDetail(canvas, source) {
   const sourceWidth = source.naturalWidth || source.width;
   const sourceHeight = source.naturalHeight || source.height;
-  const scale = Math.min(1, 3400 / Math.max(sourceWidth, sourceHeight));
+  const scale = Math.min(1, ARCHIVE_DETAIL_MAX_SIDE / Math.max(sourceWidth, sourceHeight));
   canvas.width = Math.max(1, Math.round(sourceWidth * scale));
   canvas.height = Math.max(1, Math.round(sourceHeight * scale));
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
