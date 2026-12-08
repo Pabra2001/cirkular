@@ -889,9 +889,6 @@
           frameWire.contentWindow?.cirkularRefreshWire?.();
         }
       }
-      if (isTv && prevMode !== "tv") {
-        frameTv.contentWindow?.cirkularRefreshTv?.();
-      }
       track.classList.toggle("is-radio", isRadio);
       track.classList.toggle("is-now", isNow);
       track.classList.toggle("is-shop", isShop);
@@ -909,6 +906,14 @@
         });
       }
       syncStationAudio(!document.hidden, retuneRadio, fromTap && isTv);
+      if (isTv && prevMode !== "tv") {
+        const slide = track.getAnimations().find(animation => animation.transitionProperty === "transform");
+        const replayTv = () => {
+          if (activeMode === "tv") frameTv.contentWindow?.cirkularRefreshTv?.({ replayIntro: true });
+        };
+        if (slide) slide.finished.then(replayTv, () => {});
+        else replayTv();
+      }
       btnTv.setAttribute("aria-pressed", String(isTv));
       btnRadio.setAttribute("aria-pressed", String(isRadio));
       btnNow.setAttribute("aria-pressed", String(isNow));

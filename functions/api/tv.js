@@ -88,15 +88,16 @@ async function fetchJson(url, timeoutMs = 4200) {
   }
 }
 
-// The series synopsis identifies the rivalry as the premise of these shorts.
-// https://press.wbd.com/sg/media-release/cartoon-network/wbd-unveils-new-tom-and-jerry-series-set-asia
 const ARCHIVE_THEME_OVERRIDES = new Map([
+  // https://press.wbd.com/sg/media-release/cartoon-network/wbd-unveils-new-tom-and-jerry-series-set-asia
   ["tom-and-jerry-in-singapore", "RIVALRY"],
   ["t-js-ep.-02-skys-the-limit", "RIVALRY"],
-  ["tj-singapore-special-shorts", "RIVALRY"]
+  ["tj-singapore-special-shorts", "RIVALRY"],
+  // https://www.bfi.org.uk/features/where-begin-hollis-frampton
+  ["hollis_frampton_critical_mass", "MISCOMMUNICATION"]
 ]);
 
-// Match what a synopsis or subject heading says the work explores, across story and form.
+// Match what a synopsis or subject heading says the work explores.
 const THEMES_BY_CONTENT = [
   ["DOUBLING", /\b(?:doppelg[aä]ngers?|double identity|split identity|mirror images?|twins?)\b/gi],
   ["MEMORY", /\b(?:memor(?:y|ies|ia|oire)|remember(?:ing|s)?|recollections?|amnesia|flashbacks?)\b/gi],
@@ -117,15 +118,7 @@ const THEMES_BY_CONTENT = [
   ["CONSUMPTION", /\b(?:consumerism|consumption|commodification|mass consumption|materialism)\b/gi],
   ["CATASTROPHE", /\b(?:catastrophes?|calamity|disasters?|destruction|annihilation)\b/gi],
   ["METAMORPHOSIS", /\b(?:metamorphosis|metamorphoses|mutations?|transfigurations?|morphing)\b/gi],
-  ["DISTORTION", /\b(?:distort(?:ed|ion|ions|ing)|warped|warping|deformation)\b/gi],
-  ["INTERFERENCE", /\b(?:interference|signal noise|feedback loops?|cross[- ]talk)\b/gi],
-  ["ILLUSION", /\b(?:illusions?|misperception|hallucinations?|optical tricks?)\b/gi],
-  ["REPETITION", /\b(?:repetition|repeating patterns?|repeated gestures?|cycles? of repetition)\b/gi],
-  ["GEOMETRY", /\b(?:geometry|geometric forms?|symmetry|tessellation|geometric patterns?)\b/gi],
-  ["RHYTHM", /\b(?:rhythms?|rhythmic|syncopation|polyrhythms?)\b/gi],
-  ["IMPROVISATION", /\b(?:improvis(?:ation|ations|e|ed|ing)|free jazz|spontaneous composition)\b/gi],
-  ["AFTERIMAGES", /\b(?:afterimages?|optography|retinal images?|visual persistence)\b/gi],
-  ["LUMINOSITY", /\b(?:luminosity|luminous|light and shadow|phosphorescence)\b/gi],
+  ["ILLUSION", /\b(?:illusions?|misperception|hallucinations?|mistaking appearance for reality)\b/gi],
   ["DREAMING", /\b(?:dreams?|dreaming|dreamlike|nightmares?|oneiric|subconscious)\b/gi],
   ["RIVALRY", /\b(?:rivalr(?:y|ies)|arch[- ]rivals?|cat[- ]and[- ]mouse|rivalite|rivalidad)\b/gi],
   ["MISCHIEF", /\b(?:mischief|practical jokes?|comic sabotage|playful trickery)\b/gi],
@@ -150,19 +143,20 @@ const THEMES_BY_CONTENT = [
   ["ECOLOGY", /\b(?:ecology|ecologia|ecologie|ecosystems?|ecological interdependence|more[- ]than[- ]human worlds?)\b/gi],
   ["EXTINCTION", /\b(?:extinction|extincion|disappearance of a species|last surviving population)\b/gi],
   ["REPAIR", /\b(?:repair|mending|repairing broken objects|visible mending|acts of repair)\b/gi],
-  ["HANDWORK", /\b(?:handwork|manual craft|hand[- ]woven textiles?|weaving by hand|hand[- ]stitched)\b/gi],
-  ["MACHINERY", /\b(?:machinery|automated assembly|assembly lines?|mechanisation|mechanization|industrial machines?)\b/gi],
-  ["COLLAGE", /\b(?:collages?|found[- ]footage montage|cut[- ]up technique|photomontages?)\b/gi],
-  ["CHOREOGRAPHY", /\b(?:choreograph(?:y|ic|ed)|coreografia|movement scores?|movement in unison|gestural scores?)\b/gi],
-  ["DURATION", /\b(?:duration|durational|long takes?|real[- ]time observation|time passing in a single shot)\b/gi],
+  ["AUTOMATION", /\b(?:automation|mechanised labo[u]?r|mechanized labo[u]?r|workers replaced by machines|replacement of workers by machines)\b/gi],
+  ["MISCOMMUNICATION", /\b(?:miscommunication|misunderstandings?|breakdown in communication|talking past each other)\b/gi],
+  ["RECONCILIATION", /\b(?:reconciliation|making amends|seeking forgiveness|forgiving one another)\b/gi],
+  ["VULNERABILITY", /\b(?:vulnerability|emotional exposure|afraid to be seen|fear of intimacy|lowering their guard)\b/gi],
+  ["CONTROL", /\b(?:coercive control|need for control|struggle for control|controlling relationship|loss of agency)\b/gi],
+  ["COMPULSION", /\b(?:compulsions?|compulsive behavior|unable to stop|cycle of compulsion)\b/gi],
+  ["SEPARATION", /\b(?:forced separation|separated from their family|separated by war|marital separation)\b/gi],
+  ["TIME", /\b(?:perception of time|experience of time|time consciousness|passage of time|time slips away)\b/gi],
   ["ATTENTION", /\b(?:attention|sustained looking|close observation|trained attention|ways of looking)\b/gi],
   ["SILENCE", /\b(?:silence|silencio|enforced silence|wordlessness|silence as a form)\b/gi],
   ["LISTENING", /\b(?:listening|deep listening|acoustic attention|active listening|listening practices?)\b/gi],
   ["TRANSLATION", /\b(?:translation|traduccion|traducao|mistranslation|untranslatability|between languages)\b/gi],
   ["EMBODIMENT", /\b(?:embodiment|bodily autonomy|physical agency|bodily memory|lived experience of the body)\b/gi],
   ["DISGUISE", /\b(?:disguises?|masquerades?|costume as camouflage|concealing (?:one's|their) identity)\b/gi],
-  ["GRAVITY", /\b(?:gravity|weightlessness|suspended bodies|defying gravity|microgravity)\b/gi],
-  ["SCALE", /\b(?:changes? of scale|shifts? in scale|miniatures against|sense of scale|microscopic worlds?)\b/gi],
   ["EROSION", /\b(?:erosion|eroding landscapes?|coastal loss|wearing away of|weathering and decay)\b/gi],
 ];
 
