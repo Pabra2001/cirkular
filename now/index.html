@@ -717,13 +717,28 @@
       text-transform: uppercase;
       color: rgb(var(--cirkular-green-rgb, 172 255 7) / .52);
     }
+    .rail-summary {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .rail-event-count {
+      border-left: 1px solid var(--rule);
+      padding-left: 16px;
+      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .78);
+      white-space: nowrap;
+    }
     .rail-cols {
+      --rail-card-width: 20%;
       display: flex;
       min-height: 0;
       overflow-x: auto;
       overflow-y: hidden;
       scrollbar-width: thin;
       scrollbar-color: var(--rule-strong) var(--bg);
+    }
+    .rail-cols:has(> .ev-col:nth-child(6)) {
+      --rail-card-width: calc((100% - clamp(48px, 5vw, 84px)) / 5);
     }
 
     .rail-empty {
@@ -745,7 +760,7 @@
     }
 
     .ev-col {
-      flex: 0 0 20%;
+      flex: 0 0 var(--rail-card-width);
       text-align: left;
       padding: 18px 22px;
       border-right: 1px solid var(--rule-soft);
@@ -2103,7 +2118,10 @@
         <!-- Desktop 5-Column Proximity Strip -->
         <div class="horizon-rail" id="horizon-rail">
           <div class="rail-bands">
-            <button type="button" class="rail-locate-btn" id="locate-btn" title="Find public activity near your current location">⌖ NEAR ME</button>
+            <div class="rail-summary">
+              <button type="button" class="rail-locate-btn" id="locate-btn" title="Find public activity near your current location">⌖ NEAR ME</button>
+              <span class="rail-event-count" id="rail-event-count" role="status" hidden></span>
+            </div>
             <div class="sort-seg" id="desktop-sort-seg" role="group" aria-label="Filter and sort">
               <button type="button" data-free-toggle aria-pressed="false">FREE</button>
               <span class="sort-divider">·</span>
@@ -3580,6 +3598,7 @@
     // -----------------------------------------------------------------------
     const shellEl = document.getElementById("now-shell");
     const railColsEl = document.getElementById("rail-cols");
+    const railEventCount = document.getElementById("rail-event-count");
     const mobileEventRowsEl = document.getElementById("mobile-event-rows");
 
     function getSelectedEvent() {
@@ -3757,6 +3776,11 @@
       );
 
       // 1. Desktop 5-Column Proximity Strip
+      const horizonLabel = { now: "Today", soon: "Soon", later: "Later" }[currentHorizon];
+      const eventCount = visibleEvents.length;
+      const countLabel = `${horizonLabel} · ${eventCount}${freeOnly ? " free" : ""} ${eventCount === 1 ? "event" : "events"}`;
+      railEventCount.hidden = isLoading;
+      if (!isLoading && railEventCount.textContent !== countLabel) railEventCount.textContent = countLabel;
       railColsEl.innerHTML = "";
       if (isLoading && !visibleEvents.length) {
         const empty = document.createElement("div");
