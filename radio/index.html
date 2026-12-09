@@ -2250,6 +2250,9 @@
       }
 
       syncEngineActive(visualDesired);
+      if (portfolioEmbedded) {
+        requestAnimationFrame(() => window.parent.postMessage({ type: "cirkular-portfolio-ready", surface: "radio" }, "*"));
+      }
     })();
   </script>
 </body>

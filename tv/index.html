@@ -1107,6 +1107,12 @@
       else tvLoaderEngine?.setPhase(0.48);
     }
 
+    function announcePortfolioTvReady() {
+      if (document.documentElement.classList.contains("portfolio-embedded")) {
+        requestAnimationFrame(() => window.parent.postMessage({ type: "cirkular-portfolio-ready", surface: "tv" }, "*"));
+      }
+    }
+
     function hideTvLoader() {
       clearTimeout(bufferShowTimer);
       if (videoFrameReady) return;
@@ -1754,6 +1760,7 @@
       if (!fresh.length) {
         hideTvLoader();
         statusEl.textContent = "NO NEW FILMS AVAILABLE · RETRYING…";
+        announcePortfolioTvReady();
         clearTimeout(reconnectTimer);
         reconnectTimer = setTimeout(() => {
           if (shellVisible && stationActive && !document.hidden) bootChannels({ isRefresh: true });
@@ -1768,6 +1775,7 @@
       failedChannels.clear();
       const startIdx = Math.floor(Math.random() * CHANNELS.length);
       const chosen = selectInitialChannel(startIdx);
+      announcePortfolioTvReady();
       // Never start streaming audio/video if the user already navigated away from TV!
       if (!shellVisible || !stationActive || document.hidden) {
         pendingInitialTune = true;

@@ -1502,7 +1502,7 @@ html.mac-widget:is(:hover, .mac-hover) .art-dialog[data-mini-art="true"] .art-cl
 }
 
 html.portfolio-embedded .catalog {
-  --portfolio-art-height: min(73svh, calc(100svh - 98px));
+  --portfolio-art-height: min(73svh, calc(100svh - 128px));
   padding-block-start: 12px;
 }
 html.portfolio-embedded .catalog-stage {
@@ -1510,7 +1510,7 @@ html.portfolio-embedded .catalog-stage {
   padding-block: 0 !important;
 }
 html.portfolio-embedded .catalog .catalog-strip {
-  --slide-width: min(76vw, calc(var(--portfolio-art-height) * .72), 360px) !important;
+  --slide-width: min(76vw, calc(var(--portfolio-art-height) * 275 / 410), 360px) !important;
 }
 html.portfolio-embedded body[data-embed] .catalog-strip > button > :is(img, video) {
   max-height: var(--portfolio-art-height);
@@ -1567,7 +1567,7 @@ html:not(.app-embedded) .catalog .catalog-strip[data-collection] {
   --slide-width: min(65vw, 43svh, 470px) !important;
 }
 html.portfolio-embedded .catalog .catalog-strip[data-collection] {
-  --slide-width: min(76vw, calc(var(--portfolio-art-height) * .72), 360px) !important;
+  --slide-width: min(76vw, calc(var(--portfolio-art-height) * 275 / 410), 360px) !important;
 }
 html.app-embedded .catalog .catalog-strip[data-collection] {
   --slide-width: min(65vw, calc((100dvh - 122px) * .6707), 470px) !important;
