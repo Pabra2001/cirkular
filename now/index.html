@@ -959,6 +959,19 @@
       padding-top: 16px;
       border-top: 1px solid var(--rule-soft);
     }
+    .event-place {
+      color: inherit;
+      text-underline-offset: 3px;
+    }
+    .event-place:hover { color: var(--lime); }
+    .delete-post {
+      align-self: flex-start;
+      margin-top: 12px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      font: 600 10px/1.3 var(--mono);
+      color: var(--lime);
+    }
     .fact { display: flex; flex-direction: column; gap: 4px; }
     .fact b {
       font: 600 9.5px/1 var(--mono);
@@ -1851,23 +1864,6 @@
       padding-bottom: 14px;
       border-bottom: 1px solid var(--rule-soft);
     }
-    .post-tabs {
-      display: inline-flex;
-      gap: 18px;
-    }
-    .post-tab {
-      font: 600 10px/1 var(--mono);
-      letter-spacing: .14em;
-      text-transform: uppercase;
-      color: rgb(var(--cirkular-green-rgb, 172 255 7) / .42);
-      padding: 4px 0 5px;
-      border-bottom: 1.5px solid transparent;
-      transition: color .15s ease, border-color .15s ease;
-    }
-    .post-tab[aria-pressed="true"] {
-      color: var(--lime);
-      border-bottom-color: var(--lime);
-    }
     .post-select-wrap {
       position: relative;
       display: inline-flex;
@@ -1936,6 +1932,7 @@
       color: rgb(var(--cirkular-green-rgb, 172 255 7) / .56);
     }
     .post-line input,
+    .post-line select,
     .post-line textarea {
       width: 100%;
       background: transparent;
@@ -1949,6 +1946,25 @@
     .post-line textarea::placeholder { color: rgba(255, 255, 255, .28); }
     .post-line input:focus,
     .post-line textarea:focus { outline: none; }
+    .post-line input[type="date"], .post-line select { color-scheme: dark; }
+    .post-address-results {
+      display: grid;
+      max-height: 145px;
+      overflow-y: auto;
+      border-top: 1px solid var(--rule-soft);
+    }
+    .post-address-results button {
+      padding: 8px 4px;
+      text-align: left;
+      font: 500 12px/1.35 var(--sans);
+      border-bottom: 1px solid var(--rule-soft);
+    }
+    .post-address-results button:hover { background: var(--rule-soft); }
+    .post-feedback {
+      color: var(--lime);
+      font: 500 11px/1.35 var(--sans);
+    }
+    .post-feedback:empty { display: none; }
 
     .post-foot {
       display: flex;
@@ -2116,7 +2132,7 @@
             <div class="ed-lower">
               <div class="ed-dist" id="ed-dist"></div>
               <div class="ed-facts">
-                <div class="fact"><b>PLACE</b><span id="ed-place"></span></div>
+                <div class="fact"><b>PLACE</b><a class="event-place" id="ed-place" target="_blank" rel="noopener noreferrer"></a></div>
                 <div class="fact"><b>WINDOW</b><span id="ed-window"></span></div>
                 <div class="fact"><b>HOST</b><span id="ed-host"></span></div>
                 <div class="fact"><b>PARTICIPATION</b><span id="ed-part"></span></div>
@@ -2139,6 +2155,7 @@
                 <a class="btn-outline" id="ac-dir-btn" href="#" target="_blank" rel="noopener noreferrer">DIRECTIONS</a>
                 <button type="button" class="btn-outline" id="ac-share-btn">SHARE</button>
               </div>
+              <button type="button" class="delete-post" data-delete-post hidden>Delete post</button>
             </div>
             <div class="action-foot" id="ac-foot"></div>
           </div>
@@ -2179,11 +2196,12 @@
           <div class="m-lower">
             <div class="m-dist" id="m-dist"></div>
             <div class="m-meta">
-              <div>PLACE<strong id="m-place"></strong></div>
+              <div>PLACE<strong><a class="event-place" id="m-place" target="_blank" rel="noopener noreferrer"></a></strong></div>
               <div>WINDOW<strong id="m-window"></strong></div>
               <div>ENTRY<strong id="m-entry"></strong></div>
               <div>SOURCE<strong id="m-source"></strong></div>
             </div>
+            <button type="button" class="delete-post" data-delete-post hidden>Delete post</button>
           </div>
         </div>
       </div>
@@ -2264,11 +2282,7 @@
         <div class="post-fields-pane">
           <div class="post-stack">
             <div class="post-top-controls">
-              <div class="post-tabs" id="post-horizon-pills" role="group" aria-label="Timing">
-                <button type="button" class="post-tab" data-ph="now" aria-pressed="true">NOW</button>
-                <button type="button" class="post-tab" data-ph="soon" aria-pressed="false">SOON</button>
-                <button type="button" class="post-tab" data-ph="later" aria-pressed="false">LATER</button>
-              </div>
+              <span class="post-whisper" id="post-timezone"></span>
               <div class="post-select-wrap">
                 <select class="post-select" id="post-pillar-select" aria-label="Category">
                   <option value="SCREENING">SCREENING</option>
@@ -2289,17 +2303,33 @@
 
             <div class="post-line">
               <label for="post-place">WHERE</label>
-              <input id="post-place" required maxlength="90" placeholder="Venue or street address">
+              <div class="post-link-row">
+                <input id="post-place" required maxlength="150" autocomplete="off" placeholder="Venue or street address" aria-describedby="post-place-status">
+                <button type="button" class="post-autofill-btn" id="post-find-place">FIND ADDRESS</button>
+              </div>
+              <div class="post-address-results" id="post-address-results" role="group" aria-label="Matching addresses" hidden></div>
+              <p class="post-feedback" id="post-place-status" role="status"></p>
             </div>
 
             <div class="post-line-row">
               <div class="post-line">
-                <label for="post-window">TIME</label>
-                <input id="post-window" maxlength="60" placeholder="Tonight, 8:00 PM">
+                <label for="post-date">DATE</label>
+                <input id="post-date" type="date" required>
               </div>
               <div class="post-line">
                 <label for="post-entry">ENTRY</label>
                 <input id="post-entry" maxlength="40" placeholder="Free or $10">
+              </div>
+            </div>
+
+            <div class="post-line-row">
+              <div class="post-line">
+                <label for="post-start-time">START TIME</label>
+                <select id="post-start-time" required><option value="">Choose time</option></select>
+              </div>
+              <div class="post-line">
+                <label for="post-end-time">END TIME</label>
+                <select id="post-end-time"><option value="">2 hours after start</option></select>
               </div>
             </div>
 
@@ -2318,9 +2348,10 @@
           </div>
 
           <div class="post-foot">
-            <span class="post-whisper">PUBLIC · AUTO-EXPIRES</span>
-            <button type="submit" class="post-submit-btn">PUBLISH</button>
+            <span class="post-whisper">Delete later from this browser</span>
+            <button type="submit" class="post-submit-btn" id="post-publish">PUBLISH</button>
           </div>
+          <p class="post-feedback" id="post-status" role="alert"></p>
         </div>
       </div>
     </form>
@@ -2458,7 +2489,8 @@
     }
 
     function formatDistance(feet, units = currentZone.units) {
-      const f = Number(feet) || 600;
+      if (!Number.isFinite(feet)) return "";
+      const f = feet;
       if (units === "metric") {
         const m = Math.round((f * 0.3048) / 10) * 10;
         return m >= 1000 ? `${(m / 1000).toFixed(1)} KM` : `${m} M`;
@@ -2469,6 +2501,7 @@
 
     function formatDistanceContext(feet) {
       const d = formatDistance(feet);
+      if (!d) return "";
       return localUserCoords ? `${d} AWAY` : `${d} FROM ${currentZone.shortLabel || currentZone.label}`;
     }
 
@@ -2550,6 +2583,7 @@
     }
 
     function snapCameraTo(lat, lng, zoom) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
       flyState = null;
       dragVelX = 0;
       dragVelY = 0;
@@ -2568,15 +2602,25 @@
       try {
         const raw = JSON.parse(localStorage.getItem(`ck_now_posts_${zoneId}`) || "[]");
         const now = Date.now();
-        return Array.isArray(raw) ? raw.filter((e) => !e.expiresAt || e.expiresAt > now) : [];
+        return Array.isArray(raw) ? raw.filter((event) => (!event.expiresAt || event.expiresAt > now) && !removedPosts.has(event.id)) : [];
       } catch { return []; }
     }
 
-    function saveLocalPost(zoneId, ev) {
-      try {
-        const cur = readLocalPosts(zoneId);
-        localStorage.setItem(`ck_now_posts_${zoneId}`, JSON.stringify([ev, ...cur].slice(0, 20)));
-      } catch {}
+    const removedPosts = new Set();
+    const postKeys = new Map();
+
+    function postKeyFor(id) {
+      if (postKeys.has(id)) return postKeys.get(id);
+      try { return localStorage.getItem(`ck_now_post_key_${id}`); } catch { return null; }
+    }
+
+    function privatePostKey() {
+      return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    }
+
+    function legacyPost(event) {
+      return { ...event, zone: event.zone || currentZone.id, userPosted: true, isLocalPost: true,
+        lat: null, lng: null, startMs: null, distanceFeet: null, urgency: 3, statusLabel: "TIME UNCONFIRMED" };
     }
 
     // -----------------------------------------------------------------------
@@ -3543,10 +3587,9 @@
     }
 
     function mapsUrlFor(ev) {
-      if (Number.isFinite(ev.lat) && Number.isFinite(ev.lng)) {
-        return `https://www.google.com/maps/dir/?api=1&destination=${ev.lat},${ev.lng}`;
-      }
-      return `https://maps.google.com/?q=${encodeURIComponent(`${ev.place}, ${currentZone.label}`)}`;
+      const hasPin = (!ev.userPosted || ev.addressVerified) && Number.isFinite(ev.lat) && Number.isFinite(ev.lng);
+      const destination = hasPin ? `${ev.lat},${ev.lng}` : `${ev.place}, ${currentZone.shortLabel || currentZone.label}`;
+      return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
     }
 
     function linkHostLabel(url) {
@@ -3569,6 +3612,7 @@
 
     function timingCountdownFor(ev) {
       if (statusUrgencyRank(ev) === 0) return "HAPPENING RIGHT NOW";
+      if (ev.userPosted && !Number.isFinite(ev.startMs)) return "TIME UNCONFIRMED";
       if (!Number.isFinite(ev.startMs)) return ev.shortWindow || "UPCOMING";
       const diffMin = Math.round((ev.startMs - Date.now()) / 60000);
       if (diffMin <= 0) return "STARTING NOW";
@@ -3638,6 +3682,10 @@
       if (!visibleEvents.some((e) => e.id === selectedId)) {
         selectedId = visibleEvents[0]?.id || null;
       }
+    }
+
+    function escapeText(text) {
+      return String(text ?? "").replace(/[&<>]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[character]);
     }
 
     function selectAndGlide(ev, { rebuild = false, direction = 0 } = {}) {
@@ -3713,16 +3761,14 @@
       if (isLoading && !visibleEvents.length) {
         const empty = document.createElement("div");
         empty.className = "rail-empty";
-        empty.innerHTML = `<span>SCANNING LIVE PUBLIC ACTIVITY IN ${currentZone.shortLabel || currentZone.label}…</span>`;
+        empty.innerHTML = `<span>SCANNING LIVE PUBLIC ACTIVITY IN ${escapeText(currentZone.shortLabel || currentZone.label)}…</span>`;
         railColsEl.appendChild(empty);
       } else if (!visibleEvents.length) {
         const empty = document.createElement("div");
         empty.className = "rail-empty";
-        empty.innerHTML = `<span>NO PUBLIC ACTIVITY LISTED IN ${currentZone.label} YET</span><button type="button" id="rail-empty-post">+ POST FIRST ACTIVITY</button>`;
+        empty.innerHTML = `<span>NO PUBLIC ACTIVITY LISTED IN ${escapeText(currentZone.label)} YET</span><button type="button" id="rail-empty-post">+ POST FIRST ACTIVITY</button>`;
         railColsEl.appendChild(empty);
-        empty.querySelector("#rail-empty-post").addEventListener("click", () => {
-          pendingFlyerDataUrl = null; pendingFlyerAspect = null; postModal.hidden = false;
-        });
+        empty.querySelector("#rail-empty-post").addEventListener("click", openPostForm);
       } else {
         for (const ev of visibleEvents) {
           const active = hasUserFocused && ev.id === selectedId;
@@ -3737,16 +3783,16 @@
           col.innerHTML = `
             <div>
               <div class="ev-top">
-                <span class="ev-status-wrap ${statusCls}"><span class="dot ${dotCls}"></span><span>${ev.statusLabel}</span></span>
+                <span class="ev-status-wrap ${statusCls}"><span class="dot ${dotCls}"></span><span>${escapeText(ev.statusLabel)}</span></span>
                 <span>${formatDistance(ev.distanceFeet)}</span>
               </div>
-              <div class="ev-title">${ev.title}</div>
-              <div class="ev-loc">${ev.shortPlace}</div>
+              <div class="ev-title">${escapeText(ev.title)}</div>
+              <div class="ev-loc">${escapeText(ev.shortPlace)}</div>
             </div>
             <div class="ev-foot">
-              <span>${ev.sourceName || ev.pillar}</span>
+              <span>${escapeText(ev.sourceName || ev.pillar)}</span>
               <button type="button" class="ev-details-btn">DETAILS</button>
-              <span class="ev-short-entry">${ev.shortEntry}</span>
+              <span class="ev-short-entry">${escapeText(ev.shortEntry)}</span>
             </div>
           `;
           col.querySelector(".ev-details-btn").addEventListener("click", (e) => {
@@ -3756,7 +3802,7 @@
           col.addEventListener("click", () => {
             if (hasUserFocused && selectedId === ev.id) {
               // If user panned away from this pin, clicking its card flies smoothly right back to it!
-              if (!activePinInView) glideCameraTo(ev.lat, ev.lng, Math.max(currentZone.zoom || 12.6, 13.2));
+              if (!activePinInView && Number.isFinite(ev.lat)) glideCameraTo(ev.lat, ev.lng, Math.max(currentZone.zoom || 12.6, 13.2));
               else setDetailOpen(true);
             } else {
               selectAndGlide(ev);
@@ -3766,7 +3812,7 @@
             if (e.target === col && (e.key === "Enter" || e.key === " ")) {
               e.preventDefault();
               if (hasUserFocused && selectedId === ev.id) {
-                if (!activePinInView) glideCameraTo(ev.lat, ev.lng, Math.max(currentZone.zoom || 12.6, 13.2));
+                if (!activePinInView && Number.isFinite(ev.lat)) glideCameraTo(ev.lat, ev.lng, Math.max(currentZone.zoom || 12.6, 13.2));
                 else setDetailOpen(true);
               } else {
                 selectAndGlide(ev);
@@ -3839,7 +3885,7 @@
           const head = document.createElement("div");
           head.className = "m-day-head";
           const count = events.length;
-          head.innerHTML = `<span>${formatMobileDayHeading(events[0], groupKey)}</span><span class="m-day-count">${count} ${count === 1 ? "EVENT" : "EVENTS"}</span>`;
+          head.innerHTML = `<span>${escapeText(formatMobileDayHeading(events[0], groupKey))}</span><span class="m-day-count">${count} ${count === 1 ? "EVENT" : "EVENTS"}</span>`;
           mobileEventRowsEl.appendChild(head);
           for (const ev of events) {
             const active = hasUserFocused && ev.id === selectedId;
@@ -3854,11 +3900,11 @@
             row.className = `m-row${active ? " is-active" : ""}`;
             row.innerHTML = `
               <div class="m-row-top">
-                <div class="m-row-l"><span class="dot ${dotCls}"></span><span class="m-row-t">${ev.title}</span></div>
+                <div class="m-row-l"><span class="dot ${dotCls}"></span><span class="m-row-t">${escapeText(ev.title)}</span></div>
                 <span class="m-row-d">${formatDistance(ev.distanceFeet)}</span>
               </div>
               <div class="m-row-sub">
-                <span class="m-row-meta">${metaLine}</span>
+                <span class="m-row-meta">${escapeText(metaLine)}</span>
                 <span class="m-row-arrow" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 12h17M14 5l7 7-7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg></span>
               </div>
             `;
@@ -3880,6 +3926,7 @@
 
     let detailAnimations = [];
     const detailColumns = document.querySelectorAll(".detail-sheet > div, .mobile-detail .m-content");
+    const deletePostButtons = document.querySelectorAll("[data-delete-post]");
     const descriptionElements = [document.getElementById("ed-copy"), document.getElementById("m-copy")];
     const descriptionRequests = new Map();
 
@@ -3922,7 +3969,13 @@
         document.getElementById("ed-title").textContent = ev.title;
         showEventDescription(ev);
         document.getElementById("ed-dist").textContent = distLine;
-        document.getElementById("ed-place").textContent = ev.place;
+        const desktopPlace = document.getElementById("ed-place");
+        desktopPlace.textContent = ev.place;
+        desktopPlace.href = mapsUrlFor(ev);
+        deletePostButtons.forEach((button) => {
+          button.hidden = !ev.isLocalPost && !(ev.userPosted && postKeyFor(ev.id));
+          button.textContent = ev.isLocalPost ? "Remove local copy" : "Delete post";
+        });
         document.getElementById("ed-window").textContent = ev.window;
         document.getElementById("ed-host").textContent = ev.host;
         document.getElementById("ed-part").textContent = ev.participation;
@@ -3948,13 +4001,15 @@
         const coordLine = Number.isFinite(ev.lat) && Number.isFinite(ev.lng)
           ? `${Math.abs(ev.lat).toFixed(4)}°${ev.lat >= 0 ? "N" : "S"}, ${Math.abs(ev.lng).toFixed(4)}°${ev.lng >= 0 ? "E" : "W"}${bearing && bearing !== "NEAR CENTER" ? ` · ${bearing}` : ""}`
           : ev.shortPlace;
-        document.getElementById("ac-foot").innerHTML = `${timingCountdownFor(ev)} · ${idx + 1} OF ${visibleEvents.length}<br>${coordLine}`;
+        document.getElementById("ac-foot").innerHTML = `${escapeText(timingCountdownFor(ev))} · ${idx + 1} OF ${visibleEvents.length}<br>${escapeText(coordLine)}`;
 
         // Mobile Detail
         document.getElementById("m-kicker-text").textContent = `${ev.statusLabel} · ${themeTag}`;
         document.getElementById("m-title").textContent = ev.title;
         document.getElementById("m-dist").textContent = distLine;
-        document.getElementById("m-place").textContent = ev.shortPlace;
+        const mobilePlace = document.getElementById("m-place");
+        mobilePlace.textContent = ev.addressVerified ? ev.place : ev.shortPlace;
+        mobilePlace.href = desktopPlace.href;
         document.getElementById("m-window").textContent = ev.shortWindow;
         document.getElementById("m-entry").textContent = ev.shortEntry || (ev.isFree ? "FREE" : "TICKETS");
         document.getElementById("m-source").textContent = ev.sourceName || "Live feed";
@@ -4239,12 +4294,12 @@
             else snapCameraTo(c[0], c[1], z);
           }
           const localPosts = readLocalPosts(currentZone.id);
-          const serverEvents = Array.isArray(data.events) ? data.events : [];
+          const serverEvents = Array.isArray(data.events) ? data.events.filter((event) => !removedPosts.has(event.id)) : [];
           const seen = new Set(serverEvents.map((e) => e.id));
-          allZoneEvents = [...localPosts.filter((e) => !seen.has(e.id)), ...serverEvents];
+          allZoneEvents = [...localPosts.filter((event) => !seen.has(event.id)).map(legacyPost), ...serverEvents];
         }
       } catch {
-        allZoneEvents = readLocalPosts(currentZone.id);
+        allZoneEvents = readLocalPosts(currentZone.id).map(legacyPost);
       }
       isLoading = false;
       filterEventsForHorizon();
@@ -4395,33 +4450,127 @@
     const postPreviewCanvas = document.getElementById("post-preview-canvas");
     const postPillarSelect = document.getElementById("post-pillar-select");
     const postFlyerInput = document.getElementById("post-flyer");
-    let postPillar = "SCREENING";
-    let postHorizon = "now";
+    const postForm = document.getElementById("post-form");
+    const postDate = document.getElementById("post-date");
+    const postStartTime = document.getElementById("post-start-time");
+    const postEndTime = document.getElementById("post-end-time");
+    const postPlace = document.getElementById("post-place");
+    const postPlaceStatus = document.getElementById("post-place-status");
+    const postResults = document.getElementById("post-address-results");
+    const postStatus = document.getElementById("post-status");
+    const postPublish = document.getElementById("post-publish");
+    let postLocation = null;
+    let addressLookup = 0;
+    let postDraft = null;
+    let postFormZone = null;
+
+    function postApiUrl() {
+      const zone = currentZone;
+      const params = PRESET_ZONES[zone.id]
+        ? new URLSearchParams({ zone: zone.id })
+        : new URLSearchParams({ lat: zone.center[0], lng: zone.center[1], city: zone.shortLabel, country: zone.country || "US", tz: zone.tz });
+      return `/api/now?${params}`;
+    }
+
+    function postLocalDateTime(ms) {
+      return new Intl.DateTimeFormat("sv-SE", {
+        timeZone: currentZone.tz || "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+      }).format(ms).split(" ");
+    }
+
+    function addPostTime(select, value) {
+      const [hour, minute] = value.split(":").map(Number);
+      const label = `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
+      const option = new Option(label, value);
+      select.add(option, Array.from(select.options).find((item) => item.value > value) || null);
+    }
+
+    for (let hour = 0; hour < 24; hour++) {
+      for (const minute of ["00", "15", "30", "45"]) {
+        const time = `${String(hour).padStart(2, "0")}:${minute}`;
+        addPostTime(postStartTime, time);
+        addPostTime(postEndTime, time);
+      }
+    }
+
+    function clearPostLocation() {
+      addressLookup++;
+      postLocation = null;
+      postResults.replaceChildren();
+      postResults.hidden = true;
+      postPlaceStatus.textContent = "";
+      postPlace.setCustomValidity("");
+    }
+
+    function openPostForm() {
+      if (postFormZone !== currentZone.id) {
+        clearPostLocation();
+        postDate.value = postLocalDateTime(Date.now())[0];
+        postDraft = null;
+        postFormZone = currentZone.id;
+      }
+      document.getElementById("post-timezone").textContent = `Times in ${currentZone.shortLabel || currentZone.label}`;
+      postStatus.textContent = "";
+      postModal.hidden = false;
+    }
+
+    async function findPostAddress() {
+      clearPostLocation();
+      const sequence = addressLookup;
+      const query = postPlace.value.trim();
+      if (query.length < 4) {
+        postPlaceStatus.textContent = "Enter a venue or street address.";
+        return;
+      }
+      postPlaceStatus.textContent = "Looking up address…";
+      try {
+        const response = await fetch(postApiUrl(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "find-address", query }),
+        });
+        const data = await response.json();
+        if (sequence !== addressLookup || postModal.hidden) return;
+        if (!response.ok) throw new Error(data.error);
+        for (const place of data.places) {
+          const option = document.createElement("button");
+          option.type = "button";
+          option.textContent = place.address;
+          option.addEventListener("click", () => {
+            clearPostLocation();
+            postLocation = { id: place.id, query, zone: currentZone.id };
+            postPlace.value = place.address;
+            postPlaceStatus.textContent = "Address confirmed";
+            postPlace.focus();
+          });
+          postResults.appendChild(option);
+        }
+        postResults.hidden = !data.places.length;
+        postPlaceStatus.textContent = data.places.length ? "Choose the matching address." : "No match near this city. Include the street number or switch cities.";
+        if (data.places.length) postResults.firstElementChild.focus();
+      } catch (error) {
+        if (sequence === addressLookup) postPlaceStatus.textContent = error.message || "Could not look up the address.";
+      }
+    }
+
+    postPlace.addEventListener("input", clearPostLocation);
+    postPlace.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !postLocation) {
+        event.preventDefault();
+        findPostAddress();
+      }
+    });
+    document.getElementById("post-find-place").addEventListener("click", findPostAddress);
+    document.getElementById("btn-open-post").addEventListener("click", openPostForm);
+    document.getElementById("post-clear-flyer").addEventListener("click", resetPendingFlyer);
 
     function resetPendingFlyer() {
       pendingFlyerDataUrl = null;
       pendingFlyerAspect = null;
       postDropzone.classList.remove("has-flyer", "is-dragover");
-      if (postFlyerInput) postFlyerInput.value = "";
+      postFlyerInput.value = "";
     }
-
-    document.getElementById("btn-open-post").addEventListener("click", () => {
-      resetPendingFlyer();
-      postModal.hidden = false;
-    });
-    document.getElementById("post-clear-flyer").addEventListener("click", resetPendingFlyer);
-
-    postPillarSelect.addEventListener("change", () => {
-      postPillar = postPillarSelect.value;
-    });
-    document.querySelectorAll("#post-horizon-pills .post-tab").forEach((b) => {
-      b.addEventListener("click", () => {
-        postHorizon = b.dataset.ph;
-        document.querySelectorAll("#post-horizon-pills .post-tab").forEach((x) =>
-          x.setAttribute("aria-pressed", String(x === b))
-        );
-      });
-    });
 
     function handlePostFlyerFile(file) {
       if (!file) { resetPendingFlyer(); return; }
@@ -4468,13 +4617,26 @@
         if (res.ok) {
           const d = await res.json();
           if (d.title) document.getElementById("post-title").value = d.title;
-          if (d.place) document.getElementById("post-place").value = d.place;
-          if (d.window) document.getElementById("post-window").value = d.window;
+          if (d.place) {
+            clearPostLocation();
+            postPlace.value = d.place;
+            postPlaceStatus.textContent = "Find and confirm this address.";
+          }
+          if (Number.isFinite(d.startAt)) {
+            const [date, time] = postLocalDateTime(d.startAt);
+            postDate.value = date;
+            if (!Array.from(postStartTime.options).some((option) => option.value === time)) addPostTime(postStartTime, time);
+            postStartTime.value = time;
+          }
+          if (Number.isFinite(d.endAt)) {
+            const [, time] = postLocalDateTime(d.endAt);
+            if (!Array.from(postEndTime.options).some((option) => option.value === time)) addPostTime(postEndTime, time);
+            postEndTime.value = time;
+          }
           if (d.entryNote) document.getElementById("post-entry").value = d.entryNote;
           if (d.description) document.getElementById("post-desc").value = d.description;
           if (d.pillar && postPillarSelect.querySelector(`option[value="${d.pillar}"]`)) {
             postPillarSelect.value = d.pillar;
-            postPillar = d.pillar;
           }
           if (d.imageUrl) {
             const img = new Image();
@@ -4504,82 +4666,105 @@
       }, 40);
     });
 
-    document.getElementById("post-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const title = document.getElementById("post-title").value.trim();
-      const place = document.getElementById("post-place").value.trim();
-      if (!title || !place) return;
-      const win = document.getElementById("post-window").value.trim() || "Open now · Ends in 2h";
-      const entryNote = document.getElementById("post-entry").value.trim();
-      const ticketUrl = document.getElementById("post-ticket-url").value.trim() || null;
-      const description = document.getElementById("post-desc").value.trim();
+    postForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!postLocation || postLocation.zone !== currentZone.id) {
+        postPlaceStatus.textContent = "Find and choose the event address before publishing.";
+        postPlace.focus();
+        return;
+      }
+      const pillar = postPillarSelect.value;
       const themeMap = { SCREENING: "touki", "OPEN STUDIO": "riso", EXCHANGE: "exchange", LISTENING: "sound", "PUBLIC TALK": "talk", CULTURE: "riso" };
-
-      const pinLat = mapCenter[0] + (Math.random() - 0.5) * 0.005;
-      const pinLng = mapCenter[1] + (Math.random() - 0.5) * 0.007;
-
+      if (!postDraft) {
+        postDraft = { id: `post-${9999999999999 - Date.now()}-${crypto.randomUUID()}`, postKey: privatePostKey() };
+        postKeys.set(postDraft.id, postDraft.postKey);
+        try { localStorage.setItem(`ck_now_post_key_${postDraft.id}`, postDraft.postKey); } catch {}
+      }
       const payload = {
-        zone: currentZone.id,
-        title,
-        place,
-        pillar: postPillar,
-        horizon: postHorizon,
-        window: win,
-        entryNote,
-        ticketUrl,
-        description,
-        lat: pinLat,
-        lng: pinLng,
-        flyerTheme: themeMap[postPillar] || "riso",
+        ...postDraft,
+        title: document.getElementById("post-title").value.trim(),
+        addressQuery: postLocation.query,
+        addressId: postLocation.id,
+        date: postDate.value,
+        startTime: postStartTime.value,
+        endTime: postEndTime.value,
+        pillar,
+        entryNote: document.getElementById("post-entry").value.trim(),
+        ticketUrl: postLinkInput.value.trim() || null,
+        description: document.getElementById("post-desc").value.trim(),
+        flyerTheme: themeMap[pillar] || "riso",
         flyerDataUrl: pendingFlyerDataUrl,
         flyerAspect: pendingFlyerAspect,
       };
-
-      let created = null;
+      postPublish.disabled = true;
+      postStatus.textContent = "Publishing…";
       try {
-        const res = await fetch("/api/now", {
+        const response = await fetch(postApiUrl(), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (res.ok) {
-          const data = await res.json();
-          created = data.event;
-        }
-      } catch {}
-
-      if (!created) {
-        const isFree = !entryNote || /^free/i.test(entryNote) || /^\$?0\b/.test(entryNote);
-        created = enrichEventFromPoint({
-          id: `local-${Date.now().toString(36)}`,
-          ...payload,
-          shortTitle: title.length > 26 ? `${title.slice(0, 24)}…` : title,
-          shortPlace: place.length > 34 ? `${place.slice(0, 32)}…` : place,
-          shortWindow: win.slice(0, 18),
-          statusLabel: postHorizon === "now" ? "LIVE NOW" : postHorizon === "soon" ? "SOON" : "UPCOMING",
-          host: "Community Host",
-          intensity: 0.94,
-          isFree,
-          priceLabel: entryNote || (ticketUrl ? "TICKETS · EXTERNAL LINK" : "FREE · OPEN DOOR"),
-          shortEntry: entryNote ? entryNote.slice(0, 12) : ticketUrl ? "TICKETS" : "FREE",
-          sourceUrl: ticketUrl,
-          participation: ticketUrl ? "Tickets / RSVP via external host link" : "Open door · All welcome",
-          flyerLines: [title.split(/\s+/)[0].toUpperCase().slice(0, 8), (title.split(/\s+/)[1] || "NOW").toUpperCase().slice(0, 8), postPillar, place.toUpperCase().slice(0, 20)],
-          sourceName: "COMMUNITY POST",
-          expiresAt: Date.now() + 6 * 3600 * 1000,
-        }, getReferenceCoords());
+        const data = await response.json();
+        if (!response.ok || !data.event) throw new Error(data.error || "Could not publish the event. Try again.");
+        const created = data.event;
+        allZoneEvents = [created, ...allZoneEvents.filter((other) => other.id !== created.id)];
+        currentHorizon = created.horizon;
+        document.querySelectorAll(".seg button[data-horizon]").forEach((button) =>
+          button.setAttribute("aria-pressed", String(button.dataset.horizon === currentHorizon))
+        );
+        freeOnly = freeOnly && created.isFree;
+        postModal.hidden = true;
+        postDraft = null;
+        postForm.reset();
+        postDate.value = postLocalDateTime(Date.now())[0];
+        clearPostLocation();
+        resetPendingFlyer();
+        selectAndGlide(created, { rebuild: true });
+        setDetailOpen(true);
+      } catch (error) {
+        postStatus.textContent = error.message || "Could not publish the event. Your draft is still here.";
+      } finally {
+        postPublish.disabled = false;
       }
-
-      saveLocalPost(currentZone.id, created);
-      allZoneEvents = [created, ...allZoneEvents];
-      currentHorizon = created.horizon;
-      document.querySelectorAll(".seg button[data-horizon]").forEach((b) =>
-        b.setAttribute("aria-pressed", String(b.dataset.horizon === currentHorizon))
-      );
-      postModal.hidden = true;
-      e.target.reset();
-      selectAndGlide(created, { rebuild: true });
     });
+
+    deletePostButtons.forEach((button) => button.addEventListener("click", async () => {
+      const event = getSelectedEvent();
+      const postKey = event && postKeyFor(event.id);
+      if (!event || (!postKey && !event.isLocalPost)) return;
+      if (!window.confirm(event.isLocalPost ? `Remove “${event.title}” from this browser?` : `Delete “${event.title}” from CIRKULAR.now?`)) return;
+      deletePostButtons.forEach((control) => { control.disabled = true; });
+      try {
+        if (!event.isLocalPost) {
+          const response = await fetch("/api/now", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: event.id, zone: event.zone, postKey }),
+          });
+          if (!response.ok) {
+            const data = await response.json();
+            throw new Error(data.error || "Could not delete the post. Try again.");
+          }
+        }
+        removedPosts.add(event.id);
+        postKeys.delete(event.id);
+        try {
+          localStorage.removeItem(`ck_now_post_key_${event.id}`);
+          if (event.isLocalPost) localStorage.setItem(`ck_now_posts_${event.zone}`, JSON.stringify(readLocalPosts(event.zone)));
+        } catch {}
+        allZoneEvents = allZoneEvents.filter((other) => other.id !== event.id);
+        if (selectedId === event.id) {
+          setDetailOpen(false);
+          selectedId = null;
+          hasUserFocused = false;
+        }
+        renderUI();
+      } catch (error) {
+        window.alert(error.message || "Could not delete the post. Try again.");
+      } finally {
+        deletePostButtons.forEach((control) => { control.disabled = false; });
+      }
+    }));
 
     // Modal close handlers + Escape key
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
@@ -4786,8 +4971,8 @@
         }
       }
       feedBootDone = true;
-      if (!visibleEvents.length || (!hasUserFocused && !detailOpen)) heroVisualBootDone = true;
-      if (qs.get("post") === "1") postModal.hidden = false;
+      if (!visibleEvents.length || (!detailOpen && (!hasUserFocused || !Number.isFinite(getSelectedEvent()?.lat)))) heroVisualBootDone = true;
+      if (qs.get("post") === "1") openPostForm();
       maybeFinishBootLoader();
     });
   })();
