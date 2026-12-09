@@ -442,7 +442,7 @@ body[data-scene="upload"], html:has(body[data-scene="upload"]) { background: #00
   transition: none !important;
   will-change: opacity;
 }
-.catalog .catalog-strip .catalog-focus-video { position:absolute; inset:0; height:100%; border-radius:var(--portfolio-video-radius); }
+.catalog .catalog-strip .catalog-focus-video { position:absolute; inset:0; height:100%; }
 @media (max-width:640px) {
  .catalog .catalog-strip > button:not([data-centered]) > :is(img, video) { transform:none; }
 }
@@ -500,7 +500,6 @@ body[data-scene="upload"], html:has(body[data-scene="upload"]) { background: #00
 .upload-picker svg { opacity:.82; }
 .upload-picker:is(:hover, :has(+ input:focus-visible)) svg { color:var(--lime); opacity:1; }
 
-.catalog .catalog-strip[data-collection="history"] img,
 .art-dialog .art-image {
  border-radius:var(--portfolio-video-radius);
 }
@@ -1119,6 +1118,7 @@ html.app-embedded .catalog-stage::after {
   background: linear-gradient(270deg, rgba(0, 0, 0, .62) 0%, rgba(0, 0, 0, .2) 55%, transparent 100%) !important;
 }
 html.app-embedded .catalog-strip {
+  --archive-side-radius: 16px;
   --slide-width: min(65vw, calc((100dvh - 122px) * 0.6707), 228px);
   width: 100% !important;
   display: flex !important;
@@ -1193,7 +1193,6 @@ html.app-embedded .catalog-strip video {
   max-height: none !important;
   aspect-ratio: 275 / 410 !important;
   object-fit: cover !important;
-  border-radius: 16px !important;
 }
 html.app-embedded .catalog-pagination {
   margin-top: 0 !important;
@@ -1450,9 +1449,8 @@ html.mac-widget:is(:hover, .mac-hover) .art-dialog[data-mini-art="true"] .art-cl
     --slide-width: min(72vw, calc((100dvh - 42px) * 0.6707)) !important;
     gap: 10px !important;
   }
-  html.mac-widget .catalog-strip img,
-  html.mac-widget .catalog-strip video {
-    border-radius: 12px !important;
+  html.mac-widget .catalog-strip {
+    --archive-side-radius: 12px;
   }
 }
 @media (max-width: 205px), (max-height: 215px) {
@@ -1474,7 +1472,6 @@ html.mac-widget:is(:hover, .mac-hover) .art-dialog[data-mini-art="true"] .art-cl
   html.mac-widget .catalog-strip img,
   html.mac-widget .catalog-strip video {
     aspect-ratio: 1 / 1 !important;
-    border-radius: 12px !important;
   }
   html.mac-widget .art-dialog[open] {
     grid-template-rows: 34px minmax(0, 1fr) !important;
@@ -1575,11 +1572,15 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
 .catalog .catalog-strip[data-collection] > button {
   flex: 0 0 var(--slide-width);
   width: var(--slide-width);
-  border-radius: var(--portfolio-video-radius);
+  border-radius: calc(var(--archive-side-radius, var(--portfolio-video-radius)) * (1 - var(--center-mix)));
   opacity: var(--arc-opacity, 0) !important;
   filter: brightness(calc(.42 + .58 * var(--center-mix)));
   transform: translate(var(--arc-x, 0px), var(--arc-y, 0px)) perspective(740px)
     rotateY(var(--arc-turn, 0deg)) scale(var(--arc-scale, 1));
+}
+.catalog .catalog-strip[data-collection] > button > :is(img, video) {
+  border-radius: inherit;
+  clip-path: none;
 }
 @media (max-height: 579px) {
   html.app-embedded:not(.mac-widget) .catalog-stage {
