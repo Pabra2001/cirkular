@@ -926,7 +926,7 @@
         }
       }
       if (isShop && !shopLoaded) {
-        frameShop.src = "/marketplace/?embed=1&rev=independent-photo-viewer";
+        frameShop.src = "/marketplace/?embed=1&rev=mobile-listing-card";
         shopLoaded = true;
       }
       if (isArchive) {
@@ -1050,7 +1050,11 @@
         style.setProperty("--app-safe-bottom", frame === frameShop ? shopInsets.bottom : insets.bottom);
         style.setProperty("--app-safe-left", insets.left);
         if (frame === frameShop) {
+          root.toggleAttribute("data-app-home-screen", isIosHomeScreen);
           root.toggleAttribute("data-app-bottom-outside", isIosHomeScreen && Boolean(shopInsets.insetIsOutsideViewport));
+          if (isIosHomeScreen) {
+            style.setProperty("--app-shop-viewport-gap", `${Math.max(0, innerHeight - viewportHeight)}px`);
+          }
           if (shopPhotoOpen) style.setProperty("--app-photo-edge", getComputedStyle(shell).getPropertyValue("--shop-photo-edge"));
         }
         if (isIosHomeScreen && frame !== frameShop) {

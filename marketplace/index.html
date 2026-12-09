@@ -832,6 +832,23 @@
       align-content: stretch;
     }
 
+    @media (max-width: 680px) and (orientation: portrait) {
+      .mp-embedded[data-app-home-screen] main:has(.listing-carousel, .product-detail) {
+        /* Count lime below the iframe toward the inset. The card can extend 6px into it;
+           the scrolling contents already have at least 8px of bottom padding. */
+        padding-block-end: max(4px, calc(var(--app-safe-bottom, 0px) - max(6px, var(--app-shop-viewport-gap, 0px))));
+      }
+
+      .mp-embedded[data-app-home-screen] .market-frame:has(.product-detail) #marketplace-results {
+        /* Keep the gap and curved clipping edge in place as the photo scrolls. */
+        margin: 9px 9px 0;
+        padding-block-start: 0;
+        border-radius: 13px 13px 0 0;
+      }
+
+      .mp-embedded[data-app-home-screen] .product-detail { padding-inline: 0; }
+    }
+
     @media (min-width: 681px) {
       .mp-embedded .market-frame:has(.listing-carousel) #marketplace-results {
         grid-template-rows: minmax(min-content, 1fr) auto;
