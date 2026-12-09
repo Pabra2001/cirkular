@@ -1502,7 +1502,7 @@ html.mac-widget:is(:hover, .mac-hover) .art-dialog[data-mini-art="true"] .art-cl
 }
 
 html.portfolio-embedded .catalog {
-  --portfolio-art-height: min(73svh, calc(100svh - 128px));
+  --portfolio-art-height: min(72svh, calc(100svh - 128px));
   padding-block-start: 12px;
 }
 html.portfolio-embedded .catalog-stage {
@@ -1513,7 +1513,7 @@ html.portfolio-embedded .catalog .catalog-strip {
   --slide-width: min(76vw, calc(var(--portfolio-art-height) * 275 / 410), 360px) !important;
 }
 html.portfolio-embedded body[data-embed] .catalog-strip > button > :is(img, video) {
-  max-height: var(--portfolio-art-height);
+  max-height: min(100%, var(--portfolio-art-height));
 }
 html.portfolio-embedded .catalog-head {
   justify-content: center;
