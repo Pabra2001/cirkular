@@ -154,6 +154,9 @@ const isOverviewArchive = new URLSearchParams(location.search).get('embed') === 
 function markArchiveReady() {
   window.__ckArchiveReady = true;
   window.dispatchEvent(new CustomEvent('ck-archive-ready'));
+  if (document.documentElement.classList.contains('portfolio-embedded')) {
+    requestAnimationFrame(() => window.parent.postMessage({ type: 'cirkular-portfolio-ready', surface: 'archive' }, '*'));
+  }
 }
 
 async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
