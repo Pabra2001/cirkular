@@ -1491,6 +1491,9 @@ async function handleImageProxy(imgParam) {
 
 const POST_ID_PATTERN = /^post-\d{13}-[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const POST_SECRET_PATTERN = /^[a-f\d]{64}$/i;
+const COMMUNITY_CACHE_SECONDS = 120;
+const COMMUNITY_CACHE_AFTER_WRITE_SECONDS = 5;
+const COMMUNITY_KV_SYNC_WINDOW_MS = 75_000;
 
 function postedEventPrefix(zoneID) {
   return `event:${zoneID}:`;
@@ -1509,22 +1512,72 @@ function communityEventAt(event, now, timezone) {
   return { ...event, ...timing, dayKey: timing.dayKey || localDayKey(event.startMs, timezone) };
 }
 
-async function readPostedEvents(env, zone) {
-  if (!env?.NOW_EVENTS) return [];
+function postedEventsCachePath(request, zoneId) {
+  const { hostname } = new URL(request.url);
+  return `https://cirkular-now-cache.internal/community/v1/${hostname}/${encodeURIComponent(zoneId)}`;
+}
+
+async function loadPostedEvents(store, request, zoneId) {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  let cacheKey;
+  let maxAge = COMMUNITY_CACHE_SECONDS;
+  if (cache) {
+    try {
+      const path = postedEventsCachePath(request, zoneId);
+      const revision = await cache.match(new Request(`${path}/revision`));
+      const version = revision ? await revision.text() : "initial";
+      // A fresh snapshot can still see the old KV contents during replication.
+      if (Date.now() - Number.parseInt(version, 10) < COMMUNITY_KV_SYNC_WINDOW_MS) {
+        maxAge = COMMUNITY_CACHE_AFTER_WRITE_SECONDS;
+      }
+      cacheKey = new Request(`${path}/events/${version}`);
+      const hit = await cache.match(cacheKey);
+      if (hit) return { events: await hit.json(), cacheStatus: "hit" };
+    } catch {}
+  }
+
+  const [legacy, latest] = await Promise.all([
+    store.get(`city:${zoneId}`, "json"),
+    store.list({ prefix: postedEventPrefix(zoneId), limit: 100 }),
+  ]);
+  const names = latest.keys.map(({ name }) => name);
+  const records = names.length ? await store.get(names, "json") : new Map();
+  // Keep the private deletion hashes in KV. Only public event records belong in the snapshot.
+  const events = [...Array.from(records.values(), (record) => record?.event), ...(Array.isArray(legacy) ? legacy : [])]
+    .filter(Boolean);
+  if (cacheKey) {
+    try {
+      await cache.put(cacheKey, Response.json(events, {
+        headers: { "Cache-Control": `public, max-age=${maxAge}` },
+      }));
+    } catch {}
+  }
+  return { events, cacheStatus: cache ? "miss" : "skip" };
+}
+
+async function invalidatePostedEvents(request, zoneId) {
+  if (typeof caches === "undefined") return;
+  // Advance the snapshot key so a read racing this mutation cannot refill the current snapshot.
+  const key = new Request(`${postedEventsCachePath(request, zoneId)}/revision`);
   try {
-    const store = env.NOW_EVENTS;
-    const [legacy, latest] = await Promise.all([
-      store.get(`city:${zone.id}`, "json"),
-      store.list({ prefix: postedEventPrefix(zone.id), limit: 100 }),
-    ]);
-    const names = latest.keys.map(({ name }) => name);
-    const records = names.length ? await store.get(names, "json") : new Map();
+    await caches.default.put(key, new Response(`${Date.now()}-${crypto.randomUUID()}`, {
+      headers: { "Cache-Control": `public, max-age=${2 * COMMUNITY_CACHE_SECONDS}` },
+    }));
+  } catch {}
+}
+
+async function readPostedEvents(env, request, zone) {
+  if (!env?.NOW_EVENTS) return { events: [], cacheStatus: "skip" };
+  try {
+    const { events, cacheStatus } = await loadPostedEvents(env.NOW_EVENTS, request, zone.id);
     const now = Date.now();
-    return [...Array.from(records.values(), (record) => record?.event), ...(Array.isArray(legacy) ? legacy : [])]
-      .filter((event) => event && (!event.expiresAt || event.expiresAt > now))
-      .map((event) => communityEventAt(event, now, zone.tz));
+    return {
+      events: events.filter((event) => !event.expiresAt || event.expiresAt > now)
+        .map((event) => communityEventAt(event, now, zone.tz)),
+      cacheStatus,
+    };
   } catch {
-    return [];
+    return { events: [], cacheStatus: "error" };
   }
 }
 
@@ -1918,8 +1971,8 @@ export async function onRequestGet({ request, env }) {
   const horizon = (url.searchParams.get("horizon") || "all").toLowerCase();
   const refCenter = area?.center || cfCenter || zone.center;
 
-  const [posted, live] = await Promise.all([
-    readPostedEvents(env, zone),
+  const [community, live] = await Promise.all([
+    readPostedEvents(env, request, zone),
     getCachedLiveFeeds(zone, refCenter, env),
   ]);
 
@@ -1927,7 +1980,7 @@ export async function onRequestGet({ request, env }) {
   // so no single building can ever repeat across the map or bottom strip.
   const seenTitles = new Set();
   const enrichedAll = [];
-  for (const ev of [...posted, ...live]) {
+  for (const ev of [...community.events, ...live]) {
     if (area && !eventInMapArea(ev, area)) continue;
     const key = String(ev.title || "").toLowerCase().trim();
     if (!key || (!ev.userPosted && seenTitles.has(key))) continue;
@@ -1984,7 +2037,7 @@ export async function onRequestGet({ request, env }) {
 
   const filtered = diverse.filter((ev) => horizon === "all" || ev.horizon === horizon);
 
-  return json({
+  const response = json({
     zone,
     zones: Object.values(PRESET_ZONES),
     cfCenter,
@@ -1996,6 +2049,8 @@ export async function onRequestGet({ request, env }) {
     privacy: "PUBLIC ACTIVITY ONLY · ZERO DATA COLLECTED",
     events: filtered,
   });
+  response.headers.set("Server-Timing", `community-cache;desc="${community.cacheStatus}"`);
+  return response;
 }
 
 async function findPostPlaces(rawQuery, zone) {
@@ -2167,6 +2222,7 @@ export async function onRequestPost({ request, env }) {
   } catch {
     return json({ error: "Could not publish the event. Your draft is still here; try again." }, 503);
   }
+  await invalidatePostedEvents(request, zone.id);
   return json({ ok: true, event: baseEvent }, 201);
 }
 
@@ -2187,6 +2243,7 @@ export async function onRequestDelete({ request, env }) {
     for (let i = 0; i < candidate.length; i++) different |= (expected.charCodeAt(i) || 0) ^ candidate.charCodeAt(i);
     if (different) return json({ error: "This browser does not have the deletion key for that post." }, 403);
     await env.NOW_EVENTS.delete(key);
+    await invalidatePostedEvents(request, zone);
     return json({ ok: true });
   } catch {
     return json({ error: "Could not delete the post. Try again." }, 503);
