@@ -1564,6 +1564,7 @@ function isSafePublicUrl(raw) {
 }
 
 const EVENT_PAGE_PATHS = {
+  "ra.co": /^\/events\/\d{1,12}\/?$/,
   "luma.com": /^\/[\w-]+\/?$/,
   "lu.ma": /^\/[\w-]+\/?$/,
   "www.eventbrite.com": /^\/e\/[\w-]+\/?$/,
@@ -1571,6 +1572,8 @@ const EVENT_PAGE_PATHS = {
   "pioneerworks.org": /^\/programs\/[\w-]+\/?$/,
   "www.cafeoto.co.uk": /^\/events\/[\w-]+\/?$/,
   "www.silent-green.net": /^\/(?:en\/)?programme\/detail\/[\w/-]+$/,
+  "events.cornell.edu": /^\/event\/[\w-]+\/?$/,
+  "www.ticketmaster.com": /^\/(?:[\w-]+\/)?event\/[a-z\d]+\/?$/i,
 };
 
 function eventPageUrl(rawUrl) {
@@ -1590,7 +1593,7 @@ function eventPageData(html) {
     try {
       const data = JSON.parse(match[1]);
       const list = Array.isArray(data) ? data : (Array.isArray(data?.["@graph"]) ? data["@graph"] : [data]);
-      events.push(...list.filter((item) => /event$/i.test(String(item?.["@type"] || ""))));
+      events.push(...list.filter((item) => /event/i.test(String(item?.["@type"] || ""))));
     } catch {}
   }
   const meta = (prop) => {
@@ -1640,19 +1643,31 @@ async function handleEventDescription(rawUrl) {
 
   try {
     const isLuma = url.hostname === "luma.com" || url.hostname === "lu.ma";
+    const isRa = url.hostname === "ra.co";
     const upstream = isLuma
       ? `https://api.lu.ma/url?url=${encodeURIComponent(url.pathname.split("/")[1])}`
-      : url.href;
+      : isRa ? "https://ra.co/graphql" : url.href;
     const res = await fetch(upstream, {
       signal: AbortSignal.timeout(4500),
-      redirect: "error",
-      headers: { "User-Agent": BROWSER_UA, Accept: isLuma ? "application/json" : "text/html" },
+      redirect: "manual",
+      headers: { "User-Agent": BROWSER_UA, Accept: isLuma || isRa ? "application/json" : "text/html,application/xhtml+xml" },
+      ...(isRa && {
+        method: "POST",
+        headers: { "User-Agent": BROWSER_UA, "Content-Type": "application/json", Referer: "https://ra.co/events" },
+        body: JSON.stringify({
+          query: "query GetEvent($id: ID!) { event(id: $id) { title content } }",
+          variables: { id: url.pathname.split("/")[2] },
+        }),
+      }),
     });
     if (!res.ok) return json({ description: "" }, 502);
     let description;
     if (isLuma) {
       const data = (await res.json())?.data;
       description = eventDescription(lumaDescriptionText(data?.description_mirror), String(data?.event?.name || ""));
+    } else if (isRa) {
+      const event = (await res.json())?.data?.event;
+      description = eventDescription(event?.content, String(event?.title || ""));
     } else {
       const html = (await res.text()).slice(0, 420000);
       description = descriptionFromPage(html, url.hostname, eventPageData(html));
@@ -1862,10 +1877,15 @@ export async function onRequestGet({ request, env }) {
   for (const ev of [...posted, ...live]) {
     const key = String(ev.title || "").toLowerCase().trim();
     if (!key || seenTitles.has(key)) continue;
+    const description = ev.userPosted && /^Public cultural gathering shared on CIRKULAR\.now\.(?: Walk in and participate\.)?$/.test(ev.description)
+      ? ""
+      : ev.description;
+    const hasAuthoredDescription = Boolean(description && (ev.userPosted || ev.sourceName === "RESIDENT ADVISOR"));
     const enriched = enrichSpatial({
       ...ev,
       zone: zone.id,
-      descriptionUrl: ev.userPosted ? null : (eventPageUrl(ev.sourceUrl)?.href || null),
+      description,
+      descriptionUrl: hasAuthoredDescription ? null : (eventPageUrl(ev.sourceUrl)?.href || null),
       themes: Array.isArray(ev.themes) && ev.themes.length
         ? ev.themes
         : extractThemes(`${ev.title || ""} ${ev.description || ""} ${ev.host || ""} ${ev.place || ""}`, ev.pillar),
