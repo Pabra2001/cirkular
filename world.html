@@ -28,12 +28,12 @@
   <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./media/wordmark.svg" as="image">
 <link rel="stylesheet" href="./cirkular-back-arrow.css?rev=brand-green">
-<link rel="stylesheet" href="world.css?rev=archive-arc-proportions">
+<link rel="stylesheet" href="world.css?rev=archive-freshness">
 <link rel="stylesheet" href="./cirkular-pagination.css?rev=apple-bare">
 <link rel="stylesheet" href="./transitions.css?rev=canvas-12">
 <script src="./cirkular-nav.js?rev=10"></script>
 <script src="./cirkular-touch-zoom.js?rev=fit-floor"></script>
-<script type="module" src="world.js?rev=archive-stable-color"></script>
+<script type="module" src="world.js?rev=archive-freshness"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
   <link rel="stylesheet" href="./cirkular-gestures.css?rev=1">
@@ -87,6 +87,10 @@
     </header>
     <div class="catalog-stage">
     <nav class="catalog-views" aria-label="Archive view" hidden><button type="button" data-collection="world" aria-pressed="false">world</button><button type="button" data-collection="history" aria-pressed="true">history</button></nav>
+    <div id="archive-feed-state" class="archive-feed-state" hidden>
+      <span role="status">No new artwork available.</span>
+      <button type="button">Try again</button>
+    </div>
     <div class="catalog-strip" id="catalog-strip" tabindex="0" aria-label="Archive artworks"></div>
     <nav class="catalog-pagination cirkular-pagination" aria-label="Archive carousel navigation"><button data-slide="0" aria-label="Start"></button><button data-slide="2" aria-label="Middle"></button><button data-slide="4" aria-label="End"></button></nav>
     </div>
