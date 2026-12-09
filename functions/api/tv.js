@@ -1,6 +1,9 @@
 import { normalizeWorkText, workKey } from "../_shared/work-key.js";
 
 const UA = "CIRKULAR-TV/3.0 (https://cirkular.pages.dev)";
+const DEFAULT_LINEUP_SIZE = 12;
+const MAX_LINEUP_SIZE = 14;
+const MAX_PLAYABILITY_CHECKS = 36;
 
 const LEGACY_CHANNELS = [
   { id: "un-chien-andalou_1929", title: "BUÑUEL & DALÍ — UN CHIEN ANDALOU", tag: "DESIRE" },
@@ -378,9 +381,10 @@ export async function onRequestGet({ request }) {
   // 1. Fresh, deep, zero-junk avant-garde / cinema / video-art discovery
   if (url.searchParams.get("list") === "1") {
     const requested = Number(url.searchParams.get("count"));
-    const target = Number.isInteger(requested) && requested >= 1 && requested <= 12 ? requested : 12;
-    const excludedThemes = new Set((url.searchParams.get("themes") || "").split(",").slice(0, 11));
-    const excludedCreators = new Set((url.searchParams.get("creators") || "").split(",").slice(0, 11));
+    const target = Number.isInteger(requested) && requested >= 1 && requested <= MAX_LINEUP_SIZE
+      ? requested : DEFAULT_LINEUP_SIZE;
+    const excludedThemes = new Set((url.searchParams.get("themes") || "").split(",").slice(0, MAX_LINEUP_SIZE - 1));
+    const excludedCreators = new Set((url.searchParams.get("creators") || "").split(",").slice(0, MAX_LINEUP_SIZE - 1));
     const excludeParam = url.searchParams.get("exclude") || "";
     const excludedIds = new Set(
       excludeParam
@@ -448,7 +452,8 @@ export async function onRequestGet({ request }) {
         if (firstByTheme.has(item.theme)) alternates.push(item);
         else firstByTheme.set(item.theme, item);
       }
-      const toResolve = [...firstByTheme.values(), ...alternates].slice(0, Math.max(12, target * 3));
+      const checks = Math.min(MAX_PLAYABILITY_CHECKS, Math.max(DEFAULT_LINEUP_SIZE, target * 3));
+      const toResolve = [...firstByTheme.values(), ...alternates].slice(0, checks);
       const resolvedPool = await Promise.all(
         toResolve.map(async (item) => {
           const info = await resolveMp4Url(item.id);
