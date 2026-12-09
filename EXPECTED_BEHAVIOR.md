@@ -54,6 +54,7 @@ Non-negotiable product & engineering contracts for `cirkular.pages.dev`. Every f
 - **Desktop vs. App layout contracts:**
   - Desktop (`/now/`, including the desktop shell): The 48 px header places the Back to CIRKULAR arrow on the left and the static `CIRKULAR.now•` wordmark on the right. The arrow returns to the homepage. **Close details** on the map returns from an open event to the map.
   - Desktop event strip: Five cards fit at a time. Horizontal scrolling in the card row reaches every event in the selected tab and filter. The map and controls stay in place.
+  - Event details show the first substantive paragraph from the organizer when available. If a feed only has a summary, supported event pages can supply the paragraph when opened. Community posts keep their authored notes. The app detail view allows scrolling through the full paragraph.
   - Compact standalone (`/now/`): The wordmark is centered. An `×` in the header closes an open event and returns to the map.
   - Embedded app (`/app/`) and portfolio: The centered wordmark is static. The event-detail `×` sits just below the wordmark bar, at the upper-right of the flyer, and returns to the map. The app detail view uses adaptive-ratio dithered posters with a full-bleed hairline below the flyer.
   - Smallest Mac widget pill (`<= 240px`): Bayer-dot pulse micro-card with `‹ / ›` stepping.

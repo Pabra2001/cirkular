@@ -936,6 +936,10 @@
       color: rgba(255, 255, 255, .78);
       max-width: 58ch;
     }
+    .ed-copy, .m-copy {
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
     .ed-lower {
       display: flex;
       flex-direction: column;
@@ -1542,10 +1546,6 @@
     html.app-embedded .m-copy {
       font-size: 12px;
       line-height: 1.46;
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
     }
     html.app-embedded .m-lower { margin-top: 12px; gap: 8px; }
     html.app-embedded .m-meta { padding-top: 10px; gap: 8px 10px; }
@@ -2313,7 +2313,7 @@
 
             <div class="post-line">
               <label for="post-desc">NOTE</label>
-              <textarea id="post-desc" rows="2" maxlength="320" placeholder="Short details or door note"></textarea>
+              <textarea id="post-desc" rows="2" maxlength="700" placeholder="What happens at this event?"></textarea>
             </div>
           </div>
 
@@ -3880,6 +3880,35 @@
 
     let detailAnimations = [];
     const detailColumns = document.querySelectorAll(".detail-sheet > div, .mobile-detail .m-content");
+    const descriptionElements = [document.getElementById("ed-copy"), document.getElementById("m-copy")];
+    const descriptionRequests = new Map();
+
+    function showEventDescription(ev) {
+      const show = (text) => descriptionElements.forEach((element) => {
+        element.textContent = text;
+        element.hidden = !text;
+      });
+      show(ev.description || "");
+      if (!detailOpen || !ev.descriptionUrl) return;
+
+      const url = ev.descriptionUrl;
+      if (!descriptionRequests.has(url)) {
+        const request = fetch(`/api/now?describe=${encodeURIComponent(url)}`)
+          .then(async (response) => {
+            if (!response.ok) throw new Error("Source description unavailable");
+            const data = await response.json();
+            return typeof data.description === "string" ? data.description : "";
+          })
+          .catch(() => {
+            descriptionRequests.delete(url);
+            return "";
+          });
+        descriptionRequests.set(url, request);
+      }
+      descriptionRequests.get(url).then((description) => {
+        if (description && detailOpen && getSelectedEvent()?.descriptionUrl === url) show(description);
+      });
+    }
     function renderSelectedEvent(direction = 0) {
       const ev = getSelectedEvent();
       if (ev) {
@@ -3891,7 +3920,7 @@
           : (ev.pillar || "CULTURE");
         document.getElementById("ed-kicker-text").textContent = `${ev.statusLabel} · ${themeTag}`;
         document.getElementById("ed-title").textContent = ev.title;
-        document.getElementById("ed-copy").textContent = ev.description;
+        showEventDescription(ev);
         document.getElementById("ed-dist").textContent = distLine;
         document.getElementById("ed-place").textContent = ev.place;
         document.getElementById("ed-window").textContent = ev.window;
@@ -3924,7 +3953,6 @@
         // Mobile Detail
         document.getElementById("m-kicker-text").textContent = `${ev.statusLabel} · ${themeTag}`;
         document.getElementById("m-title").textContent = ev.title;
-        document.getElementById("m-copy").textContent = ev.description;
         document.getElementById("m-dist").textContent = distLine;
         document.getElementById("m-place").textContent = ev.shortPlace;
         document.getElementById("m-window").textContent = ev.shortWindow;
@@ -3996,6 +4024,7 @@
         if (ev) {
           hasUserFocused = true;
           glideCameraTo(ev.lat, ev.lng, Math.max(currentZone.zoom || 12.6, 13.3));
+          showEventDescription(ev);
           showSelectedFlyer(ev);
         }
       }
@@ -4483,7 +4512,7 @@
       const win = document.getElementById("post-window").value.trim() || "Open now · Ends in 2h";
       const entryNote = document.getElementById("post-entry").value.trim();
       const ticketUrl = document.getElementById("post-ticket-url").value.trim() || null;
-      const description = document.getElementById("post-desc").value.trim() || "Public cultural gathering shared on CIRKULAR.now.";
+      const description = document.getElementById("post-desc").value.trim();
       const themeMap = { SCREENING: "touki", "OPEN STUDIO": "riso", EXCHANGE: "exchange", LISTENING: "sound", "PUBLIC TALK": "talk", CULTURE: "riso" };
 
       const pinLat = mapCenter[0] + (Math.random() - 0.5) * 0.005;
