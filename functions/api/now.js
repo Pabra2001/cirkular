@@ -243,6 +243,10 @@ function decodeHtml(str) {
     .replace(/&#8217;|&#x2019;/g, "’")
     .replace(/&#8211;|&#x2013;/g, "–")
     .replace(/&#8212;|&#x2014;/g, "—")
+    .replace(/&lsquo;/g, "‘")
+    .replace(/&rsquo;/g, "’")
+    .replace(/&ldquo;/g, "“")
+    .replace(/&rdquo;/g, "”")
     .replace(/&nbsp;/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -251,6 +255,20 @@ function decodeHtml(str) {
 function truncate(str, max) {
   const s = String(str || "").trim();
   return s.length > max ? `${s.slice(0, max - 1).trim()}…` : s;
+}
+
+function eventDescription(raw, title = "") {
+  if (typeof raw !== "string") return "";
+  const paragraphs = raw
+    .replace(/<\/?(?:p|div|li|h[1-6]|blockquote)\b[^>]*>/gi, "\n\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/[\r\u200b]/g, "")
+    .split(/\n[^\S\n]*\n+/)
+    .map((paragraph) => decodeHtml(paragraph.replace(/^\s*#{1,6}\s+/, "")))
+    .filter((paragraph) => paragraph && paragraph.toLowerCase() !== title.trim().toLowerCase());
+  const lead = paragraphs.find((paragraph) => paragraph.length >= 70) || paragraphs[0] || "";
+  if (lead.length <= 700) return lead;
+  return `${lead.slice(0, 699).replace(/\s+\S*$/, "").trimEnd()}…`;
 }
 
 function sanitizeHttpUrl(url) {
@@ -453,9 +471,6 @@ function parseLumaEntries(list, nowMs, tz, fallbackSlug = "", maxItems = 28) {
     const hostCredit = hostNames.length && calName && !calName.toLowerCase().includes(hostNames[0].toLowerCase())
       ? `${calName} (${hostNames.slice(0, 2).join(", ")})`
       : hostName;
-    const richDesc = decodeHtml(geo.description || "")
-      || (calBio ? `${title} hosted by ${hostCredit}. ${calBio}` : `${title} hosted by ${hostCredit} at ${venueName}. Full details and RSVP hosted directly on Luma.`);
-
     out.push({
       id: `luma-${ev.api_id || ev.url || out.length}`,
       horizon: timing.horizon,
@@ -479,7 +494,7 @@ function parseLumaEntries(list, nowMs, tz, fallbackSlug = "", maxItems = 28) {
       shortEntry: isSoldOut ? "WAITLIST" : (isFree ? "FREE" : (priceCents > 0 ? `${sym}${Math.round(priceCents / 100)}` : "RSVP")),
       ticketUrl: lumaUrl,
       sourceUrl: lumaUrl,
-      description: truncate(richDesc, 300),
+      description: eventDescription(ev.description_md || ev.description, title),
       participation: isSoldOut
         ? "Waitlist & updates on Luma"
         : isFree
@@ -562,7 +577,7 @@ async function fetchResidentAdvisor(areaId, nowMs, tz) {
             data {
               id
               event {
-                title startTime endTime cost contentUrl
+                title startTime endTime cost contentUrl content
                 images { filename }
                 venue { name address location { latitude longitude } }
               }
@@ -641,7 +656,7 @@ async function fetchResidentAdvisor(areaId, nowMs, tz) {
         shortEntry,
         ticketUrl: raUrl,
         sourceUrl: raUrl,
-        description: truncate(`${title} at ${venueName}${v.address ? ` (${decodeHtml(v.address)})` : ""}. Lineup and tickets hosted on Resident Advisor.`, 300),
+        description: eventDescription(ev.content, title),
         participation: "Lineup & tickets hosted on Resident Advisor",
         imageUrl,
         flyerTheme: "sound",
@@ -780,7 +795,7 @@ async function fetchEventbriteCategory(ebSlug, categoryPath, nowMs, tz, forceFre
         shortEntry: isFree ? "FREE" : "TICKETS",
         ticketUrl: url,
         sourceUrl: url,
-        description: truncate(decodeHtml(ev.description || `${title} at ${locName}. Details and tickets hosted externally on Eventbrite.`), 300),
+        description: eventDescription(ev.description, title),
         participation: "Tickets & RSVP hosted externally on Eventbrite",
         imageUrl,
         flyerTheme: themeForPillar(pillar),
@@ -863,7 +878,7 @@ async function fetchNycParksCommunity(nowMs, tz) {
         shortEntry: "FREE",
         ticketUrl: regUrl || linkUrl,
         sourceUrl: linkUrl,
-        description: truncate(tag(item, "description") || "Free public community gathering in New York City Parks.", 300),
+        description: eventDescription(tag(item, "description"), title),
         participation: regUrl ? "Free · Optional RSVP via NYC Parks" : "Free · Open public gathering",
         imageUrl: sanitizeHttpUrl(tag(item, "event:image")),
         flyerTheme: themeForPillar(pillar),
@@ -934,7 +949,7 @@ async function fetchFilmForumFeatured(nowMs, tz) {
       shortEntry: "TICKETS",
       ticketUrl: matchedLink,
       sourceUrl: matchedLink,
-      description: truncate(decodeHtml(item.description || `Featured repertory & premiere screening at Film Forum on West Houston Street. Showtimes and tickets hosted directly on Film Forum.`), 300),
+      description: eventDescription(item.description, title),
       participation: "Showtimes & tickets hosted by Film Forum",
       imageUrl: sanitizeHttpUrl(item.image),
       flyerTheme: "touki",
@@ -1021,7 +1036,7 @@ async function fetchPioneerWorksSoonest(nowMs, tz) {
         shortEntry: /free|second sunday/i.test(title) ? "FREE" : "TICKETS",
         ticketUrl: programUrl,
         sourceUrl: programUrl,
-        description: `${p.mainImage?.caption ? decodeHtml(p.mainImage.caption) + " " : ""}Live cultural program at Pioneer Works in Red Hook, Brooklyn. Tickets and schedule hosted directly on Pioneer Works.`,
+        description: eventDescription(p.description, title),
         participation: "External RSVP / tickets via Pioneer Works",
         imageUrl,
         flyerAspect,
@@ -1093,7 +1108,7 @@ async function fetchIthacaLive(nowMs, tz) {
         shortEntry: isFree ? "FREE" : truncate(decodeHtml(ev.ticket_cost), 10),
         ticketUrl,
         sourceUrl: sanitizeHttpUrl(ev.localist_url),
-        description: truncate(decodeHtml(ev.description_text || ev.description || "Public event in Ithaca."), 300),
+        description: eventDescription(ev.description_text || ev.description, title),
         participation: isFree ? "Open public event · Full details on host page" : "Tickets hosted externally by venue",
         imageUrl: sanitizeHttpUrl(ev.photo_url),
         flyerTheme: themeForPillar(pillar),
@@ -1157,7 +1172,7 @@ async function fetchCafeOtoFeatured(nowMs, tz) {
         shortEntry: "TICKETS",
         ticketUrl: href,
         sourceUrl: href,
-        description: "Live experimental, jazz, and improvised sound programme at Cafe OTO in Dalston, East London.",
+        description: "",
         participation: "External tickets via Cafe OTO",
         imageUrl: null,
         flyerTheme: "sound",
@@ -1219,7 +1234,7 @@ async function fetchSilentGreenFeatured(nowMs, tz) {
         shortEntry: "TICKETS",
         ticketUrl: href,
         sourceUrl: href,
-        description: `${cat ? cat + " at " : ""}silent green Kulturquartier in Berlin-Wedding. Full programme notes and tickets hosted on silent-green.net.`,
+        description: "",
         participation: "External tickets via silent green",
         imageUrl: null,
         flyerTheme: themeForPillar(pillar),
@@ -1291,7 +1306,7 @@ async function fetchTicketmasterGlobal(lat, lng, env, nowMs, tz) {
         shortEntry: price?.min ? `$${Math.round(price.min)}+` : "TICKETS",
         ticketUrl: extUrl,
         sourceUrl: extUrl,
-        description: truncate(decodeHtml(ev.info || `${genre || seg || "Live event"} at ${venueName}. Tickets sold directly through the external box office link.`), 300),
+        description: eventDescription(ev.info, title),
         participation: "Tickets sold externally via box office",
         imageUrl: sanitizeHttpUrl(img?.url),
         flyerAspect: img?.width && img?.height ? img.width / img.height : null,
@@ -1403,7 +1418,7 @@ async function getCachedLiveFeeds(zone, refCenter, env) {
   const cellLng = Math.round(refCenter[1] * 50) / 50;
   const hasTm = Boolean(env?.TICKETMASTER_API_KEY);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v12/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
+  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v13/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -1548,6 +1563,131 @@ function isSafePublicUrl(raw) {
   }
 }
 
+const EVENT_PAGE_PATHS = {
+  "ra.co": /^\/events\/\d{1,12}\/?$/,
+  "luma.com": /^\/[\w-]+\/?$/,
+  "lu.ma": /^\/[\w-]+\/?$/,
+  "www.eventbrite.com": /^\/e\/[\w-]+\/?$/,
+  "filmforum.org": /^\/film\/[\w-]+\/?$/,
+  "pioneerworks.org": /^\/programs\/[\w-]+\/?$/,
+  "www.cafeoto.co.uk": /^\/events\/[\w-]+\/?$/,
+  "www.silent-green.net": /^\/(?:en\/)?programme\/detail\/[\w/-]+$/,
+  "events.cornell.edu": /^\/event\/[\w-]+\/?$/,
+  "www.ticketmaster.com": /^\/(?:[\w-]+\/)?event\/[a-z\d]+\/?$/i,
+};
+
+function eventPageUrl(rawUrl) {
+  const safe = sanitizeHttpUrl(rawUrl);
+  if (!safe) return null;
+  const url = new URL(safe);
+  if (url.protocol !== "https:" || url.username || url.password || url.port ||
+      !Object.hasOwn(EVENT_PAGE_PATHS, url.hostname) || !EVENT_PAGE_PATHS[url.hostname].test(url.pathname)) return null;
+  url.hash = "";
+  if (url.hostname !== "www.silent-green.net") url.search = "";
+  return url;
+}
+
+function eventPageData(html) {
+  const events = [];
+  for (const match of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const data = JSON.parse(match[1]);
+      const list = Array.isArray(data) ? data : (Array.isArray(data?.["@graph"]) ? data["@graph"] : [data]);
+      events.push(...list.filter((item) => /event/i.test(String(item?.["@type"] || ""))));
+    } catch {}
+  }
+  const meta = (prop) => {
+    const match = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=(?:"([^"]*)"|'([^']*)')`, "i"))
+      || html.match(new RegExp(`<meta[^>]+content=(?:"([^"]*)"|'([^']*)')[^>]+(?:property|name)=["']${prop}["']`, "i"));
+    return match?.[1] || match?.[2] || "";
+  };
+  return { events, meta };
+}
+
+function descriptionFromPage(html, hostname, data) {
+  const { events, meta } = data;
+  const title = String(events[0]?.name || decodeHtml(meta("og:title")));
+  let body = "";
+  if (hostname === "www.eventbrite.com") {
+    try {
+      const next = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)?.[1];
+      const modules = next && JSON.parse(next)?.props?.pageProps?.context?.structuredContent?.modules;
+      if (Array.isArray(modules)) body = modules.map((module) => module.text || "").join("\n\n");
+    } catch {}
+  } else if (hostname === "filmforum.org") {
+    body = html.match(/<div class="copy">\s*((?:<p\b[^>]*>[\s\S]*?<\/p>\s*)+)/i)?.[1] || "";
+  }
+  // Some publishers emit both a truncated social teaser and the full event text as structured data.
+  const descriptions = events.map((event) => event.description).filter((text) => typeof text === "string");
+  const structured = descriptions.find((text) => !/(?:\.{3}|…)$/.test(text.trim())) || descriptions[0];
+  return eventDescription(body, title) || eventDescription(structured, title) || eventDescription(meta("description") || meta("og:description"), title);
+}
+
+function lumaDescriptionText(node) {
+  if (!node) return "";
+  if (typeof node.text === "string") return node.text;
+  if (node.type === "hardBreak") return "\n";
+  if (!Array.isArray(node.content)) return "";
+  return node.content.map(lumaDescriptionText).join(node.type === "doc" ? "\n\n" : "");
+}
+
+async function handleEventDescription(reference) {
+  const lumaId = /^evt-[\da-z]{4,40}$/i.test(reference) ? reference : null;
+  const url = lumaId ? null : eventPageUrl(reference);
+  if (!lumaId && !url) return json({ description: "" }, 400);
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const key = new Request(`https://cirkular-now-cache.internal/description/v1/${encodeURIComponent(lumaId || url.href)}`);
+  try {
+    const cached = await cache?.match(key);
+    if (cached) return cached;
+  } catch {}
+
+  try {
+    const isLuma = Boolean(lumaId || url.hostname === "luma.com" || url.hostname === "lu.ma");
+    const isRa = url?.hostname === "ra.co";
+    const upstream = lumaId ? `https://api.lu.ma/event/get?event_api_id=${lumaId}`
+      : isLuma ? `https://api.lu.ma/url?url=${encodeURIComponent(url.pathname.split("/")[1])}`
+      : isRa ? "https://ra.co/graphql" : url.href;
+    const res = await fetch(upstream, {
+      signal: AbortSignal.timeout(4500),
+      redirect: "manual",
+      headers: { "User-Agent": BROWSER_UA, Accept: isLuma || isRa ? "application/json" : "text/html,application/xhtml+xml" },
+      ...(isRa && {
+        method: "POST",
+        headers: { "User-Agent": BROWSER_UA, "Content-Type": "application/json", Referer: "https://ra.co/events" },
+        body: JSON.stringify({
+          query: "query GetEvent($id: ID!) { event(id: $id) { title content } }",
+          variables: { id: url.pathname.split("/")[2] },
+        }),
+      }),
+    });
+    if (!res.ok) return json({ description: "" }, 502);
+    let description;
+    if (isLuma) {
+      const payload = await res.json();
+      const data = lumaId ? payload : payload?.data;
+      description = eventDescription(lumaDescriptionText(data?.description_mirror), String(data?.event?.name || ""));
+    } else if (isRa) {
+      const event = (await res.json())?.data?.event;
+      description = eventDescription(event?.content, String(event?.title || ""));
+    } else {
+      const html = (await res.text()).slice(0, 420000);
+      description = descriptionFromPage(html, url.hostname, eventPageData(html));
+    }
+    const response = new Response(JSON.stringify({ description }), {
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": description ? "public, max-age=3600" : "public, max-age=300",
+        ...CORS_HEADERS,
+      },
+    });
+    try { await cache?.put(key, response.clone()); } catch {}
+    return response;
+  } catch {
+    return json({ description: "" }, 502);
+  }
+}
+
 async function handleLinkExtract(rawUrl) {
   const safe = isSafePublicUrl(rawUrl);
   if (!safe) return json({ error: "Enter a valid public https:// event link" }, 400);
@@ -1560,27 +1700,14 @@ async function handleLinkExtract(rawUrl) {
     if (!res.ok) return json({ error: "Could not load page" }, 502);
     const html = (await res.text()).slice(0, 260000);
 
-    const meta = (prop) => {
-      const m = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']+)["']`, "i"))
-        || html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${prop}["']`, "i"));
-      return m ? decodeHtml(m[1]) : "";
-    };
-
-    let ldEv = null;
-    for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
-      try {
-        const parsed = JSON.parse(m[1]);
-        const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.["@graph"]) ? parsed["@graph"] : [parsed]);
-        const found = list.find((x) => /event/i.test(String(x?.["@type"] || "")));
-        if (found) { ldEv = found; break; }
-      } catch {}
-    }
+    const pageData = eventPageData(html);
+    const { events: [ldEv], meta } = pageData;
 
     const title = decodeHtml(ldEv?.name || meta("og:title") || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "")
       .replace(/\s*[|\-·]\s*(Luma|Eventbrite|Partiful|Resident Advisor|RA).*$/i, "")
       .trim()
       .slice(0, 90);
-    const desc = decodeHtml(ldEv?.description || meta("og:description") || meta("description") || "").slice(0, 300);
+    const desc = descriptionFromPage(html, new URL(res.url || safe).hostname, pageData);
     const loc = ldEv?.location;
     const place = decodeHtml(
       typeof loc === "string"
@@ -1590,7 +1717,7 @@ async function handleLinkExtract(rawUrl) {
     const startRaw = ldEv?.startDate ? Date.parse(ldEv.startDate) : NaN;
     const win = Number.isFinite(startRaw) ? formatDateAndTime(startRaw, "America/New_York") : "";
     const rawImg = sanitizeHttpUrl(
-      (typeof ldEv?.image === "string" ? ldEv.image : ldEv?.image?.[0]) || meta("og:image")
+      (typeof ldEv?.image === "string" ? ldEv.image : ldEv?.image?.[0]) || decodeHtml(meta("og:image"))
     );
     const imageUrl = rawImg && ALLOWED_IMG_HOSTS.some((rx) => rx.test(rawImg)) ? rawImg : null;
     const pillar = inferPillar(`${title} ${desc}`);
@@ -1724,6 +1851,8 @@ export async function onRequestGet({ request, env }) {
   if (citiesQ !== null) return handleCitySearch(citiesQ);
   const extractUrl = url.searchParams.get("extract");
   if (extractUrl) return handleLinkExtract(extractUrl);
+  const descriptionRef = url.searchParams.get("describe");
+  if (descriptionRef) return handleEventDescription(descriptionRef);
   const ctxTitle = url.searchParams.get("context");
   if (ctxTitle) {
     return handleCulturalContext(
@@ -1750,9 +1879,18 @@ export async function onRequestGet({ request, env }) {
   for (const ev of [...posted, ...live]) {
     const key = String(ev.title || "").toLowerCase().trim();
     if (!key || seenTitles.has(key)) continue;
+    const description = ev.userPosted && /^Public cultural gathering shared on CIRKULAR\.now\.(?: Walk in and participate\.)?$/.test(ev.description)
+      ? ""
+      : ev.description;
+    const hasAuthoredDescription = Boolean(description && (ev.userPosted || ev.sourceName === "RESIDENT ADVISOR"));
+    const sourceRef = ev.sourceName === "LUMA" && ev.id?.startsWith("luma-evt-")
+      ? ev.id.slice("luma-".length)
+      : eventPageUrl(ev.sourceUrl)?.href;
     const enriched = enrichSpatial({
       ...ev,
       zone: zone.id,
+      description,
+      descriptionRef: hasAuthoredDescription ? null : (sourceRef || null),
       themes: Array.isArray(ev.themes) && ev.themes.length
         ? ev.themes
         : extractThemes(`${ev.title || ""} ${ev.description || ""} ${ev.host || ""} ${ev.place || ""}`, ev.pillar),
@@ -1862,9 +2000,7 @@ export async function onRequestPost({ request, env }) {
     shortEntry: entryNote ? truncate(entryNote, 12) : ticketUrl ? "TICKETS" : "FREE",
     ticketUrl,
     sourceUrl: ticketUrl,
-    description: String(
-      body.description || "Public cultural gathering shared on CIRKULAR.now. Walk in and participate."
-    ).trim().slice(0, 360),
+    description: String(body.description || "").trim().slice(0, 700),
     participation: ticketUrl ? "Tickets / RSVP via external host link" : "Open door · All welcome",
     flyerTheme: ["touki", "riso", "exchange", "sound", "talk"].includes(body.flyerTheme) ? body.flyerTheme : "riso",
     flyerAspect: Number.isFinite(Number(body.flyerAspect))
