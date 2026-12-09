@@ -855,11 +855,13 @@
         align-items: baseline;
         justify-self: end;
         margin-block-start: 6px;
-        margin-inline-end: 15px;
+        margin-inline-end: 36px;
         color: var(--green);
-        font: 700 12px/1 "Cirkular Inter", sans-serif;
+        font: 700 clamp(10px, calc(6.25vw - 10px), 12px)/1 "Cirkular Inter", sans-serif;
         letter-spacing: -.01em;
       }
+
+      .market-listing-brand .market-wordmark { block-size: 1em; }
 
       .market-listing-brand .market-live-dot {
         background: currentColor;
