@@ -23,6 +23,7 @@ const records = new Map();
 let scans = 0;
 let failScan = false;
 let pauseNextBulkRead;
+let hideLatestPostUntil = 0;
 const store = {
   async get(key) {
     if (Array.isArray(key)) {
@@ -37,7 +38,8 @@ const store = {
   async list({ prefix }) {
     scans++;
     if (failScan) throw new Error("KV list unavailable");
-    return { keys: [...records.keys()].filter(name => name.startsWith(prefix)).map(name => ({ name })) };
+    const keys = now < hideLatestPostUntil ? [] : [...records.keys()].filter(name => name.startsWith(prefix));
+    return { keys: keys.map(name => ({ name })) };
   },
   async put(key, value) {
     records.set(key, JSON.parse(value));
@@ -136,3 +138,10 @@ bulkPaused.resolve();
 assert.ok((await olderFeed)[1].events.some(event => event.id === id), "in-flight read used the old records");
 assert.ok(!(await call(onRequestGet))[1].events.some(event => event.id === id), "old read cannot refill the current cache");
 console.log("A read in flight during deletion could not restore the deleted post to the shared snapshot.");
+
+hideLatestPostUntil = now + 8000;
+assert.equal((await call(onRequestPost, undefined, post))[0], 201);
+assert.ok(!(await call(onRequestGet))[1].events.some(event => event.id === id));
+now += 9000;
+assert.ok((await call(onRequestGet))[1].events.some(event => event.id === id), "refresh promptly after KV propagation");
+console.log("An initially stale KV read was refreshed within the short post-write cache window.");

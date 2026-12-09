@@ -1492,6 +1492,8 @@ async function handleImageProxy(imgParam) {
 const POST_ID_PATTERN = /^post-\d{13}-[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const POST_SECRET_PATTERN = /^[a-f\d]{64}$/i;
 const COMMUNITY_CACHE_SECONDS = 120;
+const COMMUNITY_CACHE_AFTER_WRITE_SECONDS = 5;
+const COMMUNITY_KV_SYNC_WINDOW_MS = 75_000;
 
 function postedEventPrefix(zoneID) {
   return `event:${zoneID}:`;
@@ -1518,11 +1520,16 @@ function postedEventsCachePath(request, zoneId) {
 async function loadPostedEvents(store, request, zoneId) {
   const cache = typeof caches !== "undefined" ? caches.default : null;
   let cacheKey;
+  let maxAge = COMMUNITY_CACHE_SECONDS;
   if (cache) {
     try {
       const path = postedEventsCachePath(request, zoneId);
       const revision = await cache.match(new Request(`${path}/revision`));
       const version = revision ? await revision.text() : "initial";
+      // A fresh snapshot can still see the old KV contents during replication.
+      if (Date.now() - Number.parseInt(version, 10) < COMMUNITY_KV_SYNC_WINDOW_MS) {
+        maxAge = COMMUNITY_CACHE_AFTER_WRITE_SECONDS;
+      }
       cacheKey = new Request(`${path}/events/${version}`);
       const hit = await cache.match(cacheKey);
       if (hit) return { events: await hit.json(), cacheStatus: "hit" };
@@ -1541,7 +1548,7 @@ async function loadPostedEvents(store, request, zoneId) {
   if (cacheKey) {
     try {
       await cache.put(cacheKey, Response.json(events, {
-        headers: { "Cache-Control": `public, max-age=${COMMUNITY_CACHE_SECONDS}` },
+        headers: { "Cache-Control": `public, max-age=${maxAge}` },
       }));
     } catch {}
   }
@@ -1553,7 +1560,7 @@ async function invalidatePostedEvents(request, zoneId) {
   // Advance the snapshot key so a read racing this mutation cannot refill the current snapshot.
   const key = new Request(`${postedEventsCachePath(request, zoneId)}/revision`);
   try {
-    await caches.default.put(key, new Response(crypto.randomUUID(), {
+    await caches.default.put(key, new Response(`${Date.now()}-${crypto.randomUUID()}`, {
       headers: { "Cache-Control": `public, max-age=${2 * COMMUNITY_CACHE_SECONDS}` },
     }));
   } catch {}
