@@ -202,8 +202,9 @@
     }
     .mode-pills {
       display: flex;
+      flex: 1;
       align-items: center;
-      gap: 5px;
+      justify-content: space-evenly;
     }
     .mode-btn {
       width: 40px;
@@ -221,8 +222,6 @@
       background: rgb(var(--cirkular-green-rgb) / .18);
       color: var(--cirkular-green);
     }
-    .win-controls { display: flex; align-items: center; gap: 4px; }
-    .app-bar.has-now-detail .win-controls { display: none; }
     .now-detail-close {
       width: 24px;
       height: 24px;
@@ -240,18 +239,6 @@
       opacity: .72;
     }
     .now-detail-close[hidden] { display: none; }
-    .win-btn {
-      width: 18px;
-      height: 18px;
-      border: 0;
-      padding: 0;
-      background: transparent;
-      color: rgb(var(--cirkular-green-rgb) / .45);
-      display: grid;
-      place-items: center;
-      cursor: default;
-    }
-    .win-x { font: 600 10.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
     .widget-shell:is(.is-fs, .is-shop-photo-fs, :fullscreen) {
       width: 100vw; height: var(--app-viewport-height, 100dvh); max-width: none; border-radius: 0; box-shadow: none;
     }
@@ -310,7 +297,6 @@
     .track.is-now { transform: translateX(-400%); }
     @media (pointer: coarse) {
       .app-bar { padding: 0 16px; }
-      .win-controls { display: none; }
       .mode-pills { width: 100%; justify-content: space-between; gap: 0; }
       .mode-btn { width: 38px; height: 22px; }
       .mode-btn svg { width: 16px; height: 16px; }
@@ -474,7 +460,7 @@
       :is(html, body):has(.track.is-shop) { background: var(--cirkular-green); }
       :is(html, body):has(.widget-shell.is-shop-photo-fs) { background: var(--shop-photo-edge); }
       body { padding: 0; gap: 0; grid-template-rows: 1fr; }
-      .page-top, .caption, .win-controls { display: none; }
+      .page-top, .caption { display: none; }
       .widget-shell {
         width: 100%;
         height: var(--app-viewport-height, 100dvh);
@@ -602,12 +588,6 @@
             <path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="1.9" stroke-linecap="square"/>
           </svg>
         </button>
-        <div class="win-controls" id="win-controls">
-          <button class="win-btn" id="btn-pin" type="button" aria-label="Pin on top" disabled>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 3h9v2h-1.4l.8 6.2H18v2H6v-2h1.1l.8-6.2H7.5z"/><path d="M11.2 13.4h1.6V21l-.8 1.2-.8-1.2z"/></svg>
-          </button>
-          <button class="win-btn win-x" id="btn-close" type="button" aria-label="Close" disabled>&times;</button>
-        </div>
       </div>
 
       <div class="deck">
@@ -663,7 +643,6 @@
     let radioVisited = false;
     let radioKeepAlive = false;
 
-    const appBar = document.getElementById("app-bar");
     const btnNowDetailClose = document.getElementById("btn-now-detail-close");
     const btnNow = document.getElementById("btn-now");
     const frameNow = document.getElementById("frame-now");
@@ -673,7 +652,6 @@
     function syncNowDetailCloseBtn() {
       // Detail close X now lives inside CIRKULAR.now's detail sheet directly under the CIRKULAR.now• rule
       if (btnNowDetailClose) btnNowDetailClose.hidden = true;
-      if (appBar) appBar.classList.remove("has-now-detail");
     }
 
     btnNowDetailClose?.addEventListener("click", () => {
