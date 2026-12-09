@@ -38,6 +38,18 @@ const AUTEUR_GROUPS = [
   ['Lillian Schwartz', 'Larry Cuba', 'Otto Piene', 'John Whitney', 'James Whitney', 'Stan VanDerBeek']
 ];
 
+const ART_FILM_SUBJECTS = [
+  "experimental film", "avant-garde", "art film", "video art", "visual poetry",
+  "experimental animation", "abstract animation", "surrealism",
+];
+
+const DISCOVERY_THEMES = [
+  ["memory", "dreaming", "grief", "mourning", "mortality", "spirituality", "ritual", "metamorphosis"],
+  ["kinship", "intimacy", "romance", "longing", "rivalry", "friendship", "betrayal", "reconciliation"],
+  ["identity", "alienation", "displacement", "colonialism", "solidarity", "resistance", "dissent", "censorship"],
+  ["surveillance", "propaganda", "consumerism", "automation", "ecology", "labor", "confinement", "warfare"],
+];
+
 const BLOCK_RE = new RegExp([
   "\\bai\\b", "ai-generated", "ai art", "generative ai", "artificial intelligence", "deepfake",
   "midjourney", "sora", "runway", "stable diffusion", "kling", "bobsgame",
@@ -53,8 +65,11 @@ const BLOCK_RE = new RegExp([
   "prelinger", "world'?s fair", "army nurse", "jr\\.?\\s*the\\s*raindrop", "american revolution",
   "coronet", "encyclopaedia britannica", "u\\.?s\\.?\\s*army", "department of", "promotional dvd",
   "advertising campaign", "dodge motor cars", "burglar's dilemma", "educational film", "safety film",
-  "how to ", "tutorial", "unboxing", "vlog", "tiktok", "shorts compilation"
+  "how to ", "tutorial", "unboxing", "vlog", "tiktok", "shorts compilation",
+  "character breakdown", "filmography:", "film analysis", "video essay", "trivia quiz"
 ].join("|"), "i");
+
+const BLOCK_TITLE_RE = /\b(?:tribute video|fan edit|supercut|season\s+\d+|excerpt|medley|remix|speed[ -]?paint|recites|set to song|soundtrack|character lore|backstory|full episode|prologue: a poem in images|ritual murder revisited|lyric video|adult swim dreams)\b/i;
 
 function shuffle(arr) {
   const a = arr.slice();
@@ -162,6 +177,21 @@ const THEMES_BY_CONTENT = [
   ["EROSION", /\b(?:erosion|eroding landscapes?|coastal loss|wearing away of|weathering and decay)\b/gi],
 ];
 
+// These plot terms can name a subject directly even in a plain plot summary.
+const PLOT_THEMES = [
+  ["BETRAYAL", /\b(?:betrayal|betrays? (?:his|her|their) (?:friend|family|partner|people))\b/i],
+  ["VENGEANCE", /\b(?:revenge|vengeance|avenges? (?:his|her|their))\b/i],
+  ["FRIENDSHIP", /\b(?:friendship|unlikely friends?|become close friends)\b/i],
+  ["AMBITION", /\b(?:ruthless ambition|political ambition|personal ambition|ambitious pursuit)\b/i],
+  ["CORRUPTION", /\b(?:corruption|corrupt (?:police|officials?|politicians?|government)|accepts? a bribe)\b/i],
+  ["GREED", /\b(?:greed|greedy for money|obsessed with wealth)\b/i],
+  ["JEALOUSY", /\b(?:jealousy|jealous lover|in a jealous rage|driven by jealousy)\b/i],
+  ["DECEPTION", /\b(?:deception|elaborate ruse|elaborate lie|under false pretenses)\b/i],
+  ["SURVIVAL", /\b(?:struggle for survival|struggle to survive|fight for survival|fight to survive)\b/i],
+  ["LIBERATION", /\b(?:liberation|breaks free from|fight for freedom|struggle for freedom)\b/i],
+  ["WARFARE", /\b(?:trench warfare|a film about war|life during (?:the )?war|lives during (?:the )?war)\b/i],
+];
+
 function normalizeClues(text = "") {
   return text.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[’‘]/g, "'").replace(/[‐‑–—]/g, "-");
 }
@@ -196,7 +226,9 @@ function themeFor({ id, sourceTitle, title, subjects, description }) {
       theme = word;
     }
   }
-  return theme;
+  if (theme) return theme;
+  return PLOT_THEMES.find(([, pattern]) => pattern.test(synopsis)
+    || topics.some((topic) => pattern.test(topic)))?.[0] || "";
 }
 
 const MP4_CACHE = new Map();
@@ -269,7 +301,7 @@ async function queryArchiveLane(query, sourceKind, { rows = 48, maxPage = 25, so
     `https://archive.org/advancedsearch.php?q=${encodeURIComponent(query)}` +
     `&fl[]=identifier&fl[]=title&fl[]=subject&fl[]=description&fl[]=creator&fl[]=date` +
     `&rows=${rows}&page=${page}&sort[]=${encodeURIComponent(sort)}&output=json`;
-  const cacheUrl = `https://cirkular.internal/ia-tv-lane/v4/${encodeURIComponent(`${sourceKind}|${sort}|${page}|${query}`)}`;
+  const cacheUrl = `https://cirkular.internal/ia-tv-lane/v5/${encodeURIComponent(`${sourceKind}|${sort}|${page}|${rows}|${query}`)}`;
   const cache = typeof caches !== "undefined" ? caches.default : null;
   if (cache) {
     try {
@@ -308,7 +340,7 @@ function parseArchiveDocs(docs, sourceKind) {
     .filter((d) => {
       if (!d?.identifier || !d?.title || !/^[A-Za-z0-9._-]{2,100}$/.test(d.identifier)) return false;
       const meta = `${d.identifier} ${d.title} ${flatten(d.subject)} ${flatten(d.creator)} ${flatten(d.description).slice(0, 260)}`;
-      return !BLOCK_RE.test(meta);
+      return !BLOCK_TITLE_RE.test(d.title) && !BLOCK_RE.test(meta);
     })
     .map((d) => ({
       id: d.identifier,
@@ -323,8 +355,9 @@ function parseArchiveDocs(docs, sourceKind) {
     .filter((item) => item.title);
 }
 
-function filmWorkKey({ id, sourceTitle, title }) {
-  const name = normalizeWorkText(sourceTitle || title);
+function filmWorkKey({ id, sourceTitle, title }, removeEdition = false) {
+  const raw = sourceTitle || title;
+  const name = normalizeWorkText(removeEdition ? withoutEdition(raw) : raw);
   const clues = `${name} ${normalizeWorkText(id)}`;
   // Archive.org has multiple uploads and title spellings for these films.
   if (/\b(?:rhythmus|rhythm)\s*(?:21|xxi)\b/.test(clues)) return workKey("rhythmus 21");
@@ -333,11 +366,21 @@ function filmWorkKey({ id, sourceTitle, title }) {
   return workKey(stem || name || id);
 }
 
+function withoutEdition(title) {
+  return title
+    .replace(/\s*[([\-–—]\s*(?:(?:full |restored |remastered |colorized |complete )?version|\d{3,4}p|4k|hd|sd|trailer|with english subtitles|eng sub|english dub|digitally restored|restored)\s*[)\]]?\s*$/gi, "")
+    .replace(/\s*\((?:18|19|20)\d{2}\)\s*$/g, "");
+}
+
 export async function onRequestGet({ request }) {
   const url = new URL(request.url);
 
   // 1. Fresh, deep, zero-junk avant-garde / cinema / video-art discovery
   if (url.searchParams.get("list") === "1") {
+    const requested = Number(url.searchParams.get("count"));
+    const target = Number.isInteger(requested) && requested >= 1 && requested <= 12 ? requested : 12;
+    const excludedThemes = new Set((url.searchParams.get("themes") || "").split(",").slice(0, 11));
+    const excludedCreators = new Set((url.searchParams.get("creators") || "").split(",").slice(0, 11));
     const excludeParam = url.searchParams.get("exclude") || "";
     const excludedIds = new Set(
       excludeParam
@@ -348,64 +391,54 @@ export async function onRequestGet({ request }) {
     );
 
     for (const film of LEGACY_CHANNELS) {
-      if (excludedIds.has(film.id)) excludedIds.add(filmWorkKey(film));
+      if (excludedIds.has(film.id)) {
+        excludedIds.add(filmWorkKey(film));
+        excludedIds.add(filmWorkKey(film, true));
+      }
     }
 
     let channels = [];
     try {
-      // Search two lanes at a time to limit load on Internet Archive.
-      const groupA = pickOne(AUTEUR_GROUPS);
-      const creatorClause = groupA.map((name) => `"${name}"`).join(" OR ");
-
-      const LANE_A_OPTIONS = [
-        () => queryArchiveLane(
-          `mediatype:movies AND format:"MPEG4" AND (creator:(${creatorClause}) OR title:(${creatorClause})) AND NOT collection:prelinger`,
-          "auteur",
-          { rows: 48, maxPage: 2, sorts: ["downloads desc", "avg_rating desc"] }
-        ),
-        () => queryArchiveLane(
-          `mediatype:movies AND format:"MPEG4" AND subject:("experimental film" OR "avant-garde") AND NOT collection:prelinger`,
-          "experimental",
-          { rows: 48, maxPage: 30 }
-        ),
-        () => queryArchiveLane(
-          `mediatype:movies AND format:"MPEG4" AND subject:("art film" OR "french new wave" OR "surrealism" OR "dada") AND NOT collection:prelinger`,
-          "arthouse",
-          { rows: 48, maxPage: 22 }
-        )
-      ];
-
-      const LANE_B_OPTIONS = [
-        () => queryArchiveLane(
-          `mediatype:movies AND format:"MPEG4" AND subject:"video art" AND NOT collection:prelinger`,
-          "videoArt",
-          { rows: 48, maxPage: 45 }
-        ),
-        () => queryArchiveLane(
-          `mediatype:movies AND format:"MPEG4" AND subject:("experimental animation" OR "stop motion" OR "abstract animation") AND NOT collection:prelinger`,
-          "animation",
-          { rows: 48, maxPage: 30 }
-        ),
-        () => queryArchiveLane(
-          `mediatype:movies AND format:"MPEG4" AND subject:("avant garde" OR "underground film" OR "visual poetry") AND NOT collection:prelinger`,
-          "experimental",
-          { rows: 48, maxPage: 24 }
-        )
-      ];
+      const creatorClause = pickOne(AUTEUR_GROUPS).map((name) => `"${name}"`).join(" OR ");
+      const subjectClause = ART_FILM_SUBJECTS.map((subject) => `"${subject}"`).join(" OR ");
+      const media = 'mediatype:movies AND format:"MPEG4" AND NOT collection:prelinger';
+      const artFilm = `subject:(${subjectClause})`;
+      const screenedFilm = `(${artFilm} OR collection:(feature_films OR silent_films))`;
+      const themeLanes = shuffle(DISCOVERY_THEMES).map((terms) => {
+        const clause = terms.map((term) => `"${term}"`).join(" OR ");
+        return () => queryArchiveLane(
+          `${media} AND ${screenedFilm} AND (subject:(${clause}) OR description:(${clause}))`,
+          "theme", { rows: 128, maxPage: 3 }
+        );
+      });
+      const archiveLanes = shuffle([
+        () => queryArchiveLane(`${media} AND ${artFilm}`, "artFilm", { rows: 128, maxPage: 20 }),
+        () => queryArchiveLane(`${media} AND (creator:(${creatorClause}) OR title:(${creatorClause}))`,
+          "auteur", { rows: 100, maxPage: 2, sorts: ["downloads desc", "avg_rating desc"] }),
+        () => queryArchiveLane(`${media} AND collection:(feature_films OR silent_films)`,
+          "cinema", { rows: 128, maxPage: 20, sorts: ["downloads desc", "avg_rating desc", "date asc"] }),
+      ]);
 
       const candidates = new Map();
-      const lanes = [shuffle(LANE_A_OPTIONS), shuffle(LANE_B_OPTIONS)];
-      for (let round = 0; round < 2; round += 1) {
-        const batches = await Promise.all(lanes.map((lane) => lane[round]()));
+      const candidateThemes = new Set();
+      for (const round of [
+        [archiveLanes[0], themeLanes[0], themeLanes[1]],
+        [...archiveLanes.slice(1), ...themeLanes.slice(2)],
+      ]) {
+        const batches = await Promise.all(round.map((search) => search()));
         for (const item of shuffle(batches.flat())) {
-          if (excludedIds.has(item.id)) continue;
-          const key = filmWorkKey(item);
-          if (excludedIds.has(key) || candidates.has(item.id)) continue;
+          if (excludedIds.has(item.id) || candidates.has(item.id)) continue;
           const theme = themeFor(item);
-          if (!theme) continue;
-          candidates.set(item.id, { ...item, workKey: key, theme, creatorKey: normalizeWorkText(item.creator) });
+          if (!theme || excludedThemes.has(theme)) continue;
+          const key = filmWorkKey(item, true);
+          if (excludedIds.has(key) || excludedIds.has(filmWorkKey(item))) continue;
+          const creator = normalizeWorkText(item.creator);
+          const creatorKey = creator ? workKey(creator) : "";
+          if (creatorKey && excludedCreators.has(creatorKey)) continue;
+          candidates.set(item.id, { ...item, workKey: key, theme, creatorKey });
+          candidateThemes.add(theme);
         }
-        if (new Set([...candidates.values()].map((item) => item.theme)).size >= 16) break;
+        if (candidateThemes.size >= Math.max(6, target * 2)) break;
       }
 
       // Check at least one film per theme before spending spare checks on alternate uploads.
@@ -415,7 +448,7 @@ export async function onRequestGet({ request }) {
         if (firstByTheme.has(item.theme)) alternates.push(item);
         else firstByTheme.set(item.theme, item);
       }
-      const toResolve = [...firstByTheme.values(), ...alternates].slice(0, 20);
+      const toResolve = [...firstByTheme.values(), ...alternates].slice(0, Math.max(12, target * 3));
       const resolvedPool = await Promise.all(
         toResolve.map(async (item) => {
           const info = await resolveMp4Url(item.id);
@@ -434,7 +467,7 @@ export async function onRequestGet({ request }) {
         usedWorks.add(item.workKey);
         usedThemes.add(item.theme);
         if (item.creatorKey) usedCreators.add(item.creatorKey);
-        if (unique.length >= 12) break;
+        if (unique.length >= target) break;
       }
 
       channels = shuffle(unique).map((item, idx) => {
@@ -443,6 +476,7 @@ export async function onRequestGet({ request }) {
           id: num,
           identifier: item.id,
           workKey: item.workKey,
+          creatorKey: item.creatorKey,
           theme: item.theme,
           label: `CH.${num} / ${item.title}`,
           src: `/api/tv?id=${encodeURIComponent(item.id)}&file=${encodeURIComponent(item.file)}`
