@@ -565,7 +565,8 @@
       font-display: swap;
     }
 
-    .market-landing-title { display: none; }
+    .market-landing-title,
+    .market-listing-brand { display: none; }
 
     .market-wordmark {
       display: block;
@@ -834,9 +835,34 @@
 
     @media (max-width: 680px) and (orientation: portrait) {
       .mp-embedded[data-app-home-screen] main:has(.listing-carousel, .product-detail) {
-        /* Count lime below the iframe toward the inset. The card can extend 6px into it;
-           the scrolling contents already have at least 8px of bottom padding. */
-        padding-block-end: max(4px, calc(var(--app-safe-bottom, 0px) - max(6px, var(--app-shop-viewport-gap, 0px))));
+        /* The card can extend into the safe area. The results and listing have
+           their own bottom padding, and the app paints lime below the iframe. */
+        padding-block-end: max(4px, calc(var(--app-safe-bottom, 0px) - var(--app-shop-viewport-gap, 0px) - 13px));
+      }
+
+      .mp-embedded[data-app-bottom-outside] main:has(.listing-carousel, .product-detail) {
+        padding-block-end: 0;
+      }
+
+      .mp-embedded[data-app-home-screen][data-listing-view] .market-header {
+        display: grid;
+        align-items: center;
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+
+      .mp-embedded[data-app-home-screen][data-listing-view] .market-listing-brand {
+        display: flex;
+        align-items: baseline;
+        justify-self: end;
+        margin-block-start: 6px;
+        margin-inline-end: 9px;
+        color: var(--green);
+        font: 700 12px/1 "Cirkular Inter", sans-serif;
+        letter-spacing: -.01em;
+      }
+
+      .market-listing-brand .market-live-dot {
+        background: currentColor;
       }
 
       .mp-embedded[data-app-home-screen] .market-frame:has(.product-detail) #marketplace-results {
@@ -1029,6 +1055,9 @@
           </div>
           <input id="sourcing-photo" type="file" accept="image/*" hidden>
         </form>
+        <span class="market-listing-brand">
+          <span class="market-wordmark" aria-hidden="true"></span><span class="screen-reader">CIRKULAR</span><span>.marketplace</span><span class="market-live-dot" aria-hidden="true"></span>
+        </span>
       </header>
       <section id="marketplace-results" aria-label="Marketplace listings" aria-busy="true"></section>
     </div>
