@@ -565,7 +565,8 @@
       font-display: swap;
     }
 
-    .market-landing-title { display: none; }
+    .market-landing-title,
+    .market-listing-brand { display: none; }
 
     .market-wordmark {
       display: block;
@@ -832,6 +833,50 @@
       align-content: stretch;
     }
 
+    @media (max-width: 680px) and (orientation: portrait) {
+      .mp-embedded[data-app-home-screen] main:has(.listing-carousel, .product-detail) {
+        /* The card can extend into the safe area. The results and listing have
+           their own bottom padding, and the app paints lime below the iframe. */
+        padding-block-end: max(4px, calc(var(--app-safe-bottom, 0px) - var(--app-shop-viewport-gap, 0px) - 13px));
+      }
+
+      .mp-embedded[data-app-bottom-outside] main:has(.listing-carousel, .product-detail) {
+        padding-block-end: 0;
+      }
+
+      .mp-embedded[data-app-home-screen][data-listing-view] .market-header {
+        display: grid;
+        align-items: center;
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+
+      .mp-embedded[data-app-home-screen][data-listing-view] .market-listing-brand {
+        display: flex;
+        align-items: baseline;
+        justify-self: end;
+        margin-block-start: 6px;
+        margin-inline-end: 36px;
+        color: var(--green);
+        font: 700 clamp(10px, calc(6.25vw - 10px), 12px)/1 "Cirkular Inter", sans-serif;
+        letter-spacing: -.01em;
+      }
+
+      .market-listing-brand .market-wordmark { block-size: 1em; }
+
+      .market-listing-brand .market-live-dot {
+        background: currentColor;
+      }
+
+      .mp-embedded[data-app-home-screen] .market-frame:has(.product-detail) #marketplace-results {
+        /* Keep the gap and curved clipping edge in place as the photo scrolls. */
+        margin: 9px 9px 0;
+        padding-block-start: 0;
+        border-radius: 13px 13px 0 0;
+      }
+
+      .mp-embedded[data-app-home-screen] .product-detail { padding-inline: 0; }
+    }
+
     @media (min-width: 681px) {
       .mp-embedded .market-frame:has(.listing-carousel) #marketplace-results {
         grid-template-rows: minmax(min-content, 1fr) auto;
@@ -1012,6 +1057,9 @@
           </div>
           <input id="sourcing-photo" type="file" accept="image/*" hidden>
         </form>
+        <span class="market-listing-brand">
+          <span class="market-wordmark" aria-hidden="true"></span><span class="screen-reader">CIRKULAR</span><span>.marketplace</span><span class="market-live-dot" aria-hidden="true"></span>
+        </span>
       </header>
       <section id="marketplace-results" aria-label="Marketplace listings" aria-busy="true"></section>
     </div>
