@@ -445,6 +445,9 @@
       visibility: hidden !important;
       pointer-events: none !important;
     }
+    .tv-frame[data-awaiting-lineup] :is(#tv-video, #tv-canvas, .stage-timecode, .stage-cc, .stage-caption) {
+      visibility: hidden;
+    }
     .stage-status:empty { display: none; }
 
     .stage-status,
@@ -1018,20 +1021,7 @@
 
   <script src="../cirkular-3d-engine.js?v=14"></script>
   <script>
-    let CHANNELS = [
-      { id: "01", identifier: "un-chien-andalou_1929", theme: "DESIRE", label: "CH.01 / BUÑUEL & DALÍ — UN CHIEN ANDALOU", src: "/api/tv?id=un-chien-andalou_1929" },
-      { id: "02", identifier: "Meshes_Of_The_Afternoon_Maya_Deren", theme: "DOUBLING", label: "CH.02 / MAYA DEREN — MESHES OF THE AFTERNOON", src: "/api/tv?id=Meshes_Of_The_Afternoon_Maya_Deren" },
-      { id: "03", identifier: "BalletMecanique_1924_Man_Ray_Fernand_Leger_Dudley_Murphy_DADA_Visual_Poetry", theme: "RHYTHM", label: "CH.03 / MAN RAY & LÉGER — BALLET MÉCANIQUE", src: "/api/tv?id=BalletMecanique_1924_Man_Ray_Fernand_Leger_Dudley_Murphy_DADA_Visual_Poetry" },
-      { id: "04", identifier: "le-sang-dun-poete-aka-the-blood-of-a-poet_1930", theme: "CREATION", label: "CH.04 / JEAN COCTEAU — BLOOD OF A POET", src: "/api/tv?id=le-sang-dun-poete-aka-the-blood-of-a-poet_1930" },
-      { id: "05", identifier: "ChelovekskinoapparatomManWithAMovieCamera", theme: "LABOR", label: "CH.05 / DZIGA VERTOV — MOVIE CAMERA", src: "/api/tv?id=ChelovekskinoapparatomManWithAMovieCamera" },
-      { id: "06", identifier: "ArteReneClairwFrancisPicabiaErikSatieEntracte1924", theme: "ABSURDITY", label: "CH.06 / PICABIA & SATIE — ENTR'ACTE", src: "/api/tv?id=ArteReneClairwFrancisPicabiaErikSatieEntracte1924" },
-      { id: "07", identifier: "1016-sam-anemic-cinema-4-184-030", theme: "ILLUSION", label: "CH.07 / MARCEL DUCHAMP — ANÉMIC CINÉMA", src: "/api/tv?id=1016-sam-anemic-cinema-4-184-030" },
-      { id: "08", identifier: "Rhythmus21", theme: "GEOMETRY", label: "CH.08 / HANS RICHTER — RHYTHMUS 21", src: "/api/tv?id=Rhythmus21" },
-      { id: "09", identifier: "Vampyr_201612", theme: "DREAD", label: "CH.09 / CARL DREYER — VAMPYR (1932)", src: "/api/tv?id=Vampyr_201612" },
-      { id: "10", identifier: "1974SteinaAndWoodyVasulkaNoisefields1974", theme: "INTERFERENCE", label: "CH.10 / STEINA & WOODY VASULKA — NOISEFIELDS", src: "/api/tv?id=1974SteinaAndWoodyVasulkaNoisefields1974" },
-      { id: "11", identifier: "1969OTTOPIENEELECTRICLIGHTBALLET", theme: "LUMINOSITY", label: "CH.11 / OTTO PIENE — ELECTRIC LIGHT BALLET", src: "/api/tv?id=1969OTTOPIENEELECTRICLIGHTBALLET" },
-      { id: "12", identifier: "a-movie-dir.-bruce-conner-1958.", theme: "CATASTROPHE", label: "CH.12 / BRUCE CONNER — A MOVIE (1958)", src: "/api/tv?id=a-movie-dir.-bruce-conner-1958." }
-    ];
+    let CHANNELS = [];
 
     function formatChannelStatus(ch) {
       const keyword = String(ch?.theme || ch?.keyword || "").normalize("NFC").trim().toUpperCase();
@@ -1378,6 +1368,9 @@
     }
 
     function tuneChannel(idx, fromTap = false, initialTune = false) {
+      const ch = CHANNELS[idx];
+      if (!ch) return;
+      stageEl.removeAttribute("data-awaiting-lineup");
       showTvLoader();
       stopChannelIntro();
       clearTimeout(reconnectTimer);
@@ -1390,7 +1383,6 @@
       retriedAfterPlayError = false;
       retriedAtCanPlay = false;
       activeCh = idx;
-      const ch = CHANNELS[idx];
       statusEl.textContent = `TUNING CH.${ch.id}…`;
       channelsEl.querySelectorAll(".ch-row").forEach((b, i) => {
         b.setAttribute("aria-pressed", String(i === idx));
@@ -1654,7 +1646,7 @@
     }
 
     const TV_SEEN_KEY = "ck_tv_seen_v1";
-    const MAX_TV_SEEN = 260;
+    const MAX_TV_SEEN = 540;
 
     function readTvSeenIds() {
       try {
@@ -1694,39 +1686,55 @@
       return true;
     }
 
-    async function bootChannels({ isRefresh = false } = {}) {
-      if (tvBooting && isRefresh) return;
-      if (isRefresh && lastLiveLineupAt && (Date.now() - lastLiveLineupAt) < 18000) {
+    function needsNewLineup() {
+      return !lastLiveLineupAt || (Date.now() - lastLiveLineupAt) >= 18000
+        || stageEl.hasAttribute("data-awaiting-lineup");
+    }
+
+    async function bootChannels({ isRefresh = false, force = false } = {}) {
+      if (tvBooting) return;
+      if (!force && isRefresh && !needsNewLineup()) {
         if (armReturnRoll()) maybeStartChannelIntro();
         return;
       }
       const gen = ++tvBootGen;
+      const firstLineup = !CHANNELS.length;
       tvBooting = true;
-      // Show live tuning status without flashing stale hardcoded titles on initial boot
-      if (!channelsEl.childElementCount && !isRefresh) {
-        statusEl.textContent = "TUNING LIVE ARCHIVE…";
-      }
+      stageEl.setAttribute("data-awaiting-lineup", "");
+      video.autoplay = false;
+      video.pause();
+      clearPlaybackWatch();
+      statusEl.textContent = "TUNING LIVE ARCHIVE…";
+      if (isRefresh && shellVisible && stationActive && !document.hidden) showTvLoader();
       let gotLive = false;
       try {
-        const seenIds = readTvSeenIds();
-        const excludeParam = seenIds.slice(-180).join(",");
-        const baseUrl = excludeParam
-          ? `/api/tv?list=1&exclude=${encodeURIComponent(excludeParam)}&t=${Date.now()}`
-          : `/api/tv?list=1&t=${Date.now()}`;
-
         for (let attempt = 0; attempt < 2; attempt++) {
           if (gen !== tvBootGen) return;
+          const seen = new Set(readTvSeenIds());
+          // Keep the newest exclusions within the request URL budget.
+          const encoded = [...seen].reverse().map(encodeURIComponent).join("%2C");
+          const exclude = encoded.length > 12000 ? encoded.slice(0, encoded.lastIndexOf("%2C", 12000)) : encoded;
+          const baseUrl = `/api/tv?list=1&exclude=${exclude}&t=${Date.now()}`;
           const ctrl = new AbortController();
           const timer = setTimeout(() => ctrl.abort(), attempt === 0 ? 11000 : 9000);
           try {
             const res = await fetch(baseUrl, { cache: "no-store", signal: ctrl.signal });
             if (res.ok) {
               const data = await res.json();
-              if (Array.isArray(data.channels) && data.channels.length) {
-                CHANNELS = data.channels;
+              if (!Array.isArray(data.channels)) continue;
+              const latestSeen = new Set(readTvSeenIds());
+              const fresh = data.channels.filter((channel) => {
+                if (!channel?.identifier || latestSeen.has(channel.identifier) || latestSeen.has(channel.workKey)) return false;
+                latestSeen.add(channel.identifier);
+                if (channel.workKey) latestSeen.add(channel.workKey);
+                return true;
+              });
+              if (fresh.length) {
+                CHANNELS = fresh;
+                playedChannels.clear();
                 gotLive = true;
                 lastLiveLineupAt = Date.now();
-                recordTvSeenIds(CHANNELS.map((c) => c.identifier));
+                recordTvSeenIds(fresh.flatMap((channel) => [channel.identifier, channel.workKey]));
                 break;
               }
             }
@@ -1739,9 +1747,13 @@
         if (gen === tvBootGen) tvBooting = false;
       }
       if (gen !== tvBootGen) return;
-      // On background/re-enter refresh, only replace the live dial if we actually got fresh live channels
-      if (isRefresh && !gotLive) {
-        if (armReturnRoll()) maybeStartChannelIntro();
+      if (!gotLive) {
+        hideTvLoader();
+        statusEl.textContent = "NO NEW FILMS AVAILABLE · RETRYING…";
+        clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(() => {
+          if (shellVisible && stationActive && !document.hidden) bootChannels({ isRefresh: true, force: true });
+        }, 20000);
         return;
       }
       const replayIntro = armReturnRoll();
@@ -1755,7 +1767,7 @@
         return;
       }
       pendingInitialTune = false;
-      tuneChannel(chosen, false, !isRefresh || replayIntro);
+      tuneChannel(chosen, false, firstLineup || !isRefresh || replayIntro);
     }
 
     window.cirkularRefreshTv = ({ replayIntro = false } = {}) => {
@@ -1811,6 +1823,7 @@
     let recoveryTimer;
     let reconnectTimer;
     const failedChannels = new Set();
+    const playedChannels = new Set();
     let channelStarted = false;
     let retriedAfterPlayError = false;
     let retriedAtCanPlay = false;
@@ -1826,7 +1839,13 @@
     }
 
     function advanceChannel() {
-      tuneChannel((activeCh + 1) % CHANNELS.length);
+      for (let step = 1; step < CHANNELS.length; step += 1) {
+        const next = (activeCh + step) % CHANNELS.length;
+        if (playedChannels.has(next) || failedChannels.has(next)) continue;
+        tuneChannel(next);
+        return;
+      }
+      bootChannels({ isRefresh: true, force: true });
     }
 
     function tuneRandomChannel() {
@@ -1852,8 +1871,7 @@
       video.pause();
       statusEl.textContent = "CHANNELS TEMPORARILY UNAVAILABLE · RECONNECTING…";
       reconnectTimer = setTimeout(() => {
-        failedChannels.clear();
-        tuneRandomChannel();
+        bootChannels({ isRefresh: true, force: true });
       }, 20000);
     }
 
@@ -1868,7 +1886,7 @@
       if (fromTap) {
         mobileSoundEnabled = !userExplicitlyMuted;
       }
-      if (!stationActive || failedChannels.size >= CHANNELS.length || !video.hasAttribute("src")) return;
+      if (stageEl.hasAttribute("data-awaiting-lineup") || !stationActive || failedChannels.size >= CHANNELS.length || !video.hasAttribute("src")) return;
       const request = ++mobilePlayRequest;
       video.muted = userExplicitlyMuted || !mobileSoundEnabled;
       syncMuteUi();
@@ -1961,12 +1979,11 @@
         stationActive = active;
         if (active) {
           if (resumePendingTune(fromTap)) return;
-          if (failedChannels.size >= CHANNELS.length) {
-            failedChannels.clear();
-            tuneRandomChannel();
+          if (needsNewLineup() || failedChannels.size >= CHANNELS.length) {
+            bootChannels({ isRefresh: true, force: true });
           } else if (video.error) skipUnavailableChannel();
           else if (video.ended) {
-            if (CHANNELS.length > 1) advanceChannel();
+            advanceChannel();
           } else {
             if (!videoFrameReady && !reduceMotion) tvLoaderEngine?.start();
             playMobileTv(fromTap);
@@ -1992,8 +2009,12 @@
         stationActive = active;
         if (active) {
           if (resumePendingTune()) return;
+          if (needsNewLineup() || failedChannels.size >= CHANNELS.length) {
+            bootChannels({ isRefresh: true, force: true });
+            return;
+          }
           if (!videoFrameReady && !reduceMotion) tvLoaderEngine?.start();
-          if (video.ended && CHANNELS.length > 1) advanceChannel();
+          if (video.ended) advanceChannel();
           else playWithSmartAudio();
           watchPlayback();
           maybeStartChannelIntro();
@@ -2018,7 +2039,7 @@
     }
 
     function playWithSmartAudio() {
-      if (!stationActive) return;
+      if (stageEl.hasAttribute("data-awaiting-lineup") || !stationActive) return;
       if (!userExplicitlyMuted) {
         video.muted = false;
         const source = video.src;
@@ -2162,6 +2183,11 @@
     video.addEventListener("playing", () => {
       if (!stationActive || failedChannels.size >= CHANNELS.length) return;
       clearPlaybackWatch();
+      if (!channelStarted) {
+        const channel = CHANNELS[activeCh];
+        playedChannels.add(activeCh);
+        recordTvSeenIds([channel.identifier, channel.workKey]);
+      }
       channelStarted = true;
       setTapToPlay(false);
       retriedAfterPlayError = false;
@@ -2169,7 +2195,7 @@
       statusEl.textContent = formatChannelStatus(CHANNELS[activeCh]);
     });
     video.addEventListener("ended", () => {
-      if (stationActive && CHANNELS.length > 1) advanceChannel();
+      if (stationActive && CHANNELS.length) advanceChannel();
     });
     video.addEventListener("error", () => {
       if (video.error) skipUnavailableChannel();
@@ -2195,12 +2221,13 @@
             channelsBooted = true;
             if (!videoFrameReady && !reduceMotion) showTvLoader();
             bootChannels();
+          } else if (needsNewLineup()) {
+            bootChannels({ isRefresh: true });
           } else if (pendingInitialTune || !video.hasAttribute("src")) {
             pendingInitialTune = false;
             tuneChannel(activeCh, false, true);
           } else if (failedChannels.size >= CHANNELS.length) {
-            failedChannels.clear();
-            tuneRandomChannel();
+            bootChannels({ isRefresh: true, force: true });
           } else if (video.error) {
             skipUnavailableChannel();
           } else {
@@ -2208,7 +2235,7 @@
               if (!tvLoaderEngine) showTvLoader();
               else tvLoaderEngine.start();
             }
-            if (video.ended && CHANNELS.length > 1) advanceChannel();
+            if (video.ended) advanceChannel();
             else playWithSmartAudio();
             watchPlayback();
           }
@@ -2240,8 +2267,12 @@
         if (!video.paused) video.pause();
         syncTvRenderLoop();
       } else if (shellVisible && stationActive) {
-        if (!videoFrameReady && !reduceMotion) tvLoaderEngine?.start();
-        if (video.paused && video.hasAttribute("src")) playWithSmartAudio();
+        if (needsNewLineup() && !pendingInitialTune) {
+          bootChannels({ isRefresh: true });
+        } else {
+          if (!videoFrameReady && !reduceMotion) tvLoaderEngine?.start();
+          if (video.paused && video.hasAttribute("src")) playWithSmartAudio();
+        }
         syncTvRenderLoop();
       }
     });

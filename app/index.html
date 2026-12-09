@@ -612,7 +612,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" data-loading src="about:blank" data-src="/tv/?embed=app&rev=drawer-rise" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" data-loading src="about:blank" data-src="/tv/?embed=app&rev=feed-freshness" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-archive" data-loading src="about:blank" title="CIRKULAR Archive"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
@@ -928,7 +928,7 @@
       }
       if (isArchive) {
         if (!archiveLoaded) {
-          frameArchive.src = "/world?embed=app&rev=archive-stable-color#history";
+          frameArchive.src = "/world?embed=app&rev=feed-freshness#history";
           archiveLoaded = true;
         } else if (prevMode !== "archive") {
           frameArchive.contentWindow?.cirkularRefreshArchive?.();

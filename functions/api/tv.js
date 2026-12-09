@@ -1,6 +1,8 @@
+import { normalizeWorkText, workKey } from "../_shared/work-key.js";
+
 const UA = "CIRKULAR-TV/3.0 (https://cirkular.pages.dev)";
 
-const FALLBACK_CHANNELS = [
+const LEGACY_CHANNELS = [
   { id: "un-chien-andalou_1929", title: "BUÑUEL & DALÍ — UN CHIEN ANDALOU", tag: "DESIRE" },
   { id: "Meshes_Of_The_Afternoon_Maya_Deren", title: "MAYA DEREN — MESHES OF THE AFTERNOON", tag: "DOUBLING" },
   { id: "BalletMecanique_1924_Man_Ray_Fernand_Leger_Dudley_Murphy_DADA_Visual_Poetry", title: "MAN RAY & LÉGER — BALLET MÉCANIQUE", tag: "RHYTHM" },
@@ -166,7 +168,7 @@ function normalizeClues(text = "") {
 
 function themeFor({ id, sourceTitle, title, subjects, description }) {
   const key = id.toLowerCase();
-  const curated = FALLBACK_CHANNELS.find((channel) => channel.id.toLowerCase() === key);
+  const curated = LEGACY_CHANNELS.find((channel) => channel.id.toLowerCase() === key);
   if (curated) return curated.tag;
   const override = ARCHIVE_THEME_OVERRIDES.get(key);
   if (override) return override;
@@ -267,7 +269,7 @@ async function queryArchiveLane(query, sourceKind, { rows = 48, maxPage = 25, so
     `https://archive.org/advancedsearch.php?q=${encodeURIComponent(query)}` +
     `&fl[]=identifier&fl[]=title&fl[]=subject&fl[]=description&fl[]=creator&fl[]=date` +
     `&rows=${rows}&page=${page}&sort[]=${encodeURIComponent(sort)}&output=json`;
-  const cacheUrl = `https://cirkular.internal/ia-tv-lane/v3/${encodeURIComponent(`${sourceKind}|${sort}|${page}|${query.slice(0, 80)}`)}`;
+  const cacheUrl = `https://cirkular.internal/ia-tv-lane/v4/${encodeURIComponent(`${sourceKind}|${sort}|${page}|${query}`)}`;
   const cache = typeof caches !== "undefined" ? caches.default : null;
   if (cache) {
     try {
@@ -278,7 +280,7 @@ async function queryArchiveLane(query, sourceKind, { rows = 48, maxPage = 25, so
       }
     } catch {}
   }
-  const data = await fetchJson(url, 6800);
+  const data = await fetchJson(url, 3200);
   const parsed = parseArchiveDocs(data?.response?.docs || [], sourceKind);
   if (cache && parsed.length) {
     await cache.put(
@@ -321,6 +323,16 @@ function parseArchiveDocs(docs, sourceKind) {
     .filter((item) => item.title);
 }
 
+function filmWorkKey({ id, sourceTitle, title }) {
+  const name = normalizeWorkText(sourceTitle || title);
+  const clues = `${name} ${normalizeWorkText(id)}`;
+  // Archive.org has multiple uploads and title spellings for these films.
+  if (/\b(?:rhythmus|rhythm)\s*(?:21|xxi)\b/.test(clues)) return workKey("rhythmus 21");
+  if (/\bmeshes (?:of|in) the afternoon\b/.test(clues)) return workKey("meshes of the afternoon");
+  const stem = name.replace(/\b(?:18|19|20)\d{2}\b$/, "").trim();
+  return workKey(stem || name || id);
+}
+
 export async function onRequestGet({ request }) {
   const url = new URL(request.url);
 
@@ -332,12 +344,16 @@ export async function onRequestGet({ request }) {
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean)
-        .slice(0, 300)
+        .slice(-540)
     );
 
+    for (const film of LEGACY_CHANNELS) {
+      if (excludedIds.has(film.id)) excludedIds.add(filmWorkKey(film));
+    }
+
+    let channels = [];
     try {
-      // Keep Solr queries lean (1-2 clauses, no bloated NOT subject chains — BLOCK_RE filters client-side in 0.01ms)
-      // and run ONLY 2 parallel Archive.org searches so Archive.org never rate-throttles concurrent queries!
+      // Search two lanes at a time to limit load on Internet Archive.
       const groupA = pickOne(AUTEUR_GROUPS);
       const creatorClause = groupA.map((name) => `"${name}"`).join(" OR ");
 
@@ -377,62 +393,29 @@ export async function onRequestGet({ request }) {
         )
       ];
 
-      const [laneA, laneB] = await Promise.all([
-        pickOne(LANE_A_OPTIONS)(),
-        pickOne(LANE_B_OPTIONS)()
-      ]);
-
-      // Interleave both lanes cleanly while honoring seen-exclusions and strict title-stem / creator diversity
-      const lanes = [shuffle(laneA), shuffle(laneB)];
-      const unseenCandidates = [];
-      const seenOverflow = [];
-      const pickedIds = new Set();
-      const pickedTitles = new Set();
-      const creatorCounts = new Map();
-
-      const titleStemKey = (t) =>
-        String(t || "")
-          .replace(/[\s_\-#.()]*\d+[\s_\-#.()]*$/g, "")
-          .replace(/[^A-Z0-9]/g, "")
-          .slice(0, 16);
-
-      let progress = true;
-      while (progress) {
-        progress = false;
-        for (const lane of lanes) {
-          while (lane.length) {
-            const item = lane.shift();
-            if (!item?.id) continue;
-            const theme = themeFor(item);
-            if (!theme) continue;
-            const tKey = titleStemKey(item.title);
-            if (pickedIds.has(item.id) || (tKey && pickedTitles.has(tKey))) continue;
-            const cKey = item.creator.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 24);
-            if (cKey && (creatorCounts.get(cKey) || 0) >= 1) continue;
-
-            pickedIds.add(item.id);
-            if (tKey) pickedTitles.add(tKey);
-            if (cKey) creatorCounts.set(cKey, (creatorCounts.get(cKey) || 0) + 1);
-
-            if (excludedIds.has(item.id)) {
-              seenOverflow.push({ ...item, theme });
-            } else {
-              unseenCandidates.push({ ...item, theme });
-              progress = true;
-              break;
-            }
-          }
+      const candidates = new Map();
+      const lanes = [shuffle(LANE_A_OPTIONS), shuffle(LANE_B_OPTIONS)];
+      for (let round = 0; round < 2; round += 1) {
+        const batches = await Promise.all(lanes.map((lane) => lane[round]()));
+        for (const item of shuffle(batches.flat())) {
+          if (excludedIds.has(item.id)) continue;
+          const key = filmWorkKey(item);
+          if (excludedIds.has(key) || candidates.has(item.id)) continue;
+          const theme = themeFor(item);
+          if (!theme) continue;
+          candidates.set(item.id, { ...item, workKey: key, theme, creatorKey: normalizeWorkText(item.creator) });
         }
+        if (new Set([...candidates.values()].map((item) => item.theme)).size >= 16) break;
       }
 
-      // Give each theme one playability check before using spare checks on alternates.
+      // Check at least one film per theme before spending spare checks on alternate uploads.
       const firstByTheme = new Map();
       const alternates = [];
-      for (const item of [...unseenCandidates, ...seenOverflow]) {
+      for (const item of candidates.values()) {
         if (firstByTheme.has(item.theme)) alternates.push(item);
         else firstByTheme.set(item.theme, item);
       }
-      const toResolve = [...firstByTheme.values(), ...alternates].slice(0, 16);
+      const toResolve = [...firstByTheme.values(), ...alternates].slice(0, 20);
       const resolvedPool = await Promise.all(
         toResolve.map(async (item) => {
           const info = await resolveMp4Url(item.id);
@@ -441,87 +424,44 @@ export async function onRequestGet({ request }) {
       );
 
       const unique = [];
-      const finalIds = new Set();
-      const finalTitles = new Set();
-      const finalThemes = new Set();
-      const titleKey = (title) => title.replace(/[^A-Z0-9]/g, "").slice(0, 22);
-      const curatedTitleThemes = new Map(FALLBACK_CHANNELS.map((item) => [titleKey(item.title), item.tag]));
-      const addFinal = (item) => {
-        if (!item) return false;
-        const theme = item.theme ?? item.tag;
-        const tKey = titleKey(item.title);
-        const curatedTheme = curatedTitleThemes.get(tKey);
-        if (!theme || finalThemes.has(theme) || finalIds.has(item.id) || (tKey && finalTitles.has(tKey))) return false;
-        if (curatedTheme && curatedTheme !== theme) return false;
-        finalIds.add(item.id);
-        if (tKey) finalTitles.add(tKey);
-        finalThemes.add(theme);
-        unique.push({ ...item, theme });
-        return true;
-      };
-
+      const usedWorks = new Set();
+      const usedThemes = new Set();
+      const usedCreators = new Set();
       for (const item of resolvedPool) {
+        if (!item || usedWorks.has(item.workKey) || usedThemes.has(item.theme)) continue;
+        if (item.creatorKey && usedCreators.has(item.creatorKey)) continue;
+        unique.push(item);
+        usedWorks.add(item.workKey);
+        usedThemes.add(item.theme);
+        if (item.creatorKey) usedCreators.add(item.creatorKey);
         if (unique.length >= 12) break;
-        addFinal(item);
-      }
-      // Fill remaining slots if discovery didn't find enough playable films.
-      const freshFallbacks = shuffle(FALLBACK_CHANNELS.filter((c) => !excludedIds.has(c.id)));
-      const restFallbacks = shuffle(FALLBACK_CHANNELS.filter((c) => excludedIds.has(c.id)));
-      for (const item of [...freshFallbacks, ...restFallbacks]) {
-        if (unique.length >= 12) break;
-        addFinal(item);
       }
 
-      const combined = shuffle(unique).slice(0, 12);
-
-      const channels = combined.map((c, idx) => {
+      channels = shuffle(unique).map((item, idx) => {
         const num = String(idx + 1).padStart(2, "0");
-        const fileParam = c.file ? `&file=${encodeURIComponent(c.file)}` : "";
         return {
           id: num,
-          identifier: c.id,
-          theme: c.theme,
-          label: `CH.${num} / ${c.title}`,
-          src: `/api/tv?id=${encodeURIComponent(c.id)}${fileParam}`
+          identifier: item.id,
+          workKey: item.workKey,
+          theme: item.theme,
+          label: `CH.${num} / ${item.title}`,
+          src: `/api/tv?id=${encodeURIComponent(item.id)}&file=${encodeURIComponent(item.file)}`
         };
-      });
-
-      return new Response(JSON.stringify({ channels }), {
-        status: 200,
-        headers: {
-          "content-type": "application/json; charset=utf-8",
-          "access-control-allow-origin": "*",
-          "cache-control": "no-store"
-        }
       });
     } catch {
-      const channels = shuffle(FALLBACK_CHANNELS).slice(0, 12).map((c, idx) => {
-        const num = String(idx + 1).padStart(2, "0");
-        return {
-          id: num,
-          identifier: c.id,
-          theme: c.tag,
-          label: `CH.${num} / ${c.title}`,
-          src: `/api/tv?id=${encodeURIComponent(c.id)}`
-        };
-      });
-      return new Response(JSON.stringify({ channels }), {
-        status: 200,
-        headers: {
-          "content-type": "application/json; charset=utf-8",
-          "access-control-allow-origin": "*",
-          "cache-control": "no-store"
-        }
-      });
+      // Discovery may be unavailable. Legacy channels are only for explicit legacy channel links.
     }
+    return Response.json({ channels }, {
+      headers: { "access-control-allow-origin": "*", "cache-control": "no-store" }
+    });
   }
 
   // 2. Stream any resolved Internet Archive identifier (also honor legacy ?ch= gracefully)
   let id = url.searchParams.get("id");
   if (!id) {
     const chParam = Number(url.searchParams.get("ch"));
-    const fbIdx = Number.isFinite(chParam) && chParam >= 1 && chParam <= FALLBACK_CHANNELS.length ? chParam - 1 : 0;
-    id = FALLBACK_CHANNELS[fbIdx].id;
+    const fbIdx = Number.isFinite(chParam) && chParam >= 1 && chParam <= LEGACY_CHANNELS.length ? chParam - 1 : 0;
+    id = LEGACY_CHANNELS[fbIdx].id;
   }
   const directFile = url.searchParams.get("file");
   let resolved = null;

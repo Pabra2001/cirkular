@@ -1,3 +1,5 @@
+import { normalizeWorkText, workKey } from "../_shared/work-key.js";
+
 const UA = "CIRKULAR-Archive/3.0 (https://cirkular.pages.dev)";
 
 const ALLOWED_IMAGE_HOSTS = [
@@ -274,27 +276,24 @@ function buildCuratedSpread(buckets, seenSet, targetCount = 24) {
   const usedTitles = new Set();
   const usedSrcs = new Set();
 
-  const filterFresh = (list, honorSeen) =>
-    shuffle(list).filter((item) => {
-      if (!item?.id || !item?.src || !item?.title) return false;
-      const tKey = item.title.toLowerCase().slice(0, 42);
-      if (usedIds.has(item.id) || usedTitles.has(tKey) || usedSrcs.has(item.src)) return false;
-      if (honorSeen && seenSet.has(item.id)) return false;
-      return true;
-    });
+  const usedWorks = new Set();
+  function take(item) {
+    if (!item?.id || !item?.src || !item?.title || seenSet.has(item.id) || seenSet.has(item.workKey)) return false;
+    const titleKey = normalizeWorkText(item.title);
+    if (usedIds.has(item.id) || usedTitles.has(titleKey) || usedSrcs.has(item.src) || usedWorks.has(item.workKey)) return false;
+    usedIds.add(item.id);
+    usedTitles.add(titleKey);
+    usedSrcs.add(item.src);
+    usedWorks.add(item.workKey);
+    return true;
+  }
 
   const pickedByBucket = {};
   for (const { key, count } of quotas) {
     pickedByBucket[key] = [];
-    const pool = filterFresh(buckets[key] || [], true);
-    for (const item of pool) {
+    for (const item of shuffle(buckets[key] || [])) {
       if (pickedByBucket[key].length >= count) break;
-      const tKey = item.title.toLowerCase().slice(0, 42);
-      if (usedIds.has(item.id) || usedTitles.has(tKey) || usedSrcs.has(item.src)) continue;
-      pickedByBucket[key].push(item);
-      usedIds.add(item.id);
-      usedTitles.add(tKey);
-      usedSrcs.add(item.src);
+      if (take(item)) pickedByBucket[key].push(item);
     }
   }
 
@@ -314,20 +313,12 @@ function buildCuratedSpread(buckets, seenSet, targetCount = 24) {
     }
   }
 
-  // Top up any shortfall from remaining UNSEEN pools first; only allow seen if entire pool exhausted
+  // Fill remaining slots from other unseen art without exceeding the sculpture quota.
   const refillKeys = ["painting", "visual", "digital", "photo", "3d"];
-  for (const honorSeen of [true, false]) {
+  const extras = shuffle(refillKeys.flatMap((key) => buckets[key] || []));
+  for (const item of extras) {
     if (ordered.length >= targetCount) break;
-    const extras = shuffle(refillKeys.flatMap((k) => buckets[k] || []));
-    for (const item of filterFresh(extras, honorSeen)) {
-      if (ordered.length >= targetCount) break;
-      const tKey = item.title.toLowerCase().slice(0, 42);
-      if (usedIds.has(item.id) || usedTitles.has(tKey) || usedSrcs.has(item.src)) continue;
-      ordered.push(item);
-      usedIds.add(item.id);
-      usedTitles.add(tKey);
-      usedSrcs.add(item.src);
-    }
+    if (take(item)) ordered.push(item);
   }
 
   return ordered.slice(0, targetCount);
@@ -364,7 +355,7 @@ export async function onRequestGet({ request }) {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean)
-      .slice(0, 350)
+      .slice(-650)
   );
 
   try {
@@ -422,18 +413,23 @@ export async function onRequestGet({ request }) {
       fetchCleveland("Sculpture", 1800, "sculpture", 12),
     ]);
 
-    const items = buildCuratedSpread(
-      {
-        painting: [...paintA, ...paintB],
-        visual: [...visA, ...visB],
-        digital,
-        "3d": art3d,
-        photo,
-        sculpture: sculp,
-      },
-      seenSet,
-      24
-    );
+    const buckets = {
+      painting: [...paintA, ...paintB],
+      visual: [...visA, ...visB],
+      digital,
+      "3d": art3d,
+      photo,
+      sculpture: sculp,
+    };
+    for (const item of Object.values(buckets).flat()) {
+      const artist = normalizeWorkText(item.artist);
+      const title = normalizeWorkText(item.title);
+      // Collection names and anonymous credits are not useful as a cross-museum identity.
+      const credited = artist && artist !== normalizeWorkText(item.source)
+        && !/^(?:unknown|anonymous|after|unidentified|3d artist)\b/.test(artist);
+      item.workKey = workKey(credited && title ? `${artist}|${title}` : item.id);
+    }
+    const items = buildCuratedSpread(buckets, seenSet, 24);
 
     return new Response(JSON.stringify({ items }), {
       status: 200,

@@ -1601,3 +1601,29 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
     --slide-width: min(62vw, calc(100dvh - 8px)) !important;
   }
 }
+
+.archive-feed-state {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  background: #000;
+  color: var(--lime);
+  text-align: center;
+  font-size: 12px;
+}
+
+.archive-feed-state button {
+  min-height: 44px;
+  margin-left: 8px;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.catalog-stage:has(.catalog-strip:empty) .catalog-pagination {
+  visibility: hidden;
+}

@@ -8,6 +8,7 @@ const video = document.querySelector('.opening video');
 if (new URLSearchParams(location.search).has('embed')) document.body.dataset.embed = '';
 const entry = document.querySelector('.catalog-entry');
 const strip = document.querySelector('#catalog-strip');
+const archiveFeedState = document.querySelector('#archive-feed-state');
 const focusVideo = document.createElement('video');
 focusVideo.className = 'catalog-focus-video';
 focusVideo.defaultMuted = focusVideo.muted = focusVideo.loop = focusVideo.playsInline = true;
@@ -118,7 +119,7 @@ async function ditherMuseumArtwork(url) {
 }
 
 const SEEN_STORAGE_KEY = 'ck_archive_seen';
-const MAX_SEEN_IDS = 400;
+const MAX_SEEN_IDS = 650;
 
 function readSeenIds() {
   try {
@@ -169,64 +170,47 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
     }
   }
   try {
-    const seenIds = readSeenIds();
-    const excludeParam = seenIds.slice(-240).join(',');
-    const query = excludeParam
-      ? `/api/history?exclude=${encodeURIComponent(excludeParam)}&t=${Date.now()}`
-      : `/api/history?t=${Date.now()}`;
-
-    let data = null;
     const reqTimeout = isOverviewArchive ? 12000 : 9000;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      if (gen !== archiveLoadGen) return;
+    const items = [];
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const seen = new Set(readSeenIds());
+      const encoded = [...seen].reverse().map(encodeURIComponent).join('%2C');
+      const exclude = encoded.length > 12000 ? encoded.slice(0, encoded.lastIndexOf('%2C', 12000)) : encoded;
+      const query = `/api/history?exclude=${exclude}&t=${Date.now()}`;
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), reqTimeout);
+      const timer = setTimeout(() => ctrl.abort(), reqTimeout);
       try {
         const res = await fetch(query, { cache: 'no-store', signal: ctrl.signal });
-        clearTimeout(t);
-        if (res.ok) {
-          data = await res.json();
-          if (Array.isArray(data?.items) && data.items.length) break;
+        if (!res.ok) continue;
+        const data = await res.json();
+        if (gen !== archiveLoadGen) return;
+        if (!Array.isArray(data?.items)) continue;
+        const batchSrcs = new Set();
+        const batchTitles = new Set();
+        const latestSeen = new Set(readSeenIds());
+        for (const item of data.items) {
+          const title = item?.title?.trim().toLowerCase();
+          if (!item?.src || !item.id || !title || latestSeen.has(item.id) || latestSeen.has(item.workKey)
+            || batchSrcs.has(item.src) || batchTitles.has(title)) continue;
+          latestSeen.add(item.id);
+          if (item.workKey) latestSeen.add(item.workKey);
+          batchSrcs.add(item.src);
+          batchTitles.add(title);
+          items.push(item);
+          if (items.length === 24) break;
         }
-      } catch {
-        clearTimeout(t);
+        if (items.length) break;
+      } catch {}
+      finally {
+        clearTimeout(timer);
       }
     }
     if (gen !== archiveLoadGen) return;
 
-    const rawItems = Array.isArray(data?.items) ? data.items : [];
-    // Strictly deduplicate incoming artworks by id, image src, and normalized title
-    const items = [];
-    const batchSeenIds = new Set();
-    const batchSeenSrcs = new Set();
-    const batchSeenTitles = new Set();
-    for (const item of rawItems) {
-      if (!item?.src) continue;
-      const idKey = item.id ? String(item.id) : '';
-      const srcKey = String(item.src);
-      const titleKey = (item.title || '').trim().toLowerCase().slice(0, 42);
-      if ((idKey && batchSeenIds.has(idKey)) || batchSeenSrcs.has(srcKey) || (titleKey && batchSeenTitles.has(titleKey))) {
-        continue;
-      }
-      if (idKey) batchSeenIds.add(idKey);
-      batchSeenSrcs.add(srcKey);
-      if (titleKey) batchSeenTitles.add(titleKey);
-      items.push(item);
-      if (items.length >= 24) break;
-    }
-
-    if (!items.length) {
-      if (!collections.history.length && document.body.dataset.scene === 'catalog' && collection === 'history') {
-        // Fallback so Archive is never a dead pitch-black screen if the live museum API is unreachable
-        selectCollection('world', 2);
-      }
-      markArchiveReady();
-      return;
-    }
-
     const loadedIds = [];
     const registerItem = (item, { limeUrl, colorUrl }) => {
-      if (item.id) loadedIds.push(String(item.id));
+      loadedIds.push(item.id);
+      if (item.workKey) loadedIds.push(item.workKey);
       localArt.add(limeUrl);
       localColor.set(limeUrl, colorUrl);
       if (item.src) localRawSrc.set(limeUrl, item.src);
@@ -277,8 +261,6 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
       if (fullBatch.length >= TARGET_CARDS) break;
     }
 
-    if (loadedIds.length) recordSeenIds(loadedIds);
-
     if (fullBatch.length) {
       const cards = buildCollectionCards('history', fullBatch);
       // Decode both layers before replacing the current strip, including on refresh.
@@ -295,6 +277,9 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
         localMeta.delete(src);
       }
       collections.history = fullBatch;
+      recordSeenIds(loadedIds);
+      archiveFeedState.dataset.empty = 'false';
+      archiveFeedState.hidden = true;
       if (document.body.dataset.scene === 'catalog' && collection === 'history') {
         renderCollection(cards);
         centerSlide(Math.min(2, fullBatch.length - 1), 'instant');
@@ -308,17 +293,24 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
           );
         }
       }
-    } else if (!collections.history.length && document.body.dataset.scene === 'catalog' && collection === 'history') {
-      selectCollection('world', 2);
+    } else {
+      archiveFeedState.dataset.empty = 'true';
+      archiveFeedState.hidden = collection !== 'history';
     }
-    markArchiveReady();
   } catch {
-    if (gen === archiveLoadGen) markArchiveReady();
+    if (gen === archiveLoadGen) {
+      archiveFeedState.dataset.empty = 'true';
+      archiveFeedState.hidden = collection !== 'history';
+    }
   } finally {
-    if (gen === archiveLoadGen) archiveLoading = false;
+    if (gen === archiveLoadGen) {
+      archiveLoading = false;
+      markArchiveReady();
+    }
   }
 }
 
+archiveFeedState.querySelector('button').addEventListener('click', () => loadFreshMuseumHistory({ isRefresh: true }));
 window.cirkularRefreshArchive = () => loadFreshMuseumHistory({ isRefresh: true });
 loadFreshMuseumHistory();
 const backLink = document.querySelector('.cirkular-back');
@@ -616,6 +608,7 @@ function inspect(itemIndex, direction = 0) {
 }
 function selectCollection(next, startIndex = 2) {
   collection = next;
+  archiveFeedState.hidden = next !== 'history' || archiveFeedState.dataset.empty !== 'true';
 
   document.querySelectorAll('button[data-collection]').forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.collection === next)));
   renderCollection();
