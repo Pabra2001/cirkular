@@ -67,6 +67,21 @@ test('TV searches additional parts of the catalog after a narrow first result', 
   assert.equal(channels.length, 12);
   assert.equal(new Set(channels.map(channel => channel.theme)).size, 12);
   assert.ok(channels.every(channel => !['lineup-film-0', 'lineup-film-1', 'lineup-film-4'].includes(channel.identifier)));
+
+  const selected = channels.slice(0, 8);
+  const continuation = new URL('https://cirkular.test/api/tv');
+  continuation.search = new URLSearchParams({
+    list: '1',
+    count: '4',
+    exclude: selected.flatMap(channel => [channel.identifier, channel.workKey]).join(','),
+    themes: selected.map(channel => channel.theme).join(','),
+    creators: [...selected.map(channel => channel.creatorKey),
+      ...channels.slice(8, 11).map(channel => channel.creatorKey)].join(','),
+  });
+  const more = await (await tv({ request: new Request(continuation) })).json();
+  assert.equal(more.channels.length, 4);
+  assert.ok(more.channels.every(channel => !selected.some(prior =>
+    prior.identifier === channel.identifier || prior.theme === channel.theme || prior.creatorKey === channel.creatorKey)));
 });
 
 test('TV source outage yields an empty lineup', async (t) => {

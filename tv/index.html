@@ -1647,6 +1647,7 @@
 
     const TV_SEEN_KEY = "ck_tv_seen_v1";
     const MAX_TV_SEEN = 540;
+    const LINEUP_SIZE = 12;
 
     function readTvSeenIds() {
       try {
@@ -1706,37 +1707,44 @@
       clearPlaybackWatch();
       statusEl.textContent = "TUNING LIVE ARCHIVE…";
       if (isRefresh && shellVisible && stationActive && !document.hidden) showTvLoader();
-      let gotLive = false;
+      const fresh = [];
+      const selectedIds = new Set();
+      const selectedThemes = new Set();
+      const selectedCreators = new Set();
       try {
-        for (let attempt = 0; attempt < 2; attempt++) {
+        for (let attempt = 0; attempt < (fresh.length ? 3 : 2) && fresh.length < LINEUP_SIZE; attempt += 1) {
           if (gen !== tvBootGen) return;
-          const seen = new Set(readTvSeenIds());
-          // Keep the newest exclusions within the request URL budget.
-          const encoded = [...seen].reverse().map(encodeURIComponent).join("%2C");
+          const seen = new Set([...readTvSeenIds(), ...selectedIds]);
+          // Keep recent history and the pending lineup inside the request budget.
+          const encoded = [...seen].reverse().slice(0, MAX_TV_SEEN).map(encodeURIComponent).join("%2C");
           const exclude = encoded.length > 12000 ? encoded.slice(0, encoded.lastIndexOf("%2C", 12000)) : encoded;
-          const baseUrl = `/api/tv?list=1&exclude=${exclude}&t=${Date.now()}`;
+          const params = new URLSearchParams({
+            list: "1",
+            count: String(LINEUP_SIZE - fresh.length),
+            themes: [...selectedThemes].join(","),
+            creators: [...selectedCreators].join(","),
+            t: String(Date.now()),
+          });
           const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), attempt === 0 ? 11000 : 9000);
+          const timer = setTimeout(() => ctrl.abort(), 11000);
           try {
-            const res = await fetch(baseUrl, { cache: "no-store", signal: ctrl.signal });
-            if (res.ok) {
-              const data = await res.json();
-              if (!Array.isArray(data.channels)) continue;
-              const latestSeen = new Set(readTvSeenIds());
-              const fresh = data.channels.filter((channel) => {
-                if (!channel?.identifier || latestSeen.has(channel.identifier) || latestSeen.has(channel.workKey)) return false;
-                latestSeen.add(channel.identifier);
-                if (channel.workKey) latestSeen.add(channel.workKey);
-                return true;
-              });
-              if (fresh.length) {
-                CHANNELS = fresh;
-                playedChannels.clear();
-                gotLive = true;
-                lastLiveLineupAt = Date.now();
-                recordTvSeenIds(fresh.flatMap((channel) => [channel.identifier, channel.workKey]));
-                break;
-              }
+            const res = await fetch(`/api/tv?${params}&exclude=${exclude}`, { cache: "no-store", signal: ctrl.signal });
+            if (!res.ok) continue;
+            const { channels } = await res.json();
+            if (!Array.isArray(channels)) continue;
+            const latestSeen = new Set(readTvSeenIds());
+            for (const channel of channels) {
+              if (!channel?.identifier || latestSeen.has(channel.identifier) || latestSeen.has(channel.workKey)
+                  || selectedIds.has(channel.identifier) || selectedIds.has(channel.workKey)
+                  || selectedThemes.has(channel.theme)
+                  || (channel.creatorKey && selectedCreators.has(channel.creatorKey))) continue;
+              const id = String(fresh.length + 1).padStart(2, "0");
+              fresh.push({ ...channel, id, label: channel.label.replace(/^CH\.\d+/, `CH.${id}`) });
+              selectedIds.add(channel.identifier);
+              if (channel.workKey) selectedIds.add(channel.workKey);
+              selectedThemes.add(channel.theme);
+              if (channel.creatorKey) selectedCreators.add(channel.creatorKey);
+              if (fresh.length === LINEUP_SIZE) break;
             }
           } catch {}
           finally {
@@ -1747,7 +1755,7 @@
         if (gen === tvBootGen) tvBooting = false;
       }
       if (gen !== tvBootGen) return;
-      if (!gotLive) {
+      if (!fresh.length) {
         hideTvLoader();
         statusEl.textContent = "NO NEW FILMS AVAILABLE · RETRYING…";
         clearTimeout(reconnectTimer);
@@ -1756,6 +1764,10 @@
         }, 20000);
         return;
       }
+      CHANNELS = fresh;
+      playedChannels.clear();
+      lastLiveLineupAt = Date.now();
+      recordTvSeenIds([...selectedIds]);
       const replayIntro = armReturnRoll();
       stopChannelIntro();
       failedChannels.clear();

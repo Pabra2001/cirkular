@@ -69,7 +69,7 @@ const BLOCK_RE = new RegExp([
   "character breakdown", "filmography:", "film analysis", "video essay", "trivia quiz"
 ].join("|"), "i");
 
-const BLOCK_TITLE_RE = /\b(?:tribute video|fan edit|supercut|season\s+\d+|excerpt|medley|remix|speed[ -]?paint|recites|set to song|soundtrack|character lore|backstory|full episode|prologue: a poem in images|ritual murder revisited)\b/i;
+const BLOCK_TITLE_RE = /\b(?:tribute video|fan edit|supercut|season\s+\d+|excerpt|medley|remix|speed[ -]?paint|recites|set to song|soundtrack|character lore|backstory|full episode|prologue: a poem in images|ritual murder revisited|lyric video|adult swim dreams)\b/i;
 
 function shuffle(arr) {
   const a = arr.slice();
@@ -377,6 +377,10 @@ export async function onRequestGet({ request }) {
 
   // 1. Fresh, deep, zero-junk avant-garde / cinema / video-art discovery
   if (url.searchParams.get("list") === "1") {
+    const requested = Number(url.searchParams.get("count"));
+    const target = Number.isInteger(requested) && requested >= 1 && requested <= 12 ? requested : 12;
+    const excludedThemes = new Set((url.searchParams.get("themes") || "").split(",").slice(0, 11));
+    const excludedCreators = new Set((url.searchParams.get("creators") || "").split(",").slice(0, 11));
     const excludeParam = url.searchParams.get("exclude") || "";
     const excludedIds = new Set(
       excludeParam
@@ -425,13 +429,16 @@ export async function onRequestGet({ request }) {
         for (const item of shuffle(batches.flat())) {
           if (excludedIds.has(item.id) || candidates.has(item.id)) continue;
           const theme = themeFor(item);
-          if (!theme) continue;
+          if (!theme || excludedThemes.has(theme)) continue;
           const key = filmWorkKey(item, true);
           if (excludedIds.has(key) || excludedIds.has(filmWorkKey(item))) continue;
-          candidates.set(item.id, { ...item, workKey: key, theme, creatorKey: normalizeWorkText(item.creator) });
+          const creator = normalizeWorkText(item.creator);
+          const creatorKey = creator ? workKey(creator) : "";
+          if (creatorKey && excludedCreators.has(creatorKey)) continue;
+          candidates.set(item.id, { ...item, workKey: key, theme, creatorKey });
           candidateThemes.add(theme);
         }
-        if (candidateThemes.size >= 24) break;
+        if (candidateThemes.size >= Math.max(6, target * 2)) break;
       }
 
       // Check at least one film per theme before spending spare checks on alternate uploads.
@@ -441,7 +448,7 @@ export async function onRequestGet({ request }) {
         if (firstByTheme.has(item.theme)) alternates.push(item);
         else firstByTheme.set(item.theme, item);
       }
-      const toResolve = [...firstByTheme.values(), ...alternates].slice(0, 36);
+      const toResolve = [...firstByTheme.values(), ...alternates].slice(0, Math.max(12, target * 3));
       const resolvedPool = await Promise.all(
         toResolve.map(async (item) => {
           const info = await resolveMp4Url(item.id);
@@ -460,7 +467,7 @@ export async function onRequestGet({ request }) {
         usedWorks.add(item.workKey);
         usedThemes.add(item.theme);
         if (item.creatorKey) usedCreators.add(item.creatorKey);
-        if (unique.length >= 12) break;
+        if (unique.length >= target) break;
       }
 
       channels = shuffle(unique).map((item, idx) => {
@@ -469,6 +476,7 @@ export async function onRequestGet({ request }) {
           id: num,
           identifier: item.id,
           workKey: item.workKey,
+          creatorKey: item.creatorKey,
           theme: item.theme,
           label: `CH.${num} / ${item.title}`,
           src: `/api/tv?id=${encodeURIComponent(item.id)}&file=${encodeURIComponent(item.file)}`
