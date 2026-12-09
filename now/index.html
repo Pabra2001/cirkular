@@ -105,6 +105,7 @@
     html.overview-embedded .now-loader { display: none !important; }
 
     .stage-wrap {
+      --map-detail-center: max(64px, 16.5%);
       position: relative;
       min-height: 0;
       overflow: hidden;
@@ -611,14 +612,14 @@
     }
     .close-detail-btn {
       position: absolute;
-      top: 14px;
+      bottom: calc(100% - 2 * var(--map-detail-center) + 14px);
       right: 26px;
       z-index: 8;
       display: inline-flex;
       align-items: center;
       gap: 6px;
       opacity: 0;
-      transform: translateY(-6px);
+      transform: translateY(6px);
       visibility: hidden;
       pointer-events: none;
       font: 600 10px/1 var(--mono);
@@ -646,7 +647,7 @@
       transition: top .44s cubic-bezier(.22, 1, .36, 1);
     }
     .now-shell.is-detail-open .map-zoom-ctrl {
-      top: 16.5%;
+      top: var(--map-detail-center);
     }
     .map-zoom-btn {
       width: 30px;
@@ -696,7 +697,7 @@
         box-shadow .44s cubic-bezier(.22, 1, .36, 1);
     }
     .now-shell.is-detail-open .lower-region {
-      height: clamp(390px, 67%, calc(100% - 172px));
+      height: max(0px, calc(100% - 2 * var(--map-detail-center)));
       border-top-color: var(--lime);
       background: var(--black);
       box-shadow: 0 -22px 54px rgba(0, 0, 0, .74);
@@ -3391,14 +3392,15 @@
       return w > 820 && !(h > w && w <= 1020);
     }
 
+    function desktopMapHeight(stageHeight) {
+      return detailOpen ? Math.min(stageHeight, Math.max(128, stageHeight * .33)) : stageHeight - 224;
+    }
+
     function computeTargetOffsetY() {
       const stageH = mapCanvas.parentElement?.getBoundingClientRect().height || 236;
       const popCenterBias = (hasUserFocused && !detailOpen) ? Math.round(Math.min(44, stageH * 0.175)) : 0;
       if (!isDesktopLayeredMode()) return popCenterBias;
-      const drawerH = detailOpen
-        ? Math.max(390, Math.min(stageH * 0.67, stageH - 172))
-        : 224;
-      return -drawerH / 2 + popCenterBias;
+      return (desktopMapHeight(stageH) - stageH) / 2 + popCenterBias;
     }
 
     function resizeMapCanvas() {
@@ -3555,9 +3557,7 @@
       // 3. True World-Locked Pin (GPU translate3d only — ZERO DOM reflows, NEVER dragged along bottom edge!)
       if (hasUserFocused && activeScreenPos && !isOverview) {
         const cw = W / dpr, ch = H / dpr;
-        const visibleBottom = isDesktopLayeredMode()
-          ? ch - (detailOpen ? Math.max(390, Math.min(ch * 0.67, ch - 172)) : 224)
-          : ch;
+        const visibleBottom = isDesktopLayeredMode() ? desktopMapHeight(ch) : ch;
         const px = activeScreenPos.px;
         const py = activeScreenPos.py;
         const inView = px >= -24 && px <= cw + 24 && py >= -24 && py <= visibleBottom + 10;
