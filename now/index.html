@@ -385,11 +385,16 @@
       text-transform: none;
     }
 
-    .map-zone-btn {
+    .map-zone-controls {
       position: absolute;
       top: 16px;
       left: 26px;
       z-index: 6;
+      display: grid;
+      justify-items: start;
+      gap: 4px;
+    }
+    .map-zone-btn {
       font: 500 10px/1 var(--mono);
       letter-spacing: .15em;
       text-transform: uppercase;
@@ -399,6 +404,16 @@
       transition: color .15s ease;
     }
     .map-zone-btn:hover { color: var(--lime); }
+    .map-search-status {
+      background: rgba(0, 0, 0, .8);
+      padding: 4px 7px 4px 0;
+      color: var(--lime);
+      font: 500 9.5px/1.25 var(--mono);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+    .map-search-status:empty { display: none; }
 
     .rail-locate-btn {
       font: 600 9.5px/1 var(--mono);
@@ -1314,7 +1329,8 @@
       }
       .now-shell.is-detail-open .lower-region { height: auto; }
       .top-bar { padding: env(safe-area-inset-top, 0px) 16px 0; }
-      .map-zone-btn { top: 10px; left: 14px; font-size: 9px; }
+      .map-zone-controls { top: 10px; left: 14px; }
+      .map-zone-btn { font-size: 9px; }
       .map-locate-btn { bottom: 10px; left: 14px; font-size: 8.5px; }
       .map-zoom-ctrl { right: 12px; top: 50%; }
       .now-shell.is-detail-open .map-zoom-ctrl { top: 50%; }
@@ -1573,7 +1589,8 @@
     html.app-embedded .now-shell.is-detail-open .detail-pager,
     html.app-embedded .now-shell.is-detail-open .post-actions { display: none; }
     html.app-embedded .now-shell.is-detail-open .m-detail-foot { display: grid; }
-    html.app-embedded .map-zone-btn { top: 8px; left: 12px; font-size: 8.5px; }
+    html.app-embedded .map-zone-controls { top: 8px; left: 12px; }
+    html.app-embedded .map-zone-btn { font-size: 8.5px; }
     html.app-embedded .map-locate-btn { bottom: 8px; left: 12px; font-size: 8.5px; }
     html.app-embedded .map-zoom-ctrl { right: 10px; }
     html.app-embedded .map-zoom-btn { width: 25px; height: 25px; font-size: 13px; }
@@ -2118,7 +2135,10 @@
           <span class="map-focus-stem" aria-hidden="true"></span>
           <button type="button" class="map-focus-dot" id="map-focus-dot" aria-label="Open selected event details"></button>
         </div>
-        <button type="button" class="map-zone-btn" id="zone-btn" title="Explore any city worldwide">BROOKLYN · NYC</button>
+        <div class="map-zone-controls">
+          <button type="button" class="map-zone-btn" id="zone-btn" title="Explore any city worldwide">BROOKLYN · NYC</button>
+          <p class="map-search-status" id="map-search-status" role="status"></p>
+        </div>
         <div class="map-zoom-ctrl" role="group" aria-label="Map zoom controls">
           <button type="button" class="map-zoom-btn" id="zoom-in-btn" aria-label="Zoom in" title="Zoom in">+</button>
           <button type="button" class="map-zoom-btn" id="zoom-out-btn" aria-label="Zoom out" title="Zoom out">−</button>
@@ -2521,7 +2541,7 @@
       return { ...ev, distanceFeet: feet, walkMin };
     }
 
-    function formatDistance(feet, units = currentZone.units) {
+    function formatDistance(feet, units = (mapAreaFeed?.zone || currentZone).units) {
       if (!Number.isFinite(feet)) return "";
       const f = feet;
       if (units === "metric") {
@@ -2535,6 +2555,7 @@
     function formatDistanceContext(feet) {
       const d = formatDistance(feet);
       if (!d) return "";
+      if (mapAreaFeed) return `${d} FROM MAP CENTER`;
       return localUserCoords ? `${d} AWAY` : `${d} FROM ${currentZone.shortLabel || currentZone.label}`;
     }
 
@@ -2570,6 +2591,7 @@
 
     let localUserCoords = null;
     let cfCenterCoords = null;
+    let mapAreaFeed = null;
 
     // Live camera vs smooth target camera (buttery glide on card/field click!)
     let mapCenter = [...currentZone.center];
@@ -2584,7 +2606,7 @@
     let activePinInView = true;
 
     function getReferenceCoords() {
-      return localUserCoords || cfCenterCoords || currentZone.center;
+      return mapAreaFeed?.center || localUserCoords || cfCenterCoords || currentZone.center;
     }
 
     function glideCameraTo(lat, lng, zoom = null) {
@@ -3674,7 +3696,7 @@
       if (ev.dayKey) return ev.dayKey;
       if (Number.isFinite(ev.startMs)) {
         try {
-          return new Date(ev.startMs).toLocaleDateString("en-CA", { timeZone: currentZone?.tz || "America/New_York" });
+          return new Date(ev.startMs).toLocaleDateString("en-CA", { timeZone: (mapAreaFeed?.zone || currentZone).tz || "America/New_York" });
         } catch {
           return new Date(ev.startMs).toISOString().slice(0, 10);
         }
@@ -3724,6 +3746,7 @@
 
     function selectAndGlide(ev, { rebuild = false, direction = 0 } = {}) {
       if (!ev) return;
+      cancelMapSearch();
       const changed = selectedId !== ev.id || !hasUserFocused;
       selectedId = ev.id;
       hasUserFocused = true;
@@ -3749,7 +3772,7 @@
     function toggleFreeOnly() {
       freeOnly = !freeOnly;
       filterEventsForHorizon();
-      if (visibleEvents[0]) {
+      if (visibleEvents[0] && !isSearchingMapArea()) {
         selectAndGlide(visibleEvents[0], { rebuild: true });
       } else {
         hasUserFocused = false;
@@ -3805,7 +3828,8 @@
       } else if (!visibleEvents.length) {
         const empty = document.createElement("div");
         empty.className = "rail-empty";
-        empty.innerHTML = `<span>NO PUBLIC ACTIVITY LISTED IN ${escapeText(currentZone.label)} YET</span><button type="button" id="rail-empty-post">+ POST FIRST ACTIVITY</button>`;
+        const place = mapAreaFeed ? "THIS MAP AREA" : escapeText(currentZone.label);
+        empty.innerHTML = `<span>NO PUBLIC ACTIVITY LISTED IN ${place} YET</span><button type="button" id="rail-empty-post">+ POST FIRST ACTIVITY</button>`;
         railColsEl.appendChild(empty);
         empty.querySelector("#rail-empty-post").addEventListener("click", openPostForm);
       } else {
@@ -3874,10 +3898,10 @@
         const msg = document.createElement("div");
         msg.className = "m-band";
         msg.style.padding = "20px 16px";
-        msg.textContent = `NO PUBLIC ACTIVITY IN ${currentZone.shortLabel || "AREA"} YET · TAP + POST`;
+        msg.textContent = `NO PUBLIC ACTIVITY IN ${mapAreaFeed ? "THIS MAP AREA" : currentZone.shortLabel || "AREA"} YET · TAP + POST`;
         mobileEventRowsEl.appendChild(msg);
       } else {
-        const tz = currentZone?.tz || "America/New_York";
+        const tz = (mapAreaFeed?.zone || currentZone).tz || "America/New_York";
         const hourInCity = new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz });
         const dayPeriodFor = (timestamp) => {
           const hour = Number(hourInCity.format(timestamp));
@@ -4114,6 +4138,7 @@
       targetOffsetY = computeTargetOffsetY();
       cameraAnimating = true;
       if (detailOpen) {
+        cancelMapSearch();
         const ev = getSelectedEvent();
         if (ev) {
           hasUserFocused = true;
@@ -4121,6 +4146,8 @@
           showEventDescription(ev);
           showSelectedFlyer(ev);
         }
+      } else if (searchAfterDetails) {
+        queueMapSearch();
       }
     }
 
@@ -4129,6 +4156,109 @@
     // -----------------------------------------------------------------------
     let dragState = null;
     let didDrag = false;
+    const mapSearchStatus = document.getElementById("map-search-status");
+    let mapSearchTimer = 0;
+    let mapSearchRequest = null;
+    let searchAfterDetails = false;
+    let feedGeneration = 0;
+
+    function isSearchingMapArea() {
+      return Boolean(mapAreaFeed || mapSearchTimer || mapSearchRequest);
+    }
+
+    function cancelMapSearch() {
+      clearTimeout(mapSearchTimer);
+      mapSearchTimer = 0;
+      mapSearchRequest?.abort();
+      mapSearchRequest = null;
+      searchAfterDetails = false;
+      if (mapSearchStatus.textContent === "Searching this area…") {
+        mapSearchStatus.textContent = mapAreaFeed ? "Showing this map area" : "";
+      }
+    }
+
+    function mapSearchView() {
+      const rect = mapCanvas.getBoundingClientRect();
+      const mapHeight = isDesktopLayeredMode()
+        ? document.getElementById("lower-region").getBoundingClientRect().top - rect.top
+        : rect.height;
+      if (!rect.width || mapHeight <= 0) return null;
+      const cx = lngToWorldX(mapCenter[1], mapZoom);
+      const cy = latToWorldY(mapCenter[0], mapZoom) - rect.height / 2 - mapOffsetY;
+      const [north, west] = worldToLatLng(cx - rect.width / 2, cy, mapZoom);
+      const [south, east] = worldToLatLng(cx + rect.width / 2, cy + mapHeight, mapZoom);
+      const [latitude, longitude] = worldToLatLng(cx, cy + mapHeight / 2, mapZoom);
+      const wrap = (lng) => ((lng + 180) % 360 + 360) % 360 - 180;
+      const cap = (lat) => Math.max(-85.05, Math.min(85.05, lat));
+      const center = [cap(latitude), wrap(longitude)];
+      const bounds = [cap(south), wrap(west), cap(north), wrap(east)];
+      // Round outbound search coordinates while keeping the precise camera position in memory.
+      const rounded = bounds.map((value, index) => ((index < 2 ? Math.floor : Math.ceil)(value * 100) / 100).toFixed(2));
+      const params = new URLSearchParams({ lat: center[0].toFixed(2), lng: center[1].toFixed(2), bounds: rounded.join(",") });
+      // Keep a previously chosen city outside the preset list while browsing its neighborhood.
+      if (!PRESET_ZONES[currentZone.id] && haversineMeters(...center, ...currentZone.center) < 45000) {
+        params.set("city", currentZone.shortLabel);
+        params.set("country", currentZone.country || "");
+        params.set("tz", currentZone.tz || "UTC");
+        const region = currentZone.label.split(" · ").at(-1);
+        if (region !== currentZone.country) params.set("region", region);
+      }
+      return { center, bounds, query: `/api/now?${params}` };
+    }
+
+    function showMapArea(feed, view) {
+      const [south, west, north, east] = view.bounds;
+      mapAreaFeed = { ...feed, center: view.center, query: view.query };
+      allZoneEvents = feed.events.filter(({ id, lat, lng }) => {
+        if (removedPosts.has(id) || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < south || lat > north) return false;
+        return west <= east ? lng >= west && lng <= east : lng >= west || lng <= east;
+      });
+      selectedId = null;
+      hasUserFocused = false;
+      mapSearchStatus.textContent = "Showing this map area";
+      renderUI();
+      railColsEl.scrollLeft = 0;
+      document.getElementById("mobile-list").scrollTop = 0;
+      drawOrganicMap(pulsePhase);
+    }
+
+    async function refreshMapArea(force) {
+      mapSearchTimer = 0;
+      if (document.hidden || !shellVisible || detailOpen || isOverview) return;
+      if (isLoading || dragState || cameraAnimating || Math.abs(dragVelX) > .25 || Math.abs(dragVelY) > .25) {
+        mapSearchTimer = setTimeout(() => refreshMapArea(force), 180);
+        return;
+      }
+      const view = mapSearchView();
+      if (!view) return;
+      if (!force && view.query === mapAreaFeed?.query) {
+        showMapArea(mapAreaFeed, view);
+        return;
+      }
+      const controller = new AbortController();
+      mapSearchRequest = controller;
+      mapSearchStatus.textContent = "Searching this area…";
+      try {
+        const response = await fetch(view.query, { signal: controller.signal });
+        if (!response.ok) throw new Error("Map search failed");
+        const data = await response.json();
+        if (mapSearchRequest === controller) showMapArea({ zone: data.zone, events: data.events || [] }, view);
+      } catch {
+        if (mapSearchRequest === controller) mapSearchStatus.textContent = "Could not update this area";
+      } finally {
+        if (mapSearchRequest === controller) mapSearchRequest = null;
+      }
+    }
+
+    function queueMapSearch(force = false) {
+      cancelMapSearch();
+      if (isOverview || !shellVisible || document.hidden) return;
+      if (detailOpen) {
+        searchAfterDetails = true;
+        return;
+      }
+      mapSearchTimer = setTimeout(() => refreshMapArea(force), 420);
+    }
 
     mapCanvas.addEventListener("pointerdown", (e) => {
       flyState = null;
@@ -4154,7 +4284,10 @@
       if (!dragState || e.pointerId !== dragState.id) return;
       const dx = e.clientX - dragState.startX;
       const dy = e.clientY - dragState.startY;
-      if (Math.hypot(dx, dy) > 4) didDrag = true;
+      if (!didDrag && Math.hypot(dx, dy) > 4) {
+        didDrag = true;
+        cancelMapSearch();
+      }
       if (!didDrag) return;
       const now = performance.now();
       const dt = Math.max(4, now - dragState.lastT);
@@ -4184,6 +4317,7 @@
       }
       requestVisibleTiles();
       drawOrganicMap(pulsePhase);
+      if (didDrag) queueMapSearch();
     };
     mapCanvas.addEventListener("pointerup", endDrag);
     mapCanvas.addEventListener("pointercancel", endDrag);
@@ -4197,6 +4331,7 @@
       targetZoom = Math.min(15.2, Math.max(10.8, (cameraAnimating ? targetZoom : mapZoom) + delta));
       cameraAnimating = true;
       requestVisibleTiles();
+      queueMapSearch();
     }, { passive: false });
 
     mapCanvas.addEventListener("click", (e) => {
@@ -4229,6 +4364,7 @@
       targetZoom = Math.min(15.4, (cameraAnimating ? targetZoom : mapZoom) + 0.85);
       cameraAnimating = true;
       requestTilesForPoint(mapCenter[0], mapCenter[1], targetZoom);
+      queueMapSearch();
     });
     document.getElementById("zoom-out-btn").addEventListener("click", (e) => {
       e.stopPropagation();
@@ -4237,6 +4373,7 @@
       targetZoom = Math.max(10.6, (cameraAnimating ? targetZoom : mapZoom) - 0.85);
       cameraAnimating = true;
       requestTilesForPoint(mapCenter[0], mapCenter[1], targetZoom);
+      queueMapSearch();
     });
 
     // Clicking the focused preview card OR the clear focal dot opens full details
@@ -4294,7 +4431,7 @@
           b.setAttribute("aria-pressed", String(b === btn))
         );
         filterEventsForHorizon();
-        if (visibleEvents[0]) {
+        if (visibleEvents[0] && !isSearchingMapArea()) {
           selectAndGlide(visibleEvents[0], { rebuild: true });
         } else {
           hasUserFocused = false;
@@ -4318,12 +4455,17 @@
 
     // Fetch live public activity (supports Any-City auto-detect via Cloudflare request.cf, preset zones, or local coords)
     async function loadLiveFeed(apiUrl = "/api/now", glide = false) {
+      const generation = ++feedGeneration;
+      cancelMapSearch();
+      mapAreaFeed = null;
+      mapSearchStatus.textContent = "";
       isLoading = true;
       renderUI();
       try {
         const res = await fetch(apiUrl);
         if (res.ok) {
           const data = await res.json();
+          if (generation !== feedGeneration) return;
           if (data.zone) {
             currentZone = data.zone;
             cfCenterCoords = Array.isArray(data.cfCenter) ? data.cfCenter : null;
@@ -4338,8 +4480,10 @@
           allZoneEvents = [...localPosts.filter((event) => !seen.has(event.id)).map(legacyPost), ...serverEvents];
         }
       } catch {
+        if (generation !== feedGeneration) return;
         allZoneEvents = readLocalPosts(currentZone.id).map(legacyPost);
       }
+      if (generation !== feedGeneration) return;
       isLoading = false;
       filterEventsForHorizon();
       // Always open focused on the #1 nearest activity so the map & preview are immediately alive
@@ -4914,9 +5058,12 @@
       if (shellVisible && !document.hidden && !isOverview) {
         lastFrameTime = performance.now();
         if (!rafId) rafId = requestAnimationFrame(tick);
-      } else if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
+      } else {
+        cancelMapSearch();
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
       }
     }
 
@@ -4938,12 +5085,12 @@
     document.addEventListener("visibilitychange", syncLoop);
     window.addEventListener("resize", resizeMapCanvas);
     window.cirkularCloseNowDetail = () => setDetailOpen(false);
-    window.cirkularRefreshNow = () => loadLiveFeed(
-      localUserCoords
+    window.cirkularRefreshNow = () => {
+      if (mapAreaFeed) return queueMapSearch(true);
+      return loadLiveFeed(localUserCoords
         ? `/api/now?lat=${localUserCoords[0].toFixed(2)}&lng=${localUserCoords[1].toFixed(2)}`
-        : `/api/now?zone=${encodeURIComponent(currentZone.id)}`,
-      false
-    );
+        : `/api/now?zone=${encodeURIComponent(currentZone.id)}`);
+    };
 
     // Boot (respect ?zone= or ?focus=<id> or #<id>, else auto-detect via Cloudflare request.cf)
     drawMacMicroPillBg();

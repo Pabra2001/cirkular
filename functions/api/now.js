@@ -231,6 +231,22 @@ function resolveZone(url, cf) {
   return { zone: PRESET_ZONES.brooklyn, cfCenter: null, autoDetected: false };
 }
 
+function readMapArea(url) {
+  const edges = url.searchParams.get("bounds").split(",");
+  const coordinates = [url.searchParams.get("lat"), url.searchParams.get("lng"), ...edges];
+  if (edges.length !== 4 || coordinates.some((value) => !value?.trim() || !Number.isFinite(Number(value)))) return null;
+  const [lat, lng, south, west, north, east] = coordinates.map(Number);
+  if (Math.abs(lat) > 85.06 || Math.abs(lng) > 180 || south < -85.06 || north > 85.06 ||
+      south >= north || Math.abs(west) > 180 || Math.abs(east) > 180 || west === east) return null;
+  return { center: [Math.round(lat * 100) / 100, Math.round(lng * 100) / 100], south, west, north, east };
+}
+
+function eventInMapArea(event, area) {
+  const { lat, lng } = event;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < area.south || lat > area.north) return false;
+  return area.west <= area.east ? lng >= area.west && lng <= area.east : lng >= area.west || lng <= area.east;
+}
+
 function decodeHtml(str) {
   return String(str || "")
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
@@ -1891,9 +1907,16 @@ export async function onRequestGet({ request, env }) {
     );
   }
 
-  const { zone, cfCenter, autoDetected } = resolveZone(url, request.cf);
+  const area = url.searchParams.has("bounds") ? readMapArea(url) : null;
+  if (url.searchParams.has("bounds") && !area) return json({ error: "Invalid map area." }, 400);
+  if (area) url.searchParams.delete("zone");
+  let { zone, cfCenter, autoDetected } = resolveZone(url, area ? null : request.cf);
+  // Area searches use the map's public coordinates. The visitor's network location is irrelevant here.
+  if (area && (!cfCenter || (!url.searchParams.get("city") && !PRESET_ZONES[zone.id]))) {
+    zone = { id: "map-area", label: "MAP AREA", shortLabel: "Map area", center: area.center, units: "metric", tz: "UTC" };
+  }
   const horizon = (url.searchParams.get("horizon") || "all").toLowerCase();
-  const refCenter = cfCenter || zone.center;
+  const refCenter = area?.center || cfCenter || zone.center;
 
   const [posted, live] = await Promise.all([
     readPostedEvents(env, zone),
@@ -1905,6 +1928,7 @@ export async function onRequestGet({ request, env }) {
   const seenTitles = new Set();
   const enrichedAll = [];
   for (const ev of [...posted, ...live]) {
+    if (area && !eventInMapArea(ev, area)) continue;
     const key = String(ev.title || "").toLowerCase().trim();
     if (!key || (!ev.userPosted && seenTitles.has(key))) continue;
     const description = ev.userPosted && /^Public cultural gathering shared on CIRKULAR\.now\.(?: Walk in and participate\.)?$/.test(ev.description)
@@ -1924,7 +1948,7 @@ export async function onRequestGet({ request, env }) {
         : extractThemes(`${ev.title || ""} ${ev.description || ""} ${ev.host || ""} ${ev.place || ""}`, ev.pillar),
     }, refCenter);
     // Discard mis-geocoded remote events (> 35 miles from city center)
-    if (!ev.userPosted && enriched.distanceFeet > 185000) continue;
+    if (!area && !ev.userPosted && enriched.distanceFeet > 185000) continue;
     seenTitles.add(key);
     enrichedAll.push(enriched);
   }
