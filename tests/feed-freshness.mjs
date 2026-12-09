@@ -38,6 +38,37 @@ test('TV excludes past films, including alternate uploads of the recurring title
   assert.deepEqual(second.channels, []);
 });
 
+test('TV searches additional parts of the catalog after a narrow first result', async (t) => {
+  const subjects = [
+    'mourning', 'deep listening', 'memory', 'censorship', 'colonialism', 'propaganda',
+    'friendship', 'rivalry', 'betrayal', 'silence', 'alienation', 'ecology', 'erosion',
+    'surveillance', 'displacement', 'spirituality', 'labor', 'metamorphosis',
+  ];
+  const fresh = subjects.map((subject, index) => ({
+    identifier: `lineup-film-${index}`,
+    title: `Screening ${index}`,
+    creator: `Director ${index}`,
+    subject,
+  }));
+  let searches = 0;
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const { pathname, searchParams } = new URL(url);
+    if (pathname === '/advancedsearch.php') {
+      searches += 1;
+      assert.ok(Number(searchParams.get('rows')) >= 100);
+      const docs = searches <= 3 ? fresh.slice(0, 4) : fresh;
+      return Response.json({ response: { docs } });
+    }
+    if (pathname === '/metadata/lineup-film-4/files') return Response.json({ result: [] });
+    return Response.json({ result: [{ name: 'film.mp4', size: '8000000' }] });
+  });
+  const { channels } = await (await tv(request('tv', ['lineup-film-0', 'lineup-film-1']))).json();
+  assert.ok(searches > 3);
+  assert.equal(channels.length, 12);
+  assert.equal(new Set(channels.map(channel => channel.theme)).size, 12);
+  assert.ok(channels.every(channel => !['lineup-film-0', 'lineup-film-1', 'lineup-film-4'].includes(channel.identifier)));
+});
+
 test('TV source outage yields an empty lineup', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('Upstream unavailable'); });
   const { channels } = await (await tv(request('tv', [rhythmus, meshes]))).json();
