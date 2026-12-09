@@ -62,24 +62,26 @@ test('TV searches additional parts of the catalog after a narrow first result', 
     if (pathname === '/metadata/lineup-film-4/files') return Response.json({ result: [] });
     return Response.json({ result: [{ name: 'film.mp4', size: '8000000' }] });
   });
-  const { channels } = await (await tv(request('tv', ['lineup-film-0', 'lineup-film-1']))).json();
+  const initial = new URL(request('tv', ['lineup-film-0', 'lineup-film-1']).request.url);
+  initial.searchParams.set('count', '14');
+  const { channels } = await (await tv({ request: new Request(initial) })).json();
   assert.ok(searches > 3);
-  assert.equal(channels.length, 12);
-  assert.equal(new Set(channels.map(channel => channel.theme)).size, 12);
+  assert.equal(channels.length, 14);
+  assert.equal(new Set(channels.map(channel => channel.theme)).size, 14);
+  assert.deepEqual(channels.slice(-2).map(channel => channel.id), ['13', '14']);
   assert.ok(channels.every(channel => !['lineup-film-0', 'lineup-film-1', 'lineup-film-4'].includes(channel.identifier)));
 
-  const selected = channels.slice(0, 8);
+  const selected = channels.slice(0, 13);
   const continuation = new URL('https://cirkular.test/api/tv');
   continuation.search = new URLSearchParams({
     list: '1',
-    count: '4',
-    exclude: selected.flatMap(channel => [channel.identifier, channel.workKey]).join(','),
+    count: '1',
+    exclude: selected.slice(0, 11).flatMap(channel => [channel.identifier, channel.workKey]).join(','),
     themes: selected.map(channel => channel.theme).join(','),
-    creators: [...selected.map(channel => channel.creatorKey),
-      ...channels.slice(8, 11).map(channel => channel.creatorKey)].join(','),
+    creators: selected.map(channel => channel.creatorKey).join(','),
   });
   const more = await (await tv({ request: new Request(continuation) })).json();
-  assert.equal(more.channels.length, 4);
+  assert.equal(more.channels.length, 1);
   assert.ok(more.channels.every(channel => !selected.some(prior =>
     prior.identifier === channel.identifier || prior.theme === channel.theme || prior.creatorKey === channel.creatorKey)));
 });
