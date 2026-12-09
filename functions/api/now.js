@@ -113,6 +113,7 @@ function haversineMeters(lat1, lng1, lat2, lng2) {
 }
 
 function enrichSpatial(ev, refCenter) {
+  if (ev.lat == null || ev.lng == null) return ev;
   const lat = Number(ev.lat);
   const lng = Number(ev.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return ev;
