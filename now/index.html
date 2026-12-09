@@ -111,7 +111,6 @@
       background: var(--black);
     }
 
-    /* Center the wordmark independently of the event-detail control. */
     .top-bar {
       position: relative;
       display: flex;
@@ -121,6 +120,24 @@
       background: var(--black);
       border-bottom: 1px solid var(--rule-strong);
       z-index: 20;
+    }
+    .back-link {
+      display: none;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      color: var(--lime);
+      text-decoration: none;
+      transition: transform .15s ease;
+    }
+    .back-link:hover { transform: translateX(-2px); }
+    @media (width > 820px) and (orientation: landscape), (width > 1020px) {
+      html:not(.app-embedded, .portfolio-embedded, .overview-embedded) .top-bar {
+        justify-content: space-between;
+      }
+      html:not(.app-embedded, .portfolio-embedded, .overview-embedded) .back-link {
+        display: inline-grid;
+      }
     }
     .mobile-close-btn {
       display: none;
@@ -2023,6 +2040,11 @@
 <body>
   <div class="now-shell" id="now-shell">
     <header class="top-bar">
+      <a class="back-link" href="../" aria-label="Back to CIRKULAR">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M21 12H4M11 5L4 12l7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/>
+        </svg>
+      </a>
       <span class="brand-lockup" role="img" aria-label="CIRKULAR.now">
         <span class="wordmark-mask" aria-hidden="true"></span>
         <span class="dot-wrap" aria-hidden="true"><span class="dot-suffix">.now</span><span class="live-dot"></span></span>
