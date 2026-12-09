@@ -612,7 +612,7 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" data-loading src="about:blank" data-src="/tv/?embed=app&rev=14-channel-lineup" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          <iframe class="pane" id="frame-tv" data-loading src="about:blank" data-src="/tv/?embed=app&rev=resume-film" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
           <iframe class="pane" id="frame-archive" data-loading src="about:blank" title="CIRKULAR Archive"></iframe>
           <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
           <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
@@ -796,9 +796,7 @@
             frameRadio.contentWindow?.cirkularRetune?.();
           }
         }
-        if (activeMode === "tv") {
-          frameTv.contentWindow?.cirkularRefreshTv?.();
-        } else if (activeMode === "archive" && archiveLoaded) {
+        if (activeMode === "archive" && archiveLoaded) {
           frameArchive.contentWindow?.cirkularRefreshArchive?.();
         } else if (activeMode === "wire" && wireLoaded) {
           frameWire.contentWindow?.cirkularRefreshWire?.();
@@ -838,7 +836,12 @@
         radioKeepAlive = false;
         frameRadio.contentWindow.cirkularSetActive?.(false, false, false);
       }
-      if (shellVisible) bootAppFramesIfAwake();
+      if (shellVisible) {
+        bootAppFramesIfAwake();
+        if (e.data.reenter && activeMode === "tv") {
+          frameTv.contentWindow?.cirkularRefreshTv?.({ replayIntro: true });
+        }
+      }
       syncStationAudio(!document.hidden);
     });
 
