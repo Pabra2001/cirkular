@@ -718,16 +718,16 @@
       color: rgb(var(--cirkular-green-rgb, 172 255 7) / .52);
     }
     .rail-cols {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      display: flex;
       min-height: 0;
       overflow-x: auto;
-      scrollbar-width: none;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: var(--rule-strong) var(--bg);
     }
-    .rail-cols::-webkit-scrollbar { display: none; }
 
     .rail-empty {
-      grid-column: 1 / -1;
+      flex: 1 0 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -745,6 +745,7 @@
     }
 
     .ev-col {
+      flex: 0 0 20%;
       text-align: left;
       padding: 18px 22px;
       border-right: 1px solid var(--rule-soft);
@@ -3684,6 +3685,16 @@
     const mobileLocateBtn = document.getElementById("m-locate-btn");
     mobileLocateBtn.addEventListener("click", triggerLocate);
 
+    railColsEl.addEventListener("wheel", (event) => {
+      if (event.ctrlKey || event.shiftKey || railColsEl.scrollWidth <= railColsEl.clientWidth) return;
+      const mode = event.deltaMode;
+      if (event.deltaX || !event.deltaY) return;
+      event.preventDefault();
+      const unit = mode === WheelEvent.DOM_DELTA_PAGE ? railColsEl.clientWidth
+        : mode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+      railColsEl.scrollLeft += event.deltaY * unit;
+    }, { passive: false });
+
     function renderUI() {
       filterEventsForHorizon();
       mobileLocateBtn.textContent = localUserCoords ? "⌖ LOCAL" : "⌖ NEAR ME";
@@ -3713,7 +3724,7 @@
           pendingFlyerDataUrl = null; pendingFlyerAspect = null; postModal.hidden = false;
         });
       } else {
-        for (const ev of visibleEvents.slice(0, 5)) {
+        for (const ev of visibleEvents) {
           const active = hasUserFocused && ev.id === selectedId;
           const urg = statusUrgencyRank(ev);
           const dotCls = urg === 0 ? "live" : urg <= 1 ? "" : urg === 2 ? "mid" : "far";
