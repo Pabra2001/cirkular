@@ -3889,24 +3889,24 @@
         element.hidden = !text;
       });
       show(ev.description || "");
-      if (!detailOpen || !ev.descriptionUrl) return;
+      if (!detailOpen || !ev.descriptionRef) return;
 
-      const url = ev.descriptionUrl;
-      if (!descriptionRequests.has(url)) {
-        const request = fetch(`/api/now?describe=${encodeURIComponent(url)}`)
+      const reference = ev.descriptionRef;
+      if (!descriptionRequests.has(reference)) {
+        const request = fetch(`/api/now?describe=${encodeURIComponent(reference)}`)
           .then(async (response) => {
             if (!response.ok) throw new Error("Source description unavailable");
             const data = await response.json();
             return typeof data.description === "string" ? data.description : "";
           })
           .catch(() => {
-            descriptionRequests.delete(url);
+            descriptionRequests.delete(reference);
             return "";
           });
-        descriptionRequests.set(url, request);
+        descriptionRequests.set(reference, request);
       }
-      descriptionRequests.get(url).then((description) => {
-        if (description && detailOpen && getSelectedEvent()?.descriptionUrl === url) show(description);
+      descriptionRequests.get(reference).then((description) => {
+        if (description && detailOpen && getSelectedEvent()?.descriptionRef === reference) show(description);
       });
     }
     function renderSelectedEvent(direction = 0) {

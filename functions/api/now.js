@@ -1631,21 +1631,22 @@ function lumaDescriptionText(node) {
   return node.content.map(lumaDescriptionText).join(node.type === "doc" ? "\n\n" : "");
 }
 
-async function handleEventDescription(rawUrl) {
-  const url = eventPageUrl(rawUrl);
-  if (!url) return json({ description: "" }, 400);
+async function handleEventDescription(reference) {
+  const lumaId = /^evt-[\da-z]{4,40}$/i.test(reference) ? reference : null;
+  const url = lumaId ? null : eventPageUrl(reference);
+  if (!lumaId && !url) return json({ description: "" }, 400);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const key = new Request(`https://cirkular-now-cache.internal/description/v1/${encodeURIComponent(url.href)}`);
+  const key = new Request(`https://cirkular-now-cache.internal/description/v1/${encodeURIComponent(lumaId || url.href)}`);
   try {
     const cached = await cache?.match(key);
     if (cached) return cached;
   } catch {}
 
   try {
-    const isLuma = url.hostname === "luma.com" || url.hostname === "lu.ma";
-    const isRa = url.hostname === "ra.co";
-    const upstream = isLuma
-      ? `https://api.lu.ma/url?url=${encodeURIComponent(url.pathname.split("/")[1])}`
+    const isLuma = Boolean(lumaId || url.hostname === "luma.com" || url.hostname === "lu.ma");
+    const isRa = url?.hostname === "ra.co";
+    const upstream = lumaId ? `https://api.lu.ma/event/get?event_api_id=${lumaId}`
+      : isLuma ? `https://api.lu.ma/url?url=${encodeURIComponent(url.pathname.split("/")[1])}`
       : isRa ? "https://ra.co/graphql" : url.href;
     const res = await fetch(upstream, {
       signal: AbortSignal.timeout(4500),
@@ -1663,7 +1664,8 @@ async function handleEventDescription(rawUrl) {
     if (!res.ok) return json({ description: "" }, 502);
     let description;
     if (isLuma) {
-      const data = (await res.json())?.data;
+      const payload = await res.json();
+      const data = lumaId ? payload : payload?.data;
       description = eventDescription(lumaDescriptionText(data?.description_mirror), String(data?.event?.name || ""));
     } else if (isRa) {
       const event = (await res.json())?.data?.event;
@@ -1849,8 +1851,8 @@ export async function onRequestGet({ request, env }) {
   if (citiesQ !== null) return handleCitySearch(citiesQ);
   const extractUrl = url.searchParams.get("extract");
   if (extractUrl) return handleLinkExtract(extractUrl);
-  const descriptionUrl = url.searchParams.get("describe");
-  if (descriptionUrl) return handleEventDescription(descriptionUrl);
+  const descriptionRef = url.searchParams.get("describe");
+  if (descriptionRef) return handleEventDescription(descriptionRef);
   const ctxTitle = url.searchParams.get("context");
   if (ctxTitle) {
     return handleCulturalContext(
@@ -1881,11 +1883,14 @@ export async function onRequestGet({ request, env }) {
       ? ""
       : ev.description;
     const hasAuthoredDescription = Boolean(description && (ev.userPosted || ev.sourceName === "RESIDENT ADVISOR"));
+    const sourceRef = ev.sourceName === "LUMA" && ev.id?.startsWith("luma-evt-")
+      ? ev.id.slice("luma-".length)
+      : eventPageUrl(ev.sourceUrl)?.href;
     const enriched = enrichSpatial({
       ...ev,
       zone: zone.id,
       description,
-      descriptionUrl: hasAuthoredDescription ? null : (eventPageUrl(ev.sourceUrl)?.href || null),
+      descriptionRef: hasAuthoredDescription ? null : (sourceRef || null),
       themes: Array.isArray(ev.themes) && ev.themes.length
         ? ev.themes
         : extractThemes(`${ev.title || ""} ${ev.description || ""} ${ev.host || ""} ${ev.place || ""}`, ev.pillar),
