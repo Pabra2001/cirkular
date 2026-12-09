@@ -1113,6 +1113,19 @@
     .now-shell.is-detail-open .seg { display: none; }
     .now-shell.is-detail-open .detail-pager { display: inline-flex; }
 
+    .post-actions {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .post-actions .delete-post {
+      display: none;
+      align-self: center;
+      margin: 0;
+      padding: 7px 0;
+    }
+    .now-shell.is-detail-open .post-actions .delete-post { display: block; }
+
     .post-pill {
       padding: 7px 14px;
       border-radius: 99px;
@@ -1476,7 +1489,7 @@
       /* Mobile detail footer CTA */
       .now-shell.is-detail-open .foot-bar { padding: 8px 14px calc(8px + var(--now-safe-bottom, 0px)); background: var(--bg); }
       .now-shell.is-detail-open .detail-pager,
-      .now-shell.is-detail-open .post-pill { display: none; }
+      .now-shell.is-detail-open .post-actions { display: none; }
       .now-shell.is-detail-open .m-detail-foot { display: grid; }
       .m-cta {
         padding: 11px 14px;
@@ -1558,7 +1571,7 @@
       pointer-events: auto;
     }
     html.app-embedded .now-shell.is-detail-open .detail-pager,
-    html.app-embedded .now-shell.is-detail-open .post-pill { display: none; }
+    html.app-embedded .now-shell.is-detail-open .post-actions { display: none; }
     html.app-embedded .now-shell.is-detail-open .m-detail-foot { display: grid; }
     html.app-embedded .map-zone-btn { top: 8px; left: 12px; font-size: 8.5px; }
     html.app-embedded .map-locate-btn { bottom: 8px; left: 12px; font-size: 8.5px; }
@@ -2173,7 +2186,6 @@
                 <a class="btn-outline" id="ac-dir-btn" href="#" target="_blank" rel="noopener noreferrer">DIRECTIONS</a>
                 <button type="button" class="btn-outline" id="ac-share-btn">SHARE</button>
               </div>
-              <button type="button" class="delete-post" data-delete-post hidden>Delete post</button>
             </div>
             <div class="action-foot" id="ac-foot"></div>
           </div>
@@ -2240,7 +2252,10 @@
         <span style="opacity:.38">|</span>
         <button type="button" id="btn-next-event">NEXT EVENT</button>
       </div>
-      <button type="button" class="post-pill" id="btn-open-post">+ POST</button>
+      <div class="post-actions">
+        <button type="button" class="delete-post" data-delete-post hidden>Delete post</button>
+        <button type="button" class="post-pill" id="btn-open-post">+ POST</button>
+      </div>
 
       <div class="m-detail-foot">
         <a class="m-cta" id="m-cta-btn" href="#" target="_blank" rel="noopener noreferrer">GET TICKETS</a>
