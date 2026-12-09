@@ -1,8 +1,11 @@
 {
   "name": "cirkular",
   "compatibility_date": "2026-11-26",
-  "pages_build_output_dir": "."
-  // Optional Cloudflare KV namespace binding for multi-visitor CIRKULAR.now (+ POST) persistence.
-  // Bind `NOW_EVENTS` in Cloudflare Pages -> Settings -> Bindings -> KV Namespace, or uncomment with your real namespace ID:
-  // ,"kv_namespaces": [{ "binding": "NOW_EVENTS", "id": "<YOUR_KV_NAMESPACE_ID>" }]
+  "pages_build_output_dir": ".",
+  "kv_namespaces": [{ "binding": "NOW_EVENTS", "id": "e3f6c184c13a4332863389237e8eb0e2" }],
+  "env": {
+    "preview": {
+      "kv_namespaces": [{ "binding": "NOW_EVENTS", "id": "260bc54d6db34c4bae6e5ba460393117" }]
+    }
+  }
 }

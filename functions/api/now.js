@@ -15,7 +15,7 @@
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
@@ -385,20 +385,17 @@ function classifyRealTime(startMs, endMs, nowMs, tz = "America/New_York") {
   }
 
   const diffMin = Math.round((startMs - nowMs) / 60000);
-  if (diffMin > 0 && diffMin <= 60) {
-    return { horizon: "now", statusLabel: `IN ${diffMin} MIN`, urgency: 1 };
-  }
-  if (diffMin > 60 && diffMin <= 240) {
-    const hrs = Math.round(diffMin / 60);
-    return { horizon: "now", statusLabel: hrs === 1 ? "IN 1 HR" : `IN ${hrs} HRS`, urgency: 1 };
-  }
-
   const clk = formatClock(startMs, tz);
   const todayStr = localDayKey(nowMs, tz);
   const startDayStr = localDayKey(startMs, tz);
   const wk = formatWeekday(startMs, tz);
 
   if (startDayStr === todayStr) {
+    if (diffMin > 0 && diffMin <= 60) return { horizon: "now", statusLabel: `IN ${diffMin} MIN`, urgency: 1, dayKey: startDayStr };
+    if (diffMin > 60 && diffMin <= 240) {
+      const hours = Math.round(diffMin / 60);
+      return { horizon: "now", statusLabel: hours === 1 ? "IN 1 HR" : `IN ${hours} HRS`, urgency: 1, dayKey: startDayStr };
+    }
     return { horizon: "now", statusLabel: clk ? `TODAY · ${clk}` : "TODAY", urgency: 2, dayKey: startDayStr };
   }
   const dayDiff = Math.round((Date.parse(`${startDayStr}T12:00:00Z`) - Date.parse(`${todayStr}T12:00:00Z`)) / 86400000);
@@ -1475,13 +1472,40 @@ async function handleImageProxy(imgParam) {
   }
 }
 
-async function readPostedEvents(env, cityKey) {
+const POST_ID_PATTERN = /^post-\d{13}-[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+const POST_SECRET_PATTERN = /^[a-f\d]{64}$/i;
+
+function postedEventPrefix(zoneID) {
+  return `event:${zoneID}:`;
+}
+
+async function hashPostSecret(secret) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret));
+  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function communityEventAt(event, now, timezone) {
+  if (!Number.isFinite(event.endMs)) {
+    return { ...event, lat: null, lng: null, distanceFeet: null, startMs: null, urgency: 3, statusLabel: "TIME UNCONFIRMED" };
+  }
+  const timing = classifyRealTime(event.startMs, event.endMs, now, timezone);
+  return { ...event, ...timing, dayKey: timing.dayKey || localDayKey(event.startMs, timezone) };
+}
+
+async function readPostedEvents(env, zone) {
   if (!env?.NOW_EVENTS) return [];
   try {
-    const raw = await env.NOW_EVENTS.get(`city:${cityKey}`, "json");
-    if (!Array.isArray(raw)) return [];
+    const store = env.NOW_EVENTS;
+    const [legacy, latest] = await Promise.all([
+      store.get(`city:${zone.id}`, "json"),
+      store.list({ prefix: postedEventPrefix(zone.id), limit: 100 }),
+    ]);
+    const names = latest.keys.map(({ name }) => name);
+    const records = names.length ? await store.get(names, "json") : new Map();
     const now = Date.now();
-    return raw.filter((ev) => !ev.expiresAt || ev.expiresAt > now);
+    return [...Array.from(records.values(), (record) => record?.event), ...(Array.isArray(legacy) ? legacy : [])]
+      .filter((event) => event && (!event.expiresAt || event.expiresAt > now))
+      .map((event) => communityEventAt(event, now, zone.tz));
   } catch {
     return [];
   }
@@ -1715,6 +1739,7 @@ async function handleLinkExtract(rawUrl) {
         : [loc?.name, loc?.address?.streetAddress, loc?.address?.addressLocality].filter(Boolean).join(", ")
     ).slice(0, 90);
     const startRaw = ldEv?.startDate ? Date.parse(ldEv.startDate) : NaN;
+    const endRaw = ldEv?.endDate ? Date.parse(ldEv.endDate) : NaN;
     const win = Number.isFinite(startRaw) ? formatDateAndTime(startRaw, "America/New_York") : "";
     const rawImg = sanitizeHttpUrl(
       (typeof ldEv?.image === "string" ? ldEv.image : ldEv?.image?.[0]) || decodeHtml(meta("og:image"))
@@ -1728,6 +1753,8 @@ async function handleLinkExtract(rawUrl) {
       title,
       place,
       window: win,
+      startAt: Number.isFinite(startRaw) ? startRaw : null,
+      endAt: Number.isFinite(endRaw) ? endRaw : null,
       description: desc,
       entryNote: isFree ? "FREE" : "",
       pillar,
@@ -1868,7 +1895,7 @@ export async function onRequestGet({ request, env }) {
   const refCenter = cfCenter || zone.center;
 
   const [posted, live] = await Promise.all([
-    readPostedEvents(env, zone.id),
+    readPostedEvents(env, zone),
     getCachedLiveFeeds(zone, refCenter, env),
   ]);
 
@@ -1878,7 +1905,7 @@ export async function onRequestGet({ request, env }) {
   const enrichedAll = [];
   for (const ev of [...posted, ...live]) {
     const key = String(ev.title || "").toLowerCase().trim();
-    if (!key || seenTitles.has(key)) continue;
+    if (!key || (!ev.userPosted && seenTitles.has(key))) continue;
     const description = ev.userPosted && /^Public cultural gathering shared on CIRKULAR\.now\.(?: Walk in and participate\.)?$/.test(ev.description)
       ? ""
       : ev.description;
@@ -1946,6 +1973,68 @@ export async function onRequestGet({ request, env }) {
   });
 }
 
+async function findPostPlaces(rawQuery, zone) {
+  const query = typeof rawQuery === "string" ? rawQuery.trim().slice(0, 150) : "";
+  if (query.length < 4) return [];
+  const [latitude, longitude] = zone.center;
+  const fromNYC = haversineMeters(latitude, longitude, 40.71, -74.0) < 50000;
+  const lookup = async (url, nyc) => {
+    const res = await fetch(url, { signal: AbortSignal.timeout(3800), headers: { Accept: "application/json", "User-Agent": CIRKULAR_UA } });
+    if (!res.ok) throw new Error("Address provider unavailable");
+    const { features = [] } = await res.json();
+    const places = [];
+    const seen = new Set();
+    for (const feature of features) {
+      const p = feature.properties || {};
+      const [lng, lat] = feature.geometry?.coordinates || [];
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || haversineMeters(latitude, longitude, lat, lng) > 50000) continue;
+      if (!p.housenumber && (nyc ? p.layer !== "venue" || p.accuracy !== "point"
+        : !["amenity", "leisure", "tourism", "shop", "building", "office", "railway"].includes(p.osm_key))) continue;
+      const street = [p.housenumber, p.street].filter(Boolean).join(" ");
+      const localName = nyc ? (p.name || street).toLowerCase().replace(/(^|[\s-])([a-z])/g, (_, prefix, ch) => prefix + ch.toUpperCase())
+        .replace(/^(\d+)([a-z])\b/, (_, number, suffix) => number + suffix.toUpperCase()) : (p.name || street);
+      const city = nyc ? (p.borough || p.locality) : (p.district || p.city || p.locality || p.county);
+      const address = [localName, nyc || street === localName ? "" : street, city, nyc ? p.region_a : p.state, p.postalcode || p.postcode, p.country]
+        .filter(Boolean).join(", ");
+      const id = nyc ? p.gid : `${p.osm_type}:${p.osm_id}`;
+      if (!localName || !id || seen.has(address.toLowerCase())) continue;
+      seen.add(address.toLowerCase());
+      places.push({ id, name: localName, address, lat, lng });
+      if (places.length === 5) break;
+    }
+    return places;
+  };
+  if (fromNYC) {
+    const params = new URLSearchParams({ text: query, size: "7", "focus.point.lat": latitude, "focus.point.lon": longitude });
+    const local = await lookup(`https://geosearch.planninglabs.nyc/v2/autocomplete?${params}`, true).catch(() => []);
+    if (local.length) return local;
+  }
+  const params = new URLSearchParams({ q: query, limit: "8", lat: latitude, lon: longitude });
+  return lookup(`https://photon.komoot.io/api/?${params}`, false);
+}
+
+function nextPostDate(date) {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+}
+
+function postLocalInstant(date, time, timezone) {
+  if (typeof date !== "string" || typeof time !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return NaN;
+  const wall = `${date}T${time}`;
+  const nominal = Date.parse(`${wall}:00Z`);
+  if (!Number.isFinite(nominal) || new Date(nominal).toISOString().slice(0, 16) !== wall) return NaN;
+  const formatter = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  });
+  const asLocal = (instant) => formatter.format(instant).replace(" ", "T");
+  // Check both sides of the date so skipped DST times are rejected and repeated times use the earlier occurrence.
+  const candidates = [-86400000, 0, 86400000].map((offset) => {
+    const probe = nominal + offset;
+    return nominal - (Date.parse(`${asLocal(probe)}:00Z`) - probe);
+  }).filter((candidate) => Number.isFinite(candidate) && asLocal(candidate) === wall);
+  return candidates.length ? Math.min(...candidates) : NaN;
+}
+
 export async function onRequestPost({ request, env }) {
   let body;
   try {
@@ -1954,47 +2043,70 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Invalid JSON payload" }, 400);
   }
 
-  const title = String(body.title || "").trim().slice(0, 90);
-  const place = String(body.place || "").trim().slice(0, 90);
-  if (!title || !place) {
-    return json({ error: "Title and place are required." }, 400);
+  if (!body || typeof body !== "object") return json({ error: "Invalid post." }, 400);
+  const { zone } = resolveZone(new URL(request.url), request.cf);
+  if (body.action === "find-address") {
+    try { return json({ places: await findPostPlaces(body.query, zone) }); }
+    catch { return json({ error: "Address search is temporarily unavailable. Try again." }, 503); }
   }
 
-  const zoneId = slugifyCity(body.zone || "brooklyn");
-  const preset = PRESET_ZONES[zoneId];
-  const fallbackCenter = preset ? preset.center : [40.6950, -73.9780];
-  const horizon = ["now", "soon", "later"].includes(body.horizon) ? body.horizon : "now";
+  const store = env?.NOW_EVENTS;
+  if (!store) return json({ error: "Public posting is temporarily unavailable." }, 503);
+  const title = String(body.title || "").trim().slice(0, 90);
+  if (!title || !POST_ID_PATTERN.test(body.id || "") || !POST_SECRET_PATTERN.test(body.postKey || "")) {
+    return json({ error: "Enter an event title and reload the posting form if needed." }, 400);
+  }
+  const storageKey = postedEventPrefix(zone.id) + body.id;
+  const keyHash = await hashPostSecret(body.postKey);
+  const previous = await store.get(storageKey, "json").catch(() => null);
+  if (previous?.event && previous.keyHash === keyHash) return json({ ok: true, event: previous.event });
+  if (previous) return json({ error: "This posting attempt is no longer available. Reopen the form to start again." }, 409);
+
+  let startMs;
+  let endMs;
+  try {
+    startMs = postLocalInstant(body.date, body.startTime, zone.tz);
+    const endDate = body.endTime < body.startTime ? nextPostDate(body.date) : body.date;
+    endMs = body.endTime ? postLocalInstant(endDate, body.endTime, zone.tz) : startMs + 2 * 3600000;
+  } catch {}
+  const nowMs = Date.now();
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs || endMs <= nowMs) {
+    return json({ error: "Choose a valid date and time that ends in the future." }, 400);
+  }
+  let location;
+  try {
+    location = (await findPostPlaces(body.addressQuery, zone)).find((option) => option.id === body.addressId);
+  } catch {
+    return json({ error: "Could not confirm the address. Try again." }, 503);
+  }
+  if (!location) return json({ error: "Choose a verified address from the search results." }, 400);
+  const { address: place, name: shortPlace, lat, lng } = location;
+  const timing = classifyRealTime(startMs, endMs, nowMs, zone.tz);
+  const start = formatDateAndTime(startMs, zone.tz);
+  const end = localDayKey(startMs, zone.tz) === localDayKey(endMs, zone.tz)
+    ? formatClock(endMs, zone.tz) : formatDateAndTime(endMs, zone.tz);
   const ticketUrl = sanitizeHttpUrl(body.ticketUrl);
   const entryNote = String(body.entryNote || "").trim().slice(0, 42);
   const isFree = !entryNote || /^free/i.test(entryNote) || /^\$?0\b/.test(entryNote);
-  const nowMs = Date.now();
-  const ttlHours = horizon === "now" ? 6 : horizon === "soon" ? 12 : 24;
-
-  const rawLat = Number(body.lat);
-  const rawLng = Number(body.lng);
-  const lat = Number.isFinite(rawLat) && rawLat >= -85 && rawLat <= 85 ? rawLat : fallbackCenter[0];
-  const lng = Number.isFinite(rawLng) && rawLng >= -180 && rawLng <= 180 ? rawLng : fallbackCenter[1];
-
   const baseEvent = {
-    id: `post-${nowMs.toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-    zone: zoneId,
-    horizon,
-    urgency: horizon === "now" ? 0 : horizon === "soon" ? 3 : 5,
-    startMs: nowMs,
+    id: body.id,
+    zone: zone.id,
+    ...timing,
+    dayKey: localDayKey(startMs, zone.tz),
+    startMs,
+    endMs,
     title,
     shortTitle: truncate(title, 26),
     host: String(body.host || "Community Host").trim().slice(0, 60),
     pillar: String(body.pillar || "COMMUNITY").trim().toUpperCase().slice(0, 24),
     place,
-    shortPlace: truncate(place, 34),
-    window: String(
-      body.window || (horizon === "now" ? "Open now" : horizon === "soon" ? "Starts soon" : "Upcoming")
-    ).trim().slice(0, 60),
-    shortWindow: horizon === "now" ? "OPEN NOW" : horizon === "soon" ? "SOON" : "UPCOMING",
-    statusLabel: horizon === "now" ? "LIVE NOW" : horizon === "soon" ? "SOON" : "UPCOMING",
+    shortPlace: truncate(shortPlace, 34),
+    window: `${start} — ${end}`,
+    shortWindow: start,
+    addressVerified: true,
     lat,
     lng,
-    intensity: horizon === "now" ? 0.94 : horizon === "soon" ? 0.72 : 0.56,
+    intensity: timing.urgency === 0 ? 0.94 : timing.horizon === "now" ? 0.78 : 0.56,
     isFree,
     priceLabel: entryNote || (ticketUrl ? "TICKETS · EXTERNAL LINK" : "FREE · OPEN DOOR"),
     shortEntry: entryNote ? truncate(entryNote, 12) : ticketUrl ? "TICKETS" : "FREE",
@@ -2019,19 +2131,39 @@ export async function onRequestPost({ request, env }) {
         ? body.flyerDataUrl
         : null,
     sourceName: "COMMUNITY POST",
-    expiresAt: nowMs + ttlHours * 3600 * 1000,
+    expiresAt: endMs,
     userPosted: true,
   };
 
-  const event = enrichSpatial(baseEvent, [lat, lng]);
-
-  if (env?.NOW_EVENTS) {
-    try {
-      const existing = await readPostedEvents(env, zoneId);
-      const next = [event, ...existing].slice(0, 50);
-      await env.NOW_EVENTS.put(`city:${zoneId}`, JSON.stringify(next), { expirationTtl: 86400 });
-    } catch {}
+  try {
+    await store.put(storageKey, JSON.stringify({ event: baseEvent, keyHash }), {
+      expiration: Math.ceil(Math.max(endMs, nowMs + 120000) / 1000),
+    });
+  } catch {
+    return json({ error: "Could not publish the event. Your draft is still here; try again." }, 503);
   }
+  return json({ ok: true, event: baseEvent }, 201);
+}
 
-  return json({ ok: true, persisted: Boolean(env?.NOW_EVENTS), event }, 201);
+export async function onRequestDelete({ request, env }) {
+  const { id, zone, postKey } = await request.json().catch(() => ({})) || {};
+  if (!POST_ID_PATTERN.test(id || "") || !POST_SECRET_PATTERN.test(postKey || "") ||
+      typeof zone !== "string" || !zone || zone !== slugifyCity(zone)) {
+    return json({ error: "This browser does not have the deletion key for that post." }, 403);
+  }
+  if (!env?.NOW_EVENTS) return json({ error: "Public posting is temporarily unavailable." }, 503);
+  try {
+    const key = postedEventPrefix(zone) + id;
+    const record = await env.NOW_EVENTS.get(key, "json");
+    if (!record) return json({ ok: true });
+    const candidate = await hashPostSecret(postKey);
+    const expected = record.keyHash || "";
+    let different = expected.length ^ candidate.length;
+    for (let i = 0; i < candidate.length; i++) different |= (expected.charCodeAt(i) || 0) ^ candidate.charCodeAt(i);
+    if (different) return json({ error: "This browser does not have the deletion key for that post." }, 403);
+    await env.NOW_EVENTS.delete(key);
+    return json({ ok: true });
+  } catch {
+    return json({ error: "Could not delete the post. Try again." }, 503);
+  }
 }
