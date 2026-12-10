@@ -16,7 +16,7 @@ function request(feed, exclude = []) {
 
 const publicDomain = 'https://creativecommons.org/licenses/publicdomain/';
 function licensed(doc, collection = 'prelinger') {
-  return { collection, licenseurl: publicDomain, ...doc };
+  return { collection, licenseurl: publicDomain, description: "A documentary", ...doc };
 }
 
 function mockFilms(t, lookup, badVideo = new Set()) {
@@ -46,6 +46,7 @@ test('TV gates discovery by collection, rights, history, and actual playback', a
     licensed({ identifier: 'fixture-rhythmus2', title: 'Hans Richter — Rhythmus XXI', subject: 'attention' }),
     licensed({ identifier: 'fixture-meshes2', title: 'Meshes of the Afternoon (1943)', subject: 'mourning' }),
     licensed({ identifier: 'fixture-missing-rights', title: 'Lost Glass', subject: 'memory', licenseurl: undefined }),
+    licensed({ identifier: 'fixture-duplicate', title: 'Counterlight Blender Open Movie 804p', subject: 'listening' }),
     licensed({ identifier: 'fixture-poster', title: 'Wrong Collection', subject: 'dissent' }, 'opensource_movies'),
     licensed({ identifier: 'fixture-seder', title: 'Seder Masochism', subject: 'identity', licenseurl: 'https://creativecommons.org/publicdomain/zero/1.0/' }, 'open-film-trust'),
     licensed({ identifier: 'fixture-noncommercial', title: 'Conditional Film', subject: 'identity', licenseurl: 'https://creativecommons.org/licenses/by-nc/4.0/' }, 'open-film-trust'),
@@ -56,7 +57,9 @@ test('TV gates discovery by collection, rights, history, and actual playback', a
   ];
   const fetch = mockFilms(t, () => titles, new Set(['fixture-broken']));
   const { channels } = await (await tv(request('tv', [rhythmus, meshes]))).json();
-  assert.deepEqual(channels.map(channel => channel.identifier).sort(), ['fixture-new', 'fixture-trust']);
+  assert.equal(channels.length, 2);
+  assert.ok(channels.some(channel => channel.identifier === 'fixture-trust'));
+  assert.equal(channels.filter(channel => ['fixture-duplicate', 'fixture-new'].includes(channel.identifier)).length, 1);
   assert.ok(channels.every(channel => channel.src.includes('file=film.mp4') && channel.licenseUrl && channel.sourceUrl));
   assert.ok(fetch.mock.calls.some(call => String(call.arguments[0]).includes('collection%3Aprelinger')));
   assert.ok(fetch.mock.calls.some(call => String(call.arguments[0]).includes('collection%3Aopen-film-trust')));

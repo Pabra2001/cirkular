@@ -37,7 +37,7 @@ const BLOCK_RE = new RegExp([
   "character breakdown", "filmography:", "film analysis", "video essay", "trivia quiz"
 ].join("|"), "i");
 
-const BLOCK_TITLE_RE = /\b(?:operator toll dialing|cord signals|eyes and their care|body care and grooming|driver training|office procedures|principles of leadership|part\s+(?:[ivx]+|\d+)|outtakes?|compilations?|television commercials|tribute video|fan edit|supercut|season\s+\d+|excerpt|medley|remix|speed[ -]?paint|recites|set to song|soundtrack|character lore|backstory|full episode|prologue: a poem in images|ritual murder revisited|lyric video|adult swim dreams)\b/i;
+const BLOCK_TITLE_RE = /\b(?:when you are a pedestrian|nursing|news magazine of the screen|why play leap frog|physical aspects of puberty|as boys grow|better housing news flashes|operator toll dialing|cord signals|eyes and their care|body care and grooming|driver training|office procedures|principles of leadership|part\s+(?:[ivx]+|\d+)|outtakes?|compilations?|television commercials|tribute video|fan edit|supercut|season\s+\d+|excerpt|medley|remix|speed[ -]?paint|recites|set to song|soundtrack|character lore|backstory|full episode|prologue: a poem in images|ritual murder revisited|lyric video|adult swim dreams)\b/i;
 
 function shuffle(arr) {
   const a = arr.slice();
@@ -260,6 +260,8 @@ async function resolveMp4Url(identifier, requestedFile, forDiscovery = false) {
   }
 }
 
+const PRELINGER_EDITORIAL = /\b(?:design|architecture|city planning|public housing|urban|animation|cartoons|futurism|world.s fair|fashion|consumerism|avant.garde|propaganda|cold war|atomic|nuclear|segregation|civil rights|race relations|racial|labor relations|labor unions|labor strikes|automation|ecology|pollution|conservation|citizenship|community|dance|jazz|choreography|performance|documentary|world war ii)\b/i;
+
 const TITLE_EMOJI = /\p{RGI_Emoji}|[#*0-9]\u20E3|[[\p{Emoji}&&\p{Extended_Pictographic}]--[©®™]]/v;
 const titleGraphemes = new Intl.Segmenter();
 
@@ -286,6 +288,7 @@ function parseOpenRecords(docs, sourceKind, program) {
     const creator = flatten(doc.creator);
     const description = flatten(doc.description).replace(/<[^>]+>|https?:\/\/\S+/gi, " ").replace(/\s+/g, " ").trim().slice(0, 1800);
     if (BLOCK_RE.test([doc.identifier, doc.title, subjects, creator].join(" "))) return [];
+    if (sourceKind === "prelinger" && !PRELINGER_EDITORIAL.test([doc.title, subjects, description].join(" "))) return [];
     return [{
       id: doc.identifier, title: normalizeArchiveTitle(doc.title), sourceTitle: doc.title,
       subjects, creator, description, sourceKind, license, program,
@@ -362,6 +365,9 @@ function filmWorkKey({ id, sourceTitle, title }, removeEdition = false) {
 
 function withoutEdition(title) {
   return title
+    .replace(/\s*(?:[-–—|:]+\s*)?\b(?:blender\s+)?open movie\b.*$/i, "")
+    .replace(/\s*[|/]\s*vodo\b.*$/i, "")
+    .replace(/\s+(?:\d{3,4}p|4k|hd)\s*$/i, "")
     .replace(/\s*[([\-–—]\s*(?:(?:full |restored |remastered |colorized |complete )?version|\d{3,4}p|4k|hd|sd|trailer|with english subtitles|eng sub|english dub|digitally restored|restored)\s*[)\]]?\s*$/gi, "")
     .replace(/\s*\((?:18|19|20)\d{2}\)\s*$/g, "");
 }
@@ -425,10 +431,13 @@ export async function onRequestGet({ request }) {
     // One distinct work per theme first, with alternates reserved for failed streams or creator overlaps.
     const firstByTheme = new Map();
     const alternates = [];
+    const scheduledWorks = new Set();
     const ordered = [...candidates.values()].sort((a, b) =>
       Number(excludedThemes.has(a.theme)) + Number(excludedCreators.has(a.creatorKey))
       - Number(excludedThemes.has(b.theme)) - Number(excludedCreators.has(b.creatorKey)));
     for (const item of ordered) {
+      if (scheduledWorks.has(item.workKey)) continue;
+      scheduledWorks.add(item.workKey);
       if (firstByTheme.has(item.theme)) alternates.push(item);
       else firstByTheme.set(item.theme, item);
     }
