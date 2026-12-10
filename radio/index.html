@@ -572,10 +572,10 @@
 
   <canvas id="waves" aria-label="CIRKULAR live interactive 3D acoustic sculpture"></canvas>
   <button class="radio-playback" id="radio-playback" type="button" aria-label="Play radio"></button>
-  <nav class="station-hud" aria-label="Underground radio stations">
+  <nav class="station-hud" aria-label="Radio stations">
     <div class="station-row">
       <button class="station-nav" id="station-prev" type="button" aria-label="Previous station">‹</button>
-      <a class="station-btn" id="station-label" href="https://www.nts.live/" target="_blank" rel="noopener noreferrer">NTS 1 · LONDON</a>
+      <a class="station-btn" id="station-label" href="https://www.nts.live/" target="_blank" rel="noopener noreferrer">Tuning…</a>
       <button class="station-nav" id="station-next" type="button" aria-label="Next station">›</button>
     </div>
     <div class="station-show" id="station-show">LIVE UNDERGROUND · LEFTFIELD · CLUB</div>
@@ -630,7 +630,7 @@
           ],
         },
         {
-          id: "nairobi", name: "EASY FM 101.5", city: "NAIROBI, KENYA", country: "KE", region: "africa", url: "https://zeno.fm/",
+          id: "nairobi", discoverable: false, name: "EASY FM 101.5", city: "NAIROBI, KENYA", country: "KE", region: "africa", url: "https://zeno.fm/",
           tags: [
             { label: "East African Soul", url: "https://en.wikipedia.org/wiki/Music_of_Kenya" },
             { label: "Benga", url: "https://en.wikipedia.org/wiki/Benga_music" },
@@ -638,7 +638,7 @@
           ],
         },
         {
-          id: "mars", name: "RADIO MARS", city: "CASABLANCA, MOROCCO", country: "MA", region: "africa", url: "https://www.radiomars.ma/",
+          id: "mars", discoverable: false, name: "RADIO MARS", city: "CASABLANCA, MOROCCO", country: "MA", region: "africa", url: "https://www.radiomars.ma/",
           tags: [
             { label: "Maghreb", url: "https://en.wikipedia.org/wiki/Music_of_Morocco" },
             { label: "Gnawa", url: "https://en.wikipedia.org/wiki/Gnawa_music" },
@@ -664,7 +664,7 @@
           ],
         },
         {
-          id: "nogoum", name: "NOGOUM FM", city: "CAIRO, EGYPT", country: "EG", region: "swana", url: "https://www.nogoumfm.net/",
+          id: "nogoum", discoverable: false, name: "NOGOUM FM", city: "CAIRO, EGYPT", country: "EG", region: "swana", url: "https://www.nogoumfm.net/",
           tags: [
             { label: "Egyptian Pop", url: "https://en.wikipedia.org/wiki/Music_of_Egypt" },
             { label: "Shaabi", url: "https://en.wikipedia.org/wiki/Shaabi" },
@@ -672,7 +672,7 @@
           ],
         },
         {
-          id: "siran", name: "RADYO ŞİRAN", city: "ISTANBUL, TURKEY", country: "TR", region: "swana", url: "https://live.radyositesihazir.com/8078/stream",
+          id: "siran", discoverable: false, name: "RADYO ŞİRAN", city: "ISTANBUL, TURKEY", country: "TR", region: "swana", url: "https://live.radyositesihazir.com/8078/stream",
           tags: [
             { label: "Anatolian Folk", url: "https://en.wikipedia.org/wiki/Turkish_folk_music" },
             { label: "Bağlama", url: "https://en.wikipedia.org/wiki/Ba%C4%9Flama" },
@@ -706,7 +706,7 @@
           ],
         },
         {
-          id: "taipei", name: "VOS TAIPEI", city: "TAIPEI, TAIWAN", country: "TW", region: "asia", url: "https://www.vos.com.cn/",
+          id: "taipei", discoverable: false, name: "VOS TAIPEI", city: "TAIPEI, TAIWAN", country: "TW", region: "asia", url: "https://www.vos.com.cn/",
           tags: [
             { label: "Mandopop", url: "https://en.wikipedia.org/wiki/Mandopop" },
             { label: "Taiwanese Music", url: "https://en.wikipedia.org/wiki/Music_of_Taiwan" },
@@ -714,7 +714,7 @@
           ],
         },
         {
-          id: "bangkok", name: "COOL FAHRENHEIT", city: "BANGKOK, THAILAND", country: "TH", region: "asia", url: "https://www.coolism.net/",
+          id: "bangkok", discoverable: false, name: "COOL FAHRENHEIT", city: "BANGKOK, THAILAND", country: "TH", region: "asia", url: "https://www.coolism.net/",
           tags: [
             { label: "Thai Pop", url: "https://en.wikipedia.org/wiki/Thai_pop_music" },
             { label: "Bangkok", url: "https://en.wikipedia.org/wiki/Music_of_Thailand" },
@@ -722,7 +722,7 @@
           ],
         },
         {
-          id: "jakarta", name: "I-RADIO 101.4", city: "JAKARTA, INDONESIA", country: "ID", region: "asia", url: "https://iradiofm.com/",
+          id: "jakarta", discoverable: false, name: "I-RADIO 101.4", city: "JAKARTA, INDONESIA", country: "ID", region: "asia", url: "https://iradiofm.com/",
           tags: [
             { label: "Indonesian Indie", url: "https://en.wikipedia.org/wiki/Music_of_Indonesia" },
             { label: "Nusantara", url: "https://en.wikipedia.org/wiki/Pop_Indonesia" },
@@ -788,7 +788,7 @@
           ],
         },
         {
-          id: "la100", name: "LA 100", city: "BUENOS AIRES, ARGENTINA", country: "AR", region: "latam", url: "https://la100.cienradios.com/",
+          id: "la100", discoverable: false, name: "LA 100", city: "BUENOS AIRES, ARGENTINA", country: "AR", region: "latam", url: "https://la100.cienradios.com/",
           tags: [
             { label: "Rock Nacional", url: "https://en.wikipedia.org/wiki/Argentine_rock" },
             { label: "Rioplatense", url: "https://en.wikipedia.org/wiki/Music_of_Argentina" },
@@ -959,7 +959,7 @@
         { id: "omkalthom", name: "UMM KULTHUM ARCHIVE", city: "CAIRO, EGYPT", country: "EG", region: "swana", url: "https://en.wikipedia.org/wiki/Umm_Kulthum", tags: [{ label: "Tarab", url: "https://en.wikipedia.org/wiki/Arabic_music" }, { label: "Classical Arabic", url: "https://en.wikipedia.org/wiki/Umm_Kulthum" }, { label: "Archive", url: "https://en.wikipedia.org/wiki/Music_of_Egypt" }] },
         { id: "casiopea", name: "NONSTOP CASIOPEA", city: "TOKYO, JAPAN", country: "JP", region: "asia", url: "https://en.wikipedia.org/wiki/Casiopea_(band)", tags: [{ label: "Jazz Fusion", url: "https://en.wikipedia.org/wiki/Jazz_fusion" }, { label: "Japanese Jazz", url: "https://en.wikipedia.org/wiki/Japanese_jazz" }, { label: "Tokyo", url: "https://en.wikipedia.org/wiki/Music_of_Japan" }] },
         { id: "retroko", name: "RETRO-KO RADIO", city: "TOKYO, JAPAN", country: "JP", region: "asia", url: "https://radio.retroko.com/", tags: [{ label: "Electronic", url: "https://en.wikipedia.org/wiki/Electronic_music" }, { label: "Synth", url: "https://en.wikipedia.org/wiki/Synth-pop" }, { label: "Underground", url: "https://en.wikipedia.org/wiki/Underground_music" }] },
-        { id: "somagoa", name: "SUBURBS OF GOA", city: "GOA / SF", country: "IN", region: "asia", url: "https://somafm.com/suburbsofgoa/", tags: [{ label: "Desi Beats", url: "https://en.wikipedia.org/wiki/Asian_Underground" }, { label: "Hindustani", url: "https://en.wikipedia.org/wiki/Hindustani_classical_music" }, { label: "Electronic", url: "https://en.wikipedia.org/wiki/Electronic_music" }] },
+        { id: "somagoa", discoverable: false, name: "SUBURBS OF GOA", city: "GOA / SF", country: "IN", region: "asia", url: "https://somafm.com/suburbsofgoa/", tags: [{ label: "Desi Beats", url: "https://en.wikipedia.org/wiki/Asian_Underground" }, { label: "Hindustani", url: "https://en.wikipedia.org/wiki/Hindustani_classical_music" }, { label: "Electronic", url: "https://en.wikipedia.org/wiki/Electronic_music" }] },
         { id: "unisinos", name: "RÁDIO UNISINOS", city: "PORTO ALEGRE, BRAZIL", country: "BR", region: "latam", url: "https://www.unisinos.br/", tags: [{ label: "Bossa Nova", url: "https://en.wikipedia.org/wiki/Bossa_nova" }, { label: "MPB", url: "https://en.wikipedia.org/wiki/M%C3%BAsica_popular_brasileira" }, { label: "University Radio", url: "https://en.wikipedia.org/wiki/Campus_radio" }] },
         { id: "nofm", name: "NOFM RADIO", city: "MEXICO CITY, MEXICO", country: "MX", region: "latam", url: "https://nofm-radio.com/", tags: [{ label: "Underground", url: "https://en.wikipedia.org/wiki/Underground_music" }, { label: "Latin Alternative", url: "https://en.wikipedia.org/wiki/Latin_alternative" }, { label: "CDMX", url: "https://en.wikipedia.org/wiki/Music_of_Mexico" }] },
         { id: "nts2", name: "NTS 2", city: "LONDON, UK", country: "GB", region: "europe", url: "https://www.nts.live/", tags: [{ label: "Underground", url: "https://en.wikipedia.org/wiki/Underground_music" }, { label: "Experimental", url: "https://en.wikipedia.org/wiki/Experimental_music" }, { label: "Club", url: "https://en.wikipedia.org/wiki/Electronic_dance_music" }] },
@@ -991,10 +991,57 @@
         { id: "cjsw", name: "CJSW 90.9", city: "CALGARY, CANADA", country: "CA", region: "namerica", url: "https://cjsw.com/", tags: [{ label: "Community Radio", url: "https://en.wikipedia.org/wiki/CJSW-FM" }, { label: "Alternative", url: "https://en.wikipedia.org/wiki/Alternative_music" }, { label: "Canada", url: "https://en.wikipedia.org/wiki/Music_of_Canada" }] },
         { id: "n10as", name: "N10.AS RADIO", city: "MONTREAL, CANADA", country: "CA", region: "namerica", url: "https://n10.as/", tags: [{ label: "Experimental", url: "https://en.wikipedia.org/wiki/Experimental_music" }, { label: "Ambient", url: "https://en.wikipedia.org/wiki/Ambient_music" }, { label: "Montreal", url: "https://en.wikipedia.org/wiki/Music_of_Montreal" }] },
         { id: "kcrw", name: "KCRW ECLECTIC24", city: "LOS ANGELES, USA", country: "US", region: "namerica", url: "https://www.kcrw.com/", tags: [{ label: "Eclectic", url: "https://en.wikipedia.org/wiki/KCRW" }, { label: "Global", url: "https://en.wikipedia.org/wiki/World_music" }, { label: "Independent", url: "https://en.wikipedia.org/wiki/Indie_music" }] },
-        { id: "somagroove", name: "SOMAFM GROOVE", city: "SAN FRANCISCO, USA", country: "US", region: "namerica", url: "https://somafm.com/groovesalad/", tags: [{ label: "Downtempo", url: "https://en.wikipedia.org/wiki/Downtempo" }, { label: "Ambient", url: "https://en.wikipedia.org/wiki/Ambient_music" }, { label: "Listener-Supported", url: "https://en.wikipedia.org/wiki/SomaFM" }] },
-        { id: "somalush", name: "SOMAFM LUSH", city: "SAN FRANCISCO, USA", country: "US", region: "namerica", url: "https://somafm.com/lush/", tags: [{ label: "Dream Pop", url: "https://en.wikipedia.org/wiki/Dream_pop" }, { label: "Trip-Hop", url: "https://en.wikipedia.org/wiki/Trip_hop" }, { label: "Electronica", url: "https://en.wikipedia.org/wiki/Electronica" }] },
+        { id: "somagroove", discoverable: false, name: "SOMAFM GROOVE", city: "SAN FRANCISCO, USA", country: "US", region: "namerica", url: "https://somafm.com/groovesalad/", tags: [{ label: "Downtempo", url: "https://en.wikipedia.org/wiki/Downtempo" }, { label: "Ambient", url: "https://en.wikipedia.org/wiki/Ambient_music" }, { label: "Listener-Supported", url: "https://en.wikipedia.org/wiki/SomaFM" }] },
+        { id: "somalush", discoverable: false, name: "SOMAFM LUSH", city: "SAN FRANCISCO, USA", country: "US", region: "namerica", url: "https://somafm.com/lush/", tags: [{ label: "Dream Pop", url: "https://en.wikipedia.org/wiki/Dream_pop" }, { label: "Trip-Hop", url: "https://en.wikipedia.org/wiki/Trip_hop" }, { label: "Electronica", url: "https://en.wikipedia.org/wiki/Electronica" }] },
+        { id: "radio254", name: "RADIO 254", city: "NAIROBI, KENYA", country: "KE", region: "africa", url: "https://www.254.radio/what-is-radio-254/", description: "Kenyan artists, around the clock" },
+        { id: "bushradio", name: "BUSH RADIO", city: "CAPE TOWN, SOUTH AFRICA", country: "ZA", region: "africa", url: "https://bushradio.wordpress.com/about/", description: "Cape Town community radio" },
+        { id: "alljazz", name: "ALL JAZZ RADIO", city: "CAPE TOWN, SOUTH AFRICA", country: "ZA", region: "africa", url: "https://www.alljazzradio.co.za/", description: "South African jazz and global roots" },
+        { id: "yaraka", name: "YARAKA RADIO", city: "BERLIN, GERMANY", country: "DE", region: "swana", url: "https://www.yarakaradio.com/", description: "Beirut-founded independent radio" },
+        { id: "wa3", name: "WA3 ARABICA", city: "PARIS, FRANCE", country: "FR", region: "swana", url: "https://wa3.live/arabic-radio/", description: "Tarab, raï, dabke and mahraganat" },
+        { id: "shonan", name: "SHONAN BEACH FM", city: "HAYAMA, JAPAN", country: "JP", region: "asia", url: "https://www.beachfm.co.jp/", description: "Jazz from Shonan's community station" },
+        { id: "belowground", name: "FM BELOWGROUND", city: "HONG KONG", country: "HK", region: "asia", url: "https://www.belowground.fm/", description: "Hong Kong DJ sets and club sounds" },
+        { id: "benziger", name: "RADIO BENZIGER", city: "KOLLAM, INDIA", country: "IN", region: "asia", url: "https://radiobenziger.com/about-us/", description: "Kerala community voices and local culture" },
+        { id: "tsonami", name: "RADIO TSONAMI", city: "VALPARAÍSO, CHILE", country: "CL", region: "latam", url: "https://radiotsonami.org/", description: "Latin American sound art" },
+        { id: "usp", name: "RÁDIO USP", city: "SÃO PAULO, BRAZIL", country: "BR", region: "latam", url: "https://www.usp.br/radiousp/", description: "Brazilian music from university radio" },
+        { id: "horizonte", name: "HORIZONTE 107.9", city: "MEXICO CITY, MEXICO", country: "MX", region: "latam", url: "https://www.imer.mx/horizonte/", description: "Mexico City public jazz radio" },
+        { id: "unam", name: "RADIO UNAM 96.1", city: "MEXICO CITY, MEXICO", country: "MX", region: "latam", url: "https://www.radio.unam.mx/", description: "University radio, music and culture" },
+        { id: "uchile", name: "RADIO UNIVERSIDAD DE CHILE", city: "SANTIAGO, CHILE", country: "CL", region: "latam", url: "https://radio.uchile.cl/", description: "University radio from Santiago" },
+        { id: "lahmacun", name: "LAHMACUN RADIO", city: "BUDAPEST, HUNGARY", country: "HU", region: "europe", url: "https://lahmacun.hu/", description: "Budapest's independent DJ community" },
+        { id: "radiostudent", name: "RADIO ŠTUDENT", city: "LJUBLJANA, SLOVENIA", country: "SI", region: "europe", url: "https://radiostudent.si/", description: "Student radio and Slovenian underground" },
+        { id: "corax", name: "RADIO CORAX", city: "HALLE, GERMANY", country: "DE", region: "europe", url: "https://radiocorax.de/", description: "Noncommercial community radio" },
+        { id: "tripler", name: "TRIPLE R", city: "MELBOURNE, AUSTRALIA", country: "AU", region: "oceania", url: "https://www.rrr.org.au/", description: "Melbourne community radio" },
+        { id: "twoser", name: "2SER", city: "SYDNEY, AUSTRALIA", country: "AU", region: "oceania", url: "https://2ser.com/", description: "Sydney community and local music" },
+        { id: "fourzzz", name: "4ZZZ", city: "BRISBANE, AUSTRALIA", country: "AU", region: "oceania", url: "https://4zzz.org.au/", description: "Brisbane's independent music scene" },
+        { id: "rdu", name: "RDU 98.5", city: "CHRISTCHURCH, NEW ZEALAND", country: "NZ", region: "oceania", url: "https://rdu.org.nz/", description: "Ōtautahi student and alternative radio" },
+        { id: "niu", name: "NIU FM", city: "AUCKLAND, NEW ZEALAND", country: "NZ", region: "oceania", url: "https://pmn.co.nz/radio-stations/niu-fm", description: "Pacific music, languages and culture" },
+        { id: "bff", name: "BFF.FM", city: "SAN FRANCISCO, USA", country: "US", region: "namerica", url: "https://bff.fm/", description: "Volunteer DJs and Bay Area music" },
+        { id: "kutx", name: "KUTX", city: "AUSTIN, USA", country: "US", region: "namerica", url: "https://kutx.org/", description: "Austin music and studio sessions" },
+        { id: "citr", name: "CITR 101.9", city: "VANCOUVER, CANADA", country: "CA", region: "namerica", url: "https://www.citr.ca/", description: "UBC campus and independent music" },
+        { id: "apacik", name: "APAÇIK RADYO", city: "ISTANBUL, TÜRKİYE", country: "TR", region: "swana", url: "https://www.apacikradyo.com.tr/", description: "Istanbul independent music and culture" },
+        { id: "hanoi", name: "HÀ NỘI COMMUNITY RADIO", city: "HANOI, VIETNAM", country: "VN", region: "asia", url: "https://www.hanoicommunityradio.com/", description: "Hanoi DJs and leftfield electronics" },
+        { id: "bangkokcommunity", name: "BANGKOK COMMUNITY RADIO", city: "BANGKOK, THAILAND", country: "TH", region: "asia", url: "https://bangkokcommunityradio.com/", description: "Bangkok DJs and underground club music" },
+        { id: "caama", name: "CAAMA RADIO", city: "MPARNTWE / ALICE SPRINGS", country: "AU", region: "oceania", url: "https://www.caama.com.au/radio", description: "Aboriginal music, languages and culture" },
+        { id: "wwoz", name: "WWOZ", city: "NEW ORLEANS, USA", country: "US", region: "namerica", url: "https://www.wwoz.org/", description: "New Orleans jazz, brass and blues" },
+        { id: "nts-poolside", name: "NTS POOLSIDE", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/poolside" },
+        { id: "nts-slow-focus", name: "NTS SLOW FOCUS", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/slow-focus" },
+        { id: "nts-low-key", name: "NTS LOW KEY", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/100-percent-hip-hop" },
+        { id: "nts-memory-lane", name: "NTS MEMORY LANE", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/memory-lane" },
+        { id: "nts-4-to-the-floor", name: "NTS 4 TO THE FLOOR", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/4-to-the-floor" },
+        { id: "nts-island-time", name: "NTS ISLAND TIME", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/island-time" },
+        { id: "nts-the-tube", name: "NTS THE TUBE", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/the-tube" },
+        { id: "nts-sheet-music", name: "NTS SHEET MUSIC", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/sheet-music" },
+        { id: "nts-feelings", name: "NTS FEELINGS", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/feelings" },
+        { id: "nts-expansions", name: "NTS EXPANSIONS", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/expansions" },
+        { id: "nts-rap-house", name: "NTS RAP HOUSE", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/rap-house" },
+        { id: "nts-labyrinth", name: "NTS LABYRINTH", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/labyrinth" },
+        { id: "nts-sweat", name: "NTS SWEAT", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/sweat" },
+        { id: "nts-otaku", name: "NTS OTAKU", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/otaku" },
+        { id: "nts-the-pit", name: "NTS THE PIT", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/the-pit" },
+        { id: "nts-field-recordings", name: "NTS FIELD RECORDINGS", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/field-recordings" },
       ];
       const stations = STATION_LIST.map(s => s.id);
+      const discoveryStations = STATION_LIST.filter(s => s.discoverable !== false);
+      const discoveryIds = new Set(discoveryStations.map(s => s.id));
       const stationMeta = new Map(STATION_LIST.map(s => [s.id, { ...s, nowPlaying: null }]));
       const stationLabelEl = document.getElementById("station-label");
       const stationShowEl = document.getElementById("station-show");
@@ -1003,7 +1050,6 @@
       let station = null;
       let lastStation = null;
       let failStreak = 0;
-      try { lastStation = localStorage.getItem("ck_radio_station"); } catch {}
       const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
         || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       let audioEl = null;
@@ -1248,6 +1294,8 @@
             a.textContent = info.nowPlaying;
             a.title = `Open live show on ${info.name}`;
             stationShowEl.appendChild(a);
+          } else if (info.description) {
+            stationShowEl.textContent = info.description;
           } else if (Array.isArray(info.tags) && info.tags.length) {
             info.tags.forEach((tag, idx) => {
               if (idx > 0) {
@@ -1658,28 +1706,10 @@
         updateOutput();
       }
 
-      const RADIO_DECK_KEY = "ck_radio_deck_v5";
-      const RADIO_SEEN_KEY = "ck_radio_seen_v2";
+      const RADIO_DECK_KEY = "ck_radio_deck_v8";
+      let radioDeck = [];
       const visitHistory = [];
       let visitCursor = -1;
-
-      function readSeenRadioIds() {
-        try {
-          const raw = JSON.parse(localStorage.getItem(RADIO_SEEN_KEY) || "[]");
-          return Array.isArray(raw) ? raw.filter((id) => typeof id === "string" && stationMeta.has(id)) : [];
-        } catch {
-          return [];
-        }
-      }
-
-      function recordSeenRadioId(id) {
-        if (!id) return;
-        try {
-          const prev = readSeenRadioIds().filter((x) => x !== id);
-          prev.push(id);
-          localStorage.setItem(RADIO_SEEN_KEY, JSON.stringify(prev.slice(-70)));
-        } catch {}
-      }
 
       function shuffleArr(arr) {
         const a = arr.slice();
@@ -1698,14 +1728,10 @@
         return stationMeta.get(id)?.region || id;
       }
 
-      // Build a globally balanced round-robin deck across all 7 world regions from our curated cultural roster
-      // Guarantees consecutive stations cross countries & regions and finishes all unseen stations before repeating.
+      // Mix regions while keeping every station in the rotation until its turn.
       function buildFreshRadioDeck(avoidId) {
-        const seenSet = new Set(readSeenRadioIds());
         const byRegion = new Map();
-        const unseenFirst = STATION_LIST.filter((s) => !seenSet.has(s.id));
-        const pool = unseenFirst.length >= 14 ? unseenFirst : STATION_LIST;
-        for (const s of pool) {
+        for (const s of discoveryStations) {
           if (!byRegion.has(s.region)) byRegion.set(s.region, []);
           byRegion.get(s.region).push(s.id);
         }
@@ -1742,32 +1768,27 @@
       function popNextGlobalStation(avoidId) {
         const avoidCountry = avoidId ? stationCountry(avoidId) : "";
         const avoidRegion = avoidId ? stationRegion(avoidId) : "";
-        let deck = [];
+        let deck = radioDeck;
         try {
-          const raw = JSON.parse(localStorage.getItem(RADIO_DECK_KEY) || "[]");
-          if (Array.isArray(raw)) deck = raw.filter((id) => stationMeta.has(id));
+          const raw = JSON.parse(localStorage.getItem(RADIO_DECK_KEY) || "null");
+          if (Array.isArray(raw)) deck = [...new Set(raw.filter(id => discoveryIds.has(id)))];
         } catch {}
-        if (!deck.length) {
+        if (!deck.length || (deck.length === 1 && deck[0] === avoidId)) {
           deck = buildFreshRadioDeck(avoidId);
         }
         let idx = deck.findIndex(
           (id) => id !== avoidId && stationCountry(id) !== avoidCountry && stationRegion(id) !== avoidRegion
         );
+        if (idx < 0) idx = deck.findIndex(id => id !== avoidId && stationRegion(id) !== avoidRegion);
         if (idx < 0) {
           idx = deck.findIndex((id) => id !== avoidId && stationCountry(id) !== avoidCountry);
         }
-        if (idx < 0) {
-          deck = buildFreshRadioDeck(avoidId);
-          idx = deck.findIndex(
-            (id) => id !== avoidId && stationCountry(id) !== avoidCountry && stationRegion(id) !== avoidRegion
-          );
-          if (idx < 0) idx = deck.findIndex((id) => stationCountry(id) !== avoidCountry);
-          if (idx < 0) idx = 0;
-        }
+        if (idx < 0) idx = deck.findIndex((id) => id !== avoidId);
+        if (idx < 0) idx = 0;
         const [picked] = deck.splice(idx, 1);
+        radioDeck = deck;
         try { localStorage.setItem(RADIO_DECK_KEY, JSON.stringify(deck)); } catch {}
-        if (picked) recordSeenRadioId(picked);
-        return picked || stations[0];
+        return picked || discoveryStations[0].id;
       }
 
       function selectStation(step = 0, initialStation = "") {
