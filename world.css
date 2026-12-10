@@ -1866,6 +1866,11 @@ html .art-dialog[data-mobile-opening][open] {
   touch-action: none;
   cursor: grab;
 }
+@media (hover: hover) and (pointer: fine) {
+  .archive-model-inspect {
+    width: min(100% - 24px, 650px, (100dvh - 86px) * .8);
+  }
+}
 .archive-model-inspect:active { cursor: grabbing; }
 .art-dialog[data-archive-model] .art-image { visibility: hidden; }
 .art-dialog[data-archive-model] [data-art="mute"] { display: none; }

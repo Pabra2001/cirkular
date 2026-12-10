@@ -991,7 +991,7 @@ function showGalleryModel(entry, slot) {
 }
 
 function getModelView() {
-  modelViewPromise ??= import('./archive-model-view.js?rev=continuous').then(({createArchiveModelView}) => {
+  modelViewPromise ??= import('./archive-model-view.js?rev=edge-clearance').then(({createArchiveModelView}) => {
     modelView = createArchiveModelView(dialog, modelViewerSlot, reducedMotion);
     return modelView;
   }).catch(() => null);
