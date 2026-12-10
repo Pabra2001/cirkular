@@ -1,6 +1,6 @@
 import { approvedTurns, firstSlot, focusHandoff } from './archive-desktop-geometry.js?rev=source-radius';
 import { ARCHIVE_TILE_ASPECT, createArchivePainter } from './archive-desktop-painter.js?rev=smooth-outline';
-import { unfoldArchiveArtwork } from './archive-artwork-unfold.js';
+import { unfoldArchiveArtwork } from './archive-artwork-unfold.js?rev=center-unfold';
 
 const FRAME_WIDTH = 1140;
 const FRAME_HEIGHT = 446;
@@ -75,7 +75,7 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
   const artist = credit.querySelector('.desktop-reel-artist');
   const link = credit.querySelector('a');
   let media = [];
-  let hits = [];
+  let centeredCard;
   let firstCard;
   let previous = -1;
   let length = 0;
@@ -165,7 +165,8 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
     const next = phase >= handoff;
     const activeIndex = mod(base + Number(next), length);
     const { a, b, mix } = phaseGeometry(approvedTurns[turn], phase);
-    hits = [];
+    const visibleCards = [];
+    centeredCard = undefined;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, viewportWidth, viewportHeight);
@@ -198,10 +199,12 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
         if (colorMix > 0) fillColumns(ctx, color, columns, colorMix, perspective, scale * ratio);
         ctx.restore();
       }
-      hits.push({ columns, index, colorMix });
+      const card = { columns, index, colorMix };
+      visibleCards.push(card);
+      if (phase === 0 && slot === FRONT_SLOT) centeredCard = card;
     }
     if (painter) {
-      painter.draw(hits, { left, top, scale, width: viewportWidth, height: viewportHeight });
+      painter.draw(visibleCards, { left, top, scale, width: viewportWidth, height: viewportHeight });
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(projection, 0, 0, canvas.width, canvas.height);
     }
@@ -209,33 +212,32 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
     updateCaption(activeIndex, metadata);
   }
 
-  function hit(clientX, clientY) {
+  function hitCenter(clientX, clientY) {
+    if (!centeredCard) return null;
+    const { columns, index } = centeredCard;
     const rect = stage.getBoundingClientRect();
     const x = (clientX - rect.left - left) / scale;
     const y = (clientY - rect.top - top) / scale;
-    for (const card of hits) {
-      const { columns } = card;
-      if (x < columns[0] || x > columns.at(-3)) continue;
-      for (let j = 0; j + 3 < columns.length; j += 3) {
-        if (x <= columns[j + 3] && y >= Math.min(columns[j + 1], columns[j + 4])
-          && y <= Math.max(columns[j + 2], columns[j + 5])) return card;
-      }
+    if (x < columns[0] || x > columns.at(-3)) return null;
+    for (let j = 0; j + 3 < columns.length; j += 3) {
+      const end = columns[j + 3];
+      if (x > end || end <= columns[j]) continue;
+      const t = (x - columns[j]) / (end - columns[j]);
+      const upper = lerp(columns[j + 1], columns[j + 4], t);
+      const lower = lerp(columns[j + 2], columns[j + 5], t);
+      return y >= upper && y <= lower ? index : null;
     }
     return null;
   }
 
-  function pose(index, clicked) {
-    const distance = card => Math.abs((card.columns[0] + card.columns.at(-3)) / 2 - FRAME_WIDTH / 2);
-    const card = clicked || hits.filter(hit => hit.index === index).sort((a, b) => distance(a) - distance(b))[0];
-    if (!card) return null;
+  function pose(index) {
+    if (centeredCard?.index !== index) return null;
     const rect = stage.getBoundingClientRect();
     return {
       ...media[index],
-      colorMix: card.colorMix,
-      turn: .46 * Math.tanh(((card.columns[0] + card.columns.at(-3)) / 2 - FRAME_WIDTH / 2) / 176),
-      columns: card.columns.map((value, i) => value * scale + (i % 3 === 0 ? rect.left + left : rect.top + top)),
+      columns: centeredCard.columns.map((value, i) => value * scale + (i % 3 === 0 ? rect.left + left : rect.top + top)),
     };
   }
 
-  return { draw, hit, pose, unfold: unfoldArchiveArtwork };
+  return { draw, hitCenter, pose, unfold: unfoldArchiveArtwork };
 }

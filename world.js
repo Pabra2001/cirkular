@@ -453,6 +453,10 @@ function buildCollectionCards(name, items) {
     }
     button.addEventListener('click', () => {
       if (stripDragSuppressClick) return;
+      if (usesDesktopReel()) {
+        if (!isEdge && itemIndex === selectedIndex && desktopReel.pose(itemIndex)) inspect(itemIndex);
+        return;
+      }
       if (isEdge) {
         stepArtwork(position < 0 ? -1 : 1);
         return;
@@ -461,7 +465,7 @@ function buildCollectionCards(name, items) {
         centerSlide(itemIndex, reducedMotion.matches ? 'instant' : 'smooth');
         return;
       }
-      if (usesDesktopReel() || isCompactMacWidget() || document.documentElement.classList.contains('app-embedded')) {
+      if (isCompactMacWidget() || document.documentElement.classList.contains('app-embedded')) {
         selectedIndex = itemIndex;
         inspect(itemIndex);
         return;
@@ -498,7 +502,7 @@ function setColorArtwork() {
   else if (url.startsWith('data:')) download.download = 'cirkular-archive-color.webp';
   else download.download = new URL(url, location.href).pathname.split('/').pop();
 }
-function inspect(itemIndex, direction = 0, clicked = null) {
+function inspect(itemIndex, direction = 0) {
   const changed = viewerReturnIndex !== itemIndex;
   viewerReturnIndex = itemIndex;
   const items = collections[collection];
@@ -511,7 +515,7 @@ function inspect(itemIndex, direction = 0, clicked = null) {
   artworkUnfold?.cancel();
   artworkUnfold = undefined;
   const pose = !wasOpen && !moving && usesDesktopReel() && !reducedMotion.matches
-    ? desktopReel.pose(itemIndex, clicked) : null;
+    ? desktopReel.pose(itemIndex) : null;
   const keepInvert = wasOpen
     ? dialog.querySelector('button[data-art="invert"]')?.getAttribute('aria-pressed') === 'true'
     : true;
@@ -933,7 +937,7 @@ if (desktopSurface) {
       return;
     }
     if (!desktopReel) {
-      import('./archive-desktop-reel.js?rev=artwork-unfold').then(({ createDesktopArchiveReel }) => {
+      import('./archive-desktop-reel.js?rev=center-unfold').then(({ createDesktopArchiveReel }) => {
         desktopReel ??= createDesktopArchiveReel(catalogStage, desktopCanvas, desktopCredit, index => {
           mainDotPill?.sync(index);
           requestAnimationFrame(curveDesktopDots);
@@ -952,9 +956,15 @@ strip.addEventListener('click', event => {
   if (!event.detail || !usesDesktopReel()) return;
   event.stopImmediatePropagation();
   if (stripDragSuppressClick) return;
-  const card = desktopReel.hit(event.clientX, event.clientY);
-  if (card) inspect(card.index, 0, card);
+  const index = desktopReel.hitCenter(event.clientX, event.clientY);
+  if (index !== null) inspect(index);
 }, { capture: true });
+
+strip.addEventListener('pointermove', event => {
+  const overCenter = usesDesktopReel() && desktopReel.hitCenter(event.clientX, event.clientY) !== null;
+  strip.toggleAttribute('data-center-hover', overCenter);
+});
+strip.addEventListener('pointerleave', () => strip.removeAttribute('data-center-hover'));
 
 function trackSpatialScroll() {
   syncSpatialCenterColor();
