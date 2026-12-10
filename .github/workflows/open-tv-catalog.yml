@@ -1,0 +1,38 @@
+name: Refresh the open TV film catalog
+
+on:
+  schedule:
+    - cron: "43 8 * * 1,3,5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: open-tv-catalog
+  cancel-in-progress: false
+
+jobs:
+  films:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: circular
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: open-tv-data
+          path: catalog
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node circular/scripts/refresh-tv-catalog.mjs catalog/films.json
+      - run: |
+          git add films.json
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh the open TV film catalog'
+            git push origin HEAD:open-tv-data
+          fi
+        working-directory: catalog

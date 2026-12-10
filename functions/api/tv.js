@@ -1,9 +1,11 @@
+import seed from "../_shared/tv-seed.js";
 import { normalizeWorkText, workKey } from "../_shared/work-key.js";
+import { openLicense, PRELINGER_PROGRAMS, PRELINGER_RIGHTS_QUERY, REVIEWED_FILMS, SOURCE_NAMES } from "../_shared/tv-sources.js";
 
 const UA = "CIRKULAR-TV/3.0 (https://cirkular.pages.dev)";
 const DEFAULT_LINEUP_SIZE = 12;
 const MAX_LINEUP_SIZE = 14;
-const MAX_PLAYABILITY_CHECKS = 36;
+
 
 const LEGACY_CHANNELS = [
   { id: "un-chien-andalou_1929", title: "BUÑUEL & DALÍ — UN CHIEN ANDALOU", tag: "DESIRE" },
@@ -20,39 +22,6 @@ const LEGACY_CHANNELS = [
   { id: "a-movie-dir.-bruce-conner-1958.", title: "BRUCE CONNER — A MOVIE (1958)", tag: "CATASTROPHE" }
 ];
 
-// Curated filmmaker/artist groups for strict creator:/title: Archive.org discovery
-const AUTEUR_GROUPS = [
-  ['Maya Deren', 'Man Ray', 'Luis Bunuel', 'Jean Cocteau', 'Marcel Duchamp', 'Fernand Leger'],
-  ['Stan Brakhage', 'Kenneth Anger', 'Jonas Mekas', 'Bruce Conner', 'Nam June Paik', 'Oskar Fischinger'],
-  ['Chris Marker', 'Agnes Varda', 'Jean-Luc Godard', 'Andrei Tarkovsky', 'Jean Vigo', 'Dziga Vertov'],
-  ['Derek Jarman', 'Chantal Akerman', 'Norman McLaren', 'Len Lye', 'Hans Richter', 'Rene Clair'],
-  ['Bill Viola', 'Steina Vasulka', 'Woody Vasulka', 'Peter Campus', 'Gary Hill', 'Tony Oursler'],
-  ['Akira Kurosawa', 'Yasujiro Ozu', 'Federico Fellini', 'Michelangelo Antonioni', 'Ingmar Bergman', 'Francois Truffaut'],
-  ['Louis Malle', 'Vera Chytilova', 'Sergei Parajanov', 'Wim Wenders', 'Werner Herzog', 'Carl Theodor Dreyer'],
-  ['Robert Bresson', 'Eric Rohmer', 'Jacques Rivette', 'Jacques Demy', 'Alain Resnais', 'Marguerite Duras'],
-  ['Luchino Visconti', 'Vittorio De Sica', 'Roberto Rossellini', 'Mario Bava', 'Dario Argento', 'Elio Petri'],
-  ['Jan Svankmajer', 'Jiri Trnka', 'Karel Zeman', 'Bela Tarr', 'Krzysztof Kieslowski', 'Andrzej Zulawski'],
-  ['Michael Snow', 'Hollis Frampton', 'Paul Sharits', 'Tony Conrad', 'Harry Smith', 'Jordan Belson'],
-  ['Shirley Clarke', 'Barbara Hammer', 'Carolee Schneemann', 'Martha Rosler', 'Joan Jonas', 'Pipilotti Rist'],
-  ['Vito Acconci', 'Bruce Nauman', 'John Baldessari', 'Gordon Matta-Clark', 'Richard Serra', 'Robert Smithson'],
-  ['Satyajit Ray', 'Ritwik Ghatak', 'Ousmane Sembene', 'Youssef Chahine', 'Abbas Kiarostami', 'Jafar Panahi'],
-  ['Edward Yang', 'Hou Hsiao-hsien', 'Tsai Ming-liang', 'Hiroshi Teshigahara', 'Kenji Mizoguchi', 'Seijun Suzuki'],
-  ['Guy Debord', 'Harun Farocki', 'Ulrike Ottinger', 'Ana Mendieta', 'Dara Birnbaum', 'Tacita Dean'],
-  ['Lillian Schwartz', 'Larry Cuba', 'Otto Piene', 'John Whitney', 'James Whitney', 'Stan VanDerBeek']
-];
-
-const ART_FILM_SUBJECTS = [
-  "experimental film", "avant-garde", "art film", "video art", "visual poetry",
-  "experimental animation", "abstract animation", "surrealism",
-];
-
-const DISCOVERY_THEMES = [
-  ["memory", "dreaming", "grief", "mourning", "mortality", "spirituality", "ritual", "metamorphosis"],
-  ["kinship", "intimacy", "romance", "longing", "rivalry", "friendship", "betrayal", "reconciliation"],
-  ["identity", "alienation", "displacement", "colonialism", "solidarity", "resistance", "dissent", "censorship"],
-  ["surveillance", "propaganda", "consumerism", "automation", "ecology", "labor", "confinement", "warfare"],
-];
-
 const BLOCK_RE = new RegExp([
   "\\bai\\b", "ai-generated", "ai art", "generative ai", "artificial intelligence", "deepfake",
   "midjourney", "sora", "runway", "stable diffusion", "kling", "bobsgame",
@@ -65,14 +34,11 @@ const BLOCK_RE = new RegExp([
   "dvd\\s*transfer", "vhs\\s*transfer", "miscellaneous recordings", "commercials", "news broadcast",
   "wgn", "wavy-tv", "wvec", "wtvz", "700 club", "nba on nbc", "antique roadkill",
   "the wiggles", "barney", "sesame street", "the clangers", "snoopy come home", "cartoon network",
-  "prelinger", "world'?s fair", "army nurse", "jr\\.?\\s*the\\s*raindrop", "american revolution",
-  "coronet", "encyclopaedia britannica", "u\\.?s\\.?\\s*army", "department of", "promotional dvd",
-  "advertising campaign", "dodge motor cars", "burglar's dilemma", "educational film", "safety film",
   "how to ", "tutorial", "unboxing", "vlog", "tiktok", "shorts compilation",
   "character breakdown", "filmography:", "film analysis", "video essay", "trivia quiz"
 ].join("|"), "i");
 
-const BLOCK_TITLE_RE = /\b(?:tribute video|fan edit|supercut|season\s+\d+|excerpt|medley|remix|speed[ -]?paint|recites|set to song|soundtrack|character lore|backstory|full episode|prologue: a poem in images|ritual murder revisited|lyric video|adult swim dreams)\b/i;
+const BLOCK_TITLE_RE = /\b(?:when you are a pedestrian|nursing|news magazine of the screen|why play leap frog|physical aspects of puberty|as boys grow|better housing news flashes|operator toll dialing|cord signals|eyes and their care|body care and grooming|driver training|office procedures|principles of leadership|part\s+(?:[ivx]+|\d+)|outtakes?|compilations?|television commercials|tribute video|fan edit|supercut|season\s+\d+|excerpt|medley|remix|speed[ -]?paint|recites|set to song|soundtrack|character lore|backstory|full episode|prologue: a poem in images|ritual murder revisited|lyric video|adult swim dreams)\b/i;
 
 function shuffle(arr) {
   const a = arr.slice();
@@ -81,14 +47,6 @@ function shuffle(arr) {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
-}
-
-function randInt(min, max) {
-  return min + Math.floor(Math.random() * Math.max(1, max - min + 1));
-}
-
-function pickOne(arr) {
-  return arr[Math.floor(Math.random() * arr.length)];
 }
 
 async function fetchJson(url, timeoutMs = 4200) {
@@ -236,16 +194,20 @@ function themeFor({ id, sourceTitle, title, subjects, description }) {
 
 const MP4_CACHE = new Map();
 
-async function resolveMp4Url(identifier, requestedFile) {
+async function resolveMp4Url(identifier, requestedFile, forDiscovery = false) {
   if (!/^[A-Za-z0-9._-]{2,120}$/.test(identifier)) return null;
-  const cacheKey = requestedFile ? `${identifier}/${requestedFile}` : identifier;
+  const cacheKey = [identifier, requestedFile || "", forDiscovery].join("/");
   if (MP4_CACHE.has(cacheKey)) return MP4_CACHE.get(cacheKey);
   try {
     const data = await fetchJson(`https://archive.org/metadata/${encodeURIComponent(identifier)}/files`, 3500);
     const files = data?.result || [];
     if (!files.length) return null;
 
-    const allMp4s = files.filter((f) => /\.mp4$/i.test(f.name || ""));
+    const allMp4s = files.filter((f) => /\.mp4$/i.test(f.name || "") && (!forDiscovery || (
+      !/trailer|teaser|preview|featurette|sample|deleted.scene|_edit\.mp4$/i.test(f.name)
+      && Number(f.size) >= 3_000_000
+      && (!f.length || Number(f.length) >= 85)
+    )));
     if (!allMp4s.length) return null;
 
     // Prefer clean non-.ia.mp4 H.264 derivatives in the streamable sweet spot (3MB–240MB):
@@ -255,7 +217,8 @@ async function resolveMp4Url(identifier, requestedFile) {
 
     let mp4 = null;
     if (requestedFile) {
-      mp4 = files.find((f) => f.name === requestedFile && /\.mp4$/i.test(f.name));
+      mp4 = allMp4s.find((f) => f.name === requestedFile);
+      if (forDiscovery && !mp4) return null;
     }
     if (!mp4) {
       const sweetSpot = pool
@@ -271,7 +234,8 @@ async function resolveMp4Url(identifier, requestedFile) {
         })
         .sort((a, b) => Number(a.size || 0) - Number(b.size || 0));
       // Pick median of sweet spot so multi-file collections don't always pick the smallest intro bumper
-      mp4 = sweetSpot[Math.floor(sweetSpot.length / 2)]
+      const mainVersions = forDiscovery ? medium.filter(f => Number(f.height) >= 360) : [];
+      mp4 = mainVersions[0] || sweetSpot[Math.floor(sweetSpot.length / 2)]
         || medium[0]
         || pool.slice().sort((a, b) => Number(a.size || 9e12) - Number(b.size || 9e12)).find((f) => Number(f.size || 0) >= 400_000)
         || pool[0];
@@ -297,36 +261,7 @@ async function resolveMp4Url(identifier, requestedFile) {
   }
 }
 
-async function queryArchiveLane(query, sourceKind, { rows = 48, maxPage = 25, sorts = ["downloads desc", "avg_rating desc", "week desc", "publicdate desc"] } = {}) {
-  const sort = pickOne(sorts);
-  const page = randInt(1, maxPage);
-  const url =
-    `https://archive.org/advancedsearch.php?q=${encodeURIComponent(query)}` +
-    `&fl[]=identifier&fl[]=title&fl[]=subject&fl[]=description&fl[]=creator&fl[]=date` +
-    `&rows=${rows}&page=${page}&sort[]=${encodeURIComponent(sort)}&output=json`;
-  const cacheUrl = `https://cirkular.internal/ia-tv-lane/v5/${encodeURIComponent(`${sourceKind}|${sort}|${page}|${rows}|${query}`)}`;
-  const cache = typeof caches !== "undefined" ? caches.default : null;
-  if (cache) {
-    try {
-      const hit = await cache.match(cacheUrl);
-      if (hit) {
-        const cached = await hit.json();
-        if (Array.isArray(cached) && cached.length) return cached;
-      }
-    } catch {}
-  }
-  const data = await fetchJson(url, 3200);
-  const parsed = parseArchiveDocs(data?.response?.docs || [], sourceKind);
-  if (cache && parsed.length) {
-    await cache.put(
-      cacheUrl,
-      new Response(JSON.stringify(parsed), {
-        headers: { "content-type": "application/json", "cache-control": "public, max-age=900" }
-      })
-    ).catch(() => {});
-  }
-  return parsed;
-}
+const PRELINGER_EDITORIAL = /\b(?:design|architecture|city planning|public housing|urban|animation|cartoons|futurism|world.s fair|fashion|consumerism|avant.garde|propaganda|cold war|atomic|nuclear|segregation|civil rights|race relations|racial|labor relations|labor unions|labor strikes|automation|ecology|pollution|conservation|citizenship|community|dance|jazz|choreography|performance|documentary|world war ii)\b/i;
 
 const TITLE_EMOJI = /\p{RGI_Emoji}|[#*0-9]\u20E3|[[\p{Emoji}&&\p{Extended_Pictographic}]--[©®™]]/v;
 const titleGraphemes = new Intl.Segmenter();
@@ -337,25 +272,86 @@ function normalizeArchiveTitle(title) {
   ).join("").replace(/\s+/g, " ").trim().toUpperCase().slice(0, 42);
 }
 
-function parseArchiveDocs(docs, sourceKind) {
-  const flatten = (val) => (Array.isArray(val) ? val.join(" ") : String(val || ""));
-  return (docs || [])
-    .filter((d) => {
-      if (!d?.identifier || !d?.title || !/^[A-Za-z0-9._-]{2,100}$/.test(d.identifier)) return false;
-      const meta = `${d.identifier} ${d.title} ${flatten(d.subject)} ${flatten(d.creator)} ${flatten(d.description).slice(0, 260)}`;
-      return !BLOCK_TITLE_RE.test(d.title) && !BLOCK_RE.test(meta);
-    })
-    .map((d) => ({
-      id: d.identifier,
-      title: normalizeArchiveTitle(d.title),
-      sourceTitle: String(d.title),
-      subjects: Array.isArray(d.subject) ? d.subject.join("; ") : flatten(d.subject),
-      creator: flatten(d.creator),
-      date: String(d.date || ""),
-      description: flatten(d.description).replace(/<[^>]+>|https?:\/\/\S+/gi, " ").replace(/\s+/g, " ").trim().slice(0, 1800),
-      sourceKind
-    }))
-    .filter((item) => item.title);
+const flatten = value => Array.isArray(value) ? value.join("; ") : String(value || "");
+const rejectedWorks = new Set([
+  "duck and cover", "master hands", "within our gates", "the memphis belle", "trance and dance in bali",
+  "seder masochism",
+].map(workKey));
+const openVideoById = new Map(REVIEWED_FILMS.filter(film => film.media).map(film => [film.id, film]));
+
+function parseOpenRecords(docs, sourceKind, program) {
+  return docs.flatMap(doc => {
+    if (!/^[A-Za-z0-9._-]{2,100}$/.test(doc?.identifier || "") || !doc.title || BLOCK_TITLE_RE.test(doc.title)) return [];
+    if (!(Array.isArray(doc.collection) ? doc.collection : [doc.collection]).includes(sourceKind)) return [];
+    const license = openLicense(doc.licenseurl, sourceKind);
+    if (!license) return [];
+    const subjects = flatten(doc.subject);
+    const creator = flatten(doc.creator);
+    const description = flatten(doc.description).replace(/<[^>]+>|https?:\/\/\S+/gi, " ").replace(/\s+/g, " ").trim().slice(0, 1800);
+    if (BLOCK_RE.test([doc.identifier, doc.title, subjects, creator].join(" "))) return [];
+    if (sourceKind === "prelinger" && !PRELINGER_EDITORIAL.test([doc.title, subjects, description].join(" "))) return [];
+    return [{
+      id: doc.identifier, title: normalizeArchiveTitle(doc.title), sourceTitle: doc.title,
+      subjects, creator, description, sourceKind, license, program,
+    }];
+  });
+}
+
+async function cachedResult(key, seconds, load) {
+  const cache = globalThis.caches?.default;
+  const request = new Request("https://cirkular.internal/open-tv/v2/" + key);
+  try {
+    const hit = await cache?.match(request);
+    if (hit) return await hit.json();
+  } catch {}
+  const data = await load();
+  if (data && (!Array.isArray(data) || data.length)) {
+    try {
+      await cache?.put(request, Response.json(data, { headers: { "cache-control": "public, max-age=" + seconds } }));
+    } catch {}
+  }
+  return data;
+}
+
+async function discoverArchive(collection, program, clause, page = 1) {
+  const query = [
+    "mediatype:movies",
+    "collection:" + collection,
+    collection === "prelinger" && PRELINGER_RIGHTS_QUERY,
+    clause,
+  ].filter(Boolean).join(" AND ");
+  const order = Math.floor(Date.now() / 86400000) % 2 === 0 ? "downloads desc" : "publicdate desc";
+  const params = new URLSearchParams({ q: query, rows: "110", page: String(page), "sort[]": order, output: "json" });
+  for (const field of ["identifier", "title", "subject", "description", "creator", "collection", "licenseurl"]) params.append("fl[]", field);
+  return cachedResult(encodeURIComponent(collection + "|" + program + "|" + page + "|" + order), 900, async () => {
+    const data = await fetchJson("https://archive.org/advancedsearch.php?" + params, 3600);
+    return parseOpenRecords(data?.response?.docs || [], collection, program);
+  });
+}
+
+async function verifyRange(mediaUrl) {
+  try {
+    return await cachedResult("stream/" + encodeURIComponent(mediaUrl), 3600, async () => {
+      const res = await fetch(mediaUrl, {
+        headers: { Range: "bytes=0-1023", "User-Agent": UA },
+        cache: "no-store",
+        signal: AbortSignal.timeout(3000),
+      });
+      const valid = res.status === 206 && /^video\//i.test(res.headers.get("content-type") || "")
+        && /^bytes 0-\d+\/\d+$/i.test(res.headers.get("content-range") || "");
+      await res.body?.cancel().catch(() => {});
+      return valid ? { ok: true } : null;
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function resolveOpenFilm(item) {
+  if (item.media) return await verifyRange(item.media) ? item : null;
+  const image = await resolveMp4Url(item.id, item.file, true);
+  if (!image || !await verifyRange(image.mp4)) return null;
+  return { ...item, file: image.file };
 }
 
 function filmWorkKey({ id, sourceTitle, title }, removeEdition = false) {
@@ -371,8 +367,48 @@ function filmWorkKey({ id, sourceTitle, title }, removeEdition = false) {
 
 function withoutEdition(title) {
   return title
+    .replace(/\s*(?:[-–—|:]+\s*)?\b(?:blender\s+)?open movie\b.*$/i, "")
+    .replace(/\s*[|/]\s*vodo\b.*$/i, "")
+    .replace(/\s+(?:\d{3,4}p|4k|hd)\s*$/i, "")
     .replace(/\s*[([\-–—]\s*(?:(?:full |restored |remastered |colorized |complete )?version|\d{3,4}p|4k|hd|sd|trailer|with english subtitles|eng sub|english dub|digitally restored|restored)\s*[)\]]?\s*$/gi, "")
     .replace(/\s*\((?:18|19|20)\d{2}\)\s*$/g, "");
+}
+
+export async function collectTvCatalog() {
+  const searches = [
+    ...PRELINGER_PROGRAMS.map(([program, clause]) => discoverArchive("prelinger", program, clause)),
+    discoverArchive("open-film-trust", "INDEPENDENCE", ""),
+  ];
+  const batches = await Promise.all(searches);
+  const candidates = new Map();
+  const reviewed = REVIEWED_FILMS.map(film => ({ ...film, sourceTitle: film.title, title: normalizeArchiveTitle(film.title) }));
+  for (const item of [...reviewed, ...batches.flat()]) {
+    const key = filmWorkKey(item, true);
+    if (candidates.has(key) || rejectedWorks.has(key)) continue;
+    const theme = item.theme || themeFor(item) || item.program;
+    if (!theme) continue;
+    const creator = normalizeWorkText(item.creator);
+    const creatorKey = creator && !/^(unknown|unidentified|anonymous|n a|none)$/.test(creator) ? workKey(creator) : "";
+    candidates.set(key, { ...item, theme, workKey: key, creatorKey });
+  }
+  const films = [];
+  const pool = [...candidates.values()];
+  for (let start = 0; start < pool.length; start += 6) {
+    const resolved = await Promise.all(pool.slice(start, start + 6).map(resolveOpenFilm));
+    for (const item of resolved) {
+      if (!item) continue;
+      const { id, title, sourceTitle, theme, creator, creatorKey, workKey, sourceKind, license, file } = item;
+      films.push({ id, title, sourceTitle, theme, creator, creatorKey, workKey, sourceKind, license, ...(file ? { file } : {}) });
+    }
+  }
+  return films;
+}
+
+const SNAPSHOT_URL = "https://raw.githubusercontent.com/Pabra2001/cirkular/open-tv-data/films.json";
+
+async function publishedTvCatalog() {
+  const films = await cachedResult("published", 900, () => fetchJson(SNAPSHOT_URL, 2600));
+  return Array.isArray(films) ? films : seed;
 }
 
 export async function onRequestGet({ request }) {
@@ -401,101 +437,74 @@ export async function onRequestGet({ request }) {
       }
     }
 
-    let channels = [];
-    try {
-      const creatorClause = pickOne(AUTEUR_GROUPS).map((name) => `"${name}"`).join(" OR ");
-      const subjectClause = ART_FILM_SUBJECTS.map((subject) => `"${subject}"`).join(" OR ");
-      const media = 'mediatype:movies AND format:"MPEG4" AND NOT collection:prelinger';
-      const artFilm = `subject:(${subjectClause})`;
-      const screenedFilm = `(${artFilm} OR collection:(feature_films OR silent_films))`;
-      const themeLanes = shuffle(DISCOVERY_THEMES).map((terms) => {
-        const clause = terms.map((term) => `"${term}"`).join(" OR ");
-        return () => queryArchiveLane(
-          `${media} AND ${screenedFilm} AND (subject:(${clause}) OR description:(${clause}))`,
-          "theme", { rows: 128, maxPage: 3 }
-        );
-      });
-      const archiveLanes = shuffle([
-        () => queryArchiveLane(`${media} AND ${artFilm}`, "artFilm", { rows: 128, maxPage: 20 }),
-        () => queryArchiveLane(`${media} AND (creator:(${creatorClause}) OR title:(${creatorClause}))`,
-          "auteur", { rows: 100, maxPage: 2, sorts: ["downloads desc", "avg_rating desc"] }),
-        () => queryArchiveLane(`${media} AND collection:(feature_films OR silent_films)`,
-          "cinema", { rows: 128, maxPage: 20, sorts: ["downloads desc", "avg_rating desc", "date asc"] }),
-      ]);
-
-      const candidates = new Map();
-      const candidateThemes = new Set();
-      for (const round of [
-        [archiveLanes[0], themeLanes[0], themeLanes[1]],
-        [...archiveLanes.slice(1), ...themeLanes.slice(2)],
-      ]) {
-        const batches = await Promise.all(round.map((search) => search()));
-        for (const item of shuffle(batches.flat())) {
-          if (excludedIds.has(item.id) || candidates.has(item.id)) continue;
-          const theme = themeFor(item);
-          if (!theme || excludedThemes.has(theme)) continue;
-          const key = filmWorkKey(item, true);
-          if (excludedIds.has(key) || excludedIds.has(filmWorkKey(item))) continue;
-          const creator = normalizeWorkText(item.creator);
-          const creatorKey = creator ? workKey(creator) : "";
-          if (creatorKey && excludedCreators.has(creatorKey)) continue;
-          candidates.set(item.id, { ...item, workKey: key, theme, creatorKey });
-          candidateThemes.add(theme);
-        }
-        if (candidateThemes.size >= Math.max(6, target * 2)) break;
-      }
-
-      // Check at least one film per theme before spending spare checks on alternate uploads.
-      const firstByTheme = new Map();
-      const alternates = [];
-      for (const item of candidates.values()) {
-        if (firstByTheme.has(item.theme)) alternates.push(item);
-        else firstByTheme.set(item.theme, item);
-      }
-      const checks = Math.min(MAX_PLAYABILITY_CHECKS, Math.max(DEFAULT_LINEUP_SIZE, target * 3));
-      const toResolve = [...firstByTheme.values(), ...alternates].slice(0, checks);
-      const resolvedPool = await Promise.all(
-        toResolve.map(async (item) => {
-          const info = await resolveMp4Url(item.id);
-          return info ? { ...item, file: info.file } : null;
-        })
-      );
-
-      const unique = [];
-      const usedWorks = new Set();
-      const usedThemes = new Set();
-      const usedCreators = new Set();
-      for (const item of resolvedPool) {
-        if (!item || usedWorks.has(item.workKey) || usedThemes.has(item.theme)) continue;
-        if (item.creatorKey && usedCreators.has(item.creatorKey)) continue;
-        unique.push(item);
-        usedWorks.add(item.workKey);
-        usedThemes.add(item.theme);
-        if (item.creatorKey) usedCreators.add(item.creatorKey);
-        if (unique.length >= target) break;
-      }
-
-      channels = shuffle(unique).map((item, idx) => {
-        const num = String(idx + 1).padStart(2, "0");
-        return {
-          id: num,
-          identifier: item.id,
-          workKey: item.workKey,
-          creatorKey: item.creatorKey,
-          theme: item.theme,
-          label: `CH.${num} / ${item.title}`,
-          src: `/api/tv?id=${encodeURIComponent(item.id)}&file=${encodeURIComponent(item.file)}`
-        };
-      });
-    } catch {
-      // Discovery may be unavailable. Legacy channels are only for explicit legacy channel links.
+    const catalog = await publishedTvCatalog();
+    const groups = new Map();
+    for (const film of shuffle(catalog)) {
+      if (excludedIds.has(film.id) || excludedIds.has(film.workKey) || rejectedWorks.has(film.workKey)) continue;
+      const outside = openVideoById.get(film.id);
+      if (outside && url.searchParams.get("webm") === "0") continue;
+      if (!outside && (!film.file || !openLicense(film.license, film.sourceKind) || !["prelinger", "open-film-trust"].includes(film.sourceKind))) continue;
+      const item = outside ? { ...film, media: outside.media, sourceUrl: outside.sourceUrl, license: outside.license } : film;
+      if (!groups.has(item.sourceKind)) groups.set(item.sourceKind, []);
+      groups.get(item.sourceKind).push(item);
     }
+
+    // Interleave institutions before preferring unused subjects and creators.
+    const ordered = [];
+    const providers = shuffle([...groups.values()]);
+    for (let i = 0; i < Math.max(0, ...providers.map(group => group.length)); i++) {
+      for (const group of providers) if (group[i]) ordered.push(group[i]);
+    }
+    const usedWorks = new Set();
+    const usedThemes = new Set();
+    const usedCreators = new Set();
+    const unique = [];
+    const sourceCounts = new Map();
+    const sourceCaps = { commons: 1, "open-film-trust": 3 };
+    function hasSourceRoom(item) {
+      return (sourceCounts.get(item.sourceKind) || 0) < (sourceCaps[item.sourceKind] || target);
+    }
+    function take(item) {
+      unique.push(item);
+      sourceCounts.set(item.sourceKind, (sourceCounts.get(item.sourceKind) || 0) + 1);
+      usedWorks.add(item.workKey);
+      usedThemes.add(item.theme);
+      if (item.creatorKey) usedCreators.add(item.creatorKey);
+    }
+    for (const item of ordered) {
+      if (!hasSourceRoom(item) || usedWorks.has(item.workKey) || usedThemes.has(item.theme) || excludedThemes.has(item.theme)) continue;
+      if (item.creatorKey && (usedCreators.has(item.creatorKey) || excludedCreators.has(item.creatorKey))) continue;
+      take(item);
+      if (unique.length === target) break;
+    }
+    // Fill with fresh works on a shared subject before increasing a smaller source's share.
+    for (const balance of [true, false]) {
+      for (const item of ordered) {
+        if (unique.length === target) break;
+        if (!usedWorks.has(item.workKey) && (!balance || hasSourceRoom(item))) take(item);
+      }
+    }
+
+    const channels = shuffle(unique).map((item, idx) => {
+      const num = String(idx + 1).padStart(2, "0");
+      return {
+        id: num, identifier: item.id, workKey: item.workKey, creatorKey: item.creatorKey, theme: item.theme,
+        label: `CH.${num} / ${item.title}`,
+        source: SOURCE_NAMES[item.sourceKind],
+        sourceUrl: item.sourceUrl || `https://archive.org/details/${encodeURIComponent(item.id)}`,
+        credit: item.creator, licenseUrl: item.license,
+        ...(item.media ? { captioned: false } : {}),
+        src: item.media ? `/api/tv?open=${encodeURIComponent(item.id)}`
+          : `/api/tv?id=${encodeURIComponent(item.id)}&file=${encodeURIComponent(item.file)}`,
+      };
+    });
     return Response.json({ channels }, {
       headers: { "access-control-allow-origin": "*", "cache-control": "no-store" }
     });
   }
 
-  // 2. Stream any resolved Internet Archive identifier (also honor legacy ?ch= gracefully)
+  // Existing Internet Archive links and the reviewed outside-source media share the native player.
+  const externalId = url.searchParams.get("open");
   let id = url.searchParams.get("id");
   if (!id) {
     const chParam = Number(url.searchParams.get("ch"));
@@ -503,11 +512,14 @@ export async function onRequestGet({ request }) {
     id = LEGACY_CHANNELS[fbIdx].id;
   }
   const directFile = url.searchParams.get("file");
-  let resolved = null;
-  if (directFile && !url.searchParams.get("subs") && /^[A-Za-z0-9._-]{2,120}$/.test(id)) {
+  let resolved;
+  if (externalId) {
+    const item = openVideoById.get(externalId);
+    resolved = item ? { mp4: item.media, srt: "" } : null;
+  } else if (directFile && !url.searchParams.get("subs") && /^[A-Za-z0-9._-]{2,120}$/.test(id)) {
     resolved = {
       mp4: `https://archive.org/download/${encodeURIComponent(id)}/${encodeURIComponent(directFile)}`,
-      srt: ""
+      srt: "",
     };
   } else {
     resolved = await resolveMp4Url(id, directFile);
@@ -534,7 +546,7 @@ export async function onRequestGet({ request }) {
     });
   }
 
-  const headers = new Headers();
+  const headers = new Headers({ "User-Agent": UA });
   const range = request.headers.get("range");
   if (range) headers.set("range", range);
 

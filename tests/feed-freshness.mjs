@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { archiveCatalog } from '../functions/_shared/archive-catalog.js';
 import { selectArchiveWorks, onRequestGet as archive } from '../functions/api/history.js';
-import { onRequestGet as tv } from '../functions/api/tv.js';
+import tvSeed from '../functions/_shared/tv-seed.js';
+import { REVIEWED_FILMS } from "../functions/_shared/tv-sources.js";
+import { collectTvCatalog, onRequestGet as tv } from '../functions/api/tv.js';
 
 const rhythmus = 'Rhythmus21';
 const meshes = 'Meshes_Of_The_Afternoon_Maya_Deren';
@@ -13,71 +15,86 @@ function request(feed, exclude = []) {
   return { request: new Request('https://cirkular.test/api/' + feed + '?' + query) };
 }
 
-test('TV excludes past films, including alternate uploads of the recurring titles', async (t) => {
-  const films = [
-    { identifier: rhythmus, title: 'Rhythmus 21' },
-    { identifier: 'other-rhythmus', title: 'Hans Richter — Rhythmus XXI', subject: 'attention' },
-    { identifier: meshes, title: 'Meshes of the Afternoon' },
-    { identifier: 'other-meshes', title: 'Meshes of the Afternoon (1943)', subject: 'mourning' },
-    { identifier: 'new-film', title: 'Counterlight', creator: 'New Artist', subject: 'listening' },
-    { identifier: 'no-video', title: 'Paper Moon', subject: 'memory' },
-  ];
-  const resolvedIds = new Set();
-  t.mock.method(globalThis, 'fetch', async (url) => {
-    const { pathname } = new URL(url);
-    if (pathname === '/advancedsearch.php') return Response.json({ response: { docs: films } });
-    const id = pathname.split('/')[2];
-    resolvedIds.add(id);
-    return Response.json({ result: id === 'no-video' ? [] : [{ name: 'film.mp4', size: '8000000' }] });
-  });
-  const { channels } = await (await tv(request('tv', [rhythmus, meshes]))).json();
-  assert.deepEqual(channels.map(channel => channel.identifier), ['new-film']);
-  assert.deepEqual(resolvedIds, new Set(['new-film', 'no-video']));
-  assert.ok(channels[0].src.includes('file=film.mp4'));
+const publicDomain = 'https://creativecommons.org/licenses/publicdomain/';
+function licensed(doc, collection = 'prelinger') {
+  return { collection, licenseurl: publicDomain, description: "A documentary", ...doc };
+}
 
-  const second = await (await tv(request('tv', [rhythmus, meshes, channels[0].workKey]))).json();
+function mockFilms(t, lookup, badVideo = new Set()) {
+  return t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    const { pathname, searchParams, hostname } = new URL(url);
+    if (hostname === 'raw.githubusercontent.com') return Response.json(await collectTvCatalog());
+    if (pathname === '/advancedsearch.php') {
+      return Response.json({ response: { docs: lookup(searchParams.get('q')) } });
+    }
+    if (hostname === 'upload.wikimedia.org') return new Response(null, { status: 503 });
+    const id = pathname.split('/')[2];
+    if (pathname.startsWith('/metadata/')) {
+      return Response.json({ result: id.startsWith('fixture-')
+        ? [{ name: 'trailer.mp4', size: '8000000', length: '110' }, { name: 'film.mp4', size: '10000000', length: '450' }]
+        : [] });
+    }
+    if (opts?.headers?.Range && !badVideo.has(id)) {
+      assert.equal(opts.cache, 'no-store');
+      return new Response(new Uint8Array(1024), { status: 206, headers: {
+        'content-type': 'video/mp4', 'content-range': 'bytes 0-1023/10000000',
+      } });
+    }
+    return new Response(null, { status: 503 });
+  });
+}
+
+test('TV gates discovery by collection, rights, history, and actual playback', async (t) => {
+  const titles = [
+    licensed({ identifier: 'fixture-rhythmus2', title: 'Hans Richter — Rhythmus XXI', subject: 'attention' }),
+    licensed({ identifier: 'fixture-meshes2', title: 'Meshes of the Afternoon (1943)', subject: 'mourning' }),
+    licensed({ identifier: 'fixture-missing-rights', title: 'Lost Glass', subject: 'memory', licenseurl: undefined }),
+    licensed({ identifier: 'fixture-duplicate', title: 'Counterlight Blender Open Movie 804p', subject: 'listening' }),
+    licensed({ identifier: 'fixture-poster', title: 'Wrong Collection', subject: 'dissent' }, 'opensource_movies'),
+    licensed({ identifier: 'fixture-seder', title: 'Seder Masochism', subject: 'identity', licenseurl: 'https://creativecommons.org/publicdomain/zero/1.0/' }, 'open-film-trust'),
+    licensed({ identifier: 'fixture-noncommercial', title: 'Conditional Film', subject: 'identity', licenseurl: 'https://creativecommons.org/licenses/by-nc/4.0/' }, 'open-film-trust'),
+    licensed({ identifier: 'fixture-broken', title: 'Unplayable Work', subject: 'displacement' }),
+    licensed({ identifier: 'fixture-new', title: 'Counterlight', creator: 'New Artist', subject: 'listening' }),
+    licensed({ identifier: 'fixture-trust', title: 'A Different Coast', creator: 'Another Director', subject: 'ecology',
+      licenseurl: 'https://creativecommons.org/licenses/by-sa/4.0/' }, 'open-film-trust'),
+  ];
+  const fetch = mockFilms(t, () => titles, new Set(['fixture-broken']));
+  const { channels } = await (await tv(request('tv', [rhythmus, meshes]))).json();
+  assert.equal(channels.length, 2);
+  assert.ok(channels.some(channel => channel.identifier === 'fixture-trust'));
+  assert.equal(channels.filter(channel => ['fixture-duplicate', 'fixture-new'].includes(channel.identifier)).length, 1);
+  assert.ok(channels.every(channel => channel.src.includes('file=film.mp4') && channel.licenseUrl && channel.sourceUrl));
+  assert.ok(fetch.mock.calls.some(call => String(call.arguments[0]).includes('collection%3Aprelinger')));
+  assert.ok(fetch.mock.calls.some(call => String(call.arguments[0]).includes('collection%3Aopen-film-trust')));
+
+  const second = await (await tv(request('tv', [rhythmus, meshes, ...channels.map(channel => channel.workKey)]))).json();
   assert.deepEqual(second.channels, []);
 });
 
-test('TV searches additional parts of the catalog after a narrow first result', async (t) => {
+test('TV fills fourteen distinct channels and carries exclusions into a continuation', async (t) => {
   const subjects = [
     'mourning', 'deep listening', 'memory', 'censorship', 'colonialism', 'propaganda',
     'friendship', 'rivalry', 'betrayal', 'silence', 'alienation', 'ecology', 'erosion',
     'surveillance', 'displacement', 'spirituality', 'labor', 'metamorphosis',
   ];
-  const fresh = subjects.map((subject, index) => ({
-    identifier: `lineup-film-${index}`,
-    title: `Screening ${index}`,
-    creator: `Director ${index}`,
-    subject,
+  const films = subjects.map((subject, index) => licensed({
+    identifier: `fixture-lineup-${index}`, title: `Screening ${index}`, creator: `Director ${index}`, subject,
   }));
-  let searches = 0;
-  t.mock.method(globalThis, 'fetch', async (url) => {
-    const { pathname, searchParams } = new URL(url);
-    if (pathname === '/advancedsearch.php') {
-      searches += 1;
-      assert.ok(Number(searchParams.get('rows')) >= 100);
-      const docs = searches <= 3 ? fresh.slice(0, 4) : fresh;
-      return Response.json({ response: { docs } });
-    }
-    if (pathname === '/metadata/lineup-film-4/files') return Response.json({ result: [] });
-    return Response.json({ result: [{ name: 'film.mp4', size: '8000000' }] });
-  });
-  const initial = new URL(request('tv', ['lineup-film-0', 'lineup-film-1']).request.url);
+  mockFilms(t, () => films);
+  const reviewedIds = REVIEWED_FILMS.map(film => film.id);
+  const initial = new URL(request('tv', [films[0].identifier, films[1].identifier, ...reviewedIds]).request.url);
   initial.searchParams.set('count', '14');
   const { channels } = await (await tv({ request: new Request(initial) })).json();
-  assert.ok(searches > 3);
   assert.equal(channels.length, 14);
   assert.equal(new Set(channels.map(channel => channel.theme)).size, 14);
   assert.deepEqual(channels.slice(-2).map(channel => channel.id), ['13', '14']);
-  assert.ok(channels.every(channel => !['lineup-film-0', 'lineup-film-1', 'lineup-film-4'].includes(channel.identifier)));
+  assert.ok(channels.every(channel => ![films[0].identifier, films[1].identifier].includes(channel.identifier)));
 
   const selected = channels.slice(0, 13);
   const continuation = new URL('https://cirkular.test/api/tv');
   continuation.search = new URLSearchParams({
-    list: '1',
-    count: '1',
-    exclude: selected.slice(0, 11).flatMap(channel => [channel.identifier, channel.workKey]).join(','),
+    list: '1', count: '1',
+    exclude: [...selected.slice(0, 11).flatMap(channel => [channel.identifier, channel.workKey]), ...reviewedIds].join(','),
     themes: selected.map(channel => channel.theme).join(','),
     creators: selected.map(channel => channel.creatorKey).join(','),
   });
@@ -87,10 +104,32 @@ test('TV searches additional parts of the catalog after a narrow first result', 
     prior.identifier === channel.identifier || prior.theme === channel.theme || prior.creatorKey === channel.creatorKey)));
 });
 
-test('TV source outage yields an empty lineup', async (t) => {
+test('TV keeps a verified catalog during an outage and honors exhausted viewing history', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('Upstream unavailable'); });
   const { channels } = await (await tv(request('tv', [rhythmus, meshes]))).json();
-  assert.deepEqual(channels, []);
+  assert.equal(channels.length, 12);
+  assert.ok(channels.every(channel => tvSeed.some(item => item.id === channel.identifier)));
+  const exhausted = await (await tv(request('tv', tvSeed.map(item => item.workKey)))).json();
+  assert.deepEqual(exhausted.channels, []);
+});
+
+test('TV outside-collection streams use fixed reviewed sources and honor byte ranges', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    assert.ok(url.startsWith('https://upload.wikimedia.org/wikipedia/commons/'));
+    assert.equal(opts.headers.get('range'), 'bytes=0-1023');
+    return new Response(new Uint8Array(1024), { status: 206, headers: {
+      'content-type': 'video/webm', 'content-range': 'bytes 0-1023/10000000',
+    } });
+  });
+  const external = open => tv({request: new Request('https://cirkular.test/api/tv?' + new URLSearchParams({ open, mobile: '1' }),
+    { headers: { Range: 'bytes=0-1023' } })});
+  const blocked = await external('https://example.test/video');
+  assert.equal(blocked.status, 404);
+  assert.equal(fetch.mock.calls.length, 0);
+  const valid = await external('open-cosmos-laundromat');
+  assert.equal(valid.status, 206);
+  assert.equal(valid.headers.get('content-type'), 'video/webm');
+  await valid.body.cancel();
 });
 
 test('Archive returns diverse fresh works from its reviewed catalog when upstreams fail', async (t) => {
