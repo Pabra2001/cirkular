@@ -1632,6 +1632,7 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
 /* The desktop Archive keeps its input track and dot controller below the
    projected artwork. The credit has a fixed baseline through each turn. */
 .catalog .catalog-stage[data-desktop-reel] {
+  --desktop-reel-magnification: 1.43;
   width: 100vw !important;
   height: 100%;
   padding: 0 !important;
@@ -1662,6 +1663,7 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
   --slide-width: clamp(150px, 28vw, 380px) !important;
   cursor: grab;
 }
+.catalog .catalog-stage[data-desktop-reel] .catalog-strip[data-center-hover] { cursor: zoom-in; }
 .catalog .catalog-stage[data-desktop-reel] .catalog-strip.is-dragging { cursor: grabbing; }
 .catalog .catalog-stage[data-desktop-reel] :is(.catalog-pagination, .desktop-reel-credit) {
   position: absolute;
@@ -1704,4 +1706,38 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
 }
 .catalog-stage[data-desktop-reel] .catalog-strip > button {
   pointer-events: none;
+}
+
+.cirkular-pagination[data-centered-pagination] .ck-dot-track,
+.cirkular-pagination[data-centered-pagination] .ck-dot {
+  transition: none;
+}
+.art-dialog[data-archive-unfold][open] {
+  background: transparent !important;
+}
+.art-dialog[data-archive-unfold]::backdrop {
+  background: transparent;
+}
+.art-dialog[data-archive-unfold="active"]::backdrop {
+  animation: archive-unfold-shade var(--archive-unfold-duration) ease-out both;
+}
+@keyframes archive-unfold-shade {
+  0% { background: transparent; }
+  85%, 100% { background: #000; }
+}
+.art-dialog[data-archive-unfold=""] .art-stage {
+  visibility: hidden;
+}
+.art-dialog[data-archive-unfold] :is(.art-caption, .art-controls, .art-close) {
+  opacity: 0;
+}
+.art-dialog[data-archive-unfold] :is(.art-caption, .art-controls) * {
+  pointer-events: none;
+}
+.art-dialog[data-archive-unfold="active"] :is(.art-caption, .art-controls, .art-close) {
+  animation: archive-unfold-controls var(--archive-unfold-duration) ease-out both;
+}
+@keyframes archive-unfold-controls {
+  0%, 55% { opacity: 0; }
+  100% { opacity: 1; }
 }

@@ -416,9 +416,9 @@ function showRoute() {
 
 function buildCollectionCards(name, items) {
   // Only add wrap-around edge clones when the gallery has >= 5 unique items so small sets never repeat visible artworks
-  const positions = items.length >= 5
-    ? [-2, -1, ...items.keys(), items.length, items.length + 1]
-    : [...items.keys()];
+  const buffer = items.length < 5 ? 0
+    : name === 'history' && desktopSurface && desktopPointer.matches ? 3 : 2;
+  const positions = Array.from({ length: items.length + buffer * 2 }, (_, index) => index - buffer);
   return positions.map(position => {
     const itemIndex = (position + items.length) % items.length;
     const isEdge = position < 0 || position >= items.length;
@@ -453,6 +453,10 @@ function buildCollectionCards(name, items) {
     }
     button.addEventListener('click', () => {
       if (stripDragSuppressClick) return;
+      if (usesDesktopReel()) {
+        if (!isEdge && itemIndex === selectedIndex && desktopReel.pose(itemIndex)) inspect(itemIndex);
+        return;
+      }
       if (isEdge) {
         stepArtwork(position < 0 ? -1 : 1);
         return;
@@ -487,6 +491,7 @@ function renderCollection(cards = buildCollectionCards(collection, collections[c
 
 let viewerReturnIndex;
 let artworkArrival;
+let artworkUnfold;
 
 function setColorArtwork() {
   const url = artwork.dataset.source;
@@ -507,6 +512,10 @@ function inspect(itemIndex, direction = 0) {
   const src = localArt.has(file) ? file : `https://prnce.pages.dev/cirkular-world/media/${file}`;
   const moving = (localArt.has(src) && !src.startsWith('data:image/')) || src.endsWith('.mp4');
   const wasOpen = dialog.open;
+  artworkUnfold?.cancel();
+  artworkUnfold = undefined;
+  const pose = !wasOpen && !moving && usesDesktopReel() && !reducedMotion.matches
+    ? desktopReel.pose(itemIndex) : null;
   const keepInvert = wasOpen
     ? dialog.querySelector('button[data-art="invert"]')?.getAttribute('aria-pressed') === 'true'
     : true;
@@ -613,9 +622,11 @@ function inspect(itemIndex, direction = 0) {
     dialog.dataset[control.dataset.art] = 'false';
   }
   setFullView(true);
-  if (!dialog.open) dialog.showModal();
   artworkArrival?.cancel();
-  if ((!wasOpen || changed) && !reducedMotion.matches && !miniArt) {
+  if (pose) dialog.dataset.archiveUnfold = '';
+  if (!dialog.open) dialog.showModal();
+  if (pose) artworkUnfold = desktopReel.unfold(dialog, artwork, pose);
+  if (!artworkUnfold && (!wasOpen || changed) && !reducedMotion.matches && !miniArt) {
     artworkArrival = artStage.animate([
       { opacity: .65, transform: direction ? `translateX(${direction * 16}px)` : 'translateY(12px)' },
       { opacity: 1, transform: 'none' },
@@ -646,7 +657,7 @@ document.querySelectorAll('[data-collection]').forEach(button => button.addEvent
 // =========================================================================
 // Apple-Style Interactive Sliding-Window Dot-Pill Controller (Click + Scrub)
 // =========================================================================
-function createAppleDotPill(container, onSelect, onStep) {
+function createAppleDotPill(container, onSelect, onStep, centerActive = () => false) {
   if (!container) return null;
   container.classList.add('cirkular-pagination');
   container.replaceChildren();
@@ -664,6 +675,7 @@ function createAppleDotPill(container, onSelect, onStep) {
   let count = 0;
   let activeIndex = 0;
   let dots = [];
+  let cyclic = false;
 
   function fireHaptic() {
     try { window.webkit?.messageHandlers?.haptic?.postMessage(null); } catch {}
@@ -671,42 +683,63 @@ function createAppleDotPill(container, onSelect, onStep) {
 
   function setCount(n) {
     const next = Math.max(0, n | 0);
-    if (next === count && dots.length === next) return;
+    const centered = centerActive();
+    if (next === count && centered === cyclic && dots.length) return;
+    cyclic = centered;
     count = next;
     track.replaceChildren();
     dots = [];
-    const vis = Math.max(1, Math.min(count, MAX_VISIBLE));
-    viewport.style.width = `${(vis - 1) * DOT_STEP + ACTIVE_W}px`;
+    const radius = Math.min(3, Math.floor(count / 2));
+    const visibleCount = cyclic ? (count ? radius * 2 + 1 : 0) : Math.min(count, MAX_VISIBLE);
+    viewport.style.width = (Math.max(1, visibleCount) - 1) * DOT_STEP + ACTIVE_W + 'px';
+    container.toggleAttribute('data-centered-pagination', cyclic);
 
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < (cyclic ? visibleCount : count); i++) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'ck-dot';
+      if (cyclic) btn.dataset.slot = String(i - radius);
       btn.dataset.index = String(i);
-      btn.setAttribute('aria-label', `Go to artwork ${i + 1} of ${count}`);
       btn.addEventListener('click', (e) => {
         if (didScrub) return;
         e.stopPropagation();
-        if (i === activeIndex) {
-          // Clicking the active pill's left/right edge gently advances in that direction
+        const target = Number(btn.dataset.index);
+        const offset = cyclic ? Number(btn.dataset.slot) : undefined;
+        if ((cyclic && offset === 0) || (!cyclic && target === activeIndex)) {
           const rect = container.getBoundingClientRect();
-          const relX = e.clientX - (rect.left + rect.width * 0.5);
-          onStep(relX < 0 ? -1 : 1);
-          fireHaptic();
-          return;
+          onStep(e.clientX < rect.left + rect.width / 2 ? -1 : 1);
+        } else {
+          onSelect(target, offset, activeIndex);
         }
-        onSelect(i);
         fireHaptic();
       });
       track.appendChild(btn);
       dots.push(btn);
     }
-    sync(Math.min(activeIndex, Math.max(0, count - 1)));
+    sync(activeIndex);
   }
 
   function sync(index) {
     if (!count) return;
     activeIndex = ((index % count) + count) % count;
+    if (centerActive() !== cyclic) {
+      setCount(count);
+      return;
+    }
+
+    if (cyclic) {
+      track.style.transform = '';
+      for (const btn of dots) {
+        const offset = Number(btn.dataset.slot);
+        const target = ((activeIndex + offset) % count + count) % count;
+        const isCenter = offset === 0;
+        btn.dataset.index = String(target);
+        btn.setAttribute('aria-label', 'Go to artwork ' + (target + 1) + ' of ' + count);
+        btn.setAttribute('aria-current', String(isCenter));
+        btn.style.setProperty('--dot-scale', String([1, .88, .69, .48][Math.abs(offset)]));
+      }
+      return;
+    }
 
     // Sliding window keeping active dot centered when count > MAX_VISIBLE
     const vis = Math.min(count, MAX_VISIBLE);
@@ -720,6 +753,7 @@ function createAppleDotPill(container, onSelect, onStep) {
     for (let i = 0; i < count; i++) {
       const btn = dots[i];
       const isCurrent = i === activeIndex;
+      btn.setAttribute('aria-label', 'Go to artwork ' + (i + 1) + ' of ' + count);
       btn.setAttribute('aria-current', String(isCurrent));
 
       // Apple progressive edge scaling: outer dots shrink smoothly when more slides exist beyond
@@ -792,8 +826,12 @@ function createAppleDotPill(container, onSelect, onStep) {
 const mainPagination = document.querySelector('.catalog-pagination');
 const mainDotPill = createAppleDotPill(
   mainPagination,
-  (idx) => centerSlide(idx, reducedMotion.matches ? 'instant' : 'smooth'),
-  (dir) => stepArtwork(dir)
+  (idx, offset, active) => {
+    if (offset !== undefined && moveDesktopNeighbor(active, offset)) return;
+    centerSlide(idx, reducedMotion.matches ? 'instant' : 'smooth');
+  },
+  (dir) => stepArtwork(dir),
+  usesDesktopReel
 );
 
 function curveDesktopDots() {
@@ -859,9 +897,10 @@ function syncSpatialCenterColor() {
   if (!n || !strip.clientWidth) return;
   if (desktop) {
     const cards = catalogCards();
-    const first = catalogScrollTarget(cards[0]);
-    const pitch = cards.length > 1 ? catalogScrollTarget(cards[1]) - first : 1;
-    const position = pitch > 0 ? (strip.scrollLeft - first) / pitch : 0;
+    const { first, pitch } = desktopTrack(cards);
+    const rawPosition = pitch > 0 ? (strip.scrollLeft - first) / pitch : 0;
+    const nearest = Math.round(rawPosition);
+    const position = Math.abs((rawPosition - nearest) * pitch) < 1.1 ? nearest : rawPosition;
     desktopReel.draw(cards, position, index => {
       const src = collections.history[index];
       const meta = localMeta.get(src);
@@ -898,7 +937,7 @@ if (desktopSurface) {
       return;
     }
     if (!desktopReel) {
-      import('./archive-desktop-reel.js?rev=source-radius').then(({ createDesktopArchiveReel }) => {
+      import('./archive-desktop-reel.js?rev=single-unfold').then(({ createDesktopArchiveReel }) => {
         desktopReel ??= createDesktopArchiveReel(catalogStage, desktopCanvas, desktopCredit, index => {
           mainDotPill?.sync(index);
           requestAnimationFrame(curveDesktopDots);
@@ -917,11 +956,15 @@ strip.addEventListener('click', event => {
   if (!event.detail || !usesDesktopReel()) return;
   event.stopImmediatePropagation();
   if (stripDragSuppressClick) return;
-  const index = desktopReel.hit(event.clientX, event.clientY);
-  if (index < 0) return;
-  if (index === selectedIndex) inspect(index);
-  else centerSlide(index, 'smooth');
+  const index = desktopReel.hitCenter(event.clientX, event.clientY);
+  if (index !== null) inspect(index);
 }, { capture: true });
+
+strip.addEventListener('pointermove', event => {
+  const overCenter = usesDesktopReel() && desktopReel.hitCenter(event.clientX, event.clientY) !== null;
+  strip.toggleAttribute('data-center-hover', overCenter);
+});
+strip.addEventListener('pointerleave', () => strip.removeAttribute('data-center-hover'));
 
 function trackSpatialScroll() {
   syncSpatialCenterColor();
@@ -975,6 +1018,12 @@ function catalogScrollTarget(card) {
   return card.offsetLeft + (card.offsetWidth - strip.clientWidth) / 2;
 }
 
+function desktopTrack(cards) {
+  const first = catalogScrollTarget(cards[0]);
+  const pitch = cards.length > 1 ? (catalogScrollTarget(cards.at(-1)) - first) / (cards.length - 1) : 1;
+  return { first, pitch, lap: pitch * cards.length };
+}
+
 function centerSlide(index, behavior) {
   pendingWrap = undefined;
   const cards = catalogCards();
@@ -990,7 +1039,7 @@ function centerSlide(index, behavior) {
   kickSpatialScroll();
 }
 
-function updateGalleryFocus(active) {
+function updateGalleryFocus(active, syncDots = true) {
   const cards = catalogCards();
   const idx = cards.indexOf(active);
   cards.forEach(card => {
@@ -1008,7 +1057,40 @@ function updateGalleryFocus(active) {
   } else if (focusVideo.paused) {
     focusVideo.play().catch(() => {});
   }
-  if (idx >= 0) mainDotPill?.sync(idx);
+  if (idx >= 0 && syncDots) mainDotPill?.sync(idx);
+}
+
+function moveDesktopNeighbor(active, offset) {
+  const cards = catalogCards();
+  const count = cards.length;
+  if (reducedMotion.matches || count < 5) return false;
+  const track = desktopTrack(cards);
+  const start = (strip.scrollLeft - track.first) / track.pitch;
+  const nearestCopy = Math.round((start - active) / count);
+  const raw = active + offset + nearestCopy * count;
+  const first = Array.prototype.indexOf.call(strip.children, cards[0]);
+  let position = raw;
+  if (!strip.children[first + position]) {
+    const shift = raw < 0 ? count : -count;
+    const rebased = strip.scrollLeft + shift * track.pitch;
+    if (rebased >= 0 && rebased <= strip.scrollWidth - strip.clientWidth) {
+      strip.scrollTo({ left: rebased, behavior: 'instant' });
+      syncSpatialCenterColor();
+      position += shift;
+    } else {
+      // Keep advancing toward the nearest copy if a held key has already
+      // queued more turns than the pointer has travelled.
+      position = raw < 0 ? -first : strip.children.length - first - 1;
+    }
+  }
+  const left = catalogScrollTarget(strip.children[first + position]);
+  const target = ((position % count) + count) % count;
+  pendingWrap = position === target ? undefined : { index: target, left };
+  selectedIndex = target;
+  if (!pendingWrap) updateGalleryFocus(cards[target], false);
+  strip.scrollTo({ left, behavior: 'smooth' });
+  kickSpatialScroll();
+  return true;
 }
 
 function stepArtwork(direction) {
@@ -1017,7 +1099,8 @@ function stepArtwork(direction) {
   const dir = direction >= 0 ? 1 : -1;
   const next = (selectedIndex + dir + count) % count;
   const wrapped = (dir > 0 && next === 0) || (dir < 0 && next === count - 1);
-  if (wrapped && count >= 5 && !reducedMotion.matches) {
+  if (usesDesktopReel() && moveDesktopNeighbor(selectedIndex, dir)) return;
+  if (!usesDesktopReel() && wrapped && count >= 5 && !reducedMotion.matches) {
     // Seamless infinite wrap via the adjacent edge clone card, then snap silently to real index
     const allBtns = [...strip.children];
     const cloneBtn = dir > 0 ? allBtns[allBtns.length - 2] : allBtns[1];
@@ -1056,7 +1139,16 @@ function stepArtwork(direction) {
     const dx = e.clientX - startX;
     if (Math.abs(dx) > 8) moved = true;
     if (moved) {
-      strip.scrollLeft = startScroll - dx;
+      let left = startScroll - dx;
+      const cards = usesDesktopReel() ? catalogCards() : [];
+      if (cards.length >= 5) {
+        const { first, lap, pitch } = desktopTrack(cards);
+        const edge = first - pitch / 2;
+        const shift = Math.floor((left - edge) / lap) * lap;
+        left -= shift;
+        startScroll -= shift;
+      }
+      strip.scrollLeft = left;
       syncSpatialCenterColor();
     }
   });
@@ -1069,6 +1161,20 @@ function stepArtwork(direction) {
     if (moved) {
       stripDragSuppressClick = true;
       setTimeout(() => { stripDragSuppressClick = false; }, 60);
+      if (usesDesktopReel()) {
+        const cards = catalogCards();
+        if (cards.length >= 5) {
+          const { first, pitch } = desktopTrack(cards);
+          const position = (strip.scrollLeft - first) / pitch;
+          const nearest = Math.round(position);
+          if (nearest !== selectedIndex || Math.abs(dx) < 28) {
+            moveDesktopNeighbor(((nearest % cards.length) + cards.length) % cards.length, 0);
+          } else {
+            stepArtwork(dx < 0 ? 1 : -1);
+          }
+          return;
+        }
+      }
       const nearest = nearestCatalogIndex();
       if (nearest !== selectedIndex) {
         centerSlide(nearest, 'smooth');
@@ -1095,7 +1201,8 @@ let fsDotPill = null;
     (dir) => {
       const len = collections[collection].length;
       if (len) inspect((viewerReturnIndex + dir + len) % len, dir);
-    }
+    },
+    usesDesktopReel
   );
   const style = document.createElement('style');
   style.textContent = [
@@ -1477,6 +1584,8 @@ dialog.querySelectorAll('button[data-art]').forEach(button => button.addEventLis
 }));
 dialog.addEventListener('close', () => {
   artworkArrival?.cancel();
+  artworkUnfold?.cancel();
+  artworkUnfold = undefined;
   artTouchZoom?.reset(false);
   const wasMiniArt = dialog.dataset.miniArt === 'true';
   dialog.dataset.miniArt = 'false';

@@ -1,5 +1,6 @@
 import { approvedTurns, firstSlot, focusHandoff } from './archive-desktop-geometry.js?rev=source-radius';
-import { createArchivePainter } from './archive-desktop-painter.js?rev=source-radius';
+import { ARCHIVE_TILE_ASPECT, createArchivePainter } from './archive-desktop-painter.js?rev=smooth-outline';
+import { unfoldArchiveArtwork } from './archive-artwork-unfold.js?rev=single-unfold';
 
 const FRAME_WIDTH = 1140;
 const FRAME_HEIGHT = 446;
@@ -7,6 +8,22 @@ const FRONT_SLOT = 2;
 const mod = (value, length) => ((value % length) + length) % length;
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = t => t * t * (3 - 2 * t);
+
+function smoothOutline(columns) {
+  // Remove single-pixel noise from the traced edge without reshaping the turn.
+  const filtered = columns.slice();
+  for (let i = 3; i < columns.length - 3; i += 3) {
+    const span = columns[i + 3] - columns[i - 3];
+    if (span <= 0) continue;
+    const t = (columns[i] - columns[i - 3]) / span;
+    for (let row = 1; row <= 2; row++) {
+      const chord = lerp(columns[i - 3 + row], columns[i + 3 + row], t);
+      const correction = (chord - columns[i + row]) * .5;
+      filtered[i + row] += Math.max(-.8, Math.min(.8, correction));
+    }
+  }
+  return filtered;
+}
 
 function phaseGeometry(turnGeometry, phase) {
   const end = turnGeometry.findIndex(([stop]) => stop >= phase);
@@ -19,7 +36,7 @@ function phaseGeometry(turnGeometry, phase) {
 function fillColumns(ctx, image, columns, alpha, turn, scale) {
   if (!image?.naturalWidth || alpha <= 0) return;
   const { naturalWidth: w, naturalHeight: h } = image;
-  const aspect = 292 / 405;
+  const aspect = ARCHIVE_TILE_ASPECT;
   const cropWidth = Math.min(w, h * aspect);
   const cropHeight = Math.min(h, w / aspect);
   const cropX = (w - cropWidth) / 2;
@@ -58,7 +75,7 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
   const artist = credit.querySelector('.desktop-reel-artist');
   const link = credit.querySelector('a');
   let media = [];
-  let hits = [];
+  let centeredCard;
   let firstCard;
   let previous = -1;
   let length = 0;
@@ -83,14 +100,23 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     if (painter) {
-      projection.width = canvas.width;
-      projection.height = canvas.height;
+      // Sample the silhouette above the output resolution on standard-density
+      // screens, with a pixel budget for very large windows.
+      const sampleRatio = Math.max(ratio, Math.min(2, Math.sqrt(5_000_000 / (width * height))));
+      projection.width = Math.round(width * sampleRatio);
+      projection.height = Math.round(height * sampleRatio);
+      ctx.imageSmoothingQuality = 'medium';
     }
-    scale = Math.min(width / FRAME_WIDTH, Math.max(1, height - 106) / FRAME_HEIGHT);
+    const magnification = Number(getComputedStyle(stage).getPropertyValue('--desktop-reel-magnification')) || 1;
+    scale = magnification > 1
+      ? Math.min(width / FRAME_WIDTH * magnification, Math.max(1, height - 115) / 399)
+      : Math.min(width / FRAME_WIDTH, Math.max(1, height - 106) / FRAME_HEIGHT);
     left = (width - FRAME_WIDTH * scale) / 2;
     top = (height - FRAME_HEIGHT * scale - 94) / 2;
-    stage.style.setProperty('--desktop-reel-pagination-top', (top + 418 * scale + 19) + 'px');
-    stage.style.setProperty('--desktop-reel-caption-top', (top + 418 * scale + 59) + 'px');
+    if (magnification > 1) top = Math.max(12 - 18 * scale, top);
+    const controls = top + 418 * scale + (magnification > 1 ? 10 : 0);
+    stage.style.setProperty('--desktop-reel-pagination-top', (controls + 19) + 'px');
+    stage.style.setProperty('--desktop-reel-caption-top', (controls + 59) + 'px');
     lastPosition = undefined;
     return true;
   }
@@ -139,7 +165,8 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
     const next = phase >= handoff;
     const activeIndex = mod(base + Number(next), length);
     const { a, b, mix } = phaseGeometry(approvedTurns[turn], phase);
-    hits = [];
+    const visibleCards = [];
+    centeredCard = undefined;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, viewportWidth, viewportHeight);
@@ -149,7 +176,7 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
       const slot = firstSlot + i;
       const rawIndex = base + slot - FRONT_SLOT;
       if (length < 5 && (rawIndex < 0 || rawIndex >= length)) continue;
-      const columns = a[i].map((value, j) => lerp(value, b[i][j], mix));
+      const columns = smoothOutline(a[i].map((value, j) => lerp(value, b[i][j], mix)));
       const xMin = columns[0];
       const xMax = columns.at(-3);
       if (left + xMax * scale < 0 || left + xMin * scale > viewportWidth) continue;
@@ -160,6 +187,8 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
       const colorMix = index === activeIndex && slot === FRONT_SLOT + Number(next)
         ? smooth(next ? (phase - handoff) / (1 - handoff) : 1 - phase / handoff)
         : 0;
+      const card = { columns, index, colorMix };
+      if (phase === 0 && slot === FRONT_SLOT) centeredCard = card;
       if (!painter && green?.naturalWidth) {
         ctx.save();
         ctx.beginPath();
@@ -172,30 +201,54 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
         if (colorMix > 0) fillColumns(ctx, color, columns, colorMix, perspective, scale * ratio);
         ctx.restore();
       }
-      hits.push({ columns, index, colorMix });
+      visibleCards.push(card);
     }
     if (painter) {
-      painter.draw(hits, { left, top, scale, width: viewportWidth, height: viewportHeight });
+      painter.draw(visibleCards, { left, top, scale, width: viewportWidth, height: viewportHeight });
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(projection, 0, 0);
+      ctx.drawImage(projection, 0, 0, canvas.width, canvas.height);
     }
     canvas.dataset.renderer = painter ? 'webgl' : 'canvas2d';
     updateCaption(activeIndex, metadata);
   }
 
-  function hit(clientX, clientY) {
+  function hitCenter(clientX, clientY) {
+    if (!centeredCard) return null;
+    const { columns, index } = centeredCard;
     const rect = stage.getBoundingClientRect();
     const x = (clientX - rect.left - left) / scale;
     const y = (clientY - rect.top - top) / scale;
-    for (const { columns, index } of hits) {
-      if (x < columns[0] || x > columns.at(-3)) continue;
-      for (let j = 0; j + 3 < columns.length; j += 3) {
-        if (x <= columns[j + 3] && y >= Math.min(columns[j + 1], columns[j + 4])
-          && y <= Math.max(columns[j + 2], columns[j + 5])) return index;
-      }
+    if (x < columns[0] || x > columns.at(-3)) return null;
+    for (let j = 0; j + 3 < columns.length; j += 3) {
+      const end = columns[j + 3];
+      if (x > end || end <= columns[j]) continue;
+      const t = (x - columns[j]) / (end - columns[j]);
+      const upper = lerp(columns[j + 1], columns[j + 4], t);
+      const lower = lerp(columns[j + 2], columns[j + 5], t);
+      return y >= upper && y <= lower ? index : null;
     }
-    return -1;
+    return null;
   }
 
-  return { draw, hit };
+  function pose(index) {
+    if (centeredCard?.index !== index) return null;
+    const rect = stage.getBoundingClientRect();
+    return {
+      ...media[index],
+      columns: centeredCard.columns.map((value, i) => value * scale + (i % 3 === 0 ? rect.left + left : rect.top + top)),
+    };
+  }
+
+  function unfold(dialog, artwork, card) {
+    const { left } = canvas.getBoundingClientRect();
+    const start = card.columns[0] - left;
+    const end = card.columns.at(-3) - left;
+    return unfoldArchiveArtwork(dialog, artwork, card, opening => {
+      canvas.style.maskImage = opening
+        ? `linear-gradient(to right, #000 ${start}px, transparent ${start}px ${end}px, #000 ${end}px)`
+        : '';
+    });
+  }
+
+  return { draw, hitCenter, pose, unfold };
 }
