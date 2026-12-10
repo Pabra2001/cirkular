@@ -131,7 +131,7 @@ async function smithsonianWorks(period) {
 
 async function cached(key, load) {
   const cache = globalThis.caches?.default;
-  const request = new Request("https://cirkular.internal/archive-catalog/v4/" + key);
+  const request = new Request("https://cirkular.internal/archive-catalog/v5/" + key);
   try {
     const saved = await cache?.match(request);
     if (saved) return await saved.json();
