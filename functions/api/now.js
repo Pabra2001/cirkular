@@ -443,7 +443,9 @@ function parseLumaEntries(list, nowMs, tz, fallbackSlug = "", maxItems = 28) {
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) continue;
 
     const startMs = Date.parse(ev.start_at || item.start_at || "");
-    const endMs = Date.parse(ev.end_at || "");
+    if (!Number.isFinite(startMs)) continue;
+    const rawEnd = Date.parse(ev.end_at || "");
+    const endMs = rawEnd > startMs ? rawEnd : null;
     const evTz = ev.timezone || tz || "America/New_York";
     const timing = classifyRealTime(startMs, endMs, nowMs, evTz);
     if (timing.horizon === "expired") continue;
@@ -485,20 +487,25 @@ function parseLumaEntries(list, nowMs, tz, fallbackSlug = "", maxItems = 28) {
     const hostCredit = hostNames.length && calName && !calName.toLowerCase().includes(hostNames[0].toLowerCase())
       ? `${calName} (${hostNames.slice(0, 2).join(", ")})`
       : hostName;
+    const shortWindow = formatDateAndTime(startMs, evTz);
+    const endLabel = endMs === null ? "" : localDayKey(startMs, evTz) === localDayKey(endMs, evTz)
+      ? formatClock(endMs, evTz) : formatDateAndTime(endMs, evTz);
     out.push({
       id: `luma-${ev.api_id || ev.url || out.length}`,
       horizon: timing.horizon,
       urgency: timing.urgency,
       dayKey: timing.dayKey || localDayKey(startMs, evTz),
       startMs,
+      endMs,
+      timezone: evTz,
       title,
       shortTitle: truncate(title, 36),
       host: hostCredit,
       pillar,
       place: truncate(fullPlace, 84),
       shortPlace,
-      window: `${formatDateAndTime(startMs, evTz)}${Number.isFinite(endMs) ? ` — ${formatClock(endMs, evTz)}` : ""}`,
-      shortWindow: formatDateAndTime(startMs, evTz),
+      window: endLabel ? `${shortWindow} — ${endLabel}` : shortWindow,
+      shortWindow,
       statusLabel: timing.statusLabel,
       lat,
       lng,
@@ -1424,7 +1431,61 @@ async function fetchLiveFeedsForZone(zone, refCenter, env) {
 
   if (!tasks.length) return [];
   const results = await Promise.all(tasks);
-  return results.flat();
+  const scheduleChecks = new Map();
+  return Promise.all(results.flat().map(async (event) => {
+    if (event.sourceName !== "LUMA" || !Number.isFinite(event.endMs)) return event;
+    const sameDayEnd = lumaEndOnStartDay(event);
+    if (!Number.isFinite(sameDayEnd)) return event;
+    // Keep a feed refresh within the worker's upstream request budget.
+    if (!scheduleChecks.has(event.id) && scheduleChecks.size < 8) {
+      const reference = event.id.startsWith("luma-evt-") ? event.id.slice(5) : event.sourceUrl;
+      scheduleChecks.set(event.id, handleEventDescription(reference, true).then(async (response) =>
+        response.ok ? (await response.json()).description : null
+      ).catch(() => null));
+    }
+    const description = await scheduleChecks.get(event.id);
+    if (description && !lumaDescriptionConfirmsSameDay(description, event, sameDayEnd)) return event;
+    // If the organizer's schedule cannot be checked, do not extend an ambiguous window into a later day.
+    return { ...event, endMs: sameDayEnd, window: `${event.shortWindow} — ${formatClock(sameDayEnd, event.timezone)}` };
+  }));
+}
+
+function lumaEndOnStartDay({ startMs, endMs, timezone }) {
+  const startDay = localDayKey(startMs, timezone);
+  if (startDay === localDayKey(endMs, timezone)) return NaN;
+  const endClock = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(endMs);
+  const sameDayEnd = postLocalInstant(startDay, endClock, timezone);
+  return sameDayEnd > startMs ? sameDayEnd : NaN;
+}
+
+function lumaDescriptionConfirmsSameDay(description, { startMs, timezone }, endMs) {
+  const dates = ["long", "short"].map((month) =>
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone, month, day: "numeric" }).format(startMs).toLowerCase()
+  );
+  const start = formatClock(startMs, timezone).replace(":00 ", " ");
+  const end = formatClock(endMs, timezone).replace(":00 ", " ");
+  const normalizeClock = (clock) => clock.toUpperCase().replace(":00", "").replace(/\s*([AP]M)$/, " $1");
+  return description.split("\n").some((line) => {
+    const match = decodeHtml(line.replace(/[\u200b-\u200d*]/g, "")).match(
+      /^([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?\s*(?:[|·,:–—])\s*(\d{1,2}(?::\d{2})?\s*[ap]m)\s*(?:[-–—]|\bto\b)\s*(\d{1,2}(?::\d{2})?\s*[ap]m)$/i
+    );
+    if (!match) return false;
+    return dates.includes(match[1].toLowerCase() + " " + Number(match[2]))
+      && normalizeClock(match[3]) === start && normalizeClock(match[4]) === end;
+  });
+}
+
+function lumaEventAt(event, now) {
+  const { startMs, endMs, timezone } = event;
+  if (now >= (endMs ?? startMs)) return null;
+  const timing = classifyRealTime(startMs, endMs, now, timezone);
+  return {
+    ...event,
+    ...timing,
+    intensity: timing.urgency === 0 ? 1.0 : timing.urgency <= 2 ? 0.78 : 0.52,
+  };
 }
 
 async function getCachedLiveFeeds(zone, refCenter, env) {
@@ -1432,7 +1493,7 @@ async function getCachedLiveFeeds(zone, refCenter, env) {
   const cellLng = Math.round(refCenter[1] * 50) / 50;
   const hasTm = Boolean(env?.TICKETMASTER_API_KEY);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v13/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
+  const cacheKey = new Request(`https://cirkular-now-cache.internal/feeds/v14/${zone.id}/${cellLat},${cellLng}/${hasTm ? "tm" : "open"}`);
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -1725,12 +1786,13 @@ function lumaDescriptionText(node) {
   return node.content.map(lumaDescriptionText).join(node.type === "doc" ? "\n\n" : "");
 }
 
-async function handleEventDescription(reference) {
+async function handleEventDescription(reference, fullLumaDescription = false) {
   const lumaId = /^evt-[\da-z]{4,40}$/i.test(reference) ? reference : null;
   const url = lumaId ? null : eventPageUrl(reference);
   if (!lumaId && !url) return json({ description: "" }, 400);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const key = new Request(`https://cirkular-now-cache.internal/description/v1/${encodeURIComponent(lumaId || url.href)}`);
+  const cachePath = fullLumaDescription ? "luma-schedule" : "description";
+  const key = new Request(`https://cirkular-now-cache.internal/${cachePath}/v1/${encodeURIComponent(lumaId || url.href)}`);
   try {
     const cached = await cache?.match(key);
     if (cached) return cached;
@@ -1760,7 +1822,8 @@ async function handleEventDescription(reference) {
     if (isLuma) {
       const payload = await res.json();
       const data = lumaId ? payload : payload?.data;
-      description = eventDescription(lumaDescriptionText(data?.description_mirror), String(data?.event?.name || ""));
+      const text = lumaDescriptionText(data?.description_mirror);
+      description = fullLumaDescription ? text : eventDescription(text, String(data?.event?.name || ""));
     } else if (isRa) {
       const event = (await res.json())?.data?.event;
       description = eventDescription(event?.content, String(event?.title || ""));
@@ -1980,7 +2043,10 @@ export async function onRequestGet({ request, env }) {
   // so no single building can ever repeat across the map or bottom strip.
   const seenTitles = new Set();
   const enrichedAll = [];
-  for (const ev of [...community.events, ...live]) {
+  const now = Date.now();
+  for (const cached of [...community.events, ...live]) {
+    const ev = cached.sourceName === "LUMA" ? lumaEventAt(cached, now) : cached;
+    if (!ev) continue;
     if (area && !eventInMapArea(ev, area)) continue;
     const key = String(ev.title || "").toLowerCase().trim();
     if (!key || (!ev.userPosted && seenTitles.has(key))) continue;
