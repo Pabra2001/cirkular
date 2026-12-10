@@ -12,7 +12,7 @@ function orbitTransform([x, y, z, yaw, pitch, roll]) {
 
 const orbitFrames = orbitSamples.map(sample => ({ transform: orbitTransform(sample) }));
 
-function expandFloatingArtwork(source, dialog, artwork) {
+function expandFloatingArtwork(source, dialog, artwork, onFold) {
   const orbit = source?.getAnimations()[0];
   if (!orbit || orbit.currentTime === null || !source.naturalWidth || source.src !== artwork.src) return null;
 
@@ -32,11 +32,10 @@ function expandFloatingArtwork(source, dialog, artwork) {
 
   const duration = 340;
   const startPhase = Number(orbit.currentTime);
-  const frames = Array.from({ length: 21 }, (_, index) => {
-    const t = index / 20;
+  function poseAt(t, time) {
     const glide = t * t * (3 - 2 * t);
     const remaining = 1 - glide;
-    const phase = (startPhase + t * duration) % orbitDuration / orbitDuration * 32;
+    const phase = time % orbitDuration / orbitDuration * 32;
     const a = Math.floor(phase);
     const b = a + 1;
     const sample = orbitSamples[a].map((value, axis) =>
@@ -45,25 +44,51 @@ function expandFloatingArtwork(source, dialog, artwork) {
       transform: `translate(${dx * remaining}px, ${dy * remaining}px) perspective(${perspective})
         ${orbitTransform(sample)} scale(${1 + (sx - 1) * remaining}, ${1 + (sy - 1) * remaining})`,
     };
+  }
+  const frames = Array.from({ length: 21 }, (_, index) => {
+    const t = index / 20;
+    return poseAt(t, startPhase + (onFold ? 1 - t : t) * duration);
   });
 
   dialog.style.setProperty('--mobile-opening-duration', `${duration}ms`);
-  dialog.dataset.mobileOpening = '';
+  dialog.dataset.mobileOpening = onFold ? 'closing' : '';
   const visibility = source.style.visibility;
-  const animation = artwork.animate(frames, { duration, fill: 'both' });
+  let animation = artwork.animate(frames, { duration, fill: 'both', direction: onFold ? 'reverse' : 'normal' });
+  let cancelled = false;
   source.style.visibility = 'hidden';
 
   function cancel() {
-    window.removeEventListener('resize', cancel);
+    if (cancelled) return;
+    cancelled = true;
+    window.removeEventListener('resize', complete);
     animation.cancel();
     source.style.visibility = visibility;
     delete dialog.dataset.mobileOpening;
     dialog.style.removeProperty('--mobile-opening-duration');
   }
 
-  window.addEventListener('resize', cancel, { once: true });
-  animation.finished.then(cancel, () => {});
-  return { cancel };
+  function complete() {
+    if (cancelled) return;
+    cancel();
+    onFold?.();
+  }
+
+  function reverse(done) {
+    if (cancelled) return false;
+    const elapsed = Math.max(85, Math.min(duration, animation.currentTime ?? 0));
+    const from = getComputedStyle(artwork).transform;
+    const to = poseAt(0, Number(orbit.currentTime) + elapsed);
+    animation.cancel();
+    onFold = done;
+    dialog.dataset.mobileOpening = 'closing';
+    dialog.style.setProperty('--mobile-opening-duration', `${elapsed}ms`);
+    animation = artwork.animate([{transform: from}, to], { duration: elapsed, fill: 'both' });
+    animation.finished.then(complete, () => {});
+    return true;
+  }
+  window.addEventListener('resize', complete, { once: true });
+  animation.finished.then(complete, () => {});
+  return { cancel, reverse };
 }
 
 export function createMobileArchiveFloating(stage, reducedMotion, onSelection, onOpen, onModelFocus) {
@@ -248,5 +273,10 @@ export function createMobileArchiveFloating(stage, reducedMotion, onSelection, o
   });
   new ResizeObserver(draw).observe(stage);
 
-  return { setCards, goTo, step };
+  return {
+    setCards, goTo, step,
+    fold(dialog, artwork, done) {
+      return expandFloatingArtwork(lanes.get(position)?.firstElementChild, dialog, artwork, done);
+    },
+  };
 }

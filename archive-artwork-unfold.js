@@ -17,7 +17,7 @@ function viewerBounds(artwork, image) {
   };
 }
 
-export function unfoldArchiveArtwork(dialog, artwork, pose, setOpening) {
+export function unfoldArchiveArtwork(dialog, artwork, pose, setOpening, onFold) {
   const image = [pose.color, pose.green].find(media => media?.naturalWidth && media.src === artwork.src);
   if (!image) {
     delete dialog.dataset.archiveUnfold;
@@ -47,6 +47,7 @@ export function unfoldArchiveArtwork(dialog, artwork, pose, setOpening) {
   let stageBounds;
   let animations = [];
   let cancelled = false;
+  let run = 0;
   const origin = artwork.style.transformOrigin;
 
   function poseAt(progress) {
@@ -78,7 +79,7 @@ export function unfoldArchiveArtwork(dialog, artwork, pose, setOpening) {
     if (cancelled) return;
     cancelled = true;
     animations.forEach(animation => animation.cancel());
-    window.removeEventListener('resize', cancel);
+    window.removeEventListener('resize', complete);
     stage.classList.remove('archive-unfold-layer');
     artwork.style.transformOrigin = origin;
     dialog.style.removeProperty('--archive-unfold-duration');
@@ -86,25 +87,59 @@ export function unfoldArchiveArtwork(dialog, artwork, pose, setOpening) {
     setOpening(false);
   }
 
-  window.addEventListener('resize', cancel, { once: true });
+  function complete() {
+    if (cancelled) return;
+    cancel();
+    onFold?.();
+  }
+
+  function watch() {
+    const active = ++run;
+    Promise.all(animations.map(animation => animation.finished)).then(
+      () => { if (run === active) complete(); },
+      () => { if (run === active) complete(); },
+    );
+  }
+
+  function reverse(done) {
+    if (cancelled) return false;
+    onFold = done;
+    if (!animations.length) {
+      complete();
+      return true;
+    }
+    const time = Number(animations[0].currentTime ?? 0);
+    for (const animation of animations) animation.reverse();
+    dialog.dataset.archiveUnfold = 'closing';
+    for (const animation of dialog.getAnimations({subtree: true})) {
+      if (animation.animationName?.startsWith('archive-unfold-')) animation.currentTime = DURATION - time;
+    }
+    watch();
+    return true;
+  }
+
+  window.addEventListener('resize', complete, { once: true });
   Promise.resolve(artwork.complete && artwork.naturalWidth ? undefined : artwork.decode())
     .then(() => {
-      if (cancelled || !dialog.open) return cancel();
+      if (cancelled || !dialog.open) return complete();
       target = viewerBounds(artwork, image);
-      if (!target.width || !target.height) return cancel();
+      if (!target.width || !target.height) return complete();
 
       stageBounds = stage.getBoundingClientRect();
       const bounds = artwork.getBoundingClientRect();
       artwork.style.transformOrigin = `${target.left - bounds.left}px ${target.top - bounds.top}px`;
       const poses = Array.from({ length: 11 }, (_, i) => poseAt(i / 10));
-      const timing = { duration: DURATION, easing: 'cubic-bezier(.3, .1, .25, 1)', fill: 'both' };
+      const timing = {
+        duration: DURATION, easing: 'cubic-bezier(.3, .1, .25, 1)',
+        fill: 'both', direction: onFold ? 'reverse' : 'normal',
+      };
       animations = [
         stage.animate(poses.map(({ clipPath }) => ({ clipPath })), timing),
         artwork.animate(poses.map(({ transform }) => ({ transform })), timing),
       ];
       setOpening(true);
-      dialog.dataset.archiveUnfold = 'active';
-      Promise.all(animations.map(animation => animation.finished)).then(cancel, cancel);
-    }).catch(cancel);
-  return { cancel };
+      dialog.dataset.archiveUnfold = onFold ? 'closing' : 'active';
+      watch();
+    }).catch(complete);
+  return { cancel, reverse };
 }
