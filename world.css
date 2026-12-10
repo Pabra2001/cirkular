@@ -1741,3 +1741,60 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
   0%, 55% { opacity: 0; }
   100% { opacity: 1; }
 }
+
+.catalog .catalog-stage[data-mobile-floating] {
+  --floating-footer: calc(87px + env(safe-area-inset-bottom));
+  position: relative;
+  width: 100vw !important;
+  height: 100%;
+  padding: 0 !important;
+  margin-inline: auto;
+  isolation: isolate;
+}
+.catalog-stage[data-mobile-floating]::before,
+.catalog-stage[data-mobile-floating]::after { content: none; }
+.catalog-stage[data-mobile-floating] .catalog-strip { visibility: hidden; }
+.archive-mobile-floating {
+  position: absolute;
+  inset: 0 0 var(--floating-footer);
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  outline-offset: -3px;
+}
+.archive-mobile-floating-lane {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  perspective: 750px;
+  will-change: transform;
+}
+.archive-mobile-floating-lane img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(55%, 440px);
+  max-height: 68%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.catalog .catalog-stage[data-mobile-floating] :is(.catalog-pagination, .desktop-reel-credit) {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.catalog .catalog-stage[data-mobile-floating] .catalog-pagination {
+  bottom: calc(var(--floating-footer) - 34px);
+  height: 24px;
+}
+.catalog-stage[data-mobile-floating] .ck-dot[data-slot="-2"],
+.catalog-stage[data-mobile-floating] .ck-dot[data-slot="2"] { translate: 0 -3px; }
+.catalog-stage[data-mobile-floating] .ck-dot[data-slot="-1"],
+.catalog-stage[data-mobile-floating] .ck-dot[data-slot="1"] { translate: 0 -1px; }
+.catalog .catalog-stage[data-mobile-floating] .desktop-reel-credit {
+  top: auto !important;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: min(75vw, 290px);
+}
