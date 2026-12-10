@@ -6,8 +6,9 @@ const maxBytes = 3_500_000;
 const disciplines = [
   ['electronics', 'Technology'],
   ['furniture', 'Product design'],
-  ['instruments', 'Music'],
+  ['instrument', 'Instruments'],
   ['sports', 'Sport'],
+  ['toy', 'Play and games'],
 ];
 const dayMs = 86_400_000;
 let catalog;
@@ -22,7 +23,7 @@ async function json(path, fetcher) {
 }
 
 function eligible(model, category) {
-  return model.type === 2 && model.categories?.includes(category) &&
+  return model.type === 2 && (model.categories?.includes(category) || model.tags?.includes(category)) &&
     !model.categories.includes('rigged') && thumbnailHost.test(model.thumbnail_url) && model.name;
 }
 
@@ -39,7 +40,7 @@ function manifest(id, model, discipline, files) {
   return {
     id: `polyhaven:${id}`,
     title: model.name,
-    artist: [...Object.keys(model.authors || {}), 'Poly Haven'].join(' · '),
+    artist: ['Poly Haven', ...Object.keys(model.authors || {})].join(' · '),
     source: 'Poly Haven',
     url: `https://polyhaven.com/a/${id}`,
     discipline,

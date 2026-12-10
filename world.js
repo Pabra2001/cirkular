@@ -583,6 +583,7 @@ function inspect(itemIndex, direction = 0, openFromFloating) {
   artwork.dataset.treated = src;
   artwork.dataset.source = colorSrc;
   artwork.alt = `${collection} artwork ${itemIndex + 1}`;
+  download.textContent = 'download';
   download.href = src;
   download.download = localArt.has(src) ? 'cirkular-compost.' + (src.endsWith('#mp4') ? 'mp4' : 'webm') : file;
 
@@ -676,7 +677,10 @@ function inspect(itemIndex, direction = 0, openFromFloating) {
   if (!dialog.open) dialog.showModal();
   if (model) {
     download.href = model.download;
-    if (model.gltf) download.removeAttribute('download');
+    if (model.gltf) {
+      download.removeAttribute('download');
+      download.textContent = 'source';
+    }
     else download.download = `${model.id.replace('model:', '')}.glb`;
     if (modelView) modelView.open(model, modelPose);
     else getModelView().then(view => {
