@@ -1,4 +1,4 @@
-import { createArchiveModelRenderer } from './archive-model-renderer.js?rev=met-3d';
+import { createArchiveModelRenderer } from './archive-model-renderer.js?rev=frameless-models';
 
 const OPEN_MS = 400;
 const ORBIT_MS = 7600;
@@ -50,12 +50,21 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
     if (!assets.has(entry.id)) {
       const asset = { mesh: null };
       assets.set(entry.id, asset);
-      renderer.load(entry).then(mesh => {
+      asset.ready = renderer.load(entry).then(mesh => {
         asset.mesh = mesh;
         sync();
-      }).catch(() => {});
+        return mesh;
+      }).catch(() => null);
     }
-    return assets.get(entry.id).mesh;
+    return assets.get(entry.id);
+  }
+
+  function preview(entry) {
+    const asset = getAsset(entry);
+    asset.preview ??= asset.ready.then(mesh => mesh && renderer.preview(mesh, {
+      x: 0, y: 0, yaw: entry.yaw, pitch: entry.pitch ?? .10, roll: entry.roll ?? 0, scale: 1,
+    }, displayed && pose));
+    return asset.preview;
   }
 
   function unmount() {
@@ -74,12 +83,12 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
       schedule();
       return;
     }
-    const mesh = getAsset(target.entry);
+    const { mesh } = getAsset(target.entry);
     if (!mesh) {
       unmount();
       return;
     }
-    // Keep the gallery backdrop in place while its canvas travels into the dialog.
+    // Keep the gallery preview hidden while its canvas travels into the dialog.
     if (displayed?.slot !== viewer?.source?.slot) displayed?.slot.removeAttribute('data-model-present');
     displayed = target;
     renderer.use(mesh);
@@ -89,7 +98,7 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
       slot.hidden = false;
     }
     target.slot.append(canvas);
-    target.slot.dataset.modelPresent = '';
+    target.slot.dataset.modelPresent = target.entry.id;
     sampleTime = performance.now();
     pose = viewer?.source?.pose ?? orbit(target.entry, sampleTime);
     if (viewer && !viewer.source) pose = {...pose, x: 0, y: 0, roll: viewer.entry.roll ?? 0, scale: 1};
@@ -177,7 +186,7 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
   }).observe(slot);
 
   return {
-    present, capture, open, close,
+    present, preview, capture, open, close,
     setGreen(value) {
       if (viewer && displayed === viewer && pose) {
         renderer.setGreen(value);

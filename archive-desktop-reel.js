@@ -1,5 +1,5 @@
 import { approvedTurns, firstSlot, focusHandoff } from './archive-desktop-geometry.js?rev=source-radius';
-import { ARCHIVE_TILE_ASPECT, createArchivePainter } from './archive-desktop-painter.js?rev=smooth-outline';
+import { ARCHIVE_TILE_ASPECT, createArchivePainter } from './archive-desktop-painter.js?rev=frameless-models';
 import { unfoldArchiveArtwork } from './archive-artwork-unfold.js?rev=single-unfold';
 
 const FRAME_WIDTH = 1140;
@@ -34,8 +34,9 @@ function phaseGeometry(turnGeometry, phase) {
 }
 
 function fillColumns(ctx, image, columns, alpha, turn, scale) {
-  if (!image?.naturalWidth || alpha <= 0) return;
-  const { naturalWidth: w, naturalHeight: h } = image;
+  const w = image?.naturalWidth ?? image?.width;
+  const h = image?.naturalHeight ?? image?.height;
+  if (!w || !h || alpha <= 0) return;
   const aspect = ARCHIVE_TILE_ASPECT;
   const cropWidth = Math.min(w, h * aspect);
   const cropHeight = Math.min(h, w / aspect);
@@ -61,7 +62,7 @@ function fillColumns(ctx, image, columns, alpha, turn, scale) {
   ctx.globalAlpha = 1;
 }
 
-export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
+export function createDesktopArchiveReel(stage, canvas, credit, onSelection, loadModelPreview) {
   const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) return null;
   const projection = document.createElement('canvas');
@@ -86,6 +87,7 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
   let viewportWidth = 0;
   let viewportHeight = 0;
   let lastPosition;
+  let lastLiveModel;
   let previousPosition;
   let loopOffset = 0;
 
@@ -134,12 +136,12 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
     onSelection(index);
   }
 
-  function draw(cards, position, metadata) {
+  function draw(cards, position, metadata, liveModel) {
     if (!cards.length || !size()) return;
     if (firstCard !== cards[0] || length !== cards.length) {
       firstCard = cards[0];
       length = cards.length;
-      media = cards.map(card => ({
+      media = cards.map(card => card.dataset.modelId ? { model: card.dataset.modelId } : ({
         green: card.querySelector('.card-green'),
         color: card.querySelector('.card-color'),
       }));
@@ -152,8 +154,9 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
       }
     }
     if (Math.abs(position - Math.round(position)) < .002) position = Math.round(position);
-    if (lastPosition === position) return;
+    if (lastPosition === position && lastLiveModel === liveModel) return;
     lastPosition = position;
+    lastLiveModel = liveModel;
     const base = Math.floor(position);
     const phase = position - base;
     if (previousPosition !== undefined && Math.abs(position - previousPosition) > length - .3) {
@@ -181,7 +184,8 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
       const xMax = columns.at(-3);
       if (left + xMax * scale < 0 || left + xMin * scale > viewportWidth) continue;
       const index = mod(rawIndex, length);
-      const { green, color } = media[index];
+      const artwork = media[index];
+      const { green, color, model } = artwork;
       const center = (xMin + xMax) / 2;
       const perspective = .46 * Math.tanh((center - FRAME_WIDTH / 2) / 176);
       const colorMix = index === activeIndex && slot === FRONT_SLOT + Number(next)
@@ -189,7 +193,17 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
         : 0;
       const card = { columns, index, colorMix };
       if (phase === 0 && slot === FRONT_SLOT) centeredCard = card;
-      if (!painter && green?.naturalWidth) {
+      if (model && !artwork.requested) {
+        artwork.requested = true;
+        Promise.resolve(loadModelPreview(index)).then(preview => {
+          if (!preview || media[index] !== artwork) return;
+          Object.assign(artwork, preview);
+          lastPosition = undefined;
+          painter?.updatePreview(index, preview);
+        }).catch(() => {});
+      }
+      if (model && (!green || (card === centeredCard && model === liveModel))) continue;
+      if (!painter && green) {
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(columns[0], columns[1]);

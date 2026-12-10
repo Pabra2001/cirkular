@@ -160,8 +160,7 @@ export function createArchiveModelRenderer() {
   let width = 0, height = 0;
 
 
-  function draw(next) {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
+  function draw(next, w = canvas.clientWidth, h = canvas.clientHeight) {
     if (!model || !w || !h) return;
     if (w !== width || h !== height) {
       width = w;
@@ -178,14 +177,38 @@ export function createArchiveModelRenderer() {
     renderer.render(scene, camera);
 
   }
+  function use(mesh) {
+    if (model === mesh) return;
+    if (model) scene.remove(model);
+    model = mesh;
+    if (mesh) scene.add(mesh);
+  }
+
+  function preview(mesh, pose, displayedPose) {
+    const previous = model;
+    const previousGreen = green.value;
+    use(mesh);
+    const layers = {};
+    try {
+      for (const layer of ['color', 'green']) {
+        const image = document.createElement('canvas');
+        image.width = 320;
+        image.height = 435;
+        green.value = Number(layer === 'green');
+        draw(pose, image.width, image.height);
+        image.getContext('2d').drawImage(canvas, 0, 0, image.width, image.height);
+        layers[layer] = image;
+      }
+    } finally {
+      use(previous);
+      green.value = previousGreen;
+      if (displayedPose) draw(displayedPose);
+    }
+    return layers;
+  }
+
   return {
-    canvas, draw, load,
-    use(mesh) {
-      if (model === mesh) return;
-      if (model) scene.remove(model);
-      model = mesh;
-      scene.add(mesh);
-    },
+    canvas, draw, load, use, preview,
     setGreen(value) { green.value = Number(value); },
   };
 }

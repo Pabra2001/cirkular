@@ -82,6 +82,17 @@ export function createArchivePainter(canvas) {
     atlas = { w, h, cols, rows };
   }
 
+  function updatePreview(index, {green, color}) {
+    const {w, h, cols} = atlas;
+    const x = index % cols * w;
+    const y = Math.floor(index / cols) * h;
+    [green, color].forEach((image, unit) => {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, textures[unit]);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    });
+  }
+
   function draw(cards, viewport) {
     const neededVertices = cards.reduce((total, card) => total + card.columns.length / 3 * 10, 0);
     const neededIndices = cards.reduce((total, card) => total + (card.columns.length / 3 - 1) * 6, 0);
@@ -122,5 +133,5 @@ export function createArchivePainter(canvas) {
     gl.drawElements(gl.TRIANGLES, edge, gl.UNSIGNED_SHORT, 0);
   }
 
-  return { upload, draw };
+  return { upload, updatePreview, draw };
 }
