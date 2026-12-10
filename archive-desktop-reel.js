@@ -136,16 +136,10 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
         : 0;
       if (green?.naturalWidth) {
         ctx.save();
-        const points = [];
-        for (let j = 0; j < columns.length; j += 3) points.push([columns[j], columns[j + 1]]);
-        for (let j = columns.length - 3; j >= 0; j -= 3) points.push([columns[j], columns[j + 2]]);
         ctx.beginPath();
-        const prior = points.at(-1);
-        ctx.moveTo((prior[0] + points[0][0]) / 2, (prior[1] + points[0][1]) / 2);
-        points.forEach(([x,y], j) => {
-          const [nextX,nextY] = points[(j + 1) % points.length];
-          ctx.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2);
-        });
+        ctx.moveTo(columns[0], columns[1]);
+        for (let j = 3; j < columns.length; j += 3) ctx.lineTo(columns[j], columns[j + 1]);
+        for (let j = columns.length - 3; j >= 0; j -= 3) ctx.lineTo(columns[j], columns[j + 2]);
         ctx.closePath();
         ctx.clip();
         fillColumns(ctx, green, columns, 1, turn, scale * ratio);
