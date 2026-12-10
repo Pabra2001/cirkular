@@ -65,9 +65,16 @@ async function chicagoWorks(series, period) {
         id: "aic:" + item.id, source: chicago,
         medium: medium === "painting" && !/painting|watercolor/i.test(item.artwork_type_title) ? "visual" : medium, title: item.title, artist: item.artist_title, date: item.date_display,
         url: "https://www.artic.edu/artworks/" + item.id,
-        ...external(size => "https://www.artic.edu/iiif/2/" + item.image_id + "/full/" + size + ",/0/default.jpg"),
+        src: "https://www.artic.edu/iiif/2/" + item.image_id + "/full/650,/0/default.jpg",
+        detailSrc: "https://www.artic.edu/iiif/2/" + item.image_id + "/full/1100,/0/default.jpg",
       }));
   });
+}
+
+export async function chicagoSnapshot(now = Date.now()) {
+  const period = Math.floor(now / day);
+  const batches = await Promise.all(chicagoSeries.map(series => chicagoWorks(series, period)));
+  return [...new Map(batches.flat().map(work => [work.id, work])).values()];
 }
 
 async function metWorks(series, period) {
@@ -124,7 +131,7 @@ async function smithsonianWorks(period) {
 
 async function cached(key, load) {
   const cache = globalThis.caches?.default;
-  const request = new Request("https://cirkular.internal/archive-catalog/v2/" + key);
+  const request = new Request("https://cirkular.internal/archive-catalog/v3/" + key);
   try {
     const saved = await cache?.match(request);
     if (saved) return await saved.json();
@@ -145,7 +152,12 @@ async function cached(key, load) {
 
 export async function archiveCatalog(now = Date.now()) {
   const period = Math.floor(now / day);
-  const jobs = chicagoSeries.map(series => cached("aic/" + series[0] + "/" + period, () => chicagoWorks(series, period)));
+  const snapshot = "https://raw.githubusercontent.com/Pabra2001/cirkular/archive-catalog-data/chicago.json";
+  const jobs = [cached("chicago-snapshot", async () => {
+    const records = await upstream(snapshot);
+    return records.filter(work => work.source === chicago && /^aic:\d+$/.test(work.id)
+      && /^https:\/\/www\.artic\.edu\/iiif\/2\//.test(work.src));
+  })];
   const collection = metSeries[period % metSeries.length];
   jobs.push(cached("met/" + period, () => metWorks(collection, period)));
   jobs.push(cached("si/" + period, () => smithsonianWorks(period)));

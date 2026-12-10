@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { archiveCatalog } from '../functions/_shared/archive-catalog.js';
+import { archiveCatalog, chicagoSnapshot } from '../functions/_shared/archive-catalog.js';
 import { selectArchiveWorks, onRequestGet as archive } from '../functions/api/history.js';
 import { onRequestGet as tv } from '../functions/api/tv.js';
 
@@ -137,6 +137,7 @@ test('Archive expands Chicago and Smithsonian pools, rejects closed media, and e
         { ...chicagoItem, id: 980002, is_public_domain: false },
       ] });
     }
+    if (source.hostname === 'raw.githubusercontent.com') return Response.json(await chicagoSnapshot(86400000));
     if (source.pathname === '/public/collection/v1.1/search') {
       return Response.json({ objectIDs: [980003] });
     }
