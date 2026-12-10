@@ -1938,6 +1938,45 @@ html.app-embedded .catalog-stage[data-mobile-floating] {
 @media (max-width: 205px), (max-height: 215px) {
   html.mac-widget .catalog-stage[data-mobile-floating] { --floating-footer: 30px; }
 }
+
+/* Match the original app viewer's centered source credit. */
+html.app-embedded .catalog-stage[data-mobile-floating] .desktop-reel-credit {
+  box-sizing: border-box;
+  width: 92%;
+  padding-inline: 20px;
+  font: 500 12px/1.2 "Cirkular Inter", Inter, Arial, sans-serif;
+  letter-spacing: .01em;
+}
+html.app-embedded .catalog-stage[data-mobile-floating] .desktop-reel-credit a {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: top;
+  opacity: .94;
+}
+html.app-embedded .catalog-stage[data-mobile-floating] .desktop-reel-credit a:is(:hover, :focus-visible) {
+  opacity: 1;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+html.app-embedded .catalog-stage[data-mobile-floating] .desktop-reel-credit :is(.desktop-reel-title, .desktop-reel-artist, .desktop-reel-artist-row) {
+  display: inline;
+  font: inherit;
+  overflow: visible;
+}
+html.app-embedded .catalog-stage[data-mobile-floating] .desktop-reel-artist-row:has(.desktop-reel-artist:not(:empty))::before {
+  content: "— ";
+}
+@media (max-width: 280px), (max-height: 360px) {
+  html.mac-widget .catalog-stage[data-mobile-floating] .desktop-reel-credit {
+    padding-inline: 8px;
+    font-size: 10px;
+  }
+}
 html.app-embedded .art-dialog:is([data-archive-unfold], [data-mobile-opening], [data-model-opening])[open] {
   animation: none;
   background: transparent !important;
