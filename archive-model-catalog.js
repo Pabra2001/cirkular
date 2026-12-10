@@ -1,3 +1,5 @@
+export const ARCHIVE_MODEL_LIMIT = 5;
+
 const root = '/assets/archive-models';
 
 function model({ id, title, artist, discipline, source, url, yaw, textured }) {

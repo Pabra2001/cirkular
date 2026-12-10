@@ -1,4 +1,4 @@
-import { createArchiveModelRenderer } from './archive-model-renderer.js?rev=mixed-media';
+import { createArchiveModelRenderer } from './archive-model-renderer.js?rev=met-3d';
 
 const OPEN_MS = 400;
 const ORBIT_MS = 7600;
@@ -14,7 +14,7 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
     return {
       x: reducedMotion.matches ? 0 : .15 * Math.cos(t), y: .10 * Math.sin(t),
       yaw: entry.yaw - .48 * Math.cos(t) + .065 * Math.sin(t),
-      pitch: .10 + .18 * Math.sin(t), roll: .045 * Math.cos(t),
+      pitch: (entry.pitch ?? .10) + .18 * Math.sin(t), roll: (entry.roll ?? 0) + .045 * Math.cos(t),
       scale: 1 + .045 * Math.sin(t),
     };
   }
@@ -28,7 +28,7 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
       const settle = 1 - t * t * (3 - 2 * t);
       const next = orbit(viewer.entry, viewer.source.time + elapsed);
       pose = {...next, x: next.x * settle, y: next.y * settle,
-        roll: next.roll * settle, scale: 1 + (next.scale - 1) * settle};
+        roll: (viewer.entry.roll ?? 0) + (next.roll - (viewer.entry.roll ?? 0)) * settle, scale: 1 + (next.scale - 1) * settle};
       renderer.draw(pose);
       if (t < 1) schedule();
       else cancelOpening();
@@ -92,7 +92,7 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
     target.slot.dataset.modelPresent = '';
     sampleTime = performance.now();
     pose = viewer?.source?.pose ?? orbit(target.entry, sampleTime);
-    if (viewer && !viewer.source) pose = {...pose, x: 0, y: 0, roll: 0, scale: 1};
+    if (viewer && !viewer.source) pose = {...pose, x: 0, y: 0, roll: viewer.entry.roll ?? 0, scale: 1};
     renderer.draw(pose);
     if (viewer?.source && !reducedMotion.matches) {
       const from = viewer.source.bounds;

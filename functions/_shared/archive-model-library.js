@@ -13,6 +13,8 @@ const disciplines = [
 const dayMs = 86_400_000;
 let catalog;
 let expires = 0;
+let refresh;
+const contemporary = ['bronze_ray_statue', 'bronze_whale_statue', 'bronze_shark_statue'];
 
 async function json(path, fetcher) {
   const response = await fetcher(api + path, {
@@ -24,7 +26,7 @@ async function json(path, fetcher) {
 
 function eligible(model, category) {
   return model.type === 2 && (model.categories?.includes(category) || model.tags?.includes(category)) &&
-    !model.categories.includes('rigged') && thumbnailHost.test(model.thumbnail_url) && model.name;
+    !model.categories?.includes('rigged') && thumbnailHost.test(model.thumbnail_url) && model.name;
 }
 
 function manifest(id, model, discipline, files) {
@@ -53,17 +55,42 @@ function manifest(id, model, discipline, files) {
   };
 }
 
+async function getCatalog(fetcher, now) {
+  if (catalog && now < expires) return catalog;
+  refresh ??= json('/assets?t=models', fetcher).then(data => {
+    catalog = data;
+    expires = now + 3_600_000;
+    return catalog;
+  }).finally(() => { refresh = undefined; });
+  return refresh;
+}
+
+async function firstAvailable(candidates, fetcher) {
+  const ready = await Promise.allSettled(candidates.map(async ([[id, model], discipline]) =>
+    manifest(id, model, discipline, await json(`/files/${id}`, fetcher))));
+  return ready.find(result => result.status === 'fulfilled' && result.value)?.value || null;
+}
+
+export async function curatedLibraryArt(excluded, fetcher = fetch, now = Date.now()) {
+  try {
+    const models = await getCatalog(fetcher, now);
+    const available = contemporary.filter(id => models[id] && !excluded.has('polyhaven:' + id));
+    const rotation = available.length ? available : contemporary.filter(id => models[id]);
+    const work = await firstAvailable(rotation.slice(0, 2).map(id => [[id, models[id]], 'Contemporary sculpture']), fetcher);
+    return work && { ...work, metalnessCap: .42, surfaceGamma: .72 };
+  } catch {
+    return null;
+  }
+}
+
 export async function curatedLibraryModel(excluded, fetcher = fetch, now = Date.now()) {
   try {
-    if (!catalog || now >= expires) {
-      catalog = await json('/assets?t=models', fetcher);
-      expires = now + 3_600_000;
-    }
+    const models = await getCatalog(fetcher, now);
     const day = Math.floor(now / dayMs);
     const priority = disciplines.map((_, i) => disciplines[(day + i) % disciplines.length]);
     const candidates = [];
     for (const [category, discipline] of priority) {
-      const bucket = Object.entries(catalog).filter(([id, model]) =>
+      const bucket = Object.entries(models).filter(([id, model]) =>
         /^[a-z0-9_]+$/.test(id) && !excluded.has('polyhaven:' + id) && eligible(model, category));
       bucket.sort((a, b) => (b[1].download_count || 0) - (a[1].download_count || 0));
       if (bucket.length) {
@@ -74,9 +101,7 @@ export async function curatedLibraryModel(excluded, fetcher = fetch, now = Date.
       }
       if (candidates.length >= 4) break;
     }
-    const ready = await Promise.allSettled(candidates.map(async ([[id, model], discipline]) =>
-      manifest(id, model, discipline, await json(`/files/${id}`, fetcher))));
-    return ready.find(result => result.status === 'fulfilled' && result.value)?.value || null;
+    return await firstAvailable(candidates, fetcher);
   } catch {
     return null;
   }

@@ -1,5 +1,6 @@
 import { archiveModels } from '../../archive-model-catalog.js';
-import { curatedLibraryModel } from "../_shared/archive-model-library.js";
+import { curatedLibraryArt, curatedLibraryModel } from "../_shared/archive-model-library.js";
+import { selectMetModel } from "../_shared/archive-met-models.js";
 import { archiveCatalog } from "../_shared/archive-catalog.js";
 import { normalizeWorkText } from "../_shared/work-key.js";
 
@@ -111,13 +112,19 @@ export async function onRequestGet({ request }) {
 
   const excluded = new Set((searchParams.get("exclude") || "").split(",")
     .map(id => id.trim()).filter(Boolean).slice(-650));
-  const [catalog, libraryModel] = await Promise.all([
+  const wantsModels = searchParams.get("models") === "1";
+  const metModel = wantsModels ? selectMetModel(excluded) : null;
+  const [catalog, libraryModel, libraryArt] = await Promise.all([
     archiveCatalog(),
-    searchParams.get("models") === "1" ? curatedLibraryModel(excluded) : null,
+    wantsModels ? curatedLibraryModel(excluded) : null,
+    wantsModels ? curatedLibraryArt(excluded) : null,
   ]);
-  const items = selectArchiveWorks(catalog, excluded);
-  const models = archiveModels.slice(0, 3).map(model => model.id);
-  if (libraryModel) models[2] = libraryModel;
+  const metPhoto = metModel?.id.replace("met3d:", "met:");
+  const items = selectArchiveWorks(catalog, metPhoto ? new Set([...excluded, metPhoto]) : excluded);
+  const [buddha, boot, radio] = archiveModels.map(model => model.id);
+  const models = wantsModels
+    ? [metModel, boot, libraryArt, buddha, libraryModel || radio].filter(Boolean)
+    : [buddha, boot, radio];
   return Response.json({ items, models }, {
     headers: { "access-control-allow-origin": "*", "cache-control": "no-store" },
   });

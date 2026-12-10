@@ -1,7 +1,7 @@
 import { installCatalogUpload } from './catalog-upload.js?rev=brand-green';
 import { prepareArchiveDither, drawArchiveGreen, drawArchiveColor } from './archive-color-dither.js?rev=stable-color';
 
-import { archiveModels } from './archive-model-catalog.js?rev=mixed-media';
+import { ARCHIVE_MODEL_LIMIT, archiveModels } from './archive-model-catalog.js?rev=met-3d';
 
 const green = getComputedStyle(document.documentElement).getPropertyValue('--cirkular-green-rgb').trim().split(/\s+/).map(Number);
 
@@ -216,7 +216,7 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
         if (desktopSurface && !isOverviewArchive && Array.isArray(data.models)) {
           fetchedModels = data.models.map(item =>
             typeof item === 'string' ? archiveModels.find(model => model.id === item) : item
-          ).filter(Boolean).slice(0, 3);
+          ).filter(Boolean).slice(0, ARCHIVE_MODEL_LIMIT);
         }
         const batchSrcs = new Set();
         const batchTitles = new Set();
@@ -309,7 +309,7 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
       if (item.gltf) loadedIds.push(item.id);
       localRawSrc.set(src, item.poster);
       localMeta.set(src, item);
-      fullBatch.splice(Math.min(2 + 6 * index, fullBatch.length), 0, src);
+      fullBatch.splice(Math.min(2 + 4 * index, fullBatch.length), 0, src);
     }
 
     if (fullBatch.length) {
@@ -975,7 +975,7 @@ function showGalleryModel(entry, slot) {
 }
 
 function getModelView() {
-  modelViewPromise ??= import('./archive-model-view.js?rev=mixed-media').then(({createArchiveModelView}) => {
+  modelViewPromise ??= import('./archive-model-view.js?rev=met-3d').then(({createArchiveModelView}) => {
     modelView = createArchiveModelView(dialog, modelViewerSlot, reducedMotion);
     return modelView;
   }).catch(() => null);
