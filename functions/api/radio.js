@@ -841,7 +841,7 @@ const CHANNELS = {
     city: "CAPE TOWN, SOUTH AFRICA",
     country: "ZA",
     region: "africa",
-    url: "https://www.alljazzradio.co.za/",
+    url: "https://radiosa.org/jazz-cape-town/",
     description: "South African jazz and global roots",
     streams: ["https://zas3.ndx.co.za:8056/stream"],
   },
@@ -881,7 +881,7 @@ const CHANNELS = {
     city: "HONG KONG",
     country: "HK",
     region: "asia",
-    url: "https://www.belowground.fm/",
+    url: "https://belowground.fm/",
     description: "Hong Kong DJ sets and club sounds",
     streams: ["https://listen.belowground.fm/radio/8000/radio.mp3"],
   },
@@ -911,7 +911,7 @@ const CHANNELS = {
     city: "SÃO PAULO, BRAZIL",
     country: "BR",
     region: "latam",
-    url: "https://www.usp.br/radiousp/",
+    url: "https://jornal.usp.br/radio-/",
     description: "Brazilian music from university radio",
     streams: ["https://flow.emm.usp.br:8008/radiousp-128.mp3"],
   },
@@ -1113,7 +1113,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/poolside",
+    url: "https://www.nts.live/infinite-mixtapes/poolside",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape4"],
   },
   "nts-slow-focus": {
@@ -1122,7 +1122,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/slow-focus",
+    url: "https://www.nts.live/infinite-mixtapes/slow-focus",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape"],
   },
   "nts-low-key": {
@@ -1131,7 +1131,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/100-percent-hip-hop",
+    url: "https://www.nts.live/infinite-mixtapes/100-percent-hip-hop",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape2"],
   },
   "nts-memory-lane": {
@@ -1140,7 +1140,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/memory-lane",
+    url: "https://www.nts.live/infinite-mixtapes/memory-lane",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape6"],
   },
   "nts-4-to-the-floor": {
@@ -1149,7 +1149,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/4-to-the-floor",
+    url: "https://www.nts.live/infinite-mixtapes/4-to-the-floor",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape5"],
   },
   "nts-island-time": {
@@ -1158,7 +1158,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/island-time",
+    url: "https://www.nts.live/infinite-mixtapes/island-time",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape21"],
   },
   "nts-the-tube": {
@@ -1167,7 +1167,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/the-tube",
+    url: "https://www.nts.live/infinite-mixtapes/the-tube",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape26"],
   },
   "nts-sheet-music": {
@@ -1176,7 +1176,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/sheet-music",
+    url: "https://www.nts.live/infinite-mixtapes/sheet-music",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape35"],
   },
   "nts-feelings": {
@@ -1185,7 +1185,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/feelings",
+    url: "https://www.nts.live/infinite-mixtapes/feelings",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape27"],
   },
   "nts-expansions": {
@@ -1194,7 +1194,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/expansions",
+    url: "https://www.nts.live/infinite-mixtapes/expansions",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape3"],
   },
   "nts-rap-house": {
@@ -1203,7 +1203,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/rap-house",
+    url: "https://www.nts.live/infinite-mixtapes/rap-house",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape22"],
   },
   "nts-labyrinth": {
@@ -1212,7 +1212,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/labyrinth",
+    url: "https://www.nts.live/infinite-mixtapes/labyrinth",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape31"],
   },
   "nts-sweat": {
@@ -1221,7 +1221,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/sweat",
+    url: "https://www.nts.live/infinite-mixtapes/sweat",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape24"],
   },
   "nts-otaku": {
@@ -1230,7 +1230,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/otaku",
+    url: "https://www.nts.live/infinite-mixtapes/otaku",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape36"],
   },
   "nts-the-pit": {
@@ -1239,7 +1239,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/the-pit",
+    url: "https://www.nts.live/infinite-mixtapes/the-pit",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape34"],
   },
   "nts-field-recordings": {
@@ -1248,7 +1248,7 @@ const CHANNELS = {
     city: "WORLDWIDE",
     country: "GB",
     region: "worldwide",
-    url: "https://www.nts.live/infinite-mixtapes/mixtapes/field-recordings",
+    url: "https://www.nts.live/infinite-mixtapes/field-recordings",
     streams: ["https://stream-mixtape-geo.ntslive.net/mixtape23"],
   },
 };
