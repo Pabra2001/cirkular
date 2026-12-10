@@ -33,6 +33,7 @@ function mockFilms(t, lookup, badVideo = new Set()) {
         : [] });
     }
     if (opts?.headers?.Range && !badVideo.has(id)) {
+      assert.equal(opts.cache, 'no-store');
       return new Response(new Uint8Array(1024), { status: 206, headers: {
         'content-type': 'video/mp4', 'content-range': 'bytes 0-1023/10000000',
       } });

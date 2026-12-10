@@ -298,7 +298,7 @@ function parseOpenRecords(docs, sourceKind, program) {
 
 async function cachedResult(key, seconds, load) {
   const cache = globalThis.caches?.default;
-  const request = new Request("https://cirkular.internal/open-tv/v1/" + key);
+  const request = new Request("https://cirkular.internal/open-tv/v2/" + key);
   try {
     const hit = await cache?.match(request);
     if (hit) return await hit.json();
@@ -333,6 +333,7 @@ async function verifyRange(mediaUrl) {
     return await cachedResult("stream/" + encodeURIComponent(mediaUrl), 3600, async () => {
       const res = await fetch(mediaUrl, {
         headers: { Range: "bytes=0-1023", "User-Agent": UA },
+        cache: "no-store",
         signal: AbortSignal.timeout(3000),
       });
       const valid = res.status === 206 && /^video\//i.test(res.headers.get("content-type") || "")
