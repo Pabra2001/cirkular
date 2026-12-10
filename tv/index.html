@@ -1434,11 +1434,12 @@
         if (ch.identifier) {
           const link = document.createElement("a");
           link.className = "ch-source";
-          link.href = `https://archive.org/details/${encodeURIComponent(ch.identifier)}`;
+          link.href = ch.sourceUrl || `https://archive.org/details/${encodeURIComponent(ch.identifier)}`;
           link.target = "_blank";
           link.rel = "noopener noreferrer";
-          link.title = "Open source film on Internet Archive";
-          link.setAttribute("aria-label", `Explore ${ch.label} source`);
+          const license = ch.licenseUrl?.replace("https://creativecommons.org/", "").replace(/\/$/, "");
+          link.title = [ch.credit, ch.source || "Internet Archive", license].filter(Boolean).join(" · ");
+          link.setAttribute("aria-label", `Explore ${ch.label} source. ${link.title}`);
           link.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h17M14 5l7 7-7 7" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg>';
           link.addEventListener("click", (e) => e.stopPropagation());
           btn.appendChild(link);
@@ -1722,6 +1723,7 @@
           const exclude = encoded.length > 12000 ? encoded.slice(0, encoded.lastIndexOf("%2C", 12000)) : encoded;
           const params = new URLSearchParams({
             list: "1",
+            webm: video.canPlayType('video/webm; codecs="vp9, opus"') ? "1" : "0",
             count: String(LINEUP_SIZE - fresh.length),
             themes: [...selectedThemes].join(","),
             creators: [...selectedCreators].join(","),
@@ -1737,9 +1739,7 @@
             const latestSeen = new Set(readTvSeenIds());
             for (const channel of channels) {
               if (!channel?.identifier || latestSeen.has(channel.identifier) || latestSeen.has(channel.workKey)
-                  || selectedIds.has(channel.identifier) || selectedIds.has(channel.workKey)
-                  || selectedThemes.has(channel.theme)
-                  || (channel.creatorKey && selectedCreators.has(channel.creatorKey))) continue;
+                  || selectedIds.has(channel.identifier) || selectedIds.has(channel.workKey)) continue;
               const id = String(fresh.length + 1).padStart(2, "0");
               fresh.push({ ...channel, id, label: channel.label.replace(/^CH\.\d+/, `CH.${id}`) });
               selectedIds.add(channel.identifier);
