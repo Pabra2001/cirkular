@@ -1705,3 +1705,29 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
 .catalog-stage[data-desktop-reel] .catalog-strip > button {
   pointer-events: none;
 }
+
+.cirkular-pagination[data-centered-pagination] .ck-dot-track,
+.cirkular-pagination[data-centered-pagination] .ck-dot {
+  transition: none;
+}
+.art-dialog[data-archive-unfold][open] {
+  background: transparent !important;
+}
+.art-dialog[data-archive-unfold]::backdrop {
+  background: rgb(0 0 0 / var(--archive-unfold-shade, 0));
+}
+.art-dialog[data-archive-unfold] :is(.art-stage, .art-caption, .art-controls) {
+  visibility: hidden;
+}
+.art-dialog .archive-unfold-canvas {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  pointer-events: none;
+  z-index: 7;
+}

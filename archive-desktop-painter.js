@@ -1,6 +1,9 @@
 const FRAME_WIDTH = 1140;
+const TILE_WIDTH = 320;
+const TILE_HEIGHT = 435;
+export const ARCHIVE_TILE_ASPECT = TILE_WIDTH / TILE_HEIGHT;
 
-function makeTexture(gl, image, unit) {
+export function makeTexture(gl, image, unit) {
   gl.activeTexture(gl.TEXTURE0 + unit);
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -12,13 +15,12 @@ function makeTexture(gl, image, unit) {
   return texture;
 }
 
-function createProgram(gl) {
+export function createProgram(gl, sources = [
+  [gl.VERTEX_SHADER, 'attribute vec2 p; attribute vec2 uv; attribute float color; varying vec2 q; varying float blend; void main(){gl_Position=vec4(p,0.,1.); q=uv; blend=color;}'],
+  [gl.FRAGMENT_SHADER, 'precision mediump float; uniform sampler2D greenArt; uniform sampler2D colorArt; varying vec2 q; varying float blend; void main(){gl_FragColor=mix(texture2D(greenArt,q),texture2D(colorArt,q),blend);}'],
+]) {
   const program = gl.createProgram();
-  const shaders = [
-    [gl.VERTEX_SHADER, 'attribute vec2 p; attribute vec2 uv; attribute float color; varying vec2 q; varying float blend; void main(){gl_Position=vec4(p,0.,1.); q=uv; blend=color;}'],
-    [gl.FRAGMENT_SHADER, 'precision mediump float; uniform sampler2D greenArt; uniform sampler2D colorArt; varying vec2 q; varying float blend; void main(){gl_FragColor=mix(texture2D(greenArt,q),texture2D(colorArt,q),blend);}'],
-  ];
-  for (const [type, source] of shaders) {
+  for (const [type, source] of sources) {
     const shader = gl.createShader(type);
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
@@ -52,7 +54,7 @@ export function createArchivePainter(canvas) {
   let indices = new Uint16Array(0);
 
   function upload(media) {
-    const [w, h] = [320, 435];
+    const [w, h] = [TILE_WIDTH, TILE_HEIGHT];
     const cols = 5;
     const rows = Math.ceil(media.length / cols);
     const textureCanvas = document.createElement('canvas');
