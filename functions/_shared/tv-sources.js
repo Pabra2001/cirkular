@@ -1,0 +1,61 @@
+const publicDomain = "https://creativecommons.org/licenses/publicdomain/";
+const cc0 = "https://creativecommons.org/publicdomain/zero/1.0/";
+const commons = "https://commons.wikimedia.org/wiki/File:";
+const commonsMedia = "https://upload.wikimedia.org/wikipedia/commons/";
+
+export const SOURCE_NAMES = {
+  prelinger: "Prelinger Archives",
+  "open-film-trust": "Open Film Trust",
+  commons: "Wikimedia Commons",
+};
+
+export const PRELINGER_PROGRAMS = [
+  ["DESIGN", 'subject:(design OR architecture OR "city planning" OR "industrial design")'],
+  ["ANIMATION", 'subject:(animation OR cartoons)'],
+  ["CONSUMPTION", 'subject:(advertising OR consumerism OR "Consumer culture" OR "world\'s fairs")'],
+  ["PROPAGANDA", 'subject:(propaganda OR "Cold War" OR "Atomic-nuclear" OR "civil defense")'],
+  ["LABOR", 'subject:(labor OR unions OR workers OR "Labor relations" OR automation)'],
+  ["IDENTITY", 'subject:(women OR "gender roles" OR "race relations" OR "civil rights" OR immigration)'],
+  ["PERFORMANCE", 'subject:(dance OR choreography OR jazz OR performance OR fashion)'],
+  ["BELONGING", 'subject:("urban planning" OR housing OR neighborhood OR community)'],
+  ["ECOLOGY", 'subject:(conservation OR pollution OR environment OR ecology OR "natural resources")'],
+];
+
+export const PRELINGER_RIGHTS_QUERY = '(licenseurl:"http://creativecommons.org/licenses/publicdomain/" OR licenseurl:"https://creativecommons.org/licenses/publicdomain/" OR licenseurl:"https://creativecommons.org/publicdomain/zero/1.0/" OR licenseurl:"http://creativecommons.org/publicdomain/zero/1.0/")';
+
+export function openLicense(value, collection) {
+  for (const label of Array.isArray(value) ? value : [value]) {
+    if (typeof label !== "string") continue;
+    const match = /^https?:\/\/(?:www\.)?creativecommons\.org(\/(?:licenses\/publicdomain|publicdomain\/zero\/1\.0|licenses\/(?:by|by-sa)\/(?:1\.0|2\.0|2\.5|3\.0|4\.0)))\/?$/i.exec(label.trim());
+    if (!match) continue;
+    const license = "https://creativecommons.org" + match[1].toLowerCase() + "/";
+    if (collection !== "prelinger" || license === publicDomain || license === cc0) return license;
+  }
+  return "";
+}
+
+export const REVIEWED_FILMS = [
+  { id: "Designfo1956", title: "Design for Dreaming", creator: "Victor D. Solow", theme: "CONSUMPTION", sourceKind: "prelinger", license: publicDomain, file: "Designfo1956.mp4" },
+  { id: "isforAto1953", title: "A Is for Atom", creator: "John Sutherland Productions", theme: "PROPAGANDA", sourceKind: "prelinger", license: publicDomain, file: "isforAto1953.mp4" },
+  { id: "Sita_Sings_the_Blues", title: "Sita Sings the Blues", creator: "Nina Paley", theme: "RITUAL", sourceKind: "open-film-trust", license: cc0, file: "Sita_Sings_the_Blues_small.mp4" },
+  { id: "Tears-of-Steel", title: "Tears of Steel", creator: "Ian Hubert", theme: "RECONCILIATION", sourceKind: "open-film-trust", license: "https://creativecommons.org/licenses/by/3.0/" },
+  { id: "Sintel", title: "Sintel", creator: "Colin Levy", theme: "GRIEF", sourceKind: "open-film-trust", license: "https://creativecommons.org/licenses/by/3.0/" },
+  {
+    id: "open-cosmos-laundromat", title: "Cosmos Laundromat: First Cycle", creator: "Mathieu Auvray / Blender Foundation", theme: "METAMORPHOSIS",
+    sourceKind: "commons", sourceUrl: commons + "Cosmos_Laundromat_-_First_Cycle_-_Official_Blender_Foundation_release.webm",
+    license: "https://creativecommons.org/licenses/by-sa/3.0/",
+    media: commonsMedia + "3/36/Cosmos_Laundromat_-_First_Cycle_-_Official_Blender_Foundation_release.webm",
+  },
+  {
+    id: "open-sprite-fright", title: "Sprite Fright", creator: "Matthew Luhn and Hjalti Hjalmarsson / Blender Foundation", theme: "SURVIVAL",
+    sourceKind: "commons", sourceUrl: commons + "Sprite_Fright_-_Blender_Open_Movie-full_movie.webm",
+    license: "https://creativecommons.org/licenses/by/4.0/",
+    media: commonsMedia + "7/76/Sprite_Fright_-_Blender_Open_Movie-full_movie.webm",
+  },
+  {
+    id: "open-the-march-1964", title: "The March", creator: "James Blue / U.S. National Archives", theme: "SOLIDARITY",
+    sourceKind: "commons", sourceUrl: commons + "The_March_(1964_film).webm",
+    license: "https://creativecommons.org/publicdomain/mark/1.0/",
+    media: commonsMedia + "f/f6/The_March_%281964_film%29.webm",
+  },
+];
