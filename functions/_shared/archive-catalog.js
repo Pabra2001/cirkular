@@ -5,6 +5,7 @@ const chicago = "Art Institute of Chicago";
 const met = "The Met";
 const smithsonian = "National Museum of African American History and Culture";
 const smithsonianRoot = "https://smithsonian-open-access.s3-us-west-2.amazonaws.com/metadata/edan";
+const chicagoImageId = /^https:\/\/www\.artic\.edu\/iiif\/2\/([a-f0-9-]{36})\//i;
 const ttl = 4 * 60 * 60;
 const day = 24 * 60 * 60 * 1000;
 
@@ -36,6 +37,11 @@ async function upstream(url, format = "json", timeout = 3600) {
   return format === "json" ? response.json() : response.text();
 }
 
+function chicagoImages(id) {
+  const base = "https://www.artic.edu/iiif/2/" + id + "/full/";
+  return { src: base + "600,/0/default.jpg", detailSrc: base + "843,/0/default.jpg" };
+}
+
 function external(raw, size) {
   const src = "/api/history?img=" + encodeURIComponent(raw(size || 650));
   const detailSrc = "/api/history?img=" + encodeURIComponent(raw(1100));
@@ -65,8 +71,7 @@ async function chicagoWorks(series, period) {
         id: "aic:" + item.id, source: chicago,
         medium: medium === "painting" && !/painting|watercolor/i.test(item.artwork_type_title) ? "visual" : medium, title: item.title, artist: item.artist_title, date: item.date_display,
         url: "https://www.artic.edu/artworks/" + item.id,
-        src: "https://www.artic.edu/iiif/2/" + item.image_id + "/full/600,/0/default.jpg",
-        detailSrc: "https://www.artic.edu/iiif/2/" + item.image_id + "/full/843,/0/default.jpg",
+        ...chicagoImages(item.image_id),
       }));
   });
 }
@@ -131,7 +136,7 @@ async function smithsonianWorks(period) {
 
 async function cached(key, load) {
   const cache = globalThis.caches?.default;
-  const request = new Request("https://cirkular.internal/archive-catalog/v5/" + key);
+  const request = new Request("https://cirkular.internal/archive-catalog/v6/" + key);
   try {
     const saved = await cache?.match(request);
     if (saved) return await saved.json();
@@ -155,8 +160,11 @@ export async function archiveCatalog(now = Date.now()) {
   const snapshot = "https://raw.githubusercontent.com/Pabra2001/cirkular/archive-catalog-data/chicago.json";
   const jobs = [cached("chicago-snapshot", async () => {
     const records = await upstream(snapshot);
-    return records.filter(work => work.source === chicago && /^aic:\d+$/.test(work.id)
-      && /^https:\/\/www\.artic\.edu\/iiif\/2\//.test(work.src));
+    return records.flatMap(work => {
+      const match = chicagoImageId.exec(work.src || "");
+      if (work.source !== chicago || !/^aic:\d+$/.test(work.id) || !match) return [];
+      return [{ ...work, ...chicagoImages(match[1]) }];
+    });
   })];
   const collection = metSeries[period % metSeries.length];
   jobs.push(cached("met/" + period, () => metWorks(collection, period)));
