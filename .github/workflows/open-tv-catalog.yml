@@ -28,9 +28,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node circular/scripts/refresh-tv-catalog.mjs catalog/films.json
+      - run: node circular/scripts/refresh-tv-catalog.mjs catalog/films-v2.json
       - run: |
-          git add films.json
+          git add films-v2.json
           if ! git diff --cached --quiet; then
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh the open TV film catalog'
             git push origin HEAD:open-tv-data

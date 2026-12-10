@@ -132,6 +132,49 @@ test('TV outside-collection streams use fixed reviewed sources and honor byte ra
   await valid.body.cancel();
 });
 
+test('TV balances a large Prelinger pool with playable outside collections', async (t) => {
+  const cc = 'https://creativecommons.org/licenses/by-sa/3.0/nl/';
+  const eyeUrl = 'https://www.openbeelden.nl/files/01/eye.mp4';
+  const mockCatalog = [
+    ...Array.from({ length: 30 }, (_, index) => ({
+      id: 'pre-' + index, title: 'Prelinger ' + index, workKey: 'p' + index,
+      file: 'film.mp4', sourceKind: 'prelinger', license: publicDomain, theme: 'Design',
+    })),
+    ...['eye', 'sound-and-vision', 'media-art-institute', 'celluloid-remix'].flatMap((sourceKind, source) =>
+      Array.from({ length: 6 }, (_, index) => {
+        const id = source * 10 + index + 10;
+        return {
+          id: 'oi-' + id, title: 'Edition ' + id, workKey: 'e' + id, theme: sourceKind,
+          media: eyeUrl, sourceUrl: 'https://www.openbeelden.nl/media/' + id, license: cc, sourceKind,
+        };
+      })),
+    { id: 'oi-99', media: 'https://www.openbeelden.nl.evil.test/files/01/film.mp4',
+      sourceUrl: 'https://www.openbeelden.nl/media/99', sourceKind: 'eye', license: cc },
+  ];
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    if (new URL(url).hostname === 'raw.githubusercontent.com') return Response.json(mockCatalog);
+    assert.equal(url, eyeUrl);
+    assert.equal(opts.redirect, 'error');
+    assert.equal(opts.headers.get('range'), 'bytes=0-1023');
+    return new Response(new Uint8Array(1024), { status: 206, headers: { 'content-type': 'video/mp4' } });
+  });
+  const url = 'https://cirkular.test/api/tv?list=1&count=14&webm=0';
+  const { channels } = await (await tv({ request: new Request(url) })).json();
+  assert.equal(channels.length, 14);
+  assert.equal(new Set(channels.map(channel => channel.source)).size, 5);
+  assert.ok(channels.filter(channel => channel.source === 'Prelinger Archives').length <= 4);
+  const external = channels.find(channel => channel.source === 'Eye Filmmuseum');
+  const playable = await tv({
+    request: new Request(new URL(external.src, url), { headers: { Range: 'bytes=0-1023' } }),
+  });
+  assert.equal(playable.status, 206);
+  assert.equal(playable.headers.get('content-type'), 'video/mp4');
+  await playable.body.cancel();
+  const invalid = await tv({ request: new Request('https://cirkular.test/api/tv?open=oi-99') });
+  assert.equal(invalid.status, 404);
+  assert.equal(fetch.mock.calls.filter(call => call.arguments[0] === eyeUrl).length, 1);
+});
+
 test('Archive returns diverse fresh works from its reviewed catalog when upstreams fail', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('Upstream unavailable'); });
   const excluded = ['aic:66489'];
