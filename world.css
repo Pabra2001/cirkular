@@ -1841,15 +1841,8 @@ html .art-dialog[data-mobile-opening][open] {
   pointer-events: none;
 }
 .catalog-stage[data-desktop-reel] .archive-desktop-model {
-  background: #000;
   z-index: 2;
   pointer-events: none;
-}
-.archive-desktop-model[data-model-present]::before {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  background: #000;
 }
 .archive-mobile-model {
   top: 50%;

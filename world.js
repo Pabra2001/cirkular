@@ -240,6 +240,11 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
     }
     if (gen !== archiveLoadGen) return;
 
+    const firstModel = fetchedModels[0];
+    if (firstModel && usesDesktopReel() && document.body.dataset.scene === 'catalog') {
+      getModelView().then(view => view?.preview(firstModel)).catch(() => {});
+    }
+
     const loadedIds = [];
     const registerItem = (item, { limeUrl, colorUrl }) => {
       loadedIds.push(item.id);
@@ -975,7 +980,7 @@ function showGalleryModel(entry, slot) {
 }
 
 function getModelView() {
-  modelViewPromise ??= import('./archive-model-view.js?rev=met-3d').then(({createArchiveModelView}) => {
+  modelViewPromise ??= import('./archive-model-view.js?rev=frameless-models').then(({createArchiveModelView}) => {
     modelView = createArchiveModelView(dialog, modelViewerSlot, reducedMotion);
     return modelView;
   }).catch(() => null);
@@ -1064,7 +1069,7 @@ function syncSpatialCenterColor() {
       const src = collections.history[index];
       const meta = localMeta.get(src);
       return { title: meta?.title, artist: meta?.artist, url: meta?.url || localSourceUrl.get(src) };
-    });
+    }, desktopModelSlot.dataset.modelPresent);
     showDesktopModel(((nearest % cards.length) + cards.length) % cards.length);
     return;
   }
@@ -1097,10 +1102,15 @@ if (desktopSurface) {
       return;
     }
     if (!desktopReel) {
-      import('./archive-desktop-reel.js?rev=single-unfold').then(({ createDesktopArchiveReel }) => {
+      import('./archive-desktop-reel.js?rev=frameless-models').then(({ createDesktopArchiveReel }) => {
         desktopReel ??= createDesktopArchiveReel(catalogStage, desktopCanvas, desktopCredit, index => {
           mainDotPill?.sync(index);
           requestAnimationFrame(curveDesktopDots);
+        }, async index => {
+          const entry = localModels.get(collections.history[index]);
+          const preview = entry && await (await getModelView())?.preview(entry);
+          if (preview) kickSpatialScroll();
+          return preview;
         });
         if (catalogCards().length) centerSlide(selectedIndex, 'instant');
       }).catch(() => {});
@@ -1108,6 +1118,9 @@ if (desktopSurface) {
       kickSpatialScroll();
     }
   }
+  new MutationObserver(syncSpatialCenterColor).observe(desktopModelSlot, {
+    attributes: true, attributeFilter: ['data-model-present'],
+  });
   desktopPointer.addEventListener('change', enableDesktopReel);
   if (desktopPointer.matches) enableDesktopReel();
 
