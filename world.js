@@ -898,7 +898,7 @@ if (desktopSurface) {
       return;
     }
     if (!desktopReel) {
-      import('./archive-desktop-reel.js').then(({ createDesktopArchiveReel }) => {
+      import('./archive-desktop-reel.js?rev=source-radius').then(({ createDesktopArchiveReel }) => {
         desktopReel ??= createDesktopArchiveReel(catalogStage, desktopCanvas, desktopCredit, index => {
           mainDotPill?.sync(index);
           requestAnimationFrame(curveDesktopDots);
