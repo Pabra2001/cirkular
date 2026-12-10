@@ -9,16 +9,6 @@ if (new URLSearchParams(location.search).has('embed')) document.body.dataset.emb
 const entry = document.querySelector('.catalog-entry');
 const strip = document.querySelector('#catalog-strip');
 const archiveFeedState = document.querySelector('#archive-feed-state');
-const catalogStage = strip.closest('.catalog-stage');
-const desktopCanvas = catalogStage.querySelector('.desktop-reel-canvas');
-const desktopCredit = catalogStage.querySelector('.desktop-reel-credit');
-const desktopPointer = matchMedia('(hover: hover) and (pointer: fine)');
-const desktopSurface = !document.documentElement.matches('.app-embedded, .portfolio-embedded, .mac-widget');
-let desktopReel;
-
-function usesDesktopReel() {
-  return desktopSurface && desktopPointer.matches && collection === 'history' && Boolean(desktopReel);
-}
 const focusVideo = document.createElement('video');
 focusVideo.className = 'catalog-focus-video';
 focusVideo.defaultMuted = focusVideo.muted = focusVideo.loop = focusVideo.playsInline = true;
@@ -476,11 +466,7 @@ function renderCollection(cards = buildCollectionCards(collection, collections[c
   strip.dataset.collection = collection;
   strip.replaceChildren(...cards);
   const count = collections[collection].length;
-  if (!count) {
-    catalogStage.removeAttribute('data-desktop-reel');
-    desktopCanvas.hidden = desktopCredit.hidden = true;
-    return;
-  }
+  if (!count) return;
   mainDotPill?.setCount(count);
   fsDotPill?.setCount(count);
 }
@@ -789,26 +775,11 @@ function createAppleDotPill(container, onSelect, onStep) {
   return { setCount, sync };
 }
 
-const mainPagination = document.querySelector('.catalog-pagination');
 const mainDotPill = createAppleDotPill(
-  mainPagination,
+  document.querySelector('.catalog-pagination'),
   (idx) => centerSlide(idx, reducedMotion.matches ? 'instant' : 'smooth'),
   (dir) => stepArtwork(dir)
 );
-
-function curveDesktopDots() {
-  if (!usesDesktopReel()) return;
-  const dots = mainPagination.querySelector('.ck-dot-viewport');
-  if (!dots) return;
-  const box = dots.getBoundingClientRect();
-  const center = box.left + box.width / 2;
-  dots.querySelectorAll('.ck-dot').forEach(button => {
-    const rect = button.getBoundingClientRect();
-    const x = rect.left + rect.width / 2 - center;
-    button.style.setProperty('--desktop-dot-offset', (-.0016 * x * x) + 'px');
-  });
-}
-mainPagination.addEventListener('transitionend', curveDesktopDots);
 
 new ResizeObserver(() => {
   if (strip.clientWidth && strip.querySelector('[data-centered]')) centerSlide(selectedIndex, 'instant');
@@ -853,22 +824,7 @@ function positionArchiveCard(card, distance, width, pitch) {
 function syncSpatialCenterColor() {
   const children = strip.children;
   const n = children.length;
-  const desktop = usesDesktopReel() && n > 0;
-  catalogStage.toggleAttribute('data-desktop-reel', desktop);
-  desktopCanvas.hidden = desktopCredit.hidden = !desktop;
   if (!n || !strip.clientWidth) return;
-  if (desktop) {
-    const cards = catalogCards();
-    const first = catalogScrollTarget(cards[0]);
-    const pitch = cards.length > 1 ? catalogScrollTarget(cards[1]) - first : 1;
-    const position = pitch > 0 ? (strip.scrollLeft - first) / pitch : 0;
-    desktopReel.draw(cards, position, index => {
-      const src = collections.history[index];
-      const meta = localMeta.get(src);
-      return { title: meta?.title, artist: meta?.artist, url: meta?.url || localSourceUrl.get(src) };
-    });
-    return;
-  }
   const viewCenter = strip.scrollLeft + strip.clientWidth * 0.5;
   const firstLeft = children[0].offsetLeft;
   const width = children[0].offsetWidth;
@@ -890,38 +846,6 @@ function syncSpatialCenterColor() {
     }
   }
 }
-
-if (desktopSurface) {
-  function enableDesktopReel() {
-    if (!desktopPointer.matches) {
-      kickSpatialScroll();
-      return;
-    }
-    if (!desktopReel) {
-      import('./archive-desktop-reel.js').then(({ createDesktopArchiveReel }) => {
-        desktopReel ??= createDesktopArchiveReel(catalogStage, desktopCanvas, desktopCredit, index => {
-          mainDotPill?.sync(index);
-          requestAnimationFrame(curveDesktopDots);
-        });
-        if (catalogCards().length) centerSlide(selectedIndex, 'instant');
-      }).catch(() => {});
-    } else {
-      kickSpatialScroll();
-    }
-  }
-  desktopPointer.addEventListener('change', enableDesktopReel);
-  if (desktopPointer.matches) enableDesktopReel();
-}
-
-strip.addEventListener('click', event => {
-  if (!event.detail || !usesDesktopReel()) return;
-  event.stopImmediatePropagation();
-  if (stripDragSuppressClick) return;
-  const index = desktopReel.hit(event.clientX, event.clientY);
-  if (index < 0) return;
-  if (index === selectedIndex) inspect(index);
-  else centerSlide(index, 'smooth');
-}, { capture: true });
 
 function trackSpatialScroll() {
   syncSpatialCenterColor();
