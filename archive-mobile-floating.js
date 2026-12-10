@@ -66,7 +66,7 @@ function expandFloatingArtwork(source, dialog, artwork) {
   return { cancel };
 }
 
-export function createMobileArchiveFloating(stage, reducedMotion, onSelection, onOpen) {
+export function createMobileArchiveFloating(stage, reducedMotion, onSelection, onOpen, onModelFocus) {
   const lanes = new Map();
   let cards = [];
   let position = 0;
@@ -125,6 +125,7 @@ export function createMobileArchiveFloating(stage, reducedMotion, onSelection, o
       laneFor(index).style.transform = `translate3d(${(index - position) * spacing}px, 0, 0)`;
     }
     const index = wrap(near);
+    onModelFocus(index, lanes.get(near));
     if (cards[index] === activeCard) return;
     activeCard = cards[index];
     stage.dataset.active = String(index);
@@ -222,7 +223,9 @@ export function createMobileArchiveFloating(stage, reducedMotion, onSelection, o
     const origin = Math.round(gesture.from);
     const nearest = Math.round(gesture.target);
     const velocity = performance.now() - gesture.renderedAt < 70 ? gesture.velocity : 0;
-    const rect = lanes.get(origin)?.firstElementChild.getBoundingClientRect();
+    const lane = lanes.get(origin);
+    const hit = lane?.querySelector('[data-model-present]') || lane?.firstElementChild;
+    const rect = hit?.getBoundingClientRect();
     const moved = gesture.dragged;
     gesture = undefined;
     if (event.type === 'pointerup' && !moved && rect &&

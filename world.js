@@ -1,6 +1,8 @@
 import { installCatalogUpload } from './catalog-upload.js?rev=brand-green';
 import { prepareArchiveDither, drawArchiveGreen, drawArchiveColor } from './archive-color-dither.js?rev=stable-color';
 
+import { archiveModels } from './archive-model-catalog.js?rev=mixed-media';
+
 const green = getComputedStyle(document.documentElement).getPropertyValue('--cirkular-green-rgb').trim().split(/\s+/).map(Number);
 
 const scenes = [...document.querySelectorAll('[data-scene]')];
@@ -12,6 +14,7 @@ const archiveFeedState = document.querySelector('#archive-feed-state');
 const catalogStage = strip.closest('.catalog-stage');
 const desktopCanvas = catalogStage.querySelector('.desktop-reel-canvas');
 const desktopCredit = catalogStage.querySelector('.desktop-reel-credit');
+const desktopModelSlot = catalogStage.querySelector('.archive-desktop-model');
 const mobileStage = catalogStage.querySelector('.archive-mobile-floating');
 const mobilePointer = matchMedia('(hover: none) and (pointer: coarse)');
 const desktopPointer = matchMedia('(hover: hover) and (pointer: fine)');
@@ -36,6 +39,7 @@ const dialog = document.querySelector('.art-dialog');
 const artStage = dialog.querySelector('.art-stage') || dialog;
 const artwork = dialog.querySelector('img');
 const artVideo = dialog.querySelector('video');
+const modelViewerSlot = dialog.querySelector('.archive-model-inspect');
 const download = dialog.querySelector('[download]');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const collections = {
@@ -52,6 +56,8 @@ const localRawSrc = new Map();
 const localSourceUrl = new Map();
 const localMeta = new Map();
 const museumWorkerJobs = new Map();
+const localModels = new Map();
+let modelView, modelViewPromise, modelRequest;
 let museumWorker;
 
 function getMuseumWorker() {
@@ -192,11 +198,13 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
   try {
     const reqTimeout = isOverviewArchive ? 12000 : 9000;
     const items = [];
+    let fetchedModels = [];
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const seen = new Set(readSeenIds());
       const encoded = [...seen].reverse().map(encodeURIComponent).join('%2C');
       const exclude = encoded.length > 12000 ? encoded.slice(0, encoded.lastIndexOf('%2C', 12000)) : encoded;
-      const query = `/api/history?exclude=${exclude}&t=${Date.now()}`;
+      const modelFlag = desktopSurface && !isOverviewArchive ? '&models=1' : '';
+      const query = `/api/history?exclude=${exclude}&t=${Date.now()}${modelFlag}`;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), reqTimeout);
       try {
@@ -205,6 +213,11 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
         const data = await res.json();
         if (gen !== archiveLoadGen) return;
         if (!Array.isArray(data?.items)) continue;
+        if (desktopSurface && !isOverviewArchive && Array.isArray(data.models)) {
+          fetchedModels = data.models.map(item =>
+            typeof item === 'string' ? archiveModels.find(model => model.id === item) : item
+          ).filter(Boolean).slice(0, 3);
+        }
         const batchSrcs = new Set();
         const batchTitles = new Set();
         const latestSeen = new Set(readSeenIds());
@@ -247,7 +260,7 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
 
     // Load and dither the full gallery in a single parallel batch so every card arrives at once
     // with zero partial 3-card flashes, zero late pop-ins, and zero repeated artworks.
-    const TARGET_CARDS = 20;
+    const TARGET_CARDS = 20 - fetchedModels.length;
     const CONCURRENCY = 10;
     const results = new Array(items.length).fill(null);
     let nextIdx = 0;
@@ -281,6 +294,24 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
       if (fullBatch.length >= TARGET_CARDS) break;
     }
 
+    const modelPosters = await Promise.all(fetchedModels.map(item =>
+      item.gltf ? ditherMuseumArtwork(`/api/history?img=${encodeURIComponent(item.poster)}`) : null
+    ));
+    if (gen !== archiveLoadGen) return;
+    for (const [index, item] of fetchedModels.entries()) {
+      const preview = modelPosters[index];
+      const src = item.greenPoster || preview?.limeUrl || item.poster;
+      if (!src || seenLime.has(src)) continue;
+      seenLime.add(src);
+      localModels.set(src, item);
+      localArt.add(src);
+      localColor.set(src, preview?.colorUrl || item.poster);
+      if (item.gltf) loadedIds.push(item.id);
+      localRawSrc.set(src, item.poster);
+      localMeta.set(src, item);
+      fullBatch.splice(Math.min(2 + 6 * index, fullBatch.length), 0, src);
+    }
+
     if (fullBatch.length) {
       const cards = buildCollectionCards('history', fullBatch);
       // Decode both layers before replacing the current strip, including on refresh.
@@ -295,6 +326,7 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
         localRawSrc.delete(src);
         localSourceUrl.delete(src);
         localMeta.delete(src);
+        localModels.delete(src);
       }
       collections.history = fullBatch;
       recordSeenIds(loadedIds);
@@ -302,7 +334,8 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
       archiveFeedState.hidden = true;
       if (document.body.dataset.scene === 'catalog' && collection === 'history') {
         renderCollection(cards);
-        centerSlide(Math.min(2, fullBatch.length - 1), 'instant');
+        const firstModel = fullBatch.findIndex(src => localModels.has(src));
+        centerSlide(firstModel < 0 ? Math.min(2, fullBatch.length - 1) : firstModel, 'instant');
         if (!reducedMotion.matches && !hasExisting) {
           strip.animate(
             [
@@ -409,7 +442,10 @@ function showRoute() {
   backLink.target = '_self';
   backLink.setAttribute('aria-label', activeRoute === 'upload' ? 'Back to Archive' : backToCaseStudy ? 'Back to the Cirkular case study' : 'Back to Cirkular');
   if (dialog.open) dialog.close();
-  if (activeRoute !== 'catalog' || entering) focusVideo.pause();
+  if (activeRoute !== 'catalog' || entering) {
+    focusVideo.pause();
+    showGalleryModel(null);
+  }
   for (const clip of strip.querySelectorAll('video')) {
     const card = clip.closest('[data-catalog-item]');
     const isCenter = card && card.getAttribute('aria-current') === 'true';
@@ -430,11 +466,13 @@ function buildCollectionCards(name, items) {
     const itemIndex = (position + items.length) % items.length;
     const isEdge = position < 0 || position >= items.length;
     const src = localArt.has(items[itemIndex]) ? items[itemIndex] : `https://prnce.pages.dev/cirkular-world/media/${items[itemIndex]}`;
-    const moving = (localArt.has(src) && !src.startsWith('data:image/')) || src.endsWith('.mp4');
+    const moving = !localModels.has(src) && ((localArt.has(src) && !src.startsWith('data:image/')) || src.endsWith('.mp4'));
     const button = document.createElement('button');
     button.type = 'button';
     button.tabIndex = -1;
     if (!isEdge) button.dataset.catalogItem = '';
+    const model = localModels.get(src);
+    if (model) button.dataset.modelId = model.id;
     button.setAttribute('aria-label', `Inspect ${name} artwork ${itemIndex + 1}`);
     if (name === 'world' && !localArt.has(src) && !isEdge) button.dataset.focusSrc = src.replace('.mp4', '-full.mp4');
     const media = moving ? document.createElement('video') : new Image();
@@ -518,11 +556,14 @@ function inspect(itemIndex, direction = 0, openFromFloating) {
     ? items[itemIndex].replace('.mp4', '-full.mp4')
     : items[itemIndex];
   const src = localArt.has(file) ? file : `https://prnce.pages.dev/cirkular-world/media/${file}`;
-  const moving = (localArt.has(src) && !src.startsWith('data:image/')) || src.endsWith('.mp4');
+  const model = localModels.get(src);
+  const modelPose = model && modelView?.capture(model);
+  modelView?.close();
+  const moving = !model && ((localArt.has(src) && !src.startsWith('data:image/')) || src.endsWith('.mp4'));
   const wasOpen = dialog.open;
   artworkUnfold?.cancel();
   artworkUnfold = undefined;
-  const pose = !wasOpen && !moving && usesDesktopReel() && !reducedMotion.matches
+  const pose = !wasOpen && !moving && !model && usesDesktopReel() && !reducedMotion.matches
     ? desktopReel.pose(itemIndex) : null;
   const keepInvert = wasOpen
     ? dialog.querySelector('button[data-art="invert"]')?.getAttribute('aria-pressed') === 'true'
@@ -633,11 +674,20 @@ function inspect(itemIndex, direction = 0, openFromFloating) {
   artworkArrival?.cancel();
   if (pose) dialog.dataset.archiveUnfold = '';
   if (!dialog.open) dialog.showModal();
+  if (model) {
+    download.href = model.download;
+    if (model.gltf) download.removeAttribute('download');
+    else download.download = `${model.id.replace('model:', '')}.glb`;
+    if (modelView) modelView.open(model, modelPose);
+    else getModelView().then(view => {
+      if (dialog.open && viewerReturnIndex === itemIndex && collections[collection][itemIndex] === src) view?.open(model, modelPose);
+    });
+  }
   if (pose) artworkUnfold = desktopReel.unfold(dialog, artwork, pose);
-  if (!wasOpen && !moving && !reducedMotion.matches && openFromFloating) {
+  if (!model && !wasOpen && !moving && !reducedMotion.matches && openFromFloating) {
     artworkUnfold = openFromFloating(dialog, artwork);
   }
-  if (!artworkUnfold && (!wasOpen || changed) && !reducedMotion.matches && !miniArt) {
+  if (!model && !artworkUnfold && (!wasOpen || changed) && !reducedMotion.matches && !miniArt) {
     artworkArrival = artStage.animate([
       { opacity: .65, transform: direction ? `translateX(${direction * 16}px)` : 'translateY(12px)' },
       { opacity: 1, transform: 'none' },
@@ -908,6 +958,61 @@ function positionArchiveCard(card, distance, width, pitch) {
   card.style.zIndex = String(1000 - Math.round(depth * 100));
 }
 
+
+function showGalleryModel(entry, slot) {
+  modelRequest = entry && slot ? { entry, slot } : null;
+  if (modelView) {
+    modelView.present(entry, slot);
+  } else if (modelRequest) {
+    getModelView().then(view => {
+      if (view && modelRequest) view.present(modelRequest.entry, modelRequest.slot);
+    });
+  }
+}
+
+function getModelView() {
+  modelViewPromise ??= import('./archive-model-view.js?rev=mixed-media').then(({createArchiveModelView}) => {
+    modelView = createArchiveModelView(dialog, modelViewerSlot, reducedMotion);
+    return modelView;
+  }).catch(() => null);
+  return modelViewPromise;
+}
+
+function showMobileModel(index, lane) {
+  const entry = localModels.get(collections.history[index]);
+  if (!entry || !lane) {
+    showGalleryModel(null);
+    return;
+  }
+  let slot = lane.querySelector('.archive-mobile-model');
+  if (!slot) {
+    slot = document.createElement('div');
+    slot.className = 'archive-mobile-model';
+    lane.append(slot);
+  }
+  showGalleryModel(entry, slot);
+}
+
+function showDesktopModel(index) {
+  const entry = localModels.get(collections.history[index]);
+  const centered = entry && desktopReel.pose(index);
+  if (!centered || dialog.open && document.body.dataset.scene !== 'catalog') {
+    showGalleryModel(null);
+    return;
+  }
+  const {columns} = centered;
+  const stageBounds = catalogStage.getBoundingClientRect();
+  const top = Math.min(...columns.filter((_, i) => i % 3 === 1));
+  const bottom = Math.max(...columns.filter((_, i) => i % 3 === 2));
+  Object.assign(desktopModelSlot.style, {
+    left: `${columns[0] - stageBounds.left}px`,
+    top: `${top - stageBounds.top}px`,
+    width: `${columns.at(-3) - columns[0]}px`,
+    height: `${bottom - top}px`,
+  });
+  showGalleryModel(entry, desktopModelSlot);
+}
+
 function selectFloatingArtwork(index) {
   selectedIndex = index;
   mainDotPill?.sync(index);
@@ -930,6 +1035,7 @@ function syncMobileFloating() {
   if (!mobileFloating) return;
   syncSpatialCenterColor();
   mobileFloating.setCards(usesMobileFloating() ? catalogCards() : [], selectedIndex);
+  if (!usesMobileFloating() && !usesDesktopReel()) showGalleryModel(null);
 }
 
 function syncSpatialCenterColor() {
@@ -955,6 +1061,7 @@ function syncSpatialCenterColor() {
       const meta = localMeta.get(src);
       return { title: meta?.title, artist: meta?.artist, url: meta?.url || localSourceUrl.get(src) };
     });
+    showDesktopModel(((nearest % cards.length) + cards.length) % cards.length);
     return;
   }
   const viewCenter = strip.scrollLeft + strip.clientWidth * 0.5;
@@ -1003,10 +1110,10 @@ if (desktopSurface) {
   async function enableMobileFloating() {
     if (mobilePointer.matches && !mobileFloating) {
       try {
-        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=mobile-opening');
+        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=mixed-media');
         mobileFloating ??= createMobileArchiveFloating(mobileStage, reducedMotion, selectFloatingArtwork, (index, openFromFloating) => {
           if (catalogReady()) inspect(index, 0, openFromFloating);
-        });
+        }, showMobileModel);
       } catch {
         return;
       }
@@ -1381,7 +1488,7 @@ window.addEventListener('keydown', event => {
 // Universal touch pinch-to-zoom, pan & double-tap inside Archive artwork dialog
 const artTouchZoom = window.CirkularTouchZoom?.attach(
   dialog,
-  () => (!artVideo.hidden ? artVideo : artwork),
+  () => dialog.hasAttribute('data-archive-model') ? null : (!artVideo.hidden ? artVideo : artwork),
   { minScale: 1, maxScale: 5, doubleTapScale: 2.6, pixelated: true }
 ) || null;
 
@@ -1390,7 +1497,7 @@ let fsTouchX = null;
 let fsTouchY = null;
 let fsSwiping = false;
 dialog.addEventListener('touchstart', (e) => {
-  if (magActive || artTouchZoom?.isZoomed()) {
+  if (dialog.hasAttribute('data-archive-model') || magActive || artTouchZoom?.isZoomed()) {
     fsTouchX = null;
     fsTouchY = null;
     return;
@@ -1637,6 +1744,10 @@ dialog.querySelectorAll('button[data-art]').forEach(button => button.addEventLis
   }
   const enabled = button.getAttribute('aria-pressed') !== 'true';
   button.setAttribute('aria-pressed', String(enabled));
+  if (button.dataset.art === 'invert' && dialog.hasAttribute('data-archive-model')) {
+    modelView?.setGreen(enabled);
+    return;
+  }
   if (button.dataset.art === 'invert' && !artVideo.hidden && artVideo.dataset.color) {
     const position = artVideo.currentTime;
     const src = enabled ? artVideo.dataset.color : artVideo.dataset.treated;
@@ -1666,6 +1777,7 @@ dialog.querySelectorAll('button[data-art]').forEach(button => button.addEventLis
   dialog.dataset[button.dataset.art] = String(enabled);
 }));
 dialog.addEventListener('close', () => {
+  modelView?.close();
   artworkArrival?.cancel();
   artworkUnfold?.cancel();
   artworkUnfold = undefined;

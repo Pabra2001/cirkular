@@ -1815,3 +1815,66 @@ html .art-dialog[data-mobile-opening][open] {
 .art-dialog[data-mobile-opening] :is(.art-caption, .art-controls) * {
   pointer-events: none;
 }
+
+.archive-desktop-model,
+.archive-mobile-model,
+.archive-model-inspect {
+  display: none;
+  position: absolute;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+.archive-desktop-model[data-model-present],
+.archive-mobile-model[data-model-present],
+.archive-model-inspect[data-model-present] { display: block; }
+.archive-model-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.catalog-stage[data-desktop-reel] .archive-desktop-model {
+  background: #000;
+  z-index: 2;
+  pointer-events: none;
+}
+.archive-mobile-model {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(65%, 280px, 52dvh);
+  aspect-ratio: 4 / 5;
+  pointer-events: none;
+}
+.archive-mobile-floating-lane:has([data-model-present]) > img { visibility: hidden; }
+.archive-model-inspect {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(100% - 24px, 560px, (100dvh - 165px) * .8);
+  aspect-ratio: 4 / 5;
+  touch-action: none;
+  cursor: grab;
+}
+.archive-model-inspect:active { cursor: grabbing; }
+.art-dialog[data-archive-model] .art-image { visibility: hidden; }
+.art-dialog[data-archive-model] [data-art="mute"] { display: none; }
+.art-dialog:has(.archive-model-inspect:focus-visible) .art-caption span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+html .art-dialog[data-model-opening][open] { background: transparent !important; }
+.art-dialog[data-model-opening] .art-stage { overflow: visible; }
+.art-dialog[data-model-opening]::backdrop {
+  animation: archive-unfold-shade var(--model-opening-duration) ease-out both;
+}
+.art-dialog[data-model-opening] :is(.art-caption, .art-controls, .art-close) {
+  animation: archive-unfold-controls var(--model-opening-duration) ease-out both;
+}

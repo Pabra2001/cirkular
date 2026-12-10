@@ -1,9 +1,12 @@
+import { archiveModels } from '../../archive-model-catalog.js';
+import { curatedLibraryModel } from "../_shared/archive-model-library.js";
 import { archiveCatalog } from "../_shared/archive-catalog.js";
 import { normalizeWorkText } from "../_shared/work-key.js";
 
 const UA = "CIRKULAR-Archive/4.0 (https://cirkular.pages.dev)";
 
 const ALLOWED_IMAGE_HOSTS = [
+  /^https:\/\/cdn\.polyhaven\.com\/asset_img\//i,
   /^https:\/\/openaccess-cdn\.clevelandart\.org\//i,
   /^https:\/\/www\.artic\.edu\/iiif\/2\//i,
   /^https:\/\/framemark\.vam\.ac\.uk\/collections\//i,
@@ -108,8 +111,14 @@ export async function onRequestGet({ request }) {
 
   const excluded = new Set((searchParams.get("exclude") || "").split(",")
     .map(id => id.trim()).filter(Boolean).slice(-650));
-  const items = selectArchiveWorks(await archiveCatalog(), excluded);
-  return Response.json({ items }, {
+  const [catalog, libraryModel] = await Promise.all([
+    archiveCatalog(),
+    searchParams.get("models") === "1" ? curatedLibraryModel(excluded) : null,
+  ]);
+  const items = selectArchiveWorks(catalog, excluded);
+  const models = archiveModels.slice(0, 3).map(model => model.id);
+  if (libraryModel) models[2] = libraryModel;
+  return Response.json({ items, models }, {
     headers: { "access-control-allow-origin": "*", "cache-control": "no-store" },
   });
 }
