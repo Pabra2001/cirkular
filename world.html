@@ -28,12 +28,12 @@
   <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./media/wordmark.svg" as="image">
 <link rel="stylesheet" href="./cirkular-back-arrow.css?rev=brand-green">
-<link rel="stylesheet" href="world.css?rev=single-unfold">
+<link rel="stylesheet" href="world.css?rev=mobile-floating">
 <link rel="stylesheet" href="./cirkular-pagination.css?rev=apple-bare">
 <link rel="stylesheet" href="./transitions.css?rev=canvas-12">
 <script src="./cirkular-nav.js?rev=10"></script>
 <script src="./cirkular-touch-zoom.js?rev=fit-floor"></script>
-<script type="module" src="world.js?rev=single-unfold"></script>
+<script type="module" src="world.js?rev=mobile-floating"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
   <link rel="stylesheet" href="./cirkular-gestures.css?rev=1">
@@ -93,6 +93,7 @@
     </div>
     <canvas class="desktop-reel-canvas" aria-hidden="true" hidden></canvas>
     <div class="catalog-strip" id="catalog-strip" tabindex="0" aria-label="Archive artworks"></div>
+    <div class="archive-mobile-floating" role="group" tabindex="0" aria-label="Floating artworks. Swipe sideways to browse. Tap the artwork to open it." hidden></div>
     <nav class="catalog-pagination cirkular-pagination" aria-label="Archive carousel navigation"><button data-slide="0" aria-label="Start"></button><button data-slide="2" aria-label="Middle"></button><button data-slide="4" aria-label="End"></button></nav>
     <div class="desktop-reel-credit" hidden>
       <a target="_blank" rel="noopener noreferrer">

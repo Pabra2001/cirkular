@@ -12,9 +12,16 @@ const archiveFeedState = document.querySelector('#archive-feed-state');
 const catalogStage = strip.closest('.catalog-stage');
 const desktopCanvas = catalogStage.querySelector('.desktop-reel-canvas');
 const desktopCredit = catalogStage.querySelector('.desktop-reel-credit');
+const mobileStage = catalogStage.querySelector('.archive-mobile-floating');
+const mobilePointer = matchMedia('(hover: none) and (pointer: coarse)');
 const desktopPointer = matchMedia('(hover: hover) and (pointer: fine)');
 const desktopSurface = !document.documentElement.matches('.app-embedded, .portfolio-embedded, .mac-widget');
 let desktopReel;
+let mobileFloating;
+
+function usesMobileFloating() {
+  return desktopSurface && mobilePointer.matches && collection === 'history' && Boolean(mobileFloating);
+}
 
 function usesDesktopReel() {
   return desktopSurface && desktopPointer.matches && collection === 'history' && Boolean(desktopReel);
@@ -479,6 +486,7 @@ function buildCollectionCards(name, items) {
 function renderCollection(cards = buildCollectionCards(collection, collections[collection])) {
   strip.dataset.collection = collection;
   strip.replaceChildren(...cards);
+  syncMobileFloating();
   const count = collections[collection].length;
   if (!count) {
     catalogStage.removeAttribute('data-desktop-reel');
@@ -657,7 +665,7 @@ document.querySelectorAll('[data-collection]').forEach(button => button.addEvent
 // =========================================================================
 // Apple-Style Interactive Sliding-Window Dot-Pill Controller (Click + Scrub)
 // =========================================================================
-function createAppleDotPill(container, onSelect, onStep, centerActive = () => false) {
+function createAppleDotPill(container, onSelect, onStep, centerRadius = () => 0) {
   if (!container) return null;
   container.classList.add('cirkular-pagination');
   container.replaceChildren();
@@ -675,7 +683,7 @@ function createAppleDotPill(container, onSelect, onStep, centerActive = () => fa
   let count = 0;
   let activeIndex = 0;
   let dots = [];
-  let cyclic = false;
+  let centeredRadius = 0;
 
   function fireHaptic() {
     try { window.webkit?.messageHandlers?.haptic?.postMessage(null); } catch {}
@@ -683,13 +691,14 @@ function createAppleDotPill(container, onSelect, onStep, centerActive = () => fa
 
   function setCount(n) {
     const next = Math.max(0, n | 0);
-    const centered = centerActive();
-    if (next === count && centered === cyclic && dots.length) return;
-    cyclic = centered;
+    const nextRadius = centerRadius();
+    if (next === count && nextRadius === centeredRadius && dots.length) return;
+    centeredRadius = nextRadius;
+    const cyclic = centeredRadius > 0;
     count = next;
     track.replaceChildren();
     dots = [];
-    const radius = Math.min(3, Math.floor(count / 2));
+    const radius = Math.min(centeredRadius, Math.floor(count / 2));
     const visibleCount = cyclic ? (count ? radius * 2 + 1 : 0) : Math.min(count, MAX_VISIBLE);
     viewport.style.width = (Math.max(1, visibleCount) - 1) * DOT_STEP + ACTIVE_W + 'px';
     container.toggleAttribute('data-centered-pagination', cyclic);
@@ -722,12 +731,12 @@ function createAppleDotPill(container, onSelect, onStep, centerActive = () => fa
   function sync(index) {
     if (!count) return;
     activeIndex = ((index % count) + count) % count;
-    if (centerActive() !== cyclic) {
+    if (centerRadius() !== centeredRadius) {
       setCount(count);
       return;
     }
 
-    if (cyclic) {
+    if (centeredRadius) {
       track.style.transform = '';
       for (const btn of dots) {
         const offset = Number(btn.dataset.slot);
@@ -827,11 +836,17 @@ const mainPagination = document.querySelector('.catalog-pagination');
 const mainDotPill = createAppleDotPill(
   mainPagination,
   (idx, offset, active) => {
-    if (offset !== undefined && moveDesktopNeighbor(active, offset)) return;
+    if (offset !== undefined) {
+      if (usesMobileFloating()) {
+        mobileFloating.step(offset);
+        return;
+      }
+      if (moveDesktopNeighbor(active, offset)) return;
+    }
     centerSlide(idx, reducedMotion.matches ? 'instant' : 'smooth');
   },
   (dir) => stepArtwork(dir),
-  usesDesktopReel
+  () => usesDesktopReel() ? 3 : usesMobileFloating() ? 2 : 0
 );
 
 function curveDesktopDots() {
@@ -849,7 +864,9 @@ function curveDesktopDots() {
 mainPagination.addEventListener('transitionend', curveDesktopDots);
 
 new ResizeObserver(() => {
-  if (strip.clientWidth && strip.querySelector('[data-centered]')) centerSlide(selectedIndex, 'instant');
+  if (!usesMobileFloating() && strip.clientWidth && strip.querySelector('[data-centered]')) {
+    centerSlide(selectedIndex, 'instant');
+  }
 }).observe(strip);
 
 let selectedIndex = 2;
@@ -888,13 +905,42 @@ function positionArchiveCard(card, distance, width, pitch) {
   card.style.zIndex = String(1000 - Math.round(depth * 100));
 }
 
+function selectFloatingArtwork(index) {
+  selectedIndex = index;
+  mainDotPill?.sync(index);
+  const src = collections.history[index];
+  const meta = localMeta.get(src);
+  const link = desktopCredit.querySelector('a');
+  const hadCredit = Boolean(link.firstElementChild.textContent);
+  link.firstElementChild.textContent = meta?.title || `Archive · Plate ${index + 1}`;
+  link.querySelector('.desktop-reel-artist').textContent = meta?.artist || '';
+  const url = meta?.url || localSourceUrl.get(src);
+  if (url) link.href = url;
+  else link.removeAttribute('href');
+  if (hadCredit && !reducedMotion.matches) {
+    link.getAnimations().forEach(animation => animation.cancel());
+    link.animate([{ opacity: .45 }, { opacity: 1 }], { duration: 180 });
+  }
+}
+
+function syncMobileFloating() {
+  if (!mobileFloating) return;
+  syncSpatialCenterColor();
+  mobileFloating.setCards(usesMobileFloating() ? catalogCards() : [], selectedIndex);
+}
+
 function syncSpatialCenterColor() {
   const children = strip.children;
   const n = children.length;
   const desktop = usesDesktopReel() && n > 0;
+  const mobile = usesMobileFloating() && n > 0;
   catalogStage.toggleAttribute('data-desktop-reel', desktop);
-  desktopCanvas.hidden = desktopCredit.hidden = !desktop;
-  if (!n || !strip.clientWidth) return;
+  catalogStage.toggleAttribute('data-mobile-floating', mobile);
+  desktopCanvas.hidden = !desktop;
+  desktopCredit.hidden = !desktop && !mobile;
+  if (mobileStage) mobileStage.hidden = !mobile;
+  strip.inert = mobile;
+  if (mobile || !n || !strip.clientWidth) return;
   if (desktop) {
     const cards = catalogCards();
     const { first, pitch } = desktopTrack(cards);
@@ -950,6 +996,31 @@ if (desktopSurface) {
   }
   desktopPointer.addEventListener('change', enableDesktopReel);
   if (desktopPointer.matches) enableDesktopReel();
+
+  async function enableMobileFloating() {
+    if (mobilePointer.matches && !mobileFloating) {
+      try {
+        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=mobile-floating');
+        mobileFloating ??= createMobileArchiveFloating(mobileStage, reducedMotion, selectFloatingArtwork, index => {
+          if (catalogReady()) inspect(index);
+        });
+      } catch {
+        return;
+      }
+    }
+    const index = selectedIndex;
+    if (usesMobileFloating()) {
+      pendingWrap = undefined;
+      touchStart = null;
+    }
+    syncMobileFloating();
+    if (catalogCards().length) centerSlide(index, 'instant');
+  }
+
+  if (mobileStage) {
+    mobilePointer.addEventListener('change', enableMobileFloating);
+    if (mobilePointer.matches) enableMobileFloating();
+  }
 }
 
 strip.addEventListener('click', event => {
@@ -1027,8 +1098,13 @@ function desktopTrack(cards) {
 function centerSlide(index, behavior) {
   pendingWrap = undefined;
   const cards = catalogCards();
-  if (!cards.length || !strip.clientWidth) return;
+  if (!cards.length) return;
   const norm = ((index % cards.length) + cards.length) % cards.length;
+  if (usesMobileFloating()) {
+    mobileFloating.goTo(norm, behavior === 'instant');
+    return;
+  }
+  if (!strip.clientWidth) return;
   const card = cards[norm];
   if (!card) return;
   const motion = reducedMotion.matches ? 'instant' : behavior;
@@ -1097,6 +1173,10 @@ function stepArtwork(direction) {
   const count = collections[collection].length;
   if (!count) return;
   const dir = direction >= 0 ? 1 : -1;
+  if (usesMobileFloating()) {
+    mobileFloating.step(dir);
+    return;
+  }
   const next = (selectedIndex + dir + count) % count;
   const wrapped = (dir > 0 && next === 0) || (dir < 0 && next === count - 1);
   if (usesDesktopReel() && moveDesktopNeighbor(selectedIndex, dir)) return;
@@ -1595,7 +1675,8 @@ dialog.addEventListener('close', () => {
   if (document.body.dataset.scene !== 'catalog' || strip.closest('.catalog').hidden) return;
   const index = viewerReturnIndex;
   centerSlide(index, 'instant');
-  catalogCards()[index]?.focus({preventScroll: true});
+  const returnFocus = usesMobileFloating() ? mobileStage : catalogCards()[index];
+  returnFocus?.focus({ preventScroll: true });
 });
 let touchStart;
 window.addEventListener('touchstart', event => {
@@ -1604,6 +1685,7 @@ window.addEventListener('touchstart', event => {
     !strip.closest('.catalog').hidden &&
     !dialog.open &&
     event.touches.length === 1 &&
+    !usesMobileFloating() &&
     !event.target.closest('.catalog-pagination, .cirkular-back, nav')
   ) {
     touchStart = {
