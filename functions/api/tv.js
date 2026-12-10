@@ -1,6 +1,6 @@
 import seed from "../_shared/tv-seed.js";
 import { normalizeWorkText, workKey } from "../_shared/work-key.js";
-import { openLicense, PRELINGER_PROGRAMS, PRELINGER_RIGHTS_QUERY, REVIEWED_FILMS, SOURCE_NAMES } from "../_shared/tv-sources.js";
+import { collectionVideo, openLicense, PRELINGER_PROGRAMS, PRELINGER_RIGHTS_QUERY, REVIEWED_FILMS, SOURCE_NAMES } from "../_shared/tv-sources.js";
 
 const UA = "CIRKULAR-TV/3.0 (https://cirkular.pages.dev)";
 const DEFAULT_LINEUP_SIZE = 12;
@@ -329,13 +329,14 @@ async function discoverArchive(collection, program, clause, page = 1) {
   });
 }
 
-async function verifyRange(mediaUrl) {
+async function verifyRange(mediaUrl, external = false) {
   try {
     return await cachedResult("stream/" + encodeURIComponent(mediaUrl), 3600, async () => {
       const res = await fetch(mediaUrl, {
         headers: { Range: "bytes=0-1023", "User-Agent": UA },
         cache: "no-store",
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.timeout(external ? 7000 : 3000),
+        redirect: external ? "error" : "follow",
       });
       const valid = res.status === 206 && /^video\//i.test(res.headers.get("content-type") || "")
         && /^bytes 0-\d+\/\d+$/i.test(res.headers.get("content-range") || "");
@@ -348,7 +349,7 @@ async function verifyRange(mediaUrl) {
 }
 
 async function resolveOpenFilm(item) {
-  if (item.media) return await verifyRange(item.media) ? item : null;
+  if (item.media) return await verifyRange(item.media, true) ? item : null;
   const image = await resolveMp4Url(item.id, item.file, true);
   if (!image || !await verifyRange(image.mp4)) return null;
   return { ...item, file: image.file };
@@ -374,7 +375,7 @@ function withoutEdition(title) {
     .replace(/\s*\((?:18|19|20)\d{2}\)\s*$/g, "");
 }
 
-export async function collectTvCatalog() {
+export async function collectTvCatalog(additionalFilms = []) {
   const searches = [
     ...PRELINGER_PROGRAMS.map(([program, clause]) => discoverArchive("prelinger", program, clause)),
     discoverArchive("open-film-trust", "INDEPENDENCE", ""),
@@ -382,32 +383,50 @@ export async function collectTvCatalog() {
   const batches = await Promise.all(searches);
   const candidates = new Map();
   const reviewed = REVIEWED_FILMS.map(film => ({ ...film, sourceTitle: film.title, title: normalizeArchiveTitle(film.title) }));
-  for (const item of [...reviewed, ...batches.flat()]) {
+  const extra = additionalFilms.flatMap(film => {
+    const item = collectionVideo(film);
+    return item && film.title && !BLOCK_TITLE_RE.test(film.title)
+      ? [{ ...item, sourceTitle: film.title, title: normalizeArchiveTitle(film.title) }]
+      : [];
+  });
+  for (const item of [...reviewed, ...extra, ...batches.flat()]) {
     const key = filmWorkKey(item, true);
-    if (candidates.has(key) || rejectedWorks.has(key)) continue;
+    if (rejectedWorks.has(key)) continue;
+    if (!candidates.has(key)) candidates.set(key, []);
+    const editions = candidates.get(key);
+    if (editions.some(edition => edition.id === item.id)) continue;
     const theme = item.theme || themeFor(item) || item.program;
     if (!theme) continue;
     const creator = normalizeWorkText(item.creator);
     const creatorKey = creator && !/^(unknown|unidentified|anonymous|n a|none)$/.test(creator) ? workKey(creator) : "";
-    candidates.set(key, { ...item, theme, workKey: key, creatorKey });
+    editions.push({ ...item, theme, workKey: key, creatorKey });
   }
   const films = [];
   const pool = [...candidates.values()];
   for (let start = 0; start < pool.length; start += 6) {
-    const resolved = await Promise.all(pool.slice(start, start + 6).map(resolveOpenFilm));
+    const resolved = await Promise.all(pool.slice(start, start + 6).map(async editions => {
+      for (const item of editions) {
+        const available = await resolveOpenFilm(item);
+        if (available) return available;
+      }
+      return null;
+    }));
     for (const item of resolved) {
       if (!item) continue;
-      const { id, title, sourceTitle, theme, creator, creatorKey, workKey, sourceKind, license, file } = item;
-      films.push({ id, title, sourceTitle, theme, creator, creatorKey, workKey, sourceKind, license, ...(file ? { file } : {}) });
+      const { id, title, sourceTitle, theme, creator, creatorKey, workKey, sourceKind, license, file, media, sourceUrl } = item;
+      films.push({
+        id, title, sourceTitle, theme, creator, creatorKey, workKey, sourceKind, license,
+        ...(file ? { file } : { media, sourceUrl }),
+      });
     }
   }
   return films;
 }
 
-const SNAPSHOT_URL = "https://raw.githubusercontent.com/Pabra2001/cirkular/open-tv-data/films.json";
+const SNAPSHOT_URL = "https://raw.githubusercontent.com/Pabra2001/cirkular/open-tv-data/films-v2.json";
 
 async function publishedTvCatalog() {
-  const films = await cachedResult("published", 900, () => fetchJson(SNAPSHOT_URL, 2600));
+  const films = await cachedResult("published-v2", 900, () => fetchJson(SNAPSHOT_URL, 2600));
   return Array.isArray(films) ? films : seed;
 }
 
@@ -441,10 +460,11 @@ export async function onRequestGet({ request }) {
     const groups = new Map();
     for (const film of shuffle(catalog)) {
       if (excludedIds.has(film.id) || excludedIds.has(film.workKey) || rejectedWorks.has(film.workKey)) continue;
-      const outside = openVideoById.get(film.id);
-      if (outside && url.searchParams.get("webm") === "0") continue;
-      if (!outside && (!film.file || !openLicense(film.license, film.sourceKind) || !["prelinger", "open-film-trust"].includes(film.sourceKind))) continue;
-      const item = outside ? { ...film, media: outside.media, sourceUrl: outside.sourceUrl, license: outside.license } : film;
+      const fixed = openVideoById.get(film.id);
+      const external = fixed ? { ...film, media: fixed.media, sourceUrl: fixed.sourceUrl, license: fixed.license } : collectionVideo(film);
+      if (external?.media.endsWith(".webm") && url.searchParams.get("webm") === "0") continue;
+      if (!external && (!film.file || !openLicense(film.license, film.sourceKind) || !["prelinger", "open-film-trust"].includes(film.sourceKind))) continue;
+      const item = external || film;
       if (!groups.has(item.sourceKind)) groups.set(item.sourceKind, []);
       groups.get(item.sourceKind).push(item);
     }
@@ -460,9 +480,9 @@ export async function onRequestGet({ request }) {
     const usedCreators = new Set();
     const unique = [];
     const sourceCounts = new Map();
-    const sourceCaps = { commons: 1, "open-film-trust": 3 };
+    const sourceCaps = { prelinger: 4, commons: 1 };
     function hasSourceRoom(item) {
-      return (sourceCounts.get(item.sourceKind) || 0) < (sourceCaps[item.sourceKind] || target);
+      return (sourceCounts.get(item.sourceKind) || 0) < (sourceCaps[item.sourceKind] || 3);
     }
     function take(item) {
       unique.push(item);
@@ -514,7 +534,9 @@ export async function onRequestGet({ request }) {
   const directFile = url.searchParams.get("file");
   let resolved;
   if (externalId) {
-    const item = openVideoById.get(externalId);
+    const fixed = openVideoById.get(externalId);
+    const catalog = !fixed && /^(?:oi|wm)-\d{1,12}$/.test(externalId) ? await publishedTvCatalog() : [];
+    const item = fixed || collectionVideo(catalog.find(film => film.id === externalId));
     resolved = item ? { mp4: item.media, srt: "" } : null;
   } else if (directFile && !url.searchParams.get("subs") && /^[A-Za-z0-9._-]{2,120}$/.test(id)) {
     resolved = {
@@ -551,7 +573,13 @@ export async function onRequestGet({ request }) {
   if (range) headers.set("range", range);
 
   // Fetch explicit byte ranges from the archive instead of reusing an edge-cached full response.
-  const upstream = await fetch(resolved.mp4, { headers, redirect: "follow", ...(range ? { cache: "no-store" } : {}) });
+  const upstream = await fetch(resolved.mp4, {
+    headers, redirect: externalId ? "manual" : "follow", ...(range ? { cache: "no-store" } : {}),
+  }).catch(() => null);
+  if (!upstream || (externalId && upstream.status >= 300 && upstream.status < 400)) {
+    await upstream?.body?.cancel().catch(() => {});
+    return new Response("Stream temporarily unavailable", { status: 502, headers: { "cache-control": "no-store" } });
+  }
   if (range && upstream.status === 200 && url.searchParams.get("mobile") === "1") {
     await upstream.body?.cancel().catch(() => {});
     return new Response("Archive stream did not honor the byte range", {
