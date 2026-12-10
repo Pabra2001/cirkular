@@ -5,6 +5,38 @@ import {
 
 const sourceVertex = '#include <begin_vertex>';
 const surfaceVertex = 'varying vec3 vArchiveSurface;\n';
+const VIEW_HALF_HEIGHT = 1.29;
+const MIN_ASPECT = 4 / 5;
+const EDGE_CLEARANCE = .92;
+const PREVIEW_WIDTH = 320;
+const PREVIEW_HEIGHT = 435;
+export const modelOrbit = {x: .15, y: .10, scale: .045};
+
+function fitModel(root) {
+  let radiusSquared = 0;
+  const point = new Vector3();
+  root.updateMatrixWorld(true);
+  root.traverse(part => {
+    if (!part.isMesh) return;
+    if (part.isInstancedMesh) {
+      const {min, max} = new Box3().setFromObject(part);
+      point.set(Math.max(Math.abs(min.x), Math.abs(max.x)),
+        Math.max(Math.abs(min.y), Math.abs(max.y)), Math.max(Math.abs(min.z), Math.abs(max.z)));
+      radiusSquared = Math.max(radiusSquared, point.lengthSq());
+      return;
+    }
+    const count = part.geometry.getAttribute('position').count;
+    for (let i = 0; i < count; i++) {
+      part.getVertexPosition(i, point).applyMatrix4(part.matrixWorld);
+      radiusSquared = Math.max(radiusSquared, point.lengthSq());
+    }
+  });
+  // A radius about the rotation pivot fits at every angle without scaling mid-turn.
+  const room = Math.min(VIEW_HALF_HEIGHT * MIN_ASPECT * EDGE_CLEARANCE - modelOrbit.x,
+    VIEW_HALF_HEIGHT * EDGE_CLEARANCE - modelOrbit.y);
+  return Math.min(.98, room / (Math.sqrt(radiusSquared) * (1 + modelOrbit.scale)));
+}
+
 const archiveDither = `
 varying vec3 vArchiveSurface;
 uniform float archiveGreen;
@@ -66,6 +98,7 @@ async function readGeometry(asset) {
 export function createArchiveModelRenderer() {
   const loader = new TextureLoader();
   const green = { value: 0 };
+  const fitted = new WeakMap();
   let draco;
   function applyDither(material, density = 1, gamma = 1) {
     material.onBeforeCompile = shader => {
@@ -121,7 +154,12 @@ export function createArchiveModelRenderer() {
     return object;
   }
   async function load(asset) {
-    if (asset.gltf) return loadLibrary(asset);
+    const mesh = await (asset.gltf ? loadLibrary(asset) : loadScan(asset));
+    fitted.set(mesh, fitModel(mesh));
+    return mesh;
+  }
+
+  async function loadScan(asset) {
     const [geometry, map, aoMap] = await Promise.all([
       readGeometry(asset.mesh), ...asset.textures.map(url => loader.loadAsync(url)),
     ]);
@@ -147,7 +185,7 @@ export function createArchiveModelRenderer() {
   bounce.position.set(1, -2, 3);
   scene.add(key, fill, bounce);
 
-  const camera = new OrthographicCamera(-1, 1, 1.29, -1.29, .1, 20);
+  const camera = new OrthographicCamera(-1, 1, VIEW_HALF_HEIGHT, -VIEW_HALF_HEIGHT, .1, 20);
   camera.position.z = 5;
   const renderer = new WebGLRenderer({ alpha: true, antialias: false, powerPreference: 'low-power' });
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -165,15 +203,18 @@ export function createArchiveModelRenderer() {
     if (w !== width || h !== height) {
       width = w;
       height = h;
-      const span = 1.29 * width / height;
-      camera.left = -span;
-      camera.right = span;
+      const aspect = width / height;
+      const halfHeight = VIEW_HALF_HEIGHT * Math.max(1, MIN_ASPECT / aspect);
+      camera.left = -halfHeight * aspect;
+      camera.right = halfHeight * aspect;
+      camera.top = halfHeight;
+      camera.bottom = -halfHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
     }
     model.position.set(next.x, next.y, 0);
     model.rotation.set(next.pitch, next.yaw, next.roll);
-    model.scale.setScalar(next.scale);
+    model.scale.setScalar(next.scale * fitted.get(model));
     renderer.render(scene, camera);
 
   }
@@ -192,8 +233,8 @@ export function createArchiveModelRenderer() {
     try {
       for (const layer of ['color', 'green']) {
         const image = document.createElement('canvas');
-        image.width = 320;
-        image.height = 435;
+        image.width = PREVIEW_WIDTH;
+        image.height = PREVIEW_HEIGHT;
         green.value = Number(layer === 'green');
         draw(pose, image.width, image.height);
         image.getContext('2d').drawImage(canvas, 0, 0, image.width, image.height);

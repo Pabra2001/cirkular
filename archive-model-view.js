@@ -1,4 +1,4 @@
-import { createArchiveModelRenderer } from './archive-model-renderer.js?rev=frameless-models';
+import { createArchiveModelRenderer, modelOrbit } from './archive-model-renderer.js?rev=edge-clearance';
 
 const OPEN_MS = 400;
 const ORBIT_MS = 7600;
@@ -12,10 +12,10 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
   function orbit(entry, now) {
     const t = reducedMotion.matches ? 0 : now / ORBIT_MS * Math.PI * 2;
     return {
-      x: reducedMotion.matches ? 0 : .15 * Math.cos(t), y: .10 * Math.sin(t),
+      x: reducedMotion.matches ? 0 : modelOrbit.x * Math.cos(t), y: modelOrbit.y * Math.sin(t),
       yaw: entry.yaw - .48 * Math.cos(t) + .065 * Math.sin(t),
       pitch: (entry.pitch ?? .10) + .18 * Math.sin(t), roll: (entry.roll ?? 0) + .045 * Math.cos(t),
-      scale: 1 + .045 * Math.sin(t),
+      scale: 1 + modelOrbit.scale * Math.sin(t),
     };
   }
 
