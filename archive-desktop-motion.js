@@ -1,4 +1,5 @@
-const WHEEL_GAP = 56;
+const WHEEL_GAP = 72;
+const FINE_WHEEL_GAP = 110;
 const MIN_WHEEL_TRAVEL = .016;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -117,7 +118,7 @@ export function createDesktopArchiveMotion(reducedMotion, paint, select) {
     wheelTimer = setTimeout(() => {
       if (wheel.active && !wheel.committed) finish();
       clearWheel();
-    }, WHEEL_GAP);
+    }, wheel.peak < .05 ? FINE_WHEEL_GAP : WHEEL_GAP);
   }
 
   return {
