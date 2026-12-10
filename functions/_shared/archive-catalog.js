@@ -9,13 +9,6 @@ const chicagoImageId = /^https:\/\/www\.artic\.edu\/iiif\/2\/([a-f0-9-]{36})\//i
 const ttl = 4 * 60 * 60;
 const day = 24 * 60 * 60 * 1000;
 
-const chicagoSeries = [
-  ["photography", "photo", ["Alfred Stieglitz", "Julia Margaret Cameron", "Eugène Atget", "Gertrude Käsebier", "Edward Steichen"]],
-  ["artist-prints", "visual", ["José Guadalupe Posada", "Suzanne Valadon", "Käthe Kollwitz", "Henri de Toulouse-Lautrec", "Odilon Redon"]],
-  ["modernism", "painting", ["Piet Mondrian", "Wassily Kandinsky", "Lyubov Popova", "Marsden Hartley", "Arthur Dove", "Juan Gris"]],
-  ["woodblock", "visual", ["Katsushika Hokusai", "Utagawa Hiroshige", "Utagawa Kuniyoshi", "Kitagawa Utamaro", "Tsukioka Yoshitoshi"]],
-  ["design", "visual", ["Louis Sullivan", "Frank Lloyd Wright", "William Morris", "Charles Rennie Mackintosh"]],
-];
 const metSeries = [
   ["Disasters of War", "visual", /goya/i, /disasters of war/i],
   ["Egon Schiele", "visual", /schiele/i, /portrait|figure|nude|torso|woman|man|head/i],
@@ -46,40 +39,6 @@ function external(raw, size) {
   const src = "/api/history?img=" + encodeURIComponent(raw(size || 650));
   const detailSrc = "/api/history?img=" + encodeURIComponent(raw(1100));
   return { src, detailSrc };
-}
-
-async function chicagoWorks(series, period) {
-  const [, medium, names] = series;
-  const cursor = period % names.length;
-  const artists = [names[cursor], names[(cursor + 1) % names.length]];
-  const fields = "id,title,artist_title,date_display,image_id,is_public_domain,artwork_type_title";
-  const responses = await Promise.allSettled(artists.map(async artist => {
-    const params = new URLSearchParams({
-      q: artist, limit: 65, fields,
-    });
-    return upstream("https://aggregator-data.artic.edu/api/v1/artworks/search?" + params);
-  }));
-  return responses.flatMap((response, index) => {
-    if (response.status !== "fulfilled") return [];
-    const artist = normalizeWorkText(artists[index]);
-    return (response.value?.data || []).filter(item => item.is_public_domain === true
-      && /^[a-f0-9-]{36}$/i.test(item.image_id || "")
-      && normalizeWorkText(item.artist_title).includes(artist)
-      && /^(photograph|print|painting|drawing|architectural drawing|textile|design|watercolor)$/i.test(item.artwork_type_title || "")
-      && !/^(?:folio|manuscript|(?:front|back) cover|letter to)\b/i.test(item.title || ""))
-      .map(item => ({
-        id: "aic:" + item.id, source: chicago,
-        medium: medium === "painting" && !/painting|watercolor/i.test(item.artwork_type_title) ? "visual" : medium, title: item.title, artist: item.artist_title, date: item.date_display,
-        url: "https://www.artic.edu/artworks/" + item.id,
-        ...chicagoImages(item.image_id),
-      }));
-  });
-}
-
-export async function chicagoSnapshot(now = Date.now()) {
-  const period = Math.floor(now / day);
-  const batches = await Promise.all(chicagoSeries.map(series => chicagoWorks(series, period)));
-  return [...new Map(batches.flat().map(work => [work.id, work])).values()];
 }
 
 async function metWorks(series, period) {

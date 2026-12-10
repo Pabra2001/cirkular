@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { archiveCatalog, chicagoSnapshot } from '../functions/_shared/archive-catalog.js';
+import { archiveCatalog } from '../functions/_shared/archive-catalog.js';
 import { selectArchiveWorks, onRequestGet as archive } from '../functions/api/history.js';
 import { onRequestGet as tv } from '../functions/api/tv.js';
 
@@ -115,8 +115,9 @@ test('Archive returns diverse fresh works from its reviewed catalog when upstrea
 
 test('Archive expands Chicago and Smithsonian pools, rejects closed media, and excludes by work key', async (t) => {
   const chicagoItem = {
-    id: 980001, title: 'Figure, an unseen study', artist_title: 'Käthe Kollwitz',
-    artwork_type_title: 'Print', image_id: 'e3c70404-f27e-d926-60fb-e73513c7dce1', is_public_domain: true,
+    id: 'aic:980001', title: 'Figure, an unseen study', artist: 'Käthe Kollwitz', medium: 'visual',
+    source: 'Art Institute of Chicago',
+    src: 'https://www.artic.edu/iiif/2/e3c70404-f27e-d926-60fb-e73513c7dce1/full/650,/0/default.jpg',
   };
   function record(id, type, rights) {
     return JSON.stringify({
@@ -131,13 +132,9 @@ test('Archive expands Chicago and Smithsonian pools, rejects closed media, and e
   }
   t.mock.method(globalThis, 'fetch', async (url) => {
     const source = new URL(url);
-    if (source.hostname === 'aggregator-data.artic.edu') {
-      return Response.json({ data: [
-        chicagoItem,
-        { ...chicagoItem, id: 980002, is_public_domain: false },
-      ] });
-    }
-    if (source.hostname === 'raw.githubusercontent.com') return Response.json(await chicagoSnapshot(86400000));
+    if (source.hostname === 'raw.githubusercontent.com') return Response.json([
+      chicagoItem, { ...chicagoItem, id: 'aic:980002', src: 'https://example.test/no.jpg' },
+    ]);
     if (source.pathname === '/public/collection/v1.1/search') {
       return Response.json({ objectIDs: [980003] });
     }
@@ -163,5 +160,6 @@ test('Archive expands Chicago and Smithsonian pools, rejects closed media, and e
   assert.ok(catalog.some(work => work.id === 'met:980003'));
   assert.ok(!catalog.some(work => ['aic:980002', 'si:portrait-closed', 'si:receipt'].includes(work.id)));
   const target = catalog.find(work => work.id === 'aic:980001');
+  assert.match(target.src, /full\/600,/);
   assert.deepEqual(selectArchiveWorks([target], new Set([target.workKey])), []);
 });
