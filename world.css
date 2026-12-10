@@ -1916,6 +1916,28 @@ html.app-embedded .catalog .catalog-stage[data-desktop-reel] > .catalog-strip {
 html.app-embedded .catalog-stage[data-mobile-floating] {
   --floating-footer: calc(73px + var(--app-viewport-bottom-inset, 0px));
 }
+@media (max-width: 280px), (max-height: 360px) {
+  html.mac-widget .catalog-stage[data-mobile-floating] {
+    --floating-footer: 46px;
+  }
+  html.mac-widget .catalog-stage[data-mobile-floating] .catalog-pagination {
+    bottom: 24px;
+    height: 18px;
+  }
+  html.mac-widget .catalog-stage[data-mobile-floating] .desktop-reel-credit {
+    bottom: 6px;
+    width: 85%;
+    font-size: 10px;
+  }
+  html.mac-widget .catalog-stage[data-mobile-floating] .desktop-reel-credit a { gap: 2px; }
+  html.mac-widget .catalog-stage[data-mobile-floating] .desktop-reel-artist-row { font-size: 9px; }
+  html.mac-widget .art-dialog[data-mini-art="true"] .archive-model-inspect {
+    width: min(100% - 20px, (100dvh - 24px) * .8);
+  }
+}
+@media (max-width: 205px), (max-height: 215px) {
+  html.mac-widget .catalog-stage[data-mobile-floating] { --floating-footer: 30px; }
+}
 html.app-embedded .art-dialog:is([data-archive-unfold], [data-mobile-opening], [data-model-opening])[open] {
   animation: none;
   background: transparent !important;
