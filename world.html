@@ -28,12 +28,12 @@
   <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./media/wordmark.svg" as="image">
 <link rel="stylesheet" href="./cirkular-back-arrow.css?rev=brand-green">
-<link rel="stylesheet" href="world.css?rev=archive-swipe-corners">
+<link rel="stylesheet" href="world.css?rev=desktop-reel">
 <link rel="stylesheet" href="./cirkular-pagination.css?rev=apple-bare">
 <link rel="stylesheet" href="./transitions.css?rev=canvas-12">
 <script src="./cirkular-nav.js?rev=10"></script>
 <script src="./cirkular-touch-zoom.js?rev=fit-floor"></script>
-<script type="module" src="world.js?rev=portfolio-ready"></script>
+<script type="module" src="world.js?rev=desktop-reel"></script>
 <link rel="stylesheet" href="./video-surfaces.css">
 <script type="module" src="./video-loops.js"></script>
   <link rel="stylesheet" href="./cirkular-gestures.css?rev=1">
@@ -91,8 +91,15 @@
       <span role="status">No new artwork available.</span>
       <button type="button">Try again</button>
     </div>
+    <canvas class="desktop-reel-canvas" aria-hidden="true" hidden></canvas>
     <div class="catalog-strip" id="catalog-strip" tabindex="0" aria-label="Archive artworks"></div>
     <nav class="catalog-pagination cirkular-pagination" aria-label="Archive carousel navigation"><button data-slide="0" aria-label="Start"></button><button data-slide="2" aria-label="Middle"></button><button data-slide="4" aria-label="End"></button></nav>
+    <div class="desktop-reel-credit" hidden>
+      <a target="_blank" rel="noopener noreferrer">
+        <strong class="desktop-reel-title"></strong>
+        <span class="desktop-reel-artist-row"><span class="desktop-reel-artist"></span><svg aria-hidden="true" class="art-caption-arrow" viewBox="0 0 12 12" fill="none"><path d="M3 9L9 3M4.25 3H9v4.75" stroke="currentColor" stroke-width="1.55" stroke-linecap="square" stroke-linejoin="round"/></svg></span>
+      </a>
+    </div>
     </div>
     <dialog class="art-dialog" aria-label="Inspect artwork">
       <div class="art-controls">
