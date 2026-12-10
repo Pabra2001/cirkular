@@ -1628,3 +1628,80 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
 .catalog-stage:has(.catalog-strip:empty) .catalog-pagination {
   visibility: hidden;
 }
+
+/* The desktop Archive keeps its input track and dot controller below the
+   projected artwork. The credit has a fixed baseline through each turn. */
+.catalog .catalog-stage[data-desktop-reel] {
+  width: 100vw !important;
+  height: 100%;
+  padding: 0 !important;
+  gap: 0 !important;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  isolation: isolate;
+}
+.catalog-stage[data-desktop-reel]::before,
+.catalog-stage[data-desktop-reel]::after {
+  content: none;
+}
+.catalog-stage[data-desktop-reel] > :is(.desktop-reel-canvas, .catalog-strip) {
+  grid-area: 1 / 1;
+  width: 100% !important;
+  height: 100%;
+}
+.catalog-stage[data-desktop-reel] .desktop-reel-canvas {
+  display: block;
+  pointer-events: none;
+  z-index: 1;
+}
+.catalog .catalog-stage[data-desktop-reel] .catalog-strip[data-collection] {
+  position: relative;
+  z-index: 2;
+  opacity: 0;
+  align-items: center;
+  --slide-width: clamp(150px, 28vw, 380px) !important;
+  cursor: grab;
+}
+.catalog .catalog-stage[data-desktop-reel] .catalog-strip.is-dragging { cursor: grabbing; }
+.catalog .catalog-stage[data-desktop-reel] :is(.catalog-pagination, .desktop-reel-credit) {
+  position: absolute;
+  inset: auto auto auto 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+}
+.catalog .catalog-stage[data-desktop-reel] .catalog-pagination {
+  top: var(--desktop-reel-pagination-top);
+  height: 20px;
+}
+.desktop-reel-credit {
+  top: var(--desktop-reel-caption-top) !important;
+  width: min(290px, 31vw);
+  text-align: center;
+  font: 500 12px/1.25 "Cirkular Inter", Inter, sans-serif;
+}
+.desktop-reel-credit a { display: grid; gap: 4px; }
+.desktop-reel-title,
+.desktop-reel-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.desktop-reel-title { font-weight: 500; }
+.desktop-reel-artist-row {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11px;
+}
+.desktop-reel-credit a:not([href]) .desktop-reel-artist-row > :last-child { display: none; }
+
+.catalog-stage[data-desktop-reel] .catalog-pagination .ck-dot {
+  translate: 0 var(--desktop-dot-offset, 0px);
+}
+.catalog-stage[data-desktop-reel] .catalog-strip {
+  user-select: none;
+}
+.catalog-stage[data-desktop-reel] .catalog-strip > button {
+  pointer-events: none;
+}
