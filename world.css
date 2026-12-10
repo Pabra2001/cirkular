@@ -1632,6 +1632,7 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
 /* The desktop Archive keeps its input track and dot controller below the
    projected artwork. The credit has a fixed baseline through each turn. */
 .catalog .catalog-stage[data-desktop-reel] {
+  --desktop-reel-magnification: 1.43;
   width: 100vw !important;
   height: 100%;
   padding: 0 !important;
