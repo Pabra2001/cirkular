@@ -257,6 +257,7 @@
       border-radius: 0;
       grid-template-rows: minmax(0, 1fr);
     }
+    .widget-shell:has(.track.is-archive) { transition: none; }
     .widget-shell.is-shop-photo-fs {
       height: max(100dvh, var(--app-photo-viewport-height, 0px));
     }
@@ -909,7 +910,7 @@
       }
       if (isArchive) {
         if (!archiveLoaded) {
-          frameArchive.src = "/world?embed=app&rev=feed-freshness#history";
+          frameArchive.src = "/world?embed=app&rev=unified-archive#history";
           archiveLoaded = true;
         } else if (prevMode !== "archive") {
           frameArchive.contentWindow?.cirkularRefreshArchive?.();
@@ -1064,6 +1065,7 @@
     frameArchive.addEventListener("load", () => {
       if (frameArchive.contentDocument?.documentElement.classList.contains("is-archive-route")) {
         frameArchive.removeAttribute("data-loading");
+        frameArchive.contentWindow.postMessage({ type: "ck-shell-state", visible: shellVisible && !document.hidden && activeMode === "archive" }, location.origin);
       }
     });
     for (const frame of [frameTv, frameRadio, frameShop, frameArchive, frameWire, frameNow]) {
@@ -1084,7 +1086,23 @@
       if (on && !videoOnly && !archiveFull) { shell.requestFullscreen?.().catch(() => {}); }
       else if (!on && document.fullscreenElement) { document.exitFullscreen().catch(() => {}); }
     }
-    window.__ckSetArchiveFullscreen = (on) => setCardFullscreen(Boolean(on), false, Boolean(on));
+    window.__ckSetArchiveFullscreen = (on) => {
+      const root = frameArchive.contentDocument?.documentElement;
+      const wasOpen = shell.classList.contains("is-archive-fs");
+      if (Boolean(on) === wasOpen) return;
+      const before = frameArchive.getBoundingClientRect();
+      setCardFullscreen(Boolean(on), false, Boolean(on));
+      if (!root) return;
+      root.toggleAttribute("data-archive-pane-expanded", Boolean(on));
+      if (!on) return;
+      const after = frameArchive.getBoundingClientRect();
+      const shift = { x: before.left - after.left, y: before.top - after.top };
+      root.style.setProperty("--archive-pane-width", before.width + "px");
+      root.style.setProperty("--archive-pane-height", before.height + "px");
+      root.style.setProperty("--archive-pane-left", shift.x + "px");
+      root.style.setProperty("--archive-pane-top", shift.y + "px");
+      return shift;
+    };
     document.addEventListener("fullscreenchange", () => {
       if (!document.fullscreenElement) {
         shell.classList.remove("is-fs", "is-archive-fs");
@@ -1100,7 +1118,7 @@
       if (shell.classList.contains("is-archive-fs")) {
         frameArchive.contentWindow?.postMessage({ ckExitArchiveFullscreen: true }, location.origin);
       }
-      setCardFullscreen(false);
+      if (!shell.classList.contains("is-archive-fs")) setCardFullscreen(false);
     });
     window.addEventListener("message", (e) => {
       if (e.origin !== location.origin) return;

@@ -8,6 +8,7 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
   const {canvas} = renderer;
   const assets = new Map();
   let gallery, viewer, displayed, frame, sampleTime, pose, drag;
+  let active = true;
 
   function orbit(entry, now) {
     const t = reducedMotion.matches ? 0 : now / ORBIT_MS * Math.PI * 2;
@@ -61,7 +62,7 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
   }
 
   function schedule() {
-    if (!frame) frame = requestAnimationFrame(frameAt);
+    if (active && !frame) frame = requestAnimationFrame(frameAt);
   }
 
   function getAsset(entry) {
@@ -229,6 +230,14 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
 
   return {
     present, preview, capture, open, close, fold,
+    setActive(value) {
+      active = value;
+      if (active) schedule();
+      else {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    },
     setGreen(value) {
       if (viewer && displayed === viewer && pose) {
         renderer.setGreen(value);
