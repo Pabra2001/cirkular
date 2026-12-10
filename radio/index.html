@@ -575,7 +575,7 @@
   <nav class="station-hud" aria-label="Underground radio stations">
     <div class="station-row">
       <button class="station-nav" id="station-prev" type="button" aria-label="Previous station">‹</button>
-      <a class="station-btn" id="station-label" href="https://www.nts.live/" target="_blank" rel="noopener noreferrer">NTS 1 · LONDON</a>
+      <a class="station-btn" id="station-label" href="https://www.nts.live/" target="_blank" rel="noopener noreferrer">Tuning…</a>
       <button class="station-nav" id="station-next" type="button" aria-label="Next station">›</button>
     </div>
     <div class="station-show" id="station-show">LIVE UNDERGROUND · LEFTFIELD · CLUB</div>
@@ -993,6 +993,22 @@
         { id: "kcrw", name: "KCRW ECLECTIC24", city: "LOS ANGELES, USA", country: "US", region: "namerica", url: "https://www.kcrw.com/", tags: [{ label: "Eclectic", url: "https://en.wikipedia.org/wiki/KCRW" }, { label: "Global", url: "https://en.wikipedia.org/wiki/World_music" }, { label: "Independent", url: "https://en.wikipedia.org/wiki/Indie_music" }] },
         { id: "somagroove", name: "SOMAFM GROOVE", city: "SAN FRANCISCO, USA", country: "US", region: "namerica", url: "https://somafm.com/groovesalad/", tags: [{ label: "Downtempo", url: "https://en.wikipedia.org/wiki/Downtempo" }, { label: "Ambient", url: "https://en.wikipedia.org/wiki/Ambient_music" }, { label: "Listener-Supported", url: "https://en.wikipedia.org/wiki/SomaFM" }] },
         { id: "somalush", name: "SOMAFM LUSH", city: "SAN FRANCISCO, USA", country: "US", region: "namerica", url: "https://somafm.com/lush/", tags: [{ label: "Dream Pop", url: "https://en.wikipedia.org/wiki/Dream_pop" }, { label: "Trip-Hop", url: "https://en.wikipedia.org/wiki/Trip_hop" }, { label: "Electronica", url: "https://en.wikipedia.org/wiki/Electronica" }] },
+        { id: "nts-poolside", name: "NTS POOLSIDE", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/poolside" },
+        { id: "nts-slow-focus", name: "NTS SLOW FOCUS", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/slow-focus" },
+        { id: "nts-low-key", name: "NTS LOW KEY", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/100-percent-hip-hop" },
+        { id: "nts-memory-lane", name: "NTS MEMORY LANE", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/memory-lane" },
+        { id: "nts-4-to-the-floor", name: "NTS 4 TO THE FLOOR", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/4-to-the-floor" },
+        { id: "nts-island-time", name: "NTS ISLAND TIME", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/island-time" },
+        { id: "nts-the-tube", name: "NTS THE TUBE", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/the-tube" },
+        { id: "nts-sheet-music", name: "NTS SHEET MUSIC", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/sheet-music" },
+        { id: "nts-feelings", name: "NTS FEELINGS", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/feelings" },
+        { id: "nts-expansions", name: "NTS EXPANSIONS", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/expansions" },
+        { id: "nts-rap-house", name: "NTS RAP HOUSE", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/rap-house" },
+        { id: "nts-labyrinth", name: "NTS LABYRINTH", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/labyrinth" },
+        { id: "nts-sweat", name: "NTS SWEAT", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/sweat" },
+        { id: "nts-otaku", name: "NTS OTAKU", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/otaku" },
+        { id: "nts-the-pit", name: "NTS THE PIT", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/the-pit" },
+        { id: "nts-field-recordings", name: "NTS FIELD RECORDINGS", city: "WORLDWIDE", country: "GB", region: "worldwide", url: "https://www.nts.live/infinite-mixtapes/mixtapes/field-recordings" },
       ];
       const stations = STATION_LIST.map(s => s.id);
       const stationMeta = new Map(STATION_LIST.map(s => [s.id, { ...s, nowPlaying: null }]));
@@ -1658,28 +1674,9 @@
         updateOutput();
       }
 
-      const RADIO_DECK_KEY = "ck_radio_deck_v5";
-      const RADIO_SEEN_KEY = "ck_radio_seen_v2";
+      const RADIO_DECK_KEY = "ck_radio_deck_v6";
       const visitHistory = [];
       let visitCursor = -1;
-
-      function readSeenRadioIds() {
-        try {
-          const raw = JSON.parse(localStorage.getItem(RADIO_SEEN_KEY) || "[]");
-          return Array.isArray(raw) ? raw.filter((id) => typeof id === "string" && stationMeta.has(id)) : [];
-        } catch {
-          return [];
-        }
-      }
-
-      function recordSeenRadioId(id) {
-        if (!id) return;
-        try {
-          const prev = readSeenRadioIds().filter((x) => x !== id);
-          prev.push(id);
-          localStorage.setItem(RADIO_SEEN_KEY, JSON.stringify(prev.slice(-70)));
-        } catch {}
-      }
 
       function shuffleArr(arr) {
         const a = arr.slice();
@@ -1698,14 +1695,10 @@
         return stationMeta.get(id)?.region || id;
       }
 
-      // Build a globally balanced round-robin deck across all 7 world regions from our curated cultural roster
-      // Guarantees consecutive stations cross countries & regions and finishes all unseen stations before repeating.
+      // Mix regions while keeping every station in the rotation until its turn.
       function buildFreshRadioDeck(avoidId) {
-        const seenSet = new Set(readSeenRadioIds());
         const byRegion = new Map();
-        const unseenFirst = STATION_LIST.filter((s) => !seenSet.has(s.id));
-        const pool = unseenFirst.length >= 14 ? unseenFirst : STATION_LIST;
-        for (const s of pool) {
+        for (const s of STATION_LIST) {
           if (!byRegion.has(s.region)) byRegion.set(s.region, []);
           byRegion.get(s.region).push(s.id);
         }
@@ -1756,17 +1749,10 @@
         if (idx < 0) {
           idx = deck.findIndex((id) => id !== avoidId && stationCountry(id) !== avoidCountry);
         }
-        if (idx < 0) {
-          deck = buildFreshRadioDeck(avoidId);
-          idx = deck.findIndex(
-            (id) => id !== avoidId && stationCountry(id) !== avoidCountry && stationRegion(id) !== avoidRegion
-          );
-          if (idx < 0) idx = deck.findIndex((id) => stationCountry(id) !== avoidCountry);
-          if (idx < 0) idx = 0;
-        }
+        if (idx < 0) idx = deck.findIndex((id) => id !== avoidId);
+        if (idx < 0) idx = 0;
         const [picked] = deck.splice(idx, 1);
         try { localStorage.setItem(RADIO_DECK_KEY, JSON.stringify(deck)); } catch {}
-        if (picked) recordSeenRadioId(picked);
         return picked || stations[0];
       }
 
