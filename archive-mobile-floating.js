@@ -1,13 +1,70 @@
 const orbitDuration = 7600;
-const orbitFrames = Array.from({ length: 33 }, (_, index) => {
+const orbitSamples = Array.from({ length: 33 }, (_, index) => {
   const phase = index * Math.PI / 16;
   const x = Math.cos(phase);
   const y = Math.sin(phase);
-  return {
-    transform: `translate3d(${24 * x}px, ${16 * y}px, ${35 * y + 12 * x}px)
-      rotateY(${-30 * x + 5 * y}deg) rotateX(${9 * y}deg) rotateZ(${-4 * x}deg)`,
-  };
+  return [24 * x, 16 * y, 35 * y + 12 * x, -30 * x + 5 * y, 9 * y, -4 * x];
 });
+
+function orbitTransform([x, y, z, yaw, pitch, roll]) {
+  return `translate3d(${x}px, ${y}px, ${z}px) rotateY(${yaw}deg) rotateX(${pitch}deg) rotateZ(${roll}deg)`;
+}
+
+const orbitFrames = orbitSamples.map(sample => ({ transform: orbitTransform(sample) }));
+
+function expandFloatingArtwork(source, dialog, artwork) {
+  const orbit = source?.getAnimations()[0];
+  if (!orbit || orbit.currentTime === null || !source.naturalWidth || source.src !== artwork.src) return null;
+
+  const lane = source.parentElement;
+  const { left, top, width, height } = lane.getBoundingClientRect();
+  const perspective = getComputedStyle(lane).perspective;
+  const sourceStyle = getComputedStyle(source);
+  const sourceWidth = parseFloat(sourceStyle.width);
+  const sourceHeight = parseFloat(sourceStyle.height);
+  const target = artwork.getBoundingClientRect();
+  if (!target.width || !target.height) return null;
+  const dx = left + width / 2 - (target.left + target.width / 2);
+  const dy = top + height / 2 - (target.top + target.height / 2);
+  const targetScale = Math.min(target.width / source.naturalWidth, target.height / source.naturalHeight);
+  const sx = sourceWidth / (source.naturalWidth * targetScale);
+  const sy = sourceHeight / (source.naturalHeight * targetScale);
+
+  const duration = 340;
+  const startPhase = Number(orbit.currentTime);
+  const frames = Array.from({ length: 21 }, (_, index) => {
+    const t = index / 20;
+    const glide = t * t * (3 - 2 * t);
+    const remaining = 1 - glide;
+    const phase = (startPhase + t * duration) % orbitDuration / orbitDuration * 32;
+    const a = Math.floor(phase);
+    const b = a + 1;
+    const sample = orbitSamples[a].map((value, axis) =>
+      (value + (orbitSamples[b][axis] - value) * (phase - a)) * remaining);
+    return {
+      transform: `translate(${dx * remaining}px, ${dy * remaining}px) perspective(${perspective})
+        ${orbitTransform(sample)} scale(${1 + (sx - 1) * remaining}, ${1 + (sy - 1) * remaining})`,
+    };
+  });
+
+  dialog.style.setProperty('--mobile-opening-duration', `${duration}ms`);
+  dialog.dataset.mobileOpening = '';
+  const visibility = source.style.visibility;
+  const animation = artwork.animate(frames, { duration, fill: 'both' });
+  source.style.visibility = 'hidden';
+
+  function cancel() {
+    window.removeEventListener('resize', cancel);
+    animation.cancel();
+    source.style.visibility = visibility;
+    delete dialog.dataset.mobileOpening;
+    dialog.style.removeProperty('--mobile-opening-duration');
+  }
+
+  window.addEventListener('resize', cancel, { once: true });
+  animation.finished.then(cancel, () => {});
+  return { cancel };
+}
 
 export function createMobileArchiveFloating(stage, reducedMotion, onSelection, onOpen) {
   const lanes = new Map();
@@ -133,7 +190,9 @@ export function createMobileArchiveFloating(stage, reducedMotion, onSelection, o
   }
 
   function openArtwork() {
-    if (cards.length && Number.isInteger(position)) onOpen(wrap(position));
+    if (!cards.length || !Number.isInteger(position)) return;
+    const source = lanes.get(position)?.firstElementChild;
+    onOpen(wrap(position), (dialog, artwork) => expandFloatingArtwork(source, dialog, artwork));
   }
 
   stage.addEventListener('pointerdown', event => {

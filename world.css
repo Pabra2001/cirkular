@@ -1798,3 +1798,20 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
   bottom: calc(16px + env(safe-area-inset-bottom));
   width: min(75vw, 290px);
 }
+
+html .art-dialog[data-mobile-opening][open] {
+  background: transparent !important;
+}
+.art-dialog[data-mobile-opening]::backdrop {
+  animation: archive-unfold-shade var(--mobile-opening-duration) ease-out both;
+}
+.art-dialog[data-mobile-opening] .art-stage {
+  overflow: visible;
+  pointer-events: none;
+}
+.art-dialog[data-mobile-opening] :is(.art-caption, .art-controls, .art-close) {
+  animation: archive-unfold-controls var(--mobile-opening-duration) ease-out both;
+}
+.art-dialog[data-mobile-opening] :is(.art-caption, .art-controls) * {
+  pointer-events: none;
+}
