@@ -30,7 +30,7 @@ function text(value) {
 async function upstream(url, format = "json", timeout = 3600) {
   const response = await fetch(url, {
     signal: AbortSignal.timeout(timeout),
-    headers: { Accept: format === "json" ? "application/json" : "text/plain" },
+    headers: { Accept: format === "json" ? "application/json" : "text/plain", "User-Agent": "Circular Archive (https://cirkular.pages.dev)" },
   });
   if (!response.ok) throw new Error("Archive source HTTP " + response.status);
   return format === "json" ? response.json() : response.text();
@@ -51,7 +51,7 @@ async function chicagoWorks(series, period) {
     const params = new URLSearchParams({
       q: artist, limit: 65, fields,
     });
-    return upstream("https://api.artic.edu/api/v1/artworks/search?" + params);
+    return upstream("https://aggregator-data.artic.edu/api/v1/artworks/search?" + params);
   }));
   return responses.flatMap((response, index) => {
     if (response.status !== "fulfilled") return [];
@@ -72,8 +72,8 @@ async function chicagoWorks(series, period) {
 
 async function metWorks(series, period) {
   const [query, medium, maker, selection] = series;
-  const params = new URLSearchParams({ hasImages: "true", q: query });
-  const { objectIDs } = await upstream("https://collectionapi.metmuseum.org/public/collection/v1/search?" + params, "json", 2100);
+  const params = new URLSearchParams({ hasImages: "true", q: query, limit: "80" });
+  const { objectIDs } = await upstream("https://collectionapi.metmuseum.org/public/collection/v1.1/search?" + params, "json", 2100);
   if (!objectIDs?.length) return [];
   const offset = (period * 10) % objectIDs.length;
   const ids = [...objectIDs.slice(offset), ...objectIDs.slice(0, offset)].slice(0, 10);
@@ -124,7 +124,7 @@ async function smithsonianWorks(period) {
 
 async function cached(key, load) {
   const cache = globalThis.caches?.default;
-  const request = new Request("https://cirkular.internal/archive-catalog/v1/" + key);
+  const request = new Request("https://cirkular.internal/archive-catalog/v2/" + key);
   try {
     const saved = await cache?.match(request);
     if (saved) return await saved.json();
