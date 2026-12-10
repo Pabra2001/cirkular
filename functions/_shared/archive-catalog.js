@@ -65,8 +65,8 @@ async function chicagoWorks(series, period) {
         id: "aic:" + item.id, source: chicago,
         medium: medium === "painting" && !/painting|watercolor/i.test(item.artwork_type_title) ? "visual" : medium, title: item.title, artist: item.artist_title, date: item.date_display,
         url: "https://www.artic.edu/artworks/" + item.id,
-        src: "https://www.artic.edu/iiif/2/" + item.image_id + "/full/650,/0/default.jpg",
-        detailSrc: "https://www.artic.edu/iiif/2/" + item.image_id + "/full/1100,/0/default.jpg",
+        src: "https://www.artic.edu/iiif/2/" + item.image_id + "/full/600,/0/default.jpg",
+        detailSrc: "https://www.artic.edu/iiif/2/" + item.image_id + "/full/843,/0/default.jpg",
       }));
   });
 }
@@ -131,7 +131,7 @@ async function smithsonianWorks(period) {
 
 async function cached(key, load) {
   const cache = globalThis.caches?.default;
-  const request = new Request("https://cirkular.internal/archive-catalog/v3/" + key);
+  const request = new Request("https://cirkular.internal/archive-catalog/v4/" + key);
   try {
     const saved = await cache?.match(request);
     if (saved) return await saved.json();
