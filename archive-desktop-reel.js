@@ -1,6 +1,6 @@
 import { approvedTurns, firstSlot, focusHandoff } from './archive-desktop-geometry.js?rev=source-radius';
 import { ARCHIVE_TILE_ASPECT, createArchivePainter } from './archive-desktop-painter.js?rev=frameless-models';
-import { unfoldArchiveArtwork } from './archive-artwork-unfold.js?rev=single-unfold';
+import { unfoldArchiveArtwork } from './archive-artwork-unfold.js?rev=continuous';
 
 const FRAME_WIDTH = 1140;
 const FRAME_HEIGHT = 446;
@@ -88,8 +88,6 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection, loa
   let viewportHeight = 0;
   let lastPosition;
   let lastLiveModel;
-  let previousPosition;
-  let loopOffset = 0;
 
   function size() {
     const width = stage.clientWidth;
@@ -147,23 +145,16 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection, loa
       }));
       previous = -1;
       lastPosition = undefined;
-      previousPosition = undefined;
-      loopOffset = 0;
       if (painter) {
         try { painter.upload(media); } catch { painter = null; }
       }
     }
-    if (Math.abs(position - Math.round(position)) < .002) position = Math.round(position);
     if (lastPosition === position && lastLiveModel === liveModel) return;
     lastPosition = position;
     lastLiveModel = liveModel;
     const base = Math.floor(position);
     const phase = position - base;
-    if (previousPosition !== undefined && Math.abs(position - previousPosition) > length - .3) {
-      loopOffset += Math.round(previousPosition - position);
-    }
-    previousPosition = position;
-    const turn = mod(base + loopOffset, approvedTurns.length);
+    const turn = mod(base, approvedTurns.length);
     const handoff = turn ? 1 - focusHandoff : focusHandoff;
     const next = phase >= handoff;
     const activeIndex = mod(base + Number(next), length);
@@ -178,7 +169,7 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection, loa
     for (let i = 0; i < a.length; i++) {
       const slot = firstSlot + i;
       const rawIndex = base + slot - FRONT_SLOT;
-      if (length < 5 && (rawIndex < 0 || rawIndex >= length)) continue;
+      if (length === 1 && rawIndex !== base) continue;
       const columns = smoothOutline(a[i].map((value, j) => lerp(value, b[i][j], mix)));
       const xMin = columns[0];
       const xMax = columns.at(-3);
@@ -253,7 +244,7 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection, loa
     };
   }
 
-  function unfold(dialog, artwork, card) {
+  function unfold(dialog, artwork, card, onFold) {
     const { left } = canvas.getBoundingClientRect();
     const start = card.columns[0] - left;
     const end = card.columns.at(-3) - left;
@@ -261,7 +252,7 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection, loa
       canvas.style.maskImage = opening
         ? `linear-gradient(to right, #000 ${start}px, transparent ${start}px ${end}px, #000 ${end}px)`
         : '';
-    });
+    }, onFold);
   }
 
   return { draw, hitCenter, pose, unfold };

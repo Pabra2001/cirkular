@@ -23,9 +23,27 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
     frame = 0;
     if (!displayed?.slot.isConnected || !canvas.clientWidth) return;
     if (viewer?.zoom) {
-      const elapsed = Math.min(OPEN_MS, Math.max(0, viewer.zoom.currentTime ?? 0));
-      const t = elapsed / OPEN_MS;
+      const duration = viewer.fold?.duration ?? OPEN_MS;
+      const elapsed = Math.min(duration, Math.max(0, viewer.zoom.currentTime ?? 0));
+      const t = elapsed / duration;
       const settle = 1 - t * t * (3 - 2 * t);
+      if (viewer.fold) {
+        const { from, done } = viewer.fold;
+        const rest = orbit(viewer.entry, now);
+        const turn = Math.atan2(Math.sin(from.yaw - rest.yaw), Math.cos(from.yaw - rest.yaw));
+        pose = {
+          yaw: rest.yaw + turn * settle,
+          x: rest.x + (from.x - rest.x) * settle,
+          y: rest.y + (from.y - rest.y) * settle,
+          pitch: rest.pitch + (from.pitch - rest.pitch) * settle,
+          roll: rest.roll + (from.roll - rest.roll) * settle,
+          scale: rest.scale + (from.scale - rest.scale) * settle,
+        };
+        renderer.draw(pose);
+        if (t < 1) schedule();
+        else done();
+        return;
+      }
       const next = orbit(viewer.entry, viewer.source.time + elapsed);
       pose = {...next, x: next.x * settle, y: next.y * settle,
         roll: (viewer.entry.roll ?? 0) + (next.roll - (viewer.entry.roll ?? 0)) * settle, scale: 1 + (next.scale - 1) * settle};
@@ -134,6 +152,29 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
     sync();
   }
 
+  function fold(done) {
+    if (!viewer || gallery?.entry !== viewer.entry || displayed !== viewer || !pose) return false;
+    const home = gallery.slot;
+    const from = canvas.getBoundingClientRect();
+    home.dataset.modelPresent = viewer.entry.id;
+    const to = home.getBoundingClientRect();
+    if (!from.width || !to.width) {
+      if (viewer.source?.slot !== home) home.removeAttribute('data-model-present');
+      return false;
+    }
+    const duration = viewer.zoom ? Math.max(90, Math.min(OPEN_MS, viewer.zoom.currentTime ?? 0)) : OPEN_MS;
+    cancelOpening();
+    const bounds = canvas.getBoundingClientRect();
+    const transform = rect => `translate(${rect.left - bounds.left}px, ${rect.top - bounds.top}px) scale(${rect.width / bounds.width}, ${rect.height / bounds.height})`;
+    dialog.style.setProperty('--model-opening-duration', `${duration}ms`);
+    dialog.dataset.modelOpening = 'closing';
+    viewer.fold = { from: pose, done, home, duration };
+    viewer.zoom = canvas.animate([{transform: transform(from)}, {transform: transform(to)}],
+      {duration, easing: 'cubic-bezier(.71,0,.72,.88)', fill: 'both'});
+    schedule();
+    return true;
+  }
+
   function cancelOpening() {
     viewer?.zoom?.cancel();
     if (viewer) viewer.zoom = undefined;
@@ -145,6 +186,7 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
     if (!viewer) return;
     cancelOpening();
     viewer.source?.slot.removeAttribute('data-model-present');
+    viewer.fold?.home.removeAttribute('data-model-present');
     viewer = null;
     drag = null;
     slot.hidden = true;
@@ -186,7 +228,7 @@ export function createArchiveModelView(dialog, slot, reducedMotion) {
   }).observe(slot);
 
   return {
-    present, preview, capture, open, close,
+    present, preview, capture, open, close, fold,
     setGreen(value) {
       if (viewer && displayed === viewer && pose) {
         renderer.setGreen(value);

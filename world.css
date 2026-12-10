@@ -1703,6 +1703,7 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
 }
 .catalog-stage[data-desktop-reel] .catalog-strip {
   user-select: none;
+  touch-action: none;
 }
 .catalog-stage[data-desktop-reel] .catalog-strip > button {
   pointer-events: none;
@@ -1718,7 +1719,7 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
 .art-dialog[data-archive-unfold]::backdrop {
   background: transparent;
 }
-.art-dialog[data-archive-unfold="active"]::backdrop {
+.art-dialog:is([data-archive-unfold="active"], [data-archive-unfold="closing"])::backdrop {
   animation: archive-unfold-shade var(--archive-unfold-duration) ease-out both;
 }
 @keyframes archive-unfold-shade {
@@ -1734,8 +1735,11 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
 .art-dialog[data-archive-unfold] :is(.art-caption, .art-controls) * {
   pointer-events: none;
 }
-.art-dialog[data-archive-unfold="active"] :is(.art-caption, .art-controls, .art-close) {
+.art-dialog:is([data-archive-unfold="active"], [data-archive-unfold="closing"]) :is(.art-caption, .art-controls, .art-close) {
   animation: archive-unfold-controls var(--archive-unfold-duration) ease-out both;
+}
+.art-dialog[data-artwork-closing] :is(.art-caption, .art-controls, .art-close, .art-stage) {
+  pointer-events: none;
 }
 @keyframes archive-unfold-controls {
   0%, 55% { opacity: 0; }
@@ -1876,4 +1880,8 @@ html .art-dialog[data-model-opening][open] { background: transparent !important;
 }
 .art-dialog[data-model-opening] :is(.art-caption, .art-controls, .art-close) {
   animation: archive-unfold-controls var(--model-opening-duration) ease-out both;
+}
+.art-dialog:is([data-archive-unfold="closing"], [data-mobile-opening="closing"], [data-model-opening="closing"])::backdrop,
+.art-dialog:is([data-archive-unfold="closing"], [data-mobile-opening="closing"], [data-model-opening="closing"]) :is(.art-caption, .art-controls, .art-close) {
+  animation-direction: reverse;
 }

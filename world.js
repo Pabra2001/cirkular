@@ -2,6 +2,7 @@ import { installCatalogUpload } from './catalog-upload.js?rev=brand-green';
 import { prepareArchiveDither, drawArchiveGreen, drawArchiveColor } from './archive-color-dither.js?rev=stable-color';
 
 import { ARCHIVE_MODEL_LIMIT, archiveModels } from './archive-model-catalog.js?rev=met-3d';
+import { createDesktopArchiveMotion } from './archive-desktop-motion.js?rev=continuous';
 
 const green = getComputedStyle(document.documentElement).getPropertyValue('--cirkular-green-rgb').trim().split(/\s+/).map(Number);
 
@@ -926,6 +927,10 @@ function curveDesktopDots() {
 mainPagination.addEventListener('transitionend', curveDesktopDots);
 
 new ResizeObserver(() => {
+  if (usesDesktopReel()) {
+    syncSpatialCenterColor();
+    return;
+  }
   if (!usesMobileFloating() && strip.clientWidth && strip.querySelector('[data-centered]')) {
     centerSlide(selectedIndex, 'instant');
   }
@@ -941,6 +946,12 @@ let spatialRaf = 0;
 let spatialLastScroll = -1;
 let spatialIdleFrames = 0;
 let pendingWrap;
+const desktopMotion = createDesktopArchiveMotion(reducedMotion, syncSpatialCenterColor, position => {
+  const cards = catalogCards();
+  if (!cards.length) return;
+  selectedIndex = ((position % cards.length) + cards.length) % cards.length;
+  updateGalleryFocus(cards[selectedIndex], false);
+});
 
 function positionArchiveCard(card, distance, width, pitch) {
   const offset = distance / pitch;
@@ -980,7 +991,7 @@ function showGalleryModel(entry, slot) {
 }
 
 function getModelView() {
-  modelViewPromise ??= import('./archive-model-view.js?rev=frameless-models').then(({createArchiveModelView}) => {
+  modelViewPromise ??= import('./archive-model-view.js?rev=continuous').then(({createArchiveModelView}) => {
     modelView = createArchiveModelView(dialog, modelViewerSlot, reducedMotion);
     return modelView;
   }).catch(() => null);
@@ -1061,10 +1072,8 @@ function syncSpatialCenterColor() {
   if (mobile || !n || !strip.clientWidth) return;
   if (desktop) {
     const cards = catalogCards();
-    const { first, pitch } = desktopTrack(cards);
-    const rawPosition = pitch > 0 ? (strip.scrollLeft - first) / pitch : 0;
-    const nearest = Math.round(rawPosition);
-    const position = Math.abs((rawPosition - nearest) * pitch) < 1.1 ? nearest : rawPosition;
+    const position = desktopMotion.position;
+    const nearest = Math.round(position);
     desktopReel.draw(cards, position, index => {
       const src = collections.history[index];
       const meta = localMeta.get(src);
@@ -1102,7 +1111,7 @@ if (desktopSurface) {
       return;
     }
     if (!desktopReel) {
-      import('./archive-desktop-reel.js?rev=frameless-models').then(({ createDesktopArchiveReel }) => {
+      import('./archive-desktop-reel.js?rev=continuous').then(({ createDesktopArchiveReel }) => {
         desktopReel ??= createDesktopArchiveReel(catalogStage, desktopCanvas, desktopCredit, index => {
           mainDotPill?.sync(index);
           requestAnimationFrame(curveDesktopDots);
@@ -1127,7 +1136,7 @@ if (desktopSurface) {
   async function enableMobileFloating() {
     if (mobilePointer.matches && !mobileFloating) {
       try {
-        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=mixed-media');
+        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=continuous');
         mobileFloating ??= createMobileArchiveFloating(mobileStage, reducedMotion, selectFloatingArtwork, (index, openFromFloating) => {
           if (catalogReady()) inspect(index, 0, openFromFloating);
         }, showMobileModel);
@@ -1216,10 +1225,13 @@ function catalogScrollTarget(card) {
   return card.offsetLeft + (card.offsetWidth - strip.clientWidth) / 2;
 }
 
-function desktopTrack(cards) {
-  const first = catalogScrollTarget(cards[0]);
-  const pitch = cards.length > 1 ? (catalogScrollTarget(cards.at(-1)) - first) / (cards.length - 1) : 1;
-  return { first, pitch, lap: pitch * cards.length };
+function desktopPitch() {
+  const cards = catalogCards();
+  return cards.length > 1 ? Math.max(1, cards[1].offsetLeft - cards[0].offsetLeft) : strip.clientWidth;
+}
+
+function desktopCopy(index, count) {
+  return index + Math.round((desktopMotion.position - index) / count) * count;
 }
 
 function centerSlide(index, behavior) {
@@ -1235,6 +1247,10 @@ function centerSlide(index, behavior) {
   const card = cards[norm];
   if (!card) return;
   const motion = reducedMotion.matches ? 'instant' : behavior;
+  if (usesDesktopReel()) {
+    desktopMotion.go(desktopCopy(norm, cards.length), motion === 'instant');
+    return;
+  }
   selectedIndex = norm;
   strip.scrollTo({ left: catalogScrollTarget(card), behavior: motion });
   updateGalleryFocus(card);
@@ -1264,35 +1280,9 @@ function updateGalleryFocus(active, syncDots = true) {
 }
 
 function moveDesktopNeighbor(active, offset) {
-  const cards = catalogCards();
-  const count = cards.length;
-  if (reducedMotion.matches || count < 5) return false;
-  const track = desktopTrack(cards);
-  const start = (strip.scrollLeft - track.first) / track.pitch;
-  const nearestCopy = Math.round((start - active) / count);
-  const raw = active + offset + nearestCopy * count;
-  const first = Array.prototype.indexOf.call(strip.children, cards[0]);
-  let position = raw;
-  if (!strip.children[first + position]) {
-    const shift = raw < 0 ? count : -count;
-    const rebased = strip.scrollLeft + shift * track.pitch;
-    if (rebased >= 0 && rebased <= strip.scrollWidth - strip.clientWidth) {
-      strip.scrollTo({ left: rebased, behavior: 'instant' });
-      syncSpatialCenterColor();
-      position += shift;
-    } else {
-      // Keep advancing toward the nearest copy if a held key has already
-      // queued more turns than the pointer has travelled.
-      position = raw < 0 ? -first : strip.children.length - first - 1;
-    }
-  }
-  const left = catalogScrollTarget(strip.children[first + position]);
-  const target = ((position % count) + count) % count;
-  pendingWrap = position === target ? undefined : { index: target, left };
-  selectedIndex = target;
-  if (!pendingWrap) updateGalleryFocus(cards[target], false);
-  strip.scrollTo({ left, behavior: 'smooth' });
-  kickSpatialScroll();
+  if (!usesDesktopReel()) return false;
+  const count = catalogCards().length;
+  if (count > 1) desktopMotion.go(desktopCopy(active, count) + offset);
   return true;
 }
 
@@ -1306,7 +1296,10 @@ function stepArtwork(direction) {
   }
   const next = (selectedIndex + dir + count) % count;
   const wrapped = (dir > 0 && next === 0) || (dir < 0 && next === count - 1);
-  if (usesDesktopReel() && moveDesktopNeighbor(selectedIndex, dir)) return;
+  if (usesDesktopReel()) {
+    if (count > 1) desktopMotion.go(desktopMotion.destination + dir);
+    return;
+  }
   if (!usesDesktopReel() && wrapped && count >= 5 && !reducedMotion.matches) {
     // Seamless infinite wrap via the adjacent edge clone card, then snap silently to real index
     const allBtns = [...strip.children];
@@ -1324,63 +1317,57 @@ function stepArtwork(direction) {
   centerSlide(next, reducedMotion.matches ? 'instant' : 'smooth');
 }
 
-// Smooth mouse drag-to-browse on the artwork strip itself (desktop + trackpad friendly)
+// Track the desktop reel directly. Other collections retain their native scroll strip.
 (() => {
   let dragging = false;
+  let pointer;
+  let reelPitch = 0;
   let startX = 0;
   let startScroll = 0;
   let moved = false;
 
   strip.addEventListener('pointerdown', (e) => {
     pendingWrap = undefined;
-    if (e.pointerType === 'touch' || (e.button && e.button !== 0)) return;
+    if (!e.isPrimary || e.button !== 0 || (e.pointerType === 'touch' && !usesDesktopReel())) return;
     dragging = true;
+    pointer = e.pointerId;
     moved = false;
     startX = e.clientX;
     startScroll = strip.scrollLeft;
-    strip.classList.add('is-dragging');
+    reelPitch = usesDesktopReel() && catalogCards().length > 1 ? desktopPitch() : 0;
   });
 
   window.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
+    if (!dragging || pointer !== e.pointerId) return;
     const dx = e.clientX - startX;
-    if (Math.abs(dx) > 8) moved = true;
-    if (moved) {
-      let left = startScroll - dx;
-      const cards = usesDesktopReel() ? catalogCards() : [];
-      if (cards.length >= 5) {
-        const { first, lap, pitch } = desktopTrack(cards);
-        const edge = first - pitch / 2;
-        const shift = Math.floor((left - edge) / lap) * lap;
-        left -= shift;
-        startScroll -= shift;
+    if (!moved && Math.abs(dx) > 7) {
+      moved = true;
+      strip.classList.add('is-dragging');
+      if (reelPitch) {
+        strip.setPointerCapture(e.pointerId);
+        desktopMotion.beginDrag();
       }
-      strip.scrollLeft = left;
-      syncSpatialCenterColor();
+    }
+    if (moved) {
+      if (reelPitch) desktopMotion.move(-dx / reelPitch);
+      else {
+        strip.scrollLeft = startScroll - dx;
+        syncSpatialCenterColor();
+      }
     }
   });
 
-  window.addEventListener('pointerup', (e) => {
-    if (!dragging) return;
+  function release(e) {
+    if (!dragging || pointer !== e.pointerId) return;
     dragging = false;
     strip.classList.remove('is-dragging');
     const dx = e.clientX - startX;
     if (moved) {
       stripDragSuppressClick = true;
       setTimeout(() => { stripDragSuppressClick = false; }, 60);
-      if (usesDesktopReel()) {
-        const cards = catalogCards();
-        if (cards.length >= 5) {
-          const { first, pitch } = desktopTrack(cards);
-          const position = (strip.scrollLeft - first) / pitch;
-          const nearest = Math.round(position);
-          if (nearest !== selectedIndex || Math.abs(dx) < 28) {
-            moveDesktopNeighbor(((nearest % cards.length) + cards.length) % cards.length, 0);
-          } else {
-            stepArtwork(dx < 0 ? 1 : -1);
-          }
-          return;
-        }
+      if (reelPitch) {
+        desktopMotion.finish();
+        return;
       }
       const nearest = nearestCatalogIndex();
       if (nearest !== selectedIndex) {
@@ -1391,7 +1378,10 @@ function stepArtwork(direction) {
         centerSlide(selectedIndex, 'smooth');
       }
     }
-  });
+  }
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  strip.addEventListener('lostpointercapture', release);
 })();
 
 // Inject Apple-style interactive dot-pill directly above the clickable artwork title in fullscreen dialog
@@ -1436,6 +1426,10 @@ window.addEventListener('wheel', event => {
   const inCatalog = catalogReady();
   const inDialog = dialog.open;
   if (!inCatalog && !inDialog) return;
+  if (dialog.hasAttribute('data-artwork-closing')) {
+    event.preventDefault();
+    return;
+  }
   if (inDialog) {
     // Trackpad pinch-to-zoom (ctrlKey) on the opened artwork
     if (event.ctrlKey && !artwork.hidden) {
@@ -1457,6 +1451,12 @@ window.addEventListener('wheel', event => {
   if (event.ctrlKey) return;
   event.preventDefault();
   const axis = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+  if (inCatalog && usesDesktopReel() && catalogCards().length > 1) {
+    if (!axis) return;
+    if (event.deltaMode) stepArtwork(Math.sign(axis));
+    else desktopMotion.scroll(axis / desktopPitch());
+    return;
+  }
   if (Math.abs(axis) < 12) return;
   if (event.timeStamp - lastWheelTurn < 260 || event.timeStamp - lastTouchSwipe < 320) return;
   lastWheelTurn = event.timeStamp;
@@ -1470,6 +1470,7 @@ window.addEventListener('wheel', event => {
 }, {passive:false});
 
 window.addEventListener('keydown', event => {
+  if (dialog.hasAttribute('data-artwork-closing')) return;
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   if (dialog.open && !artwork.hidden) {
     if (event.key === '+' || event.key === '=') {
@@ -1734,17 +1735,59 @@ function setFullView(on, notifyParent = true) {
   }
 }
 
+function requestArtworkClose() {
+  if (!dialog.open || dialog.hasAttribute('data-artwork-closing')) return;
+  if (reducedMotion.matches || !usesDesktopReel() && !usesMobileFloating()) {
+    dialog.close();
+    return;
+  }
+  dialog.dataset.artworkClosing = '';
+  const done = () => {
+    dialog.close();
+    modelView?.close();
+  };
+  if (artworkUnfold?.reverse?.(done)) return;
+
+  function fold() {
+    if (!dialog.open || !dialog.hasAttribute('data-artwork-closing')) return;
+    artworkUnfold?.cancel();
+    centerSlide(viewerReturnIndex, 'instant');
+    if (modelView?.fold(done)) return;
+    if (!artwork.hidden && !dialog.hasAttribute('data-archive-model')) {
+      const pose = usesDesktopReel() && desktopReel.pose(viewerReturnIndex);
+      artworkUnfold = pose ? desktopReel.unfold(dialog, artwork, pose, done)
+        : usesMobileFloating() && mobileFloating.fold(dialog, artwork, done);
+      if (artworkUnfold) return;
+    }
+    done();
+  }
+
+  if (magActive) {
+    resetMagnify(true);
+    const zoom = artwork.getAnimations().find(animation => animation.transitionProperty === 'transform');
+    if (zoom) {
+      zoom.finished.then(fold, fold);
+      return;
+    }
+  }
+  fold();
+}
+
+dialog.addEventListener('cancel', event => {
+  event.preventDefault();
+  requestArtworkClose();
+});
+
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin) return;
   if (e.data?.ckExitArchiveFullscreen && dialog.open) {
-    dialog.close();
+    requestArtworkClose();
   }
 });
 
 dialog.querySelectorAll('button[data-art]').forEach(button => button.addEventListener('click', () => {
   if (button.dataset.art === 'close') {
-    if (fullViewActive) setFullView(false);
-    dialog.close();
+    requestArtworkClose();
     return;
   }
   if (button.dataset.art === 'mute' && collection === 'history') {
@@ -1794,6 +1837,7 @@ dialog.querySelectorAll('button[data-art]').forEach(button => button.addEventLis
   dialog.dataset[button.dataset.art] = String(enabled);
 }));
 dialog.addEventListener('close', () => {
+  delete dialog.dataset.artworkClosing;
   modelView?.close();
   artworkArrival?.cancel();
   artworkUnfold?.cancel();
@@ -1817,6 +1861,7 @@ window.addEventListener('touchstart', event => {
     !strip.closest('.catalog').hidden &&
     !dialog.open &&
     event.touches.length === 1 &&
+    !usesDesktopReel() &&
     !usesMobileFloating() &&
     !event.target.closest('.catalog-pagination, .cirkular-back, nav')
   ) {
