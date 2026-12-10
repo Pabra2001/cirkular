@@ -102,7 +102,7 @@ export function createArchivePainter(canvas) {
         const x = 2 * (left + columns[n] * scale) / width - 1;
         const upper = 1 - 2 * (top + columns[n + 1] * scale) / height;
         const lower = 1 - 2 * (top + columns[n + 2] * scale) / height;
-        const u = col / segments;
+        const u = (columns[n] - columns[0]) / (columns.at(-3) - columns[0]);
         const texX = (tileX + .5 / w + (u + turn * u * (1 - u)) * (1 - 1 / w)) / cols;
         vertices[offset++] = x; vertices[offset++] = upper; vertices[offset++] = texX; vertices[offset++] = topV; vertices[offset++] = colorMix;
         vertices[offset++] = x; vertices[offset++] = lower; vertices[offset++] = texX; vertices[offset++] = bottomV; vertices[offset++] = colorMix;

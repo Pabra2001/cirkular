@@ -1,5 +1,5 @@
-import { approvedTurns, firstSlot, focusHandoff } from './archive-desktop-geometry.js';
-import { createArchivePainter } from './archive-desktop-painter.js';
+import { approvedTurns, firstSlot, focusHandoff } from './archive-desktop-geometry.js?rev=source-radius';
+import { createArchivePainter } from './archive-desktop-painter.js?rev=source-radius';
 
 const FRAME_WIDTH = 1140;
 const FRAME_HEIGHT = 446;
@@ -33,8 +33,9 @@ function fillColumns(ctx, image, columns, alpha, turn, scale) {
     const next = Math.ceil(columns[n + 3] * scale) / scale;
     const top = Math.min(columns[n + 1], columns[n + 4]);
     const bottom = Math.max(columns[n + 2], columns[n + 5]);
-    const u = project(i / length);
-    const end = project((i + 1) / length);
+    const span = columns.at(-3) - columns[0];
+    const u = project((columns[n] - columns[0]) / span);
+    const end = project((columns[n+3] - columns[0]) / span);
     if (next > x && bottom > top) {
       ctx.drawImage(image, cropX + u * cropWidth, cropY, (end - u) * cropWidth,
         cropHeight, x, top, next - x, bottom - top);
