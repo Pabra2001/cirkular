@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { onRequestGet as archive } from '../functions/api/history.js';
+import { archiveCatalog, chicagoSnapshot } from '../functions/_shared/archive-catalog.js';
+import { selectArchiveWorks, onRequestGet as archive } from '../functions/api/history.js';
 import { onRequestGet as tv } from '../functions/api/tv.js';
 
 const rhythmus = 'Rhythmus21';
@@ -92,24 +93,75 @@ test('TV source outage yields an empty lineup', async (t) => {
   assert.deepEqual(channels, []);
 });
 
-test('Archive preserves legacy ID exclusions and matches the same artwork across editions', async (t) => {
-  const artworks = [
-    {
-      id: 12, title: 'Old harbor',
-      creators: [{ description: 'Agnès Martin' }],
-      images: { web: { url: 'https://openaccess-cdn.clevelandart.org/harbor.jpg' } },
-    },
-    {
-      id: 13, title: 'Le ciel',
-      creators: [{ description: 'Camille Pissarro' }],
-      images: { web: { url: 'https://openaccess-cdn.clevelandart.org/sky.jpg' } },
-    },
-  ];
-  t.mock.method(globalThis, 'fetch', async (url) => new URL(url).hostname === 'openaccess-api.clevelandart.org'
-    ? Response.json({ data: artworks }) : Response.json({}));
-  const { items } = await (await archive(request('history', ['cle:12']))).json();
-  assert.deepEqual(items.map(item => item.id), ['cle:13']);
-  artworks[1] = { ...artworks[1], id: 14, title: 'Le-ciel' };
-  const second = await (await archive(request('history', ['cle:12', items[0].workKey]))).json();
-  assert.deepEqual(second.items, []);
+test('Archive returns diverse fresh works from its reviewed catalog when upstreams fail', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('Upstream unavailable'); });
+  const excluded = ['aic:66489'];
+  const seen = new Set(excluded);
+  for (let visit = 0; visit < 6; visit++) {
+    const { items } = await (await archive(request('history', [...seen]))).json();
+    assert.equal(items.length, 24);
+    if (visit < 3) {
+      assert.ok(new Set(items.map(item => item.source)).size >= 2);
+      assert.ok(new Set(items.map(item => item.medium)).size >= 3);
+    }
+    for (const item of items) {
+      assert.ok(!seen.has(item.id) && !seen.has(item.workKey));
+      assert.ok(item.src.startsWith('/assets/archive-catalog/'));
+      seen.add(item.id);
+      seen.add(item.workKey);
+    }
+  }
+});
+
+test('Archive expands Chicago and Smithsonian pools, rejects closed media, and excludes by work key', async (t) => {
+  const chicagoItem = {
+    id: 980001, title: 'Figure, an unseen study', artist_title: 'Käthe Kollwitz',
+    artwork_type_title: 'Print', image_id: 'e3c70404-f27e-d926-60fb-e73513c7dce1', is_public_domain: true,
+  };
+  function record(id, type, rights) {
+    return JSON.stringify({
+      unitCode: 'NMAAHC', content: {
+        indexedStructured: { object_type: [type] },
+        descriptiveNonRepeating: {
+          record_ID: id, title: { content: id }, record_link: 'https://nmaahc.si.edu/object/' + id,
+          online_media: { media: [{ type: 'Images', idsId: id, usage: { access: rights } }] },
+        },
+      },
+    });
+  }
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const source = new URL(url);
+    if (source.hostname === 'aggregator-data.artic.edu') {
+      return Response.json({ data: [
+        chicagoItem,
+        { ...chicagoItem, id: 980002, is_public_domain: false },
+      ] });
+    }
+    if (source.hostname === 'raw.githubusercontent.com') return Response.json(await chicagoSnapshot(86400000));
+    if (source.pathname === '/public/collection/v1.1/search') {
+      return Response.json({ objectIDs: [980003] });
+    }
+    if (source.pathname === '/public/collection/v1/objects/980003') {
+      return Response.json({
+        objectID: 980003, title: 'Nude Portrait', artistDisplayName: 'Egon Schiele',
+        isPublicDomain: true, primaryImageSmall: 'https://images.metmuseum.org/CRDImages/dp/web-large/study.jpg',
+      });
+    }
+    if (source.hostname === 'smithsonian-open-access.s3-us-west-2.amazonaws.com') {
+      return new Response([
+        record('portrait-cc0', 'Photographs', 'CC0'),
+        record('portrait-closed', 'Photographs', 'Not determined'),
+        record('receipt', 'Documents', 'CC0'),
+      ].join('\n'));
+    }
+    return Response.json({});
+  });
+  const period = 1;
+  const catalog = await archiveCatalog(period * 86400000);
+  assert.ok(catalog.some(work => work.id === 'aic:980001'));
+  assert.ok(catalog.some(work => work.id === 'si:portrait-cc0'));
+  assert.ok(catalog.some(work => work.id === 'met:980003'));
+  assert.ok(!catalog.some(work => ['aic:980002', 'si:portrait-closed', 'si:receipt'].includes(work.id)));
+  const target = catalog.find(work => work.id === 'aic:980001');
+  assert.deepEqual(selectArchiveWorks([target], new Set([target.workKey])), []);
 });

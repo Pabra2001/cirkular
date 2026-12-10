@@ -1,0 +1,38 @@
+name: Refresh Chicago Archive catalog
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: archive-catalog-data
+  cancel-in-progress: false
+
+jobs:
+  chicago:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: circular
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: archive-catalog-data
+          path: catalog
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node circular/scripts/refresh-chicago-archive.mjs catalog/chicago.json
+      - run: |
+          git add chicago.json
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh Chicago Open Access catalog'
+            git push origin HEAD:archive-catalog-data
+          fi
+        working-directory: catalog
