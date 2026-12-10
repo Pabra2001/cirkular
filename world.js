@@ -19,16 +19,19 @@ const desktopModelSlot = catalogStage.querySelector('.archive-desktop-model');
 const mobileStage = catalogStage.querySelector('.archive-mobile-floating');
 const mobilePointer = matchMedia('(hover: none) and (pointer: coarse)');
 const desktopPointer = matchMedia('(hover: hover) and (pointer: fine)');
-const desktopSurface = !document.documentElement.matches('.app-embedded, .portfolio-embedded, .mac-widget');
+const isOverviewArchive = new URLSearchParams(location.search).get('embed') === 'overview';
+const spatialArchive = !isOverviewArchive && !document.documentElement.matches('.portfolio-embedded, .mac-widget');
 let desktopReel;
 let mobileFloating;
+let archivePaneVisible = true;
+const archiveIsActive = () => archivePaneVisible && !document.hidden;
 
 function usesMobileFloating() {
-  return desktopSurface && mobilePointer.matches && collection === 'history' && Boolean(mobileFloating);
+  return spatialArchive && mobilePointer.matches && collection === 'history' && Boolean(mobileFloating);
 }
 
 function usesDesktopReel() {
-  return desktopSurface && desktopPointer.matches && collection === 'history' && Boolean(desktopReel);
+  return spatialArchive && desktopPointer.matches && collection === 'history' && Boolean(desktopReel);
 }
 const focusVideo = document.createElement('video');
 focusVideo.className = 'catalog-focus-video';
@@ -173,7 +176,6 @@ function recordSeenIds(newIds) {
 
 let archiveLoadGen = 0;
 let archiveLoading = false;
-const isOverviewArchive = new URLSearchParams(location.search).get('embed') === 'overview';
 
 function markArchiveReady() {
   window.__ckArchiveReady = true;
@@ -204,7 +206,7 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
       const seen = new Set(readSeenIds());
       const encoded = [...seen].reverse().map(encodeURIComponent).join('%2C');
       const exclude = encoded.length > 12000 ? encoded.slice(0, encoded.lastIndexOf('%2C', 12000)) : encoded;
-      const modelFlag = desktopSurface && !isOverviewArchive ? '&models=1' : '';
+      const modelFlag = spatialArchive ? '&models=1' : '';
       const query = `/api/history?exclude=${exclude}&t=${Date.now()}${modelFlag}`;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), reqTimeout);
@@ -214,7 +216,7 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
         const data = await res.json();
         if (gen !== archiveLoadGen) return;
         if (!Array.isArray(data?.items)) continue;
-        if (desktopSurface && !isOverviewArchive && Array.isArray(data.models)) {
+        if (spatialArchive && Array.isArray(data.models)) {
           fetchedModels = data.models.map(item =>
             typeof item === 'string' ? archiveModels.find(model => model.id === item) : item
           ).filter(Boolean).slice(0, ARCHIVE_MODEL_LIMIT);
@@ -466,7 +468,7 @@ function showRoute() {
 function buildCollectionCards(name, items) {
   // Only add wrap-around edge clones when the gallery has >= 5 unique items so small sets never repeat visible artworks
   const buffer = items.length < 5 ? 0
-    : name === 'history' && desktopSurface && desktopPointer.matches ? 3 : 2;
+    : name === 'history' && spatialArchive && desktopPointer.matches ? 3 : 2;
   const positions = Array.from({ length: items.length + buffer * 2 }, (_, index) => index - buffer);
   return positions.map(position => {
     const itemIndex = (position + items.length) % items.length;
@@ -538,6 +540,7 @@ function renderCollection(cards = buildCollectionCards(collection, collections[c
     return;
   }
   mainDotPill?.setCount(count);
+  if (usesMobileFloating()) mainDotPill?.sync(selectedIndex);
   fsDotPill?.setCount(count);
 }
 
@@ -677,7 +680,14 @@ function inspect(itemIndex, direction = 0, openFromFloating) {
     control.setAttribute('aria-pressed', 'false');
     dialog.dataset[control.dataset.art] = 'false';
   }
-  setFullView(true);
+  const paneShift = setFullView(true);
+  if (paneShift && !wasOpen) {
+    if (pose) pose.columns = pose.columns.map((value, i) => value + (i % 3 === 0 ? paneShift.x : paneShift.y));
+    if (modelPose) {
+      const {left, top, width, height} = modelPose.bounds;
+      modelPose.bounds = {left: left + paneShift.x, top: top + paneShift.y, width, height};
+    }
+  }
   artworkArrival?.cancel();
   if (pose) dialog.dataset.archiveUnfold = '';
   if (!dialog.open) dialog.showModal();
@@ -991,8 +1001,9 @@ function showGalleryModel(entry, slot) {
 }
 
 function getModelView() {
-  modelViewPromise ??= import('./archive-model-view.js?rev=edge-clearance').then(({createArchiveModelView}) => {
+  modelViewPromise ??= import('./archive-model-view.js?rev=unified-archive').then(({createArchiveModelView}) => {
     modelView = createArchiveModelView(dialog, modelViewerSlot, reducedMotion);
+    modelView.setActive(archiveIsActive());
     return modelView;
   }).catch(() => null);
   return modelViewPromise;
@@ -1104,7 +1115,7 @@ function syncSpatialCenterColor() {
   }
 }
 
-if (desktopSurface) {
+if (spatialArchive) {
   function enableDesktopReel() {
     if (!desktopPointer.matches) {
       kickSpatialScroll();
@@ -1136,10 +1147,11 @@ if (desktopSurface) {
   async function enableMobileFloating() {
     if (mobilePointer.matches && !mobileFloating) {
       try {
-        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=continuous');
+        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=unified-archive');
         mobileFloating ??= createMobileArchiveFloating(mobileStage, reducedMotion, selectFloatingArtwork, (index, openFromFloating) => {
           if (catalogReady()) inspect(index, 0, openFromFloating);
         }, showMobileModel);
+        mobileFloating.setActive(archiveIsActive());
       } catch {
         return;
       }
@@ -1200,8 +1212,18 @@ function kickSpatialScroll() {
 }
 
 strip.addEventListener('scroll', kickSpatialScroll, { passive: true });
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) kickSpatialScroll();
+function syncArchiveActivity() {
+  const active = archiveIsActive();
+  modelView?.setActive(active);
+  mobileFloating?.setActive(active);
+  if (active) kickSpatialScroll();
+  else if (usesDesktopReel()) desktopMotion.go(desktopMotion.destination, true);
+}
+document.addEventListener('visibilitychange', syncArchiveActivity);
+window.addEventListener('message', event => {
+  if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'ck-shell-state') return;
+  archivePaneVisible = event.data.visible === true;
+  syncArchiveActivity();
 });
 
 function nearestCatalogIndex() {
@@ -1727,8 +1749,7 @@ function setFullView(on, notifyParent = true) {
   if (notifyParent && window.self !== window.top) {
     try {
       if (typeof window.parent.__ckSetArchiveFullscreen === 'function') {
-        window.parent.__ckSetArchiveFullscreen(fullViewActive);
-        return;
+        return window.parent.__ckSetArchiveFullscreen(fullViewActive);
       }
       window.parent.postMessage({ ckArchiveFullscreen: fullViewActive }, location.origin);
     } catch {}

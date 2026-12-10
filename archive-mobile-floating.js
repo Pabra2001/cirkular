@@ -99,6 +99,7 @@ export function createMobileArchiveFloating(stage, reducedMotion, onSelection, o
   let activeCard;
   let frame = 0;
   let gesture;
+  let pausedAt;
 
   const wrap = index => ((index % cards.length) + cards.length) % cards.length;
   const pitch = () => stage.clientWidth * .92;
@@ -109,6 +110,10 @@ export function createMobileArchiveFloating(stage, reducedMotion, onSelection, o
     const orbit = image.animate(orbitFrames, { duration: orbitDuration, iterations: Infinity });
     orbitStart ??= document.timeline.currentTime;
     if (orbitStart != null) orbit.startTime = orbitStart;
+    if (pausedAt != null) {
+      orbit.currentTime = pausedAt - orbitStart;
+      orbit.pause();
+    }
   }
 
   function laneFor(index) {
@@ -275,6 +280,23 @@ export function createMobileArchiveFloating(stage, reducedMotion, onSelection, o
 
   return {
     setCards, goTo, step,
+    setActive(active) {
+      const now = document.timeline.currentTime;
+      if (active === (pausedAt == null)) return;
+      if (active && orbitStart != null) orbitStart += now - pausedAt;
+      pausedAt = active ? undefined : now;
+      for (const lane of lanes.values()) {
+        const orbit = lane.firstElementChild.getAnimations()[0];
+        if (!orbit) continue;
+        if (active) {
+          orbit.play();
+          orbit.startTime = orbitStart;
+        } else {
+          orbit.pause();
+        }
+      }
+      if (!active && frame) settle(Math.round(position), 0, true);
+    },
     fold(dialog, artwork, done) {
       return expandFloatingArtwork(lanes.get(position)?.firstElementChild, dialog, artwork, done);
     },

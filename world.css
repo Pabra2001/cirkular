@@ -1890,3 +1890,33 @@ html .art-dialog[data-model-opening][open] { background: transparent !important;
 .art-dialog:is([data-archive-unfold="closing"], [data-mobile-opening="closing"], [data-model-opening="closing"]) :is(.art-caption, .art-controls, .art-close) {
   animation-direction: reverse;
 }
+
+html.app-embedded[data-archive-pane-expanded] .catalog {
+  position: absolute;
+  inset: var(--archive-pane-top) auto auto var(--archive-pane-left);
+  width: var(--archive-pane-width) !important;
+  height: var(--archive-pane-height) !important;
+}
+html.app-embedded .catalog .catalog-stage:is([data-desktop-reel], [data-mobile-floating]) {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) !important;
+  align-content: stretch !important;
+  width: 100% !important;
+  padding: 0 !important;
+  gap: 0 !important;
+}
+html.app-embedded .catalog .catalog-stage[data-desktop-reel]::before,
+html.app-embedded .catalog .catalog-stage[data-desktop-reel]::after {
+  content: none;
+}
+html.app-embedded .catalog .catalog-stage[data-desktop-reel] > .catalog-strip {
+  --slide-width: clamp(150px, 28vw, 380px) !important;
+  inset-block-start: auto !important;
+  touch-action: none;
+}
+html.app-embedded .catalog-stage[data-mobile-floating] {
+  --floating-footer: calc(73px + var(--app-viewport-bottom-inset, 0px));
+}
+html.app-embedded .art-dialog:is([data-archive-unfold], [data-mobile-opening], [data-model-opening])[open] {
+  animation: none;
+  background: transparent !important;
+}
