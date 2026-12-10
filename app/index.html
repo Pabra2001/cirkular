@@ -910,7 +910,7 @@
       }
       if (isArchive) {
         if (!archiveLoaded) {
-          frameArchive.src = "/world?embed=app&rev=unified-archive#history";
+          frameArchive.src = "/world?embed=app&rev=compact-archive#history";
           archiveLoaded = true;
         } else if (prevMode !== "archive") {
           frameArchive.contentWindow?.cirkularRefreshArchive?.();
