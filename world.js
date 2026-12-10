@@ -510,7 +510,7 @@ function setColorArtwork() {
   else if (url.startsWith('data:')) download.download = 'cirkular-archive-color.webp';
   else download.download = new URL(url, location.href).pathname.split('/').pop();
 }
-function inspect(itemIndex, direction = 0) {
+function inspect(itemIndex, direction = 0, openFromFloating) {
   const changed = viewerReturnIndex !== itemIndex;
   viewerReturnIndex = itemIndex;
   const items = collections[collection];
@@ -634,6 +634,9 @@ function inspect(itemIndex, direction = 0) {
   if (pose) dialog.dataset.archiveUnfold = '';
   if (!dialog.open) dialog.showModal();
   if (pose) artworkUnfold = desktopReel.unfold(dialog, artwork, pose);
+  if (!wasOpen && !moving && !reducedMotion.matches && openFromFloating) {
+    artworkUnfold = openFromFloating(dialog, artwork);
+  }
   if (!artworkUnfold && (!wasOpen || changed) && !reducedMotion.matches && !miniArt) {
     artworkArrival = artStage.animate([
       { opacity: .65, transform: direction ? `translateX(${direction * 16}px)` : 'translateY(12px)' },
@@ -1000,9 +1003,9 @@ if (desktopSurface) {
   async function enableMobileFloating() {
     if (mobilePointer.matches && !mobileFloating) {
       try {
-        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=mobile-floating');
-        mobileFloating ??= createMobileArchiveFloating(mobileStage, reducedMotion, selectFloatingArtwork, index => {
-          if (catalogReady()) inspect(index);
+        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=mobile-opening');
+        mobileFloating ??= createMobileArchiveFloating(mobileStage, reducedMotion, selectFloatingArtwork, (index, openFromFloating) => {
+          if (catalogReady()) inspect(index, 0, openFromFloating);
         });
       } catch {
         return;
