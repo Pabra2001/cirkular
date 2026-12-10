@@ -625,7 +625,7 @@ function inspect(itemIndex, direction = 0) {
   artworkArrival?.cancel();
   if (pose) dialog.dataset.archiveUnfold = '';
   if (!dialog.open) dialog.showModal();
-  if (pose) artworkUnfold = desktopReel.unfold(dialog, artwork, pose, syncSpatialCenterColor);
+  if (pose) artworkUnfold = desktopReel.unfold(dialog, artwork, pose);
   if (!artworkUnfold && (!wasOpen || changed) && !reducedMotion.matches && !miniArt) {
     artworkArrival = artStage.animate([
       { opacity: .65, transform: direction ? `translateX(${direction * 16}px)` : 'translateY(12px)' },
@@ -937,7 +937,7 @@ if (desktopSurface) {
       return;
     }
     if (!desktopReel) {
-      import('./archive-desktop-reel.js?rev=center-unfold').then(({ createDesktopArchiveReel }) => {
+      import('./archive-desktop-reel.js?rev=single-unfold').then(({ createDesktopArchiveReel }) => {
         desktopReel ??= createDesktopArchiveReel(catalogStage, desktopCanvas, desktopCredit, index => {
           mainDotPill?.sync(index);
           requestAnimationFrame(curveDesktopDots);

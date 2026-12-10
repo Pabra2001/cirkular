@@ -1715,20 +1715,28 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
   background: transparent !important;
 }
 .art-dialog[data-archive-unfold]::backdrop {
-  background: rgb(0 0 0 / var(--archive-unfold-shade, 0));
+  background: transparent;
 }
-.art-dialog[data-archive-unfold] :is(.art-stage, .art-caption, .art-controls) {
+.art-dialog[data-archive-unfold="active"]::backdrop {
+  animation: archive-unfold-shade var(--archive-unfold-duration) ease-out both;
+}
+@keyframes archive-unfold-shade {
+  0% { background: transparent; }
+  85%, 100% { background: #000; }
+}
+.art-dialog[data-archive-unfold=""] .art-stage {
   visibility: hidden;
 }
-.art-dialog .archive-unfold-canvas {
-  position: fixed;
-  inset: 0;
-  display: block;
-  width: 100vw;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  margin: 0;
+.art-dialog[data-archive-unfold] :is(.art-caption, .art-controls, .art-close) {
+  opacity: 0;
+}
+.art-dialog[data-archive-unfold] :is(.art-caption, .art-controls) * {
   pointer-events: none;
-  z-index: 7;
+}
+.art-dialog[data-archive-unfold="active"] :is(.art-caption, .art-controls, .art-close) {
+  animation: archive-unfold-controls var(--archive-unfold-duration) ease-out both;
+}
+@keyframes archive-unfold-controls {
+  0%, 55% { opacity: 0; }
+  100% { opacity: 1; }
 }

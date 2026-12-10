@@ -1,6 +1,6 @@
 import { approvedTurns, firstSlot, focusHandoff } from './archive-desktop-geometry.js?rev=source-radius';
 import { ARCHIVE_TILE_ASPECT, createArchivePainter } from './archive-desktop-painter.js?rev=smooth-outline';
-import { unfoldArchiveArtwork } from './archive-artwork-unfold.js?rev=center-unfold';
+import { unfoldArchiveArtwork } from './archive-artwork-unfold.js?rev=single-unfold';
 
 const FRAME_WIDTH = 1140;
 const FRAME_HEIGHT = 446;
@@ -76,7 +76,6 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
   const link = credit.querySelector('a');
   let media = [];
   let centeredCard;
-  let liftingCenter = false;
   let firstCard;
   let previous = -1;
   let length = 0;
@@ -189,10 +188,7 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
         ? smooth(next ? (phase - handoff) / (1 - handoff) : 1 - phase / handoff)
         : 0;
       const card = { columns, index, colorMix };
-      if (phase === 0 && slot === FRONT_SLOT) {
-        centeredCard = card;
-        if (liftingCenter) continue;
-      }
+      if (phase === 0 && slot === FRONT_SLOT) centeredCard = card;
       if (!painter && green?.naturalWidth) {
         ctx.save();
         ctx.beginPath();
@@ -243,11 +239,14 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
     };
   }
 
-  function unfold(dialog, artwork, card, redraw) {
+  function unfold(dialog, artwork, card) {
+    const { left } = canvas.getBoundingClientRect();
+    const start = card.columns[0] - left;
+    const end = card.columns.at(-3) - left;
     return unfoldArchiveArtwork(dialog, artwork, card, opening => {
-      liftingCenter = opening;
-      lastPosition = undefined;
-      redraw();
+      canvas.style.maskImage = opening
+        ? `linear-gradient(to right, #000 ${start}px, transparent ${start}px ${end}px, #000 ${end}px)`
+        : '';
     });
   }
 
