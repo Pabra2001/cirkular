@@ -272,23 +272,6 @@
       max-width: min(68vw, 400px);
       pointer-events: auto;
     }
-    .station-region {
-      max-width: 100%;
-      min-height: 32px;
-      margin-bottom: 2px;
-      padding: 0 6px;
-      border: 1px solid rgb(var(--cirkular-green-rgb) / .28);
-      border-radius: 4px;
-      background: #0d1009;
-      color: var(--lime);
-      color-scheme: dark;
-      font: 500 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-      cursor: pointer;
-    }
-    .station-region:focus-visible {
-      outline: 1px solid var(--lime);
-      outline-offset: 2px;
-    }
     .station-row {
       display: inline-flex;
       align-items: center;
@@ -427,7 +410,6 @@
       html.mac-widget .top-bar,
       html.mac-widget .station-btn,
       html.mac-widget .station-show,
-      html.mac-widget .station-region,
       html.mac-widget .radio-get-app {
         display: none !important;
       }
@@ -591,17 +573,6 @@
   <canvas id="waves" aria-label="CIRKULAR live interactive 3D acoustic sculpture"></canvas>
   <button class="radio-playback" id="radio-playback" type="button" aria-label="Play radio"></button>
   <nav class="station-hud" aria-label="Radio stations">
-    <select class="station-region" id="station-region" aria-label="Radio region">
-      <option value="">All regions</option>
-      <option value="africa">Africa</option>
-      <option value="swana">Southwest Asia &amp; North Africa</option>
-      <option value="asia">Asia</option>
-      <option value="latam">Latin America &amp; Caribbean</option>
-      <option value="europe">Europe</option>
-      <option value="oceania">Oceania</option>
-      <option value="namerica">North America</option>
-      <option value="worldwide">NTS Infinite Mixtapes</option>
-    </select>
     <div class="station-row">
       <button class="station-nav" id="station-prev" type="button" aria-label="Previous station">‹</button>
       <a class="station-btn" id="station-label" href="https://www.nts.live/" target="_blank" rel="noopener noreferrer">Tuning…</a>
@@ -1074,11 +1045,10 @@
       const stationMeta = new Map(STATION_LIST.map(s => [s.id, { ...s, nowPlaying: null }]));
       const stationLabelEl = document.getElementById("station-label");
       const stationShowEl = document.getElementById("station-show");
-      const stationRegionSelect = document.getElementById("station-region");
-      const RADIO_REGION_KEY = "ck_radio_region";
       const stationPrevBtn = document.getElementById("station-prev");
       const stationNextBtn = document.getElementById("station-next");
       let station = null;
+      let lastStation = null;
       let failStreak = 0;
       const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
         || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -1736,19 +1706,8 @@
         updateOutput();
       }
 
-      const RADIO_DECK_KEY = "ck_radio_deck_v7";
-      const radioDecks = new Map();
-      const lastByRegion = new Map();
-      const canRestoreRegion = !portfolioEmbedded && !overviewEmbedded
-        && !(document.documentElement.classList.contains("mac-widget") && matchMedia("(max-width: 280px), (max-height: 360px)").matches);
-      let region = "";
-      if (canRestoreRegion) {
-        try {
-          const savedRegion = localStorage.getItem(RADIO_REGION_KEY);
-          if (discoveryStations.some(s => s.region === savedRegion)) region = savedRegion;
-        } catch {}
-      }
-      stationRegionSelect.value = region;
+      const RADIO_DECK_KEY = "ck_radio_deck_v8";
+      let radioDeck = [];
       const visitHistory = [];
       let visitCursor = -1;
 
@@ -1770,8 +1729,7 @@
       }
 
       // Mix regions while keeping every station in the rotation until its turn.
-      function buildFreshRadioDeck(avoidId, region) {
-        if (region) return shuffleArr(discoveryStations.filter(s => s.region === region).map(s => s.id));
+      function buildFreshRadioDeck(avoidId) {
         const byRegion = new Map();
         for (const s of discoveryStations) {
           if (!byRegion.has(s.region)) byRegion.set(s.region, []);
@@ -1807,36 +1765,35 @@
         return deck;
       }
 
-      function popNextStation(avoidId) {
-        const avoidCountry = stationCountry(avoidId);
-        const avoidRegion = stationRegion(avoidId);
-        const deckKey = region ? `${RADIO_DECK_KEY}:${region}` : RADIO_DECK_KEY;
-        let deck = radioDecks.get(region) || [];
+      function popNextGlobalStation(avoidId) {
+        const avoidCountry = avoidId ? stationCountry(avoidId) : "";
+        const avoidRegion = avoidId ? stationRegion(avoidId) : "";
+        let deck = radioDeck;
         try {
-          const raw = JSON.parse(localStorage.getItem(deckKey) || "null");
-          if (Array.isArray(raw)) {
-            deck = [...new Set(raw.filter(id => discoveryIds.has(id) && (!region || stationRegion(id) === region)))];
-          }
+          const raw = JSON.parse(localStorage.getItem(RADIO_DECK_KEY) || "null");
+          if (Array.isArray(raw)) deck = [...new Set(raw.filter(id => discoveryIds.has(id)))];
         } catch {}
         if (!deck.length || (deck.length === 1 && deck[0] === avoidId)) {
-          deck = buildFreshRadioDeck(avoidId, region);
+          deck = buildFreshRadioDeck(avoidId);
         }
-
-        let idx = region ? -1 : deck.findIndex(id => stationRegion(id) !== avoidRegion && stationCountry(id) !== avoidCountry);
-        if (!region && idx < 0) idx = deck.findIndex(id => stationRegion(id) !== avoidRegion);
-        if (idx < 0) idx = deck.findIndex(id => id !== avoidId && stationCountry(id) !== avoidCountry);
-        if (idx < 0) idx = deck.findIndex(id => id !== avoidId);
-        const [picked] = deck.splice(Math.max(idx, 0), 1);
-        radioDecks.set(region, deck);
-        try { localStorage.setItem(deckKey, JSON.stringify(deck)); } catch {}
-        return picked;
+        let idx = deck.findIndex(
+          (id) => id !== avoidId && stationCountry(id) !== avoidCountry && stationRegion(id) !== avoidRegion
+        );
+        if (idx < 0) idx = deck.findIndex(id => id !== avoidId && stationRegion(id) !== avoidRegion);
+        if (idx < 0) {
+          idx = deck.findIndex((id) => id !== avoidId && stationCountry(id) !== avoidCountry);
+        }
+        if (idx < 0) idx = deck.findIndex((id) => id !== avoidId);
+        if (idx < 0) idx = 0;
+        const [picked] = deck.splice(idx, 1);
+        radioDeck = deck;
+        try { localStorage.setItem(RADIO_DECK_KEY, JSON.stringify(deck)); } catch {}
+        return picked || discoveryStations[0].id;
       }
 
       function selectStation(step = 0, initialStation = "") {
-        const lastKey = region ? `ck_radio_station:${region}` : "ck_radio_station";
-        let lastStation = lastByRegion.get(region);
-        try { lastStation = localStorage.getItem(lastKey) || lastStation; } catch {}
-        const current = station && (!region || stationRegion(station) === region) ? station : lastStation;
+        try { lastStation = localStorage.getItem("ck_radio_station") || lastStation; } catch {}
+        const current = station || lastStation;
         let picked;
 
         if (step < 0) {
@@ -1845,7 +1802,7 @@
             visitCursor -= 1;
             picked = visitHistory[visitCursor];
           } else {
-            picked = popNextStation(current);
+            picked = popNextGlobalStation(current);
             visitHistory.unshift(picked);
             visitCursor = 0;
           }
@@ -1855,21 +1812,21 @@
             visitCursor += 1;
             picked = visitHistory[visitCursor];
           } else {
-            picked = popNextStation(current);
+            picked = popNextGlobalStation(current);
             visitHistory.push(picked);
             visitCursor = visitHistory.length - 1;
           }
         } else {
           // Fresh open / re-entry: start on the requested station or explore a new region.
-          picked = stations.includes(initialStation) ? initialStation : popNextStation(current);
+          picked = stations.includes(initialStation) ? initialStation : popNextGlobalStation(current);
           visitHistory.length = 0;
           visitHistory.push(picked);
           visitCursor = 0;
         }
 
-        lastByRegion.set(region, picked);
-        try { localStorage.setItem(lastKey, picked); } catch {}
-        return picked;
+        lastStation = picked;
+        try { localStorage.setItem("ck_radio_station", lastStation); } catch {}
+        return lastStation;
       }
 
       function switchStation(step = 1) {
@@ -1968,15 +1925,7 @@
       playback.addEventListener("click", togglePlay);
       stationPrevBtn?.addEventListener("click", () => switchStation(-1));
       stationNextBtn?.addEventListener("click", () => switchStation(1));
-      stationRegionSelect.addEventListener("change", () => {
-        region = stationRegionSelect.value;
-        if (canRestoreRegion) {
-          try { localStorage.setItem(RADIO_REGION_KEY, region); } catch {}
-        }
-        switchStation(0);
-      });
       window.addEventListener("keydown", (e) => {
-        if (e.target === stationRegionSelect) return;
         if (e.code === "Space" && e.target !== playback) { e.preventDefault(); togglePlay(); }
         else if (e.code === "ArrowRight") { e.preventDefault(); switchStation(1); }
         else if (e.code === "ArrowLeft") { e.preventDefault(); switchStation(-1); }
