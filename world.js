@@ -625,7 +625,7 @@ function inspect(itemIndex, direction = 0) {
   artworkArrival?.cancel();
   if (pose) dialog.dataset.archiveUnfold = '';
   if (!dialog.open) dialog.showModal();
-  if (pose) artworkUnfold = desktopReel.unfold(dialog, artwork, pose);
+  if (pose) artworkUnfold = desktopReel.unfold(dialog, artwork, pose, syncSpatialCenterColor);
   if (!artworkUnfold && (!wasOpen || changed) && !reducedMotion.matches && !miniArt) {
     artworkArrival = artStage.animate([
       { opacity: .65, transform: direction ? `translateX(${direction * 16}px)` : 'translateY(12px)' },

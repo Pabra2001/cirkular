@@ -133,7 +133,7 @@ function createUnfoldPainter(canvas, image) {
   };
 }
 
-export function unfoldArchiveArtwork(dialog, artwork, pose) {
+export function unfoldArchiveArtwork(dialog, artwork, pose, setOpening) {
   const image = pose.color?.naturalWidth ? pose.color : pose.green;
   if (!image?.naturalWidth) {
     delete dialog.dataset.archiveUnfold;
@@ -240,10 +240,12 @@ export function unfoldArchiveArtwork(dialog, artwork, pose) {
     canvas.remove();
     dialog.style.removeProperty('--archive-unfold-shade');
     delete dialog.dataset.archiveUnfold;
+    setOpening(false);
   }
 
   target = { left: x0, top: y0, width, height };
   paint(0);
+  setOpening(true);
   window.addEventListener('resize', cancel, { once: true });
   Promise.resolve(artwork.complete && artwork.naturalWidth ? undefined : artwork.decode())
     .then(() => {

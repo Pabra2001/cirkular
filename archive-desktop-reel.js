@@ -76,6 +76,7 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
   const link = credit.querySelector('a');
   let media = [];
   let centeredCard;
+  let liftingCenter = false;
   let firstCard;
   let previous = -1;
   let length = 0;
@@ -187,6 +188,11 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
       const colorMix = index === activeIndex && slot === FRONT_SLOT + Number(next)
         ? smooth(next ? (phase - handoff) / (1 - handoff) : 1 - phase / handoff)
         : 0;
+      const card = { columns, index, colorMix };
+      if (phase === 0 && slot === FRONT_SLOT) {
+        centeredCard = card;
+        if (liftingCenter) continue;
+      }
       if (!painter && green?.naturalWidth) {
         ctx.save();
         ctx.beginPath();
@@ -199,9 +205,7 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
         if (colorMix > 0) fillColumns(ctx, color, columns, colorMix, perspective, scale * ratio);
         ctx.restore();
       }
-      const card = { columns, index, colorMix };
       visibleCards.push(card);
-      if (phase === 0 && slot === FRONT_SLOT) centeredCard = card;
     }
     if (painter) {
       painter.draw(visibleCards, { left, top, scale, width: viewportWidth, height: viewportHeight });
@@ -239,5 +243,13 @@ export function createDesktopArchiveReel(stage, canvas, credit, onSelection) {
     };
   }
 
-  return { draw, hitCenter, pose, unfold: unfoldArchiveArtwork };
+  function unfold(dialog, artwork, card, redraw) {
+    return unfoldArchiveArtwork(dialog, artwork, card, opening => {
+      liftingCenter = opening;
+      lastPosition = undefined;
+      redraw();
+    });
+  }
+
+  return { draw, hitCenter, pose, unfold };
 }
