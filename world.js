@@ -1054,6 +1054,7 @@ function selectFloatingArtwork(index) {
   const hadCredit = Boolean(link.firstElementChild.textContent);
   link.firstElementChild.textContent = meta?.title || `Archive · Plate ${index + 1}`;
   link.querySelector('.desktop-reel-artist').textContent = meta?.artist || '';
+  link.title = [link.firstElementChild.textContent, meta?.artist].filter(Boolean).join(' — ');
   const url = meta?.url || localSourceUrl.get(src);
   if (url) link.href = url;
   else link.removeAttribute('href');
