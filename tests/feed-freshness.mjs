@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { archiveCatalog } from '../functions/_shared/archive-catalog.js';
 import { selectArchiveWorks, onRequestGet as archive } from '../functions/api/history.js';
+import tvSeed from '../functions/_shared/tv-seed.js';
 import { REVIEWED_FILMS } from "../functions/_shared/tv-sources.js";
-import { onRequestGet as tv } from '../functions/api/tv.js';
+import { collectTvCatalog, onRequestGet as tv } from '../functions/api/tv.js';
 
 const rhythmus = 'Rhythmus21';
 const meshes = 'Meshes_Of_The_Afternoon_Maya_Deren';
@@ -22,6 +23,7 @@ function licensed(doc, collection = 'prelinger') {
 function mockFilms(t, lookup, badVideo = new Set()) {
   return t.mock.method(globalThis, 'fetch', async (url, opts) => {
     const { pathname, searchParams, hostname } = new URL(url);
+    if (hostname === 'raw.githubusercontent.com') return Response.json(await collectTvCatalog());
     if (pathname === '/advancedsearch.php') {
       return Response.json({ response: { docs: lookup(searchParams.get('q')) } });
     }
@@ -102,10 +104,13 @@ test('TV fills fourteen distinct channels and carries exclusions into a continua
     prior.identifier === channel.identifier || prior.theme === channel.theme || prior.creatorKey === channel.creatorKey)));
 });
 
-test('TV handles an outage without falling back to unrelated films', async (t) => {
+test('TV keeps a verified catalog during an outage and honors exhausted viewing history', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('Upstream unavailable'); });
   const { channels } = await (await tv(request('tv', [rhythmus, meshes]))).json();
-  assert.deepEqual(channels, []);
+  assert.equal(channels.length, 12);
+  assert.ok(channels.every(channel => tvSeed.some(item => item.id === channel.identifier)));
+  const exhausted = await (await tv(request('tv', tvSeed.map(item => item.workKey)))).json();
+  assert.deepEqual(exhausted.channels, []);
 });
 
 test('TV outside-collection streams use fixed reviewed sources and honor byte ranges', async (t) => {

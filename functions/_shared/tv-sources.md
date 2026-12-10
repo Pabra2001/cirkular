@@ -4,4 +4,6 @@ TV searches Prelinger’s public-domain dedications and the commercially reusabl
 
 `tv-sources.js` also lists individual releases with independently checked reuse terms. Its Wikimedia links are fixed reviewed media, including the version of *The March* with the restricted speech audio muted. The existing player asks for WebM titles only when it supports the format. Channel source links expose the original record and its credit.
 
+The scheduled GitHub job validates titles and publishes the catalog to the `open-tv-data` branch. The live route reads that catalog at a 15-minute cache interval. A verified snapshot ships with the worker for transient retrieval failures.
+
 The native channel dial avoids recently served works across providers by normalized work identity and prioritizes variety of topics and creators. It can fill with another work on the same topic when that improves the available lineup. It still excludes previously served work and uploads without a reuse grant.

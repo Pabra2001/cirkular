@@ -1,10 +1,11 @@
+import seed from "../_shared/tv-seed.js";
 import { normalizeWorkText, workKey } from "../_shared/work-key.js";
 import { openLicense, PRELINGER_PROGRAMS, PRELINGER_RIGHTS_QUERY, REVIEWED_FILMS, SOURCE_NAMES } from "../_shared/tv-sources.js";
 
 const UA = "CIRKULAR-TV/3.0 (https://cirkular.pages.dev)";
 const DEFAULT_LINEUP_SIZE = 12;
 const MAX_LINEUP_SIZE = 14;
-const MAX_PLAYABILITY_CHECKS = 20;
+
 
 const LEGACY_CHANNELS = [
   { id: "un-chien-andalou_1929", title: "BUÑUEL & DALÍ — UN CHIEN ANDALOU", tag: "DESIRE" },
@@ -373,6 +374,43 @@ function withoutEdition(title) {
     .replace(/\s*\((?:18|19|20)\d{2}\)\s*$/g, "");
 }
 
+export async function collectTvCatalog() {
+  const searches = [
+    ...PRELINGER_PROGRAMS.map(([program, clause]) => discoverArchive("prelinger", program, clause)),
+    discoverArchive("open-film-trust", "INDEPENDENCE", ""),
+  ];
+  const batches = await Promise.all(searches);
+  const candidates = new Map();
+  const reviewed = REVIEWED_FILMS.map(film => ({ ...film, sourceTitle: film.title, title: normalizeArchiveTitle(film.title) }));
+  for (const item of [...reviewed, ...batches.flat()]) {
+    const key = filmWorkKey(item, true);
+    if (candidates.has(key) || rejectedWorks.has(key)) continue;
+    const theme = item.theme || themeFor(item) || item.program;
+    if (!theme) continue;
+    const creator = normalizeWorkText(item.creator);
+    const creatorKey = creator && !/^(unknown|unidentified|anonymous|n a|none)$/.test(creator) ? workKey(creator) : "";
+    candidates.set(key, { ...item, theme, workKey: key, creatorKey });
+  }
+  const films = [];
+  const pool = [...candidates.values()];
+  for (let start = 0; start < pool.length; start += 6) {
+    const resolved = await Promise.all(pool.slice(start, start + 6).map(resolveOpenFilm));
+    for (const item of resolved) {
+      if (!item) continue;
+      const { id, title, sourceTitle, theme, creator, creatorKey, workKey, sourceKind, license, file } = item;
+      films.push({ id, title, sourceTitle, theme, creator, creatorKey, workKey, sourceKind, license, ...(file ? { file } : {}) });
+    }
+  }
+  return films;
+}
+
+const SNAPSHOT_URL = "https://raw.githubusercontent.com/Pabra2001/cirkular/open-tv-data/films.json";
+
+async function publishedTvCatalog() {
+  const films = await cachedResult("published", 900, () => fetchJson(SNAPSHOT_URL, 2600));
+  return Array.isArray(films) ? films : seed;
+}
+
 export async function onRequestGet({ request }) {
   const url = new URL(request.url);
 
@@ -399,73 +437,52 @@ export async function onRequestGet({ request }) {
       }
     }
 
-    const searches = [
-      ...PRELINGER_PROGRAMS.map(([program, clause]) => discoverArchive("prelinger", program, clause)),
-      discoverArchive("open-film-trust", "INDEPENDENCE", ""),
-    ];
-    const batches = await Promise.all(searches);
-    const reviewed = REVIEWED_FILMS
-      .filter(film => !film.media || url.searchParams.get("webm") !== "0")
-      .map(film => ({ ...film, sourceTitle: film.title, title: normalizeArchiveTitle(film.title) }));
-    const namedIds = new Set(reviewed.map(film => film.id));
-    const candidates = new Map();
-
-    function admit(item) {
-      if (excludedIds.has(item.id) || candidates.has(item.id)) return;
-      const theme = item.theme || themeFor(item) || item.program;
-      if (!theme) return;
-      const key = filmWorkKey(item, true);
-      if (excludedIds.has(key) || excludedIds.has(filmWorkKey(item)) || rejectedWorks.has(key)) return;
-      const creator = normalizeWorkText(item.creator);
-      const creatorKey = creator && !/^(unknown|unidentified|anonymous|n a|none)$/.test(creator) ? workKey(creator) : "";
-      candidates.set(item.id, { ...item, workKey: key, theme, creatorKey });
+    const catalog = await publishedTvCatalog();
+    const groups = new Map();
+    for (const film of shuffle(catalog)) {
+      if (excludedIds.has(film.id) || excludedIds.has(film.workKey) || rejectedWorks.has(film.workKey)) continue;
+      const outside = openVideoById.get(film.id);
+      if (outside && url.searchParams.get("webm") === "0") continue;
+      if (!outside && (!film.file || !openLicense(film.license, film.sourceKind) || !["prelinger", "open-film-trust"].includes(film.sourceKind))) continue;
+      const item = outside ? { ...film, media: outside.media, sourceUrl: outside.sourceUrl, license: outside.license } : film;
+      if (!groups.has(item.sourceKind)) groups.set(item.sourceKind, []);
+      groups.get(item.sourceKind).push(item);
     }
 
-    const groups = [shuffle(reviewed), shuffle(batches.at(-1) || []), shuffle(batches.slice(0, -1).flat())];
-    for (let i = 0; i < Math.max(...groups.map(group => group.length)); i++) {
-      for (const [index, group] of groups.entries()) {
-        const item = group[i];
-        if (item && (index === 0 || !namedIds.has(item.id))) admit(item);
-      }
+    // Interleave institutions before preferring unused subjects and creators.
+    const ordered = [];
+    const providers = shuffle([...groups.values()]);
+    for (let i = 0; i < Math.max(0, ...providers.map(group => group.length)); i++) {
+      for (const group of providers) if (group[i]) ordered.push(group[i]);
     }
-
-    // One distinct work per theme first, with alternates reserved for failed streams or creator overlaps.
-    const firstByTheme = new Map();
-    const alternates = [];
-    const scheduledWorks = new Set();
-    const ordered = [...candidates.values()].sort((a, b) =>
-      Number(excludedThemes.has(a.theme)) + Number(excludedCreators.has(a.creatorKey))
-      - Number(excludedThemes.has(b.theme)) - Number(excludedCreators.has(b.creatorKey)));
-    for (const item of ordered) {
-      if (scheduledWorks.has(item.workKey)) continue;
-      scheduledWorks.add(item.workKey);
-      if (firstByTheme.has(item.theme)) alternates.push(item);
-      else firstByTheme.set(item.theme, item);
-    }
-    const checks = Math.min(MAX_PLAYABILITY_CHECKS, Math.max(DEFAULT_LINEUP_SIZE, target + 7));
-    const pool = [...firstByTheme.values(), ...alternates].slice(0, checks);
-    const resolved = await Promise.all(pool.map(resolveOpenFilm));
     const usedWorks = new Set();
     const usedThemes = new Set();
     const usedCreators = new Set();
     const unique = [];
+    const sourceCounts = new Map();
+    const sourceCaps = { commons: 1, "open-film-trust": 3 };
+    function hasSourceRoom(item) {
+      return (sourceCounts.get(item.sourceKind) || 0) < (sourceCaps[item.sourceKind] || target);
+    }
     function take(item) {
       unique.push(item);
+      sourceCounts.set(item.sourceKind, (sourceCounts.get(item.sourceKind) || 0) + 1);
       usedWorks.add(item.workKey);
       usedThemes.add(item.theme);
       if (item.creatorKey) usedCreators.add(item.creatorKey);
     }
-    const playable = resolved.filter(Boolean);
-    for (const item of playable) {
-      if (usedWorks.has(item.workKey) || usedThemes.has(item.theme) || excludedThemes.has(item.theme)) continue;
+    for (const item of ordered) {
+      if (!hasSourceRoom(item) || usedWorks.has(item.workKey) || usedThemes.has(item.theme) || excludedThemes.has(item.theme)) continue;
       if (item.creatorKey && (usedCreators.has(item.creatorKey) || excludedCreators.has(item.creatorKey))) continue;
       take(item);
       if (unique.length === target) break;
     }
-    // Keep the channel count useful even when several distinct works cover the same subject.
-    for (const item of playable) {
-      if (unique.length === target) break;
-      if (!usedWorks.has(item.workKey)) take(item);
+    // Fill with fresh works on a shared subject before increasing a smaller source's share.
+    for (const balance of [true, false]) {
+      for (const item of ordered) {
+        if (unique.length === target) break;
+        if (!usedWorks.has(item.workKey) && (!balance || hasSourceRoom(item))) take(item);
+      }
     }
 
     const channels = shuffle(unique).map((item, idx) => {
