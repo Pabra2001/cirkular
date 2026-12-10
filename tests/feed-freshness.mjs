@@ -154,7 +154,7 @@ test('TV balances a large Prelinger pool with playable outside collections', asy
   const fetch = t.mock.method(globalThis, 'fetch', async (url, opts) => {
     if (new URL(url).hostname === 'raw.githubusercontent.com') return Response.json(mockCatalog);
     assert.equal(url, eyeUrl);
-    assert.equal(opts.redirect, 'error');
+    assert.equal(opts.redirect, 'manual');
     assert.equal(opts.headers.get('range'), 'bytes=0-1023');
     return new Response(new Uint8Array(1024), { status: 206, headers: { 'content-type': 'video/mp4' } });
   });

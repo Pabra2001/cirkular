@@ -573,7 +573,13 @@ export async function onRequestGet({ request }) {
   if (range) headers.set("range", range);
 
   // Fetch explicit byte ranges from the archive instead of reusing an edge-cached full response.
-  const upstream = await fetch(resolved.mp4, { headers, redirect: externalId ? "error" : "follow", ...(range ? { cache: "no-store" } : {}) });
+  const upstream = await fetch(resolved.mp4, {
+    headers, redirect: externalId ? "manual" : "follow", ...(range ? { cache: "no-store" } : {}),
+  }).catch(() => null);
+  if (!upstream || (externalId && upstream.status >= 300 && upstream.status < 400)) {
+    await upstream?.body?.cancel().catch(() => {});
+    return new Response("Stream temporarily unavailable", { status: 502, headers: { "cache-control": "no-store" } });
+  }
   if (range && upstream.status === 200 && url.searchParams.get("mobile") === "1") {
     await upstream.body?.cancel().catch(() => {});
     return new Response("Archive stream did not honor the byte range", {
