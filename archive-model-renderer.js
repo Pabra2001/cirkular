@@ -1,20 +1,22 @@
 import {
-  ACESFilmicToneMapping, AmbientLight, Box3, BufferAttribute, BufferGeometry, DirectionalLight, GLTFLoader, Group, LoadingManager, Mesh,
+  ACESFilmicToneMapping, AmbientLight, Box3, BufferAttribute, BufferGeometry, DirectionalLight, DRACOLoader, GLTFLoader, Group, LoadingManager, Mesh,
   MeshStandardMaterial, OrthographicCamera, Scene, SRGBColorSpace, TextureLoader, Vector3, WebGLRenderer,
-} from './vendor/archive-three.min.js?rev=three-archive';
+} from './vendor/archive-three.min.js?rev=three-met';
 
 const sourceVertex = '#include <begin_vertex>';
 const surfaceVertex = 'varying vec3 vArchiveSurface;\n';
 const archiveDither = `
 varying vec3 vArchiveSurface;
 uniform float archiveGreen;
+uniform float archiveDitherDensity;
+uniform float archiveSurfaceGamma;
 
 float bayer2(vec2 cell) {
   return cell.x * 2.0 + cell.y * (3.0 - 4.0 * cell.x);
 }
 
 float ditherThreshold(vec2 surface) {
-  vec2 grain = floor(surface * 146.0);
+  vec2 grain = floor(surface * 146.0 * archiveDitherDensity);
   vec2 cell = mod(grain, 4.0);
   float ordered = (4.0 * bayer2(mod(cell, 2.0)) + bayer2(floor(cell / 2.0)) + .5) / 16.0;
   float scattered = fract(52.9829189 * fract(dot(grain, vec2(.06711056, .00583715))));
@@ -22,6 +24,7 @@ float ditherThreshold(vec2 surface) {
 }
 
 vec3 ditherStone(vec3 color) {
+  color = pow(clamp(color, 0.0, 1.0), vec3(archiveSurfaceGamma));
   vec3 axis = abs(normalize(cross(dFdx(vArchiveSurface), dFdy(vArchiveSurface))));
   vec2 surface = axis.x > axis.y && axis.x > axis.z ? vArchiveSurface.zy :
     (axis.y > axis.z ? vArchiveSurface.xz : vArchiveSurface.xy);
@@ -63,9 +66,12 @@ async function readGeometry(asset) {
 export function createArchiveModelRenderer() {
   const loader = new TextureLoader();
   const green = { value: 0 };
-  function applyDither(material) {
+  let draco;
+  function applyDither(material, density = 1, gamma = 1) {
     material.onBeforeCompile = shader => {
       shader.uniforms.archiveGreen = green;
+      shader.uniforms.archiveDitherDensity = { value: density };
+      shader.uniforms.archiveSurfaceGamma = { value: gamma };
       shader.vertexShader = surfaceVertex +
         shader.vertexShader.replace(sourceVertex, sourceVertex + '\nvArchiveSurface = position;');
       shader.fragmentShader = archiveDither + shader.fragmentShader.replace(
@@ -84,7 +90,12 @@ export function createArchiveModelRenderer() {
       if (!Object.hasOwn(asset.resources, path)) throw new Error('Unexpected library resource');
       return asset.resources[path];
     });
-    const { scene } = await new GLTFLoader(manager).loadAsync(asset.gltf);
+    const gltf = new GLTFLoader(manager);
+    if (asset.draco) {
+      draco ??= new DRACOLoader().setDecoderPath('/vendor/archive-draco/').setWorkerLimit(1);
+      gltf.setDRACOLoader(draco);
+    }
+    const { scene } = await gltf.loadAsync(asset.gltf);
     const bounds = new Box3().setFromObject(scene);
     const extent = bounds.getSize(new Vector3());
     const largest = Math.max(extent.x * 1.16, extent.y, extent.z * 1.16);
@@ -93,7 +104,12 @@ export function createArchiveModelRenderer() {
     scene.traverse(part => {
       if (part.isMesh) {
         const materials = Array.isArray(part.material) ? part.material : [part.material];
-        materials.forEach(applyDither);
+        materials.forEach(material => {
+          if (asset.metalnessCap !== undefined && material.isMeshStandardMaterial) {
+            material.metalness = Math.min(material.metalness, asset.metalnessCap);
+          }
+          applyDither(material, asset.draco ? 2 / largest : 1, asset.surfaceGamma);
+        });
       }
     });
     const fit = new Group();
