@@ -338,6 +338,9 @@
         }, { capture: true });
 
         const syncResults = () => {
+          if (window.frameElement?.id === "frame-shop") {
+            window.frameElement.toggleAttribute("data-market-card", !!results.querySelector(".listing-carousel, .product-detail"));
+          }
           if (results.getAttribute("aria-busy") !== "true") {
             action.removeAttribute("data-reloading");
             const params = new URLSearchParams(location.search);
@@ -1033,12 +1036,7 @@
 
     @media (max-width: 680px) and (orientation: portrait) {
       .mp-embedded[data-app-home-screen] main:has(.listing-carousel, .product-detail) {
-        /* Keep a tight, uniform green bottom rim matching the left/right card gutter. */
-        padding-block-end: max(8px, calc(var(--app-safe-bottom, 0px) - var(--app-shop-viewport-gap, 0px) - 24px));
-      }
-
-      .mp-embedded[data-app-bottom-outside] main:has(.listing-carousel, .product-detail) {
-        padding-block-end: 8px;
+        padding-block-end: var(--market-gutter);
       }
     }
 
