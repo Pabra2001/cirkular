@@ -282,7 +282,8 @@ const openVideoById = new Map(REVIEWED_FILMS.filter(film => film.media).map(film
 function parseOpenRecords(docs, sourceKind, program) {
   return docs.flatMap(doc => {
     if (!/^[A-Za-z0-9._-]{2,100}$/.test(doc?.identifier || "") || !doc.title || BLOCK_TITLE_RE.test(doc.title)) return [];
-    if (!(Array.isArray(doc.collection) ? doc.collection : [doc.collection]).includes(sourceKind)) return [];
+    if (sourceKind !== "internet-archive" && !(Array.isArray(doc.collection) ? doc.collection : [doc.collection]).includes(sourceKind)) return [];
+    if (sourceKind === "internet-archive" && (Number(doc.downloads) < 300 || flatten(doc.description).length < 80)) return [];
     const license = openLicense(doc.licenseurl, sourceKind);
     if (!license) return [];
     const subjects = flatten(doc.subject);
@@ -437,6 +438,50 @@ export async function collectTvCatalog(additionalFilms = [], { deep = false } = 
   return films;
 }
 
+const ART_FILM_SUBJECTS = '"avant-garde" OR "experimental film" OR "video art" OR surrealism OR dada OR expressionism OR "abstract film" OR "essay film" OR "film poetry"';
+const IA_BASE = 'mediatype:movies AND format:"MPEG4" AND NOT collection:prelinger AND ' + PRELINGER_RIGHTS_QUERY;
+
+// Live, rights-gated discovery across the Internet Archive. Every candidate must pass the same blocklists,
+// editorial/theme gates and a real playback check as the saved catalog, so breadth never means slop.
+async function discoverLane(query, sourceKind, program, page, sort) {
+  const params = new URLSearchParams({ q: query, rows: "60", page: String(page), "sort[]": sort, output: "json" });
+  for (const field of ["identifier", "title", "subject", "description", "creator", "collection", "licenseurl", "downloads"]) params.append("fl[]", field);
+  return cachedResult("lane/" + encodeURIComponent([sourceKind, program, page, sort, query].join("|")), 900, async () => {
+    const data = await fetchJson("https://archive.org/advancedsearch.php?" + params, 3600);
+    return parseOpenRecords(data?.response?.docs || [], sourceKind, program);
+  });
+}
+
+async function liveDiscover(excludedIds) {
+  const rand = max => 1 + Math.floor(Math.random() * max);
+  const programs = shuffle(PRELINGER_PROGRAMS).slice(0, 3);
+  const lanes = [
+    ...programs.map(([program, clause]) => discoverLane(
+      ["mediatype:movies", "collection:prelinger", PRELINGER_RIGHTS_QUERY, clause].join(" AND "),
+      "prelinger", program, rand(6), "downloads desc")),
+    discoverLane(IA_BASE + " AND subject:(" + ART_FILM_SUBJECTS + ")", "internet-archive", "", rand(2), "downloads desc"),
+    discoverLane("mediatype:movies AND collection:(feature_films OR silent_films) AND NOT collection:prelinger AND " + PRELINGER_RIGHTS_QUERY + " AND avg_rating:[3.5 TO 5] AND num_reviews:[2 TO *]",
+      "internet-archive", "", rand(10), "downloads desc"),
+    discoverLane("mediatype:movies AND collection:open-film-trust AND " + PRELINGER_RIGHTS_QUERY, "open-film-trust", "INDEPENDENCE", rand(2), "downloads desc"),
+  ];
+  const seen = new Set();
+  const candidates = [];
+  for (const item of shuffle((await Promise.all(lanes)).flat())) {
+    const key = filmWorkKey(item, true);
+    const theme = themeFor(item) || item.program;
+    if (!theme || seen.has(key) || rejectedWorks.has(key) || excludedIds.has(item.id) || excludedIds.has(key)) continue;
+    seen.add(key);
+    const creator = normalizeWorkText(item.creator);
+    candidates.push({ ...item, theme, workKey: key, creatorKey: creator && !/^(unknown|unidentified|anonymous|n a|none)$/.test(creator) ? workKey(creator) : "" });
+  }
+  const verified = [];
+  for (let i = 0; i < Math.min(candidates.length, 12); i += 12) {
+    const batch = await Promise.all(candidates.slice(i, i + 12).map(item => resolveOpenFilm(item)));
+    verified.push(...batch.filter(Boolean));
+  }
+  return verified;
+}
+
 const SNAPSHOT_URL = "https://raw.githubusercontent.com/Pabra2001/cirkular/open-tv-data/films-v2.json";
 
 async function publishedTvCatalog(requestUrl) {
@@ -458,7 +503,7 @@ async function publishedTvCatalog(requestUrl) {
   return merged.length ? merged : seed;
 }
 
-export async function onRequestGet({ request }) {
+export async function onRequestGet({ request, waitUntil }) {
   const url = new URL(request.url);
 
   // 1. Fresh, deep, zero-junk avant-garde / cinema / video-art discovery
@@ -484,14 +529,20 @@ export async function onRequestGet({ request }) {
       }
     }
 
-    const catalog = await publishedTvCatalog(request.url);
+    const livePromise = liveDiscover(excludedIds).catch(() => []);
+    const live = await Promise.race([livePromise, new Promise(resolve => setTimeout(() => resolve([]), 4000))]);
+    // A slow first pull keeps verifying in the background so the next open finds it cached.
+    if (!live.length) waitUntil?.(livePromise);
+    const stored = await publishedTvCatalog(request.url);
+    const liveIds = new Set(live.map(film => film.id));
+    const catalog = [...live, ...stored.filter(film => !liveIds.has(film.id))];
     const groups = new Map();
     for (const film of shuffle(catalog)) {
       if (excludedIds.has(film.id) || excludedIds.has(film.workKey) || rejectedWorks.has(film.workKey)) continue;
       const fixed = openVideoById.get(film.id);
       const external = fixed ? { ...film, media: fixed.media, sourceUrl: fixed.sourceUrl, license: fixed.license } : collectionVideo(film);
       if (external?.media.endsWith(".webm") && url.searchParams.get("webm") === "0") continue;
-      if (!external && (!film.file || !openLicense(film.license, film.sourceKind) || !["prelinger", "open-film-trust"].includes(film.sourceKind))) continue;
+      if (!external && (!film.file || !openLicense(film.license, film.sourceKind) || !["prelinger", "open-film-trust", "internet-archive"].includes(film.sourceKind))) continue;
       const item = external || film;
       if (!groups.has(item.sourceKind)) groups.set(item.sourceKind, []);
       groups.get(item.sourceKind).push(item);

@@ -12,6 +12,7 @@ export const SOURCE_NAMES = {
   "sound-and-vision": "Netherlands Institute for Sound and Vision",
   "celluloid-remix": "Celluloid Remix",
   blender: "Blender Studio",
+  "internet-archive": "Internet Archive",
 };
 
 const OPEN_IMAGES_SOURCES = new Set(["eye", "media-art-institute", "sound-and-vision", "celluloid-remix"]);
