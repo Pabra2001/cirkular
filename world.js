@@ -1148,7 +1148,7 @@ if (spatialArchive) {
   async function enableMobileFloating() {
     if ((compactArchive || mobilePointer.matches) && !mobileFloating) {
       try {
-        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=polish-1');
+        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=polish-2');
         mobileFloating ??= createMobileArchiveFloating(mobileStage, reducedMotion, selectFloatingArtwork, (index, openFromFloating) => {
           if (catalogReady()) inspect(index, 0, openFromFloating);
         }, () => {});

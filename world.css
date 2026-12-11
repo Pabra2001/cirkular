@@ -1782,17 +1782,17 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
-  perspective: 750px;
-  will-change: transform;
+  will-change: transform, opacity;
 }
 .archive-mobile-floating-lane img {
   display: block;
   width: auto;
   height: auto;
-  max-width: min(55%, 440px);
-  max-height: 68%;
+  max-width: min(76%, 440px);
+  max-height: 72%;
   object-fit: contain;
   pointer-events: none;
+  will-change: transform;
 }
 .catalog .catalog-stage[data-mobile-floating] :is(.catalog-pagination, .desktop-reel-credit) {
   position: absolute;
