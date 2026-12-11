@@ -460,8 +460,6 @@ async function liveDiscover(excludedIds) {
       ["mediatype:movies", "collection:prelinger", PRELINGER_RIGHTS_QUERY, clause].join(" AND "),
       "prelinger", program, rand(6), "downloads desc")),
     discoverLane(IA_BASE + " AND subject:(" + ART_FILM_SUBJECTS + ")", "internet-archive", "", rand(2), "downloads desc"),
-    discoverLane("mediatype:movies AND collection:(feature_films OR silent_films) AND NOT collection:prelinger AND " + PRELINGER_RIGHTS_QUERY + " AND avg_rating:[3.5 TO 5] AND num_reviews:[2 TO *]",
-      "internet-archive", "", rand(10), "downloads desc"),
     discoverLane("mediatype:movies AND collection:open-film-trust AND " + PRELINGER_RIGHTS_QUERY, "open-film-trust", "INDEPENDENCE", rand(2), "downloads desc"),
   ];
   const seen = new Set();
