@@ -46,7 +46,7 @@ export function selectArchiveWorks(catalog, excluded, limit = 24) {
     const title = normalizeWorkText(work.title);
     const artist = normalizeWorkText(work.artist);
     if (!title || titles.has(title) || images.has(work.src) || keys.has(work.id) || keys.has(work.workKey)) return false;
-    if (balance && ((artist && (artists.get(artist) || 0) >= 2) || (sources.get(work.source) || 0) >= 12)) return false;
+    if (balance && ((artist && (artists.get(artist) || 0) >= 2) || (sources.get(work.source) || 0) >= 6)) return false;
     titles.add(title);
     images.add(work.src);
     keys.add(work.id);
@@ -72,10 +72,10 @@ export function selectArchiveWorks(catalog, excluded, limit = 24) {
     }
   }
 
-  // History can exhaust a source or a medium. Fill with unseen archive works.
+  // History can exhaust a source or a medium. Fill with unseen 2D archive works.
   for (const work of shuffle(catalog)) {
     if (result.length === limit) break;
-    if (work.medium === "sculpture") continue;
+    if (work.medium === "sculpture" || work.medium === "3d") continue;
     if (take(work, false)) result.push(work);
   }
   return result;
