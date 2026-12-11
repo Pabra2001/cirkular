@@ -12,15 +12,16 @@
   <title>CIRKULAR TV</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../media/wordmark.svg" as="image">
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
-  <link rel="stylesheet" href="../transitions.css?rev=canvas-12">
-  <script src="../cirkular-nav.js?rev=10"></script>
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-14">
+  <script src="../cirkular-nav.js?rev=12"></script>
   <style>
     @font-face {
       font-family: "Cirkular Inter";
       src: url("../assets/inter.woff2") format("woff2");
       font-weight: 100 900;
-      font-display: block;
+      font-display: swap;
     }
     :root {
       --bg: #050604;
@@ -30,7 +31,9 @@
       --tv-drawer-inset: var(--app-viewport-bottom-inset, max(env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px)));
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html.app-embedded :focus,
+    html.app-embedded :focus-visible { outline: none; }
     html, body {
       margin: 0;
       width: 100%;
@@ -724,6 +727,12 @@
     html.portfolio-embedded body {
       grid-template-rows: 36px minmax(0, 1fr);
     }
+    html.app-embedded.app-host-head body {
+      grid-template-rows: minmax(0, 1fr) !important;
+    }
+    html.app-embedded.app-host-head .top-bar {
+      display: none !important;
+    }
     html.app-embedded .top-bar,
     html.mac-widget .top-bar,
     html.portfolio-embedded .top-bar {
@@ -906,6 +915,7 @@
       if (isOverview) document.documentElement.classList.add("overview-embedded");
       if (embed.get("embed") === "app") {
         document.documentElement.classList.add("app-embedded");
+        if (embed.get("hosthead") === "1") document.documentElement.classList.add("app-host-head");
         document.documentElement.setAttribute("data-channel-intro", "closed");
       }
       if (embed.get("embed") === "app" && embed.get("standalone") === "1") {
@@ -1348,6 +1358,10 @@
       syncTvLoaderZoom();
       setMode(renderMode);
     });
+    if ("ResizeObserver" in window && stageEl) {
+      new ResizeObserver(() => syncSize()).observe(stageEl);
+    }
+    video.addEventListener("loadedmetadata", syncSize);
 
     function setMode(mode) {
       renderMode = mode;
@@ -1785,7 +1799,15 @@
       tuneChannel(chosen, false, firstLineup || !isRefresh || replayIntro);
     }
 
-    window.cirkularRefreshTv = ({ replayIntro = false } = {}) => {
+    window.cirkularRefreshTv = ({ replayIntro = false, keepChannel = false } = {}) => {
+      if (keepChannel && CHANNELS.length > 0) {
+        if (replayIntro && canIntroduceChannels) {
+          appSplashFinished = true;
+          introducedChannels = false;
+          requestAnimationFrame(() => window.cirkularIntroduceChannels?.());
+        }
+        return Promise.resolve();
+      }
       if (replayIntro && canIntroduceChannels) {
         appSplashFinished = true;
         replayChannelIntroOnRefresh = true;
@@ -2305,10 +2327,15 @@
         .join(":");
     }
 
+    let lastTimecodeText = "";
     function drawTvFrame() {
-      syncSize();
+      if (!pictureWidth || !pictureHeight) syncSize();
       if (video.readyState >= 2) {
-        timecodeEl.textContent = fmt(video.currentTime);
+        const tc = fmt(video.currentTime);
+        if (tc !== lastTimecodeText) {
+          lastTimecodeText = tc;
+          timecodeEl.textContent = tc;
+        }
         updateSubtitles(video.currentTime);
         const canReveal = video.videoWidth > 0 && !video.paused && !video.seeking;
         if (gl && renderMode !== "raw") {

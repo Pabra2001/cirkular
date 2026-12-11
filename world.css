@@ -8,7 +8,8 @@ a{color:inherit;text-decoration:none}
 a:hover,button:hover{text-decoration:underline}
 button{font:inherit;color:inherit;border:0;padding:0;background:none;cursor:pointer}
 [hidden]{display:none!important}
-:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:focus,:focus-visible{outline:none}
 .scene{min-height:100svh}
 /* Desktop 50 uses the same three layout rows at every viewport width. */
 .opening{
@@ -1069,6 +1070,12 @@ html.app-embedded .catalog {
   height: 100dvh !important;
   min-height: 0 !important;
 }
+html.app-embedded.app-host-head .catalog {
+  grid-template-rows: minmax(0, 1fr) !important;
+}
+html.app-embedded.app-host-head .catalog-head {
+  display: none !important;
+}
 html.app-embedded .catalog-head {
   height: 36px !important;
   padding: 0 16px !important;
@@ -1747,7 +1754,8 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
 }
 
 .catalog .catalog-stage[data-mobile-floating] {
-  --floating-footer: calc(87px + env(safe-area-inset-bottom));
+  --floating-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-viewport-bottom-inset, var(--app-safe-bottom, 0px)));
+  --floating-footer: calc(82px + var(--floating-safe-bottom));
   position: relative;
   width: 100vw !important;
   height: 100%;
@@ -1764,7 +1772,9 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
   overflow: hidden;
   touch-action: pan-y;
   user-select: none;
-  outline-offset: -3px;
+  outline: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 .archive-mobile-floating-lane {
   position: absolute;
@@ -1790,8 +1800,9 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
   transform: translateX(-50%);
 }
 .catalog .catalog-stage[data-mobile-floating] .catalog-pagination {
-  bottom: calc(var(--floating-footer) - 34px);
-  height: 24px;
+  bottom: calc(44px + var(--floating-safe-bottom)) !important;
+  height: 24px !important;
+  z-index: 6;
 }
 .catalog-stage[data-mobile-floating] .ck-dot[data-slot="-2"],
 .catalog-stage[data-mobile-floating] .ck-dot[data-slot="2"] { translate: 0 -3px; }
@@ -1799,8 +1810,9 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
 .catalog-stage[data-mobile-floating] .ck-dot[data-slot="1"] { translate: 0 -1px; }
 .catalog .catalog-stage[data-mobile-floating] .desktop-reel-credit {
   top: auto !important;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  width: min(75vw, 290px);
+  bottom: calc(14px + var(--floating-safe-bottom)) !important;
+  width: min(86vw, 340px);
+  z-index: 5;
 }
 
 html .art-dialog[data-mobile-opening][open] {
@@ -1914,7 +1926,8 @@ html.app-embedded .catalog .catalog-stage[data-desktop-reel] > .catalog-strip {
   touch-action: none;
 }
 html.app-embedded .catalog-stage[data-mobile-floating] {
-  --floating-footer: calc(73px + var(--app-viewport-bottom-inset, 0px));
+  --floating-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-viewport-bottom-inset, var(--app-safe-bottom, 0px)));
+  --floating-footer: calc(82px + var(--floating-safe-bottom));
 }
 @media (max-width: 280px), (max-height: 360px) {
   html.mac-widget .catalog-stage[data-mobile-floating] {

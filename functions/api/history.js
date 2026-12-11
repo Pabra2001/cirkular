@@ -29,10 +29,13 @@ function shuffle(items) {
 }
 
 export function selectArchiveWorks(catalog, excluded, limit = 24) {
-  const mediums = shuffle(["painting", "visual", "photo", "sculpture"]);
-  const quotas = { painting: 7, visual: 9, photo: 6, sculpture: 2 };
+  const mediums = shuffle(["painting", "visual", "photo"]);
+  const quotas = { painting: 8, visual: 10, photo: 6 };
   const buckets = Object.fromEntries(mediums.map(medium => [medium, []]));
-  for (const work of shuffle(catalog)) buckets[work.medium]?.push(work);
+  for (const work of shuffle(catalog)) {
+    if (work.medium === "sculpture" || work.medium === "3d") continue;
+    buckets[work.medium]?.push(work);
+  }
 
   const titles = new Set();
   const images = new Set();
@@ -112,20 +115,9 @@ export async function onRequestGet({ request }) {
 
   const excluded = new Set((searchParams.get("exclude") || "").split(",")
     .map(id => id.trim()).filter(Boolean).slice(-650));
-  const wantsModels = searchParams.get("models") === "1";
-  const metModel = wantsModels ? selectMetModel(excluded) : null;
-  const [catalog, libraryModel, libraryArt] = await Promise.all([
-    archiveCatalog(),
-    wantsModels ? curatedLibraryModel(excluded) : null,
-    wantsModels ? curatedLibraryArt(excluded) : null,
-  ]);
-  const metPhoto = metModel?.id.replace("met3d:", "met:");
-  const items = selectArchiveWorks(catalog, metPhoto ? new Set([...excluded, metPhoto]) : excluded);
-  const [buddha, boot, radio] = archiveModels.map(model => model.id);
-  const models = wantsModels
-    ? [metModel, boot, libraryArt, buddha, libraryModel || radio].filter(Boolean)
-    : [buddha, boot, radio];
-  return Response.json({ items, models }, {
+  const catalog = await archiveCatalog();
+  const items = selectArchiveWorks(catalog, excluded);
+  return Response.json({ items, models: [] }, {
     headers: { "access-control-allow-origin": "*", "cache-control": "no-store" },
   });
 }

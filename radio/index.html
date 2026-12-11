@@ -7,15 +7,16 @@
   <title>CIRKULAR.radio</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../media/wordmark.svg" as="image">
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
-  <link rel="stylesheet" href="../transitions.css?rev=canvas-12">
-  <script src="../cirkular-nav.js?rev=10"></script>
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-14">
+  <script src="../cirkular-nav.js?rev=12"></script>
   <style>
     @font-face {
       font-family: "Cirkular Inter";
       src: url("../assets/inter.woff2") format("woff2");
       font-weight: 100 900;
-      font-display: block;
+      font-display: swap;
     }
 
     :root {
@@ -23,7 +24,10 @@
       --lime: var(--cirkular-green);
     }
 
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html.app-embedded :focus,
+    html.app-embedded :focus-visible { outline: none; }
+    html.app-embedded.app-host-head .top-bar { display: none !important; }
 
     html, body {
       position: fixed;
@@ -521,7 +525,10 @@
       const isShell = embed.get("shell") === "1";
       let embedded = !isOverview && !isShell && embed.has("embed");
       if (isOverview) document.documentElement.classList.add("overview-embedded");
-      if (embed.get("embed") === "app") document.documentElement.classList.add("app-embedded");
+      if (embed.get("embed") === "app") {
+        document.documentElement.classList.add("app-embedded");
+        if (embed.get("hosthead") === "1") document.documentElement.classList.add("app-host-head");
+      }
       if (window.webkit?.messageHandlers?.haptic) document.documentElement.classList.add("mac-widget");
       try {
         if (!isOverview && !isShell && window.self !== window.top) {
@@ -1208,11 +1215,13 @@
 
       const mobileAppAudio = appEmbedded && matchMedia("(pointer: coarse)").matches;
       let pausedByUser = false;
+      let radioVisualActive = !appEmbedded;
       if (appEmbedded) {
         window.cirkularIsRadioPlaying = () => Boolean(isPlaying || pendingStart);
         window.cirkularRetune = tuneNextVisit;
         window.cirkularSetActive = (active, retune = false, visualActive = active) => {
           muted = !active;
+          radioVisualActive = Boolean(visualActive);
           syncEngineActive(visualActive);
           if (active && retune) {
             tuneNextVisit();
@@ -1266,6 +1275,8 @@
       }
 
       let stationArrival;
+      let lastStationShowSig = "";
+      let lastMediaSessionSig = "";
 
       function updateStationHud() {
         const info = stationMeta.get(station || stations[0]) || STATION_LIST[0];
@@ -1284,7 +1295,6 @@
           stationLabelEl.href = info.url || "https://www.nts.live/";
         }
         if (stationShowEl) {
-          stationShowEl.textContent = "";
           let links = info.tags;
           if (info.nowPlaying) {
             links = [{
@@ -1299,37 +1309,49 @@
               title: `Explore ${info.name}`
             }];
           }
-          links.forEach((link, index) => {
-            if (index > 0) {
-              const separator = document.createElement("span");
-              separator.className = "station-sep";
-              separator.textContent = "·";
-              separator.setAttribute("aria-hidden", "true");
-              stationShowEl.appendChild(separator);
-            }
-            const anchor = document.createElement("a");
-            anchor.className = "station-tag";
-            anchor.href = link.url;
-            anchor.target = "_blank";
-            anchor.rel = "noopener noreferrer";
-            anchor.textContent = link.label;
-            anchor.title = link.title || `Read about ${link.label} on Wikipedia`;
-            stationShowEl.appendChild(anchor);
-          });
+          const showSig = links.map((l) => `${l.label}|${l.url}`).join("||");
+          if (showSig !== lastStationShowSig) {
+            lastStationShowSig = showSig;
+            stationShowEl.textContent = "";
+            links.forEach((link, index) => {
+              if (index > 0) {
+                const separator = document.createElement("span");
+                separator.className = "station-sep";
+                separator.textContent = "·";
+                separator.setAttribute("aria-hidden", "true");
+                stationShowEl.appendChild(separator);
+              }
+              const anchor = document.createElement("a");
+              anchor.className = "station-tag";
+              anchor.href = link.url;
+              anchor.target = "_blank";
+              anchor.rel = "noopener noreferrer";
+              anchor.textContent = link.label;
+              anchor.title = link.title || `Read about ${link.label} on Wikipedia`;
+              stationShowEl.appendChild(anchor);
+            });
+          }
         }
         if (navigator.mediaSession && window.MediaMetadata) {
-          try {
-            navigator.mediaSession.metadata = new MediaMetadata({
-              title: info.nowPlaying || info.name,
-              artist: `${info.name} · ${info.city}`,
-              album: "CIRKULAR.radio",
-              artwork: [{ src: new URL("/app/icon-512.png", location.origin).href, sizes: "512x512", type: "image/png" }]
-            });
-          } catch {}
+          const msTitle = info.nowPlaying || info.name;
+          const msArtist = `${info.name} · ${info.city}`;
+          const msSig = `${msTitle}||${msArtist}`;
+          if (msSig !== lastMediaSessionSig) {
+            lastMediaSessionSig = msSig;
+            try {
+              navigator.mediaSession.metadata = new MediaMetadata({
+                title: msTitle,
+                artist: msArtist,
+                album: "CIRKULAR.radio",
+                artwork: [{ src: new URL("/app/icon-512.png", location.origin).href, sizes: "512x512", type: "image/png" }]
+              });
+            } catch {}
+          }
         }
       }
 
-      async function refreshStationMetadata() {
+      async function refreshStationMetadata(force = false) {
+        if (!force && (document.hidden || (!radioVisualActive && !isPlaying))) return;
         try {
           const res = await fetch("/api/radio?meta=1", { cache: "no-store" });
           if (!res.ok) return;
@@ -1934,8 +1956,8 @@
       const initialStation = portfolioEmbedded ? new URLSearchParams(location.search).get("station") : "";
       station = selectStation(0, initialStation);
       updateStationHud();
-      refreshStationMetadata();
-      setInterval(refreshStationMetadata, 60000);
+      refreshStationMetadata(true);
+      setInterval(() => refreshStationMetadata(false), 60000);
 
       // Ensure iOS/mobile tap gestures always unlock AudioContext & start playback reliably
       function onUserGestureUnlock() {

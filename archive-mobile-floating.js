@@ -13,54 +13,63 @@ function orbitTransform([x, y, z, yaw, pitch, roll]) {
 const orbitFrames = orbitSamples.map(sample => ({ transform: orbitTransform(sample) }));
 
 function expandFloatingArtwork(source, dialog, artwork, onFold) {
-  const orbit = source?.getAnimations()[0];
-  if (!orbit || orbit.currentTime === null || !source.naturalWidth || source.src !== artwork.src) return null;
+  if (!source || !source.naturalWidth) return null;
+  const orbit = source.getAnimations()[0];
+  const hasOrbit = Boolean(orbit && orbit.currentTime !== null);
 
   const lane = source.parentElement;
+  if (!lane) return null;
   const { left, top, width, height } = lane.getBoundingClientRect();
-  const perspective = getComputedStyle(lane).perspective;
+  const perspective = getComputedStyle(lane).perspective || '750px';
   const sourceStyle = getComputedStyle(source);
-  const sourceWidth = parseFloat(sourceStyle.width);
-  const sourceHeight = parseFloat(sourceStyle.height);
+  const sourceWidth = parseFloat(sourceStyle.width) || source.getBoundingClientRect().width;
+  const sourceHeight = parseFloat(sourceStyle.height) || source.getBoundingClientRect().height;
   const target = artwork.getBoundingClientRect();
-  if (!target.width || !target.height) return null;
+  if (!target.width || !target.height || !sourceWidth || !sourceHeight) return null;
   const dx = left + width / 2 - (target.left + target.width / 2);
   const dy = top + height / 2 - (target.top + target.height / 2);
   const targetScale = Math.min(target.width / source.naturalWidth, target.height / source.naturalHeight);
   const sx = sourceWidth / (source.naturalWidth * targetScale);
   const sy = sourceHeight / (source.naturalHeight * targetScale);
 
-  const duration = 340;
-  const startPhase = Number(orbit.currentTime);
+  const duration = onFold ? 340 : 380;
+  const startPhase = hasOrbit ? Number(orbit.currentTime) : 0;
   function poseAt(t, time) {
-    const glide = t * t * (3 - 2 * t);
+    const glide = 1 - Math.pow(1 - t, 3);
     const remaining = 1 - glide;
-    const phase = time % orbitDuration / orbitDuration * 32;
-    const a = Math.floor(phase);
-    const b = a + 1;
-    const sample = orbitSamples[a].map((value, axis) =>
-      (value + (orbitSamples[b][axis] - value) * (phase - a)) * remaining);
+    let orbitStr = '';
+    if (hasOrbit) {
+      const phase = (((time % orbitDuration) + orbitDuration) % orbitDuration) / orbitDuration * 32;
+      const a = Math.floor(phase);
+      const b = Math.min(32, a + 1);
+      const sample = orbitSamples[a].map((value, axis) =>
+        (value + (orbitSamples[b][axis] - value) * (phase - a)) * remaining);
+      orbitStr = orbitTransform(sample);
+    }
     return {
-      transform: `translate(${dx * remaining}px, ${dy * remaining}px) perspective(${perspective})
-        ${orbitTransform(sample)} scale(${1 + (sx - 1) * remaining}, ${1 + (sy - 1) * remaining})`,
+      transform: `translate3d(${(dx * remaining).toFixed(2)}px, ${(dy * remaining).toFixed(2)}px, 0) perspective(${perspective}) ${orbitStr} scale(${(1 + (sx - 1) * remaining).toFixed(4)}, ${(1 + (sy - 1) * remaining).toFixed(4)})`,
     };
   }
-  const frames = Array.from({ length: 21 }, (_, index) => {
-    const t = index / 20;
+  const frames = Array.from({ length: 25 }, (_, index) => {
+    const t = index / 24;
     return poseAt(t, startPhase + (onFold ? 1 - t : t) * duration);
   });
 
   dialog.style.setProperty('--mobile-opening-duration', `${duration}ms`);
-  dialog.dataset.mobileOpening = onFold ? 'closing' : '';
+  dialog.dataset.mobileOpening = onFold ? 'closing' : 'active';
   const visibility = source.style.visibility;
-  let animation = artwork.animate(frames, { duration, fill: 'both', direction: onFold ? 'reverse' : 'normal' });
+  let animation = artwork.animate(frames, {
+    duration,
+    easing: 'linear',
+    fill: 'both',
+    direction: onFold ? 'reverse' : 'normal',
+  });
   let cancelled = false;
   source.style.visibility = 'hidden';
 
   function cancel() {
     if (cancelled) return;
     cancelled = true;
-    window.removeEventListener('resize', complete);
     animation.cancel();
     source.style.visibility = visibility;
     delete dialog.dataset.mobileOpening;
@@ -75,18 +84,21 @@ function expandFloatingArtwork(source, dialog, artwork, onFold) {
 
   function reverse(done) {
     if (cancelled) return false;
-    const elapsed = Math.max(85, Math.min(duration, animation.currentTime ?? 0));
+    const elapsed = Math.max(120, Math.min(duration, Number(animation.currentTime) || duration));
     const from = getComputedStyle(artwork).transform;
-    const to = poseAt(0, Number(orbit.currentTime) + elapsed);
+    const to = poseAt(0, (hasOrbit ? Number(orbit.currentTime) : 0) + elapsed);
     animation.cancel();
     onFold = done;
     dialog.dataset.mobileOpening = 'closing';
     dialog.style.setProperty('--mobile-opening-duration', `${elapsed}ms`);
-    animation = artwork.animate([{transform: from}, to], { duration: elapsed, fill: 'both' });
+    animation = artwork.animate([{ transform: from }, to], {
+      duration: elapsed,
+      easing: 'cubic-bezier(.22, 1, .36, 1)',
+      fill: 'both',
+    });
     animation.finished.then(complete, () => {});
     return true;
   }
-  window.addEventListener('resize', complete, { once: true });
   animation.finished.then(complete, () => {});
   return { cancel, reverse };
 }

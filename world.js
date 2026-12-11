@@ -207,7 +207,7 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
       const seen = new Set(readSeenIds());
       const encoded = [...seen].reverse().map(encodeURIComponent).join('%2C');
       const exclude = encoded.length > 12000 ? encoded.slice(0, encoded.lastIndexOf('%2C', 12000)) : encoded;
-      const modelFlag = spatialArchive ? '&models=1' : '';
+      const modelFlag = '';
       const query = `/api/history?exclude=${exclude}&t=${Date.now()}${modelFlag}`;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), reqTimeout);
@@ -217,15 +217,12 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
         const data = await res.json();
         if (gen !== archiveLoadGen) return;
         if (!Array.isArray(data?.items)) continue;
-        if (spatialArchive && Array.isArray(data.models)) {
-          fetchedModels = data.models.map(item =>
-            typeof item === 'string' ? archiveModels.find(model => model.id === item) : item
-          ).filter(Boolean).slice(0, ARCHIVE_MODEL_LIMIT);
-        }
+        fetchedModels = [];
         const batchSrcs = new Set();
         const batchTitles = new Set();
         const latestSeen = new Set(readSeenIds());
         for (const item of data.items) {
+          if (item?.medium === '3d' || item?.medium === 'sculpture') continue;
           const title = item?.title?.trim().toLowerCase();
           if (!item?.src || !item.id || !title || latestSeen.has(item.id) || latestSeen.has(item.workKey)
             || batchSrcs.has(item.src) || batchTitles.has(title)) continue;
@@ -1151,10 +1148,10 @@ if (spatialArchive) {
   async function enableMobileFloating() {
     if ((compactArchive || mobilePointer.matches) && !mobileFloating) {
       try {
-        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=unified-archive');
+        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=polish-1');
         mobileFloating ??= createMobileArchiveFloating(mobileStage, reducedMotion, selectFloatingArtwork, (index, openFromFloating) => {
           if (catalogReady()) inspect(index, 0, openFromFloating);
-        }, showMobileModel);
+        }, () => {});
         mobileFloating.setActive(archiveIsActive());
       } catch {
         return;
@@ -1225,9 +1222,17 @@ function syncArchiveActivity() {
 }
 document.addEventListener('visibilitychange', syncArchiveActivity);
 window.addEventListener('message', event => {
-  if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'ck-shell-state') return;
-  archivePaneVisible = event.data.visible === true;
-  syncArchiveActivity();
+  if (event.origin !== location.origin || event.source !== window.parent) return;
+  if (event.data?.type === 'ck-shell-state') {
+    archivePaneVisible = event.data.visible === true;
+    syncArchiveActivity();
+  } else if (event.data?.type === 'ck-pane-enter' && !reducedMotion.matches) {
+    const target = usesMobileFloating() ? mobileStage : strip;
+    target?.animate?.([
+      { opacity: 0.72, transform: 'translate3d(0, 10px, 0) scale(0.975)' },
+      { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+    ], { duration: 340, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  }
 });
 
 function nearestCatalogIndex() {
@@ -1429,8 +1434,8 @@ let fsDotPill = null;
   );
   const style = document.createElement('style');
   style.textContent = [
-    '.fs-dots{height:20px!important;margin:0!important;pointer-events:auto;}',
-    '.art-dialog .art-caption{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 20px max(14px, calc(12px + max(env(safe-area-inset-bottom,0px), var(--app-safe-bottom,0px))))!important;text-align:center;max-width:92vw;margin-inline:auto;z-index:5;}',
+    '.fs-dots{height:24px!important;margin:0!important;flex-shrink:0;pointer-events:auto;}',
+    '.art-dialog .art-caption{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 20px max(16px, calc(12px + max(env(safe-area-inset-bottom,0px), var(--app-safe-bottom,0px))))!important;text-align:center;max-width:92vw;margin-inline:auto;z-index:5;}',
     '.art-caption span[data-clickable="true"]{display:inline-block;max-width:100%;padding:2px 4px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px/1.2 "Cirkular Inter",Inter,Arial,sans-serif;letter-spacing:.01em;text-decoration:none!important;opacity:.94;transition:opacity .15s ease;}',
     '.art-caption span[data-clickable="true"]:hover,.art-caption span[data-clickable="true"]:focus-visible,.art-caption span[data-clickable="true"]:active{opacity:1;text-decoration:underline!important;text-underline-offset:4px!important;text-decoration-thickness:1px!important;}',
     '.art-dialog .art-controls button,.art-dialog .art-controls a,.art-dialog .art-caption span{border:0!important;min-height:0!important;height:auto!important;line-height:1.15!important;border-radius:0!important;}',
@@ -1574,7 +1579,8 @@ dialog.addEventListener('touchend', (e) => {
   if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.1) {
     lastTouchSwipe = performance.now();
     const len = collections[collection].length;
-    inspect((viewerReturnIndex + (dx < 0 ? 1 : -1) + len) % len);
+    const dir = dx < 0 ? 1 : -1;
+    inspect((viewerReturnIndex + dir + len) % len, dir);
   }
   void fsSwiping;
 }, {passive: true});

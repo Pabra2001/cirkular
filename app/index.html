@@ -5,11 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#000000">
   <style>
+    :root { color-scheme: dark; }
     html { background: #000; }
-    @media (display-mode: standalone) {
-      :root { color-scheme: dark; }
-    }
+    html.is-launching, html.is-launching body { background: #000 !important; }
   </style>
+  <script>
+    if (new URLSearchParams(location.search).get("embed") !== "overview") {
+      document.documentElement.classList.add("is-launching");
+    }
+  </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CIRKULAR">
@@ -33,16 +37,17 @@
   <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
     <title>CIRKULAR.app</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
-  <link rel="stylesheet" href="../transitions.css?rev=canvas-12">
-  <script src="../cirkular-nav.js?rev=11"></script>
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-14">
+  <script src="../cirkular-nav.js?rev=12"></script>
   <style>
     @font-face {
       font-family: "Cirkular Inter";
       src: url("../assets/inter.woff2") format("woff2");
       font-weight: 100 900;
-      font-display: block;
+      font-display: swap;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    button:focus, button:focus-visible, a:focus, a:focus-visible { outline: none; }
     :root { --shop-photo-edge: #2e410c; }
     html, body {
       position: fixed;
@@ -253,14 +258,17 @@
     }
     .widget-shell.is-video-fs .app-bar,
     .widget-shell:is(.is-archive-fs, .is-shop-photo-fs) .app-bar { display: none; }
-    .widget-shell:is(.is-archive-fs, .is-shop-photo-fs) {
+    .widget-shell:is(.is-archive-fs, .is-shop-photo-fs, .is-video-fs) {
       border-radius: 0;
       grid-template-rows: minmax(0, 1fr);
     }
+    .widget-shell:is(.is-archive-fs, .is-video-fs, .is-fs) .pane-head { display: none; }
+    .widget-shell:is(.is-archive-fs, .is-video-fs, .is-fs) .pane-slot { grid-template-rows: minmax(0, 1fr); }
     .widget-shell:has(.track.is-archive) { transition: none; }
     .widget-shell.is-shop-photo-fs {
       height: max(100dvh, var(--app-photo-viewport-height, 0px));
     }
+    .widget-shell.is-shop-photo-fs .pane-slot-shop,
     .widget-shell.is-shop-photo-fs #frame-shop { border-radius: 0; }
     .safe-area-probe {
       position: fixed;
@@ -284,37 +292,109 @@
       overflow: hidden;
     }
     .mode-shop { display: none; }
-    #frame-shop { display: none; }
+    .pane-slot-shop { display: none; }
     .track {
       display: flex;
       width: 100%;
       height: 100%;
-      transition: transform var(--ck-motion-slide) var(--ck-motion-ease);
+      will-change: transform;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      transition: transform 380ms cubic-bezier(.22, 1, .36, 1);
     }
     .track.is-direct-sliding { transition: none; }
-    .track.is-archive { transform: translateX(-100%); }
-    .track.is-radio { transform: translateX(-200%); }
-    .track.is-wire { transform: translateX(-300%); }
-    .track.is-now { transform: translateX(-400%); }
+    .track.is-archive { transform: translate3d(-100%, 0, 0); }
+    .track.is-radio { transform: translate3d(-200%, 0, 0); }
+    .track.is-wire { transform: translate3d(-300%, 0, 0); }
+    .track.is-now { transform: translate3d(-400%, 0, 0); }
     @media (pointer: coarse) {
       .app-bar { padding: 0 16px; }
       .mode-pills { width: 100%; justify-content: space-between; gap: 0; }
       .mode-btn { width: 38px; height: 22px; }
       .mode-btn svg { width: 16px; height: 16px; }
       .mode-shop { display: grid; }
-      #frame-shop { display: block; border-radius: 18px 18px 0 0; background: var(--cirkular-green); }
-      .track.is-shop { transform: translateX(-300%); }
-      .track.is-wire { transform: translateX(-400%); }
-      .track.is-now { transform: translateX(-500%); }
+      .pane-slot-shop { display: grid; border-radius: 18px 18px 0 0; overflow: hidden; background: var(--cirkular-green); }
+      #frame-shop { background: var(--cirkular-green); }
+      .track.is-shop { transform: translate3d(-300%, 0, 0); }
+      .track.is-wire { transform: translate3d(-400%, 0, 0); }
+      .track.is-now { transform: translate3d(-500%, 0, 0); }
       .widget-shell:has(.track.is-shop) .app-bar { border-bottom-color: transparent; }
     }
-    #frame-tv[data-loading], #frame-archive[data-loading] { visibility: hidden; }
-    .pane {
+    .pane-slot {
       flex: 0 0 100%;
+      width: 100%;
       min-width: 0;
       height: 100%;
-      border: 0;
+      display: grid;
+      grid-template-rows: 36px minmax(0, 1fr);
       background: #060705;
+      overflow: hidden;
+      position: relative;
+    }
+    .pane-slot-shop {
+      grid-template-rows: minmax(0, 1fr);
+      background: var(--cirkular-green);
+    }
+    .pane-head {
+      height: 36px;
+      padding: 0 16px;
+      background: #050604;
+      border-bottom: 1px solid rgb(var(--cirkular-green-rgb) / .24);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      -webkit-user-select: none;
+      z-index: 2;
+    }
+    .pane-brand {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0;
+      color: var(--cirkular-green);
+      line-height: 1;
+    }
+    .pane-wordmark {
+      height: 12px;
+      width: auto;
+      display: block;
+      fill: currentColor;
+      transform: translateY(1px);
+    }
+    .pane-suffix {
+      font: 700 11px/1 "Cirkular Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      letter-spacing: -.01em;
+      color: var(--cirkular-green);
+    }
+    .pane-dot {
+      display: inline-block;
+      width: 4.5px;
+      height: 4.5px;
+      margin-left: 3px;
+      border-radius: 50%;
+      background: var(--cirkular-green);
+      box-shadow: 0 0 8px rgb(var(--cirkular-green-rgb) / .8);
+      transform: translateY(-7px);
+      animation: pane-live-pulse 2.2s ease-in-out infinite;
+    }
+    @keyframes pane-live-pulse {
+      0%, 100% { opacity: 1; transform: translateY(-7px) scale(1); }
+      50% { opacity: .42; transform: translateY(-7px) scale(.86); }
+    }
+    .pane {
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      border: 0;
+      display: block;
+      background: #060705;
+      opacity: 1;
+      transition: opacity 200ms cubic-bezier(.22, 1, .36, 1);
+    }
+    .pane[data-loading] {
+      opacity: 0;
+      transition: none;
     }
 
     .caption {
@@ -457,8 +537,10 @@
       }
       html:has(.track:is(.is-archive, .is-wire, .is-now)),
       body:has(.track:is(.is-archive, .is-wire, .is-now)) { background: #000; }
-      /* The installed iPhone app also uses the page background behind the home indicator. */
-      :is(html, body):has(.track.is-shop) { background: var(--cirkular-green); }
+      /* The installed iPhone app also uses the page background behind the home indicator.
+         Apply lime only after the slide settles into Marketplace so outgoing dark panes
+         (like Radio) never show a premature green chunk along the bottom edge mid-slide. */
+      :is(html, body).is-shop-settled { background: var(--cirkular-green); }
       :is(html, body):has(.widget-shell.is-shop-photo-fs) { background: var(--shop-photo-edge); }
       body { padding: 0; gap: 0; grid-template-rows: 1fr; }
       .page-top, .caption { display: none; }
@@ -477,6 +559,9 @@
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="ck-wordmark" viewBox="0 0 1283 110">
+      <path d="M176.65 63.57Q175.92 78.94 166.45 89.29Q156.99 99.65 138.59 104.82Q120.18 110 92.1 110Q70.66 110 53.66 107.49Q36.66 104.99 24.69 98.92Q12.71 92.85 6.36 82.34Q0 71.82 0 55.81Q0 39.79 6.36 29.04Q12.71 18.28 24.69 11.89Q36.66 5.5 53.66 2.75Q70.66 0 92.1 0Q120.18 0 138.66 5.58Q157.14 11.16 166.6 22Q176.06 32.84 176.8 48.37H138.37Q136.59 43.19 131.86 39.23Q127.13 35.26 117.67 33Q108.21 30.74 92.1 30.74Q73.17 30.74 61.35 33.24Q49.52 35.75 44.05 41.25Q38.58 46.75 38.58 55.81Q38.58 64.06 44.05 69.24Q49.52 74.41 61.35 76.84Q73.17 79.26 92.1 79.26Q108.21 79.26 117.6 77.16Q126.98 75.06 131.71 71.42Q136.45 67.78 138.22 63.57ZM198.24 3.24H235.19V106.76H198.24ZM258.11 106.76V3.24H372.38Q385.83 3.24 396.55 6.55Q407.27 9.87 413.55 17.63Q419.83 25.4 419.83 38.82Q419.83 47.72 416.88 53.54Q413.92 59.37 408.74 62.6Q403.57 65.84 396.92 67.29Q390.27 68.75 383.02 69.07L372.23 66.81Q389.82 66.97 399.36 68.43Q408.89 69.88 412.66 73.68Q416.43 77.49 416.43 84.6V106.76H379.47V89.46Q379.47 84.6 377.77 82.1Q376.07 79.59 370.38 78.62Q364.69 77.65 352.87 77.65H295.06V106.76ZM295.06 50.63H372.38Q376.81 50.63 379.84 49.01Q382.87 47.4 382.87 42.87Q382.87 38.66 379.84 37.12Q376.81 35.59 372.38 35.59H295.06ZM519.02 55.81V46.75L604.32 106.76H549.33L476.89 51.76L543.71 3.24H596.34ZM440.23 3.24H477.19V106.76H440.23ZM752.74 47.72V3.24H789.7V55Q789.7 68.75 785.04 78.38Q780.38 88 772.11 94.23Q763.83 100.46 753.04 103.85Q742.24 107.25 729.9 108.62Q717.56 110 704.84 110Q691.39 110 678.83 108.62Q666.26 107.25 655.54 103.85Q644.83 100.46 636.84 94.23Q628.86 88 624.35 78.38Q619.84 68.75 619.84 55V3.24H656.8V47.72Q656.8 60.66 662.57 67.46Q668.33 74.25 679.05 76.76Q689.77 79.26 704.84 79.26Q719.48 79.26 730.27 76.76Q741.06 74.25 746.9 67.46Q752.74 60.66 752.74 47.72ZM847.35 3.24V76.03H933.53V106.76H810.39V3.24ZM974.04 91.07V66.81H1075.15V91.07ZM940.93 106.76 1004.34 3.24H1045.44L1109.45 106.76H1068.8L1013.95 14.07H1035.98L981.58 106.76ZM1121.28 106.76V3.24H1235.55Q1249 3.24 1259.72 6.55Q1270.43 9.87 1276.72 17.63Q1283 25.4 1283 38.82Q1283 47.72 1280.04 53.54Q1277.09 59.37 1271.91 62.6Q1266.74 65.84 1260.09 67.29Q1253.43 68.75 1246.19 69.07L1235.4 66.81Q1252.99 66.97 1262.53 68.43Q1272.06 69.88 1275.83 73.68Q1279.6 77.49 1279.6 84.6V106.76H1242.64V89.46Q1242.64 84.6 1240.94 82.1Q1239.24 79.59 1233.55 78.62Q1227.86 77.65 1216.03 77.65H1158.23V106.76ZM1158.23 50.63H1235.55Q1239.98 50.63 1243.01 49.01Q1246.04 47.4 1246.04 42.87Q1246.04 38.66 1243.01 37.12Q1239.98 35.59 1235.55 35.59H1158.23Z"/>
+    </symbol>
     <filter id="launch-vivid-lime" x="-100%" y="-200%" width="300%" height="500%" color-interpolation-filters="sRGB">
       <!-- Lift the brighter blurred pixels toward solid lime and preserve the faint halo. -->
       <feComponentTransfer>
@@ -528,8 +613,8 @@
       const finish = () => {
         if (!window.__ckAppIntroActive) return;
         window.__ckAppIntroActive = false;
-        el.style.visibility = "hidden";
-        el.style.opacity = "0";
+        document.documentElement.classList.remove("is-launching");
+        el.remove();
         window.dispatchEvent(new Event("ck-app-intro-done"));
       };
       const start = () => {
@@ -593,12 +678,29 @@
 
       <div class="deck">
         <div class="track" id="track">
-          <iframe class="pane" id="frame-tv" data-loading src="about:blank" data-src="/tv/?embed=app&rev=resume-film" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
-          <iframe class="pane" id="frame-archive" data-loading src="about:blank" title="CIRKULAR Archive"></iframe>
-          <iframe class="pane" id="frame-radio" src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
-          <iframe class="pane" id="frame-shop" src="about:blank" title="CIRKULAR Marketplace"></iframe>
-          <iframe class="pane" id="frame-wire" src="about:blank" title="CIRKULAR Wire"></iframe>
-          <iframe class="pane" id="frame-now" src="about:blank" title="CIRKULAR Now"></iframe>
+          <div class="pane-slot" data-pane="tv">
+            <div class="pane-head" aria-hidden="true"><span class="pane-brand"><svg class="pane-wordmark" viewBox="0 0 1283 110"><use href="#ck-wordmark"/></svg><span class="pane-suffix">.tv</span><span class="pane-dot"></span></span></div>
+            <iframe class="pane" id="frame-tv" data-loading src="about:blank" data-src="/tv/?embed=app&hosthead=1&rev=polish-1" allow="autoplay; fullscreen" title="CIRKULAR TV"></iframe>
+          </div>
+          <div class="pane-slot" data-pane="archive">
+            <div class="pane-head" aria-hidden="true"><span class="pane-brand"><svg class="pane-wordmark" viewBox="0 0 1283 110"><use href="#ck-wordmark"/></svg><span class="pane-suffix">.archive</span><span class="pane-dot"></span></span></div>
+            <iframe class="pane" id="frame-archive" data-loading src="about:blank" title="CIRKULAR Archive"></iframe>
+          </div>
+          <div class="pane-slot" data-pane="radio">
+            <div class="pane-head" aria-hidden="true"><span class="pane-brand"><svg class="pane-wordmark" viewBox="0 0 1283 110"><use href="#ck-wordmark"/></svg><span class="pane-suffix">.radio</span><span class="pane-dot"></span></span></div>
+            <iframe class="pane" id="frame-radio" data-loading src="about:blank" allow="autoplay" title="CIRKULAR Radio"></iframe>
+          </div>
+          <div class="pane-slot pane-slot-shop" data-pane="shop">
+            <iframe class="pane" id="frame-shop" data-loading src="about:blank" title="CIRKULAR Marketplace"></iframe>
+          </div>
+          <div class="pane-slot" data-pane="wire">
+            <div class="pane-head" aria-hidden="true"><span class="pane-brand"><svg class="pane-wordmark" viewBox="0 0 1283 110"><use href="#ck-wordmark"/></svg><span class="pane-suffix">.wire</span><span class="pane-dot"></span></span></div>
+            <iframe class="pane" id="frame-wire" data-loading src="about:blank" title="CIRKULAR Wire"></iframe>
+          </div>
+          <div class="pane-slot" data-pane="now">
+            <div class="pane-head" aria-hidden="true"><span class="pane-brand"><svg class="pane-wordmark" viewBox="0 0 1283 110"><use href="#ck-wordmark"/></svg><span class="pane-suffix">.now</span><span class="pane-dot"></span></span></div>
+            <iframe class="pane" id="frame-now" data-loading src="about:blank" title="CIRKULAR Now"></iframe>
+          </div>
         </div>
       </div>
     </div>
@@ -695,15 +797,10 @@
     {
       frameTv.addEventListener("load", () => {
         if (!frameTv.contentDocument || frameTv.contentDocument.URL === "about:blank") return;
-        frameTv.removeAttribute("data-loading");
+        requestAnimationFrame(() => frameTv.removeAttribute("data-loading"));
         introduceTvChannels();
       });
       window.addEventListener("ck-app-intro-done", () => {
-        retryVisibleTv();
-        introduceTvChannels();
-      });
-      launchIntro?.addEventListener("animationend", event => {
-        if (event.animationName !== "launch-reveal") return;
         retryVisibleTv();
         introduceTvChannels();
       });
@@ -758,16 +855,32 @@
       if (wireLoaded) {
         try { frameWire.contentWindow?.postMessage({ type: "ck-shell-state", visible: effectiveVisible && activeMode === "wire" }, location.origin); } catch {}
       }
+      if (shopLoaded) {
+        try { frameShop.contentWindow?.postMessage({ type: "ck-shell-state", visible: effectiveVisible && activeMode === "shop" }, location.origin); } catch {}
+      }
     }
 
-    for (const frame of [frameTv, frameRadio]) {
-      frame.addEventListener("load", () => syncStationAudio(!document.hidden));
+    const REFRESH_COOLDOWN_MS = 5 * 60 * 1000;
+    const lastRefreshAt = { tv: Date.now(), archive: 0, wire: 0, now: 0 };
+    function shouldRefresh(key) {
+      const nowTs = Date.now();
+      if (lastRefreshAt[key] && (nowTs - lastRefreshAt[key]) < REFRESH_COOLDOWN_MS) return false;
+      lastRefreshAt[key] = nowTs;
+      return true;
+    }
+
+    for (const frame of [frameTv, frameRadio, frameArchive, frameWire, frameNow, frameShop]) {
+      frame.addEventListener("load", () => {
+        if (!frame.contentDocument || frame.contentDocument.URL === "about:blank") return;
+        requestAnimationFrame(() => frame.removeAttribute("data-loading"));
+        syncStationAudio(!document.hidden);
+      });
     }
     let appHiddenAt = 0;
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         appHiddenAt = Date.now();
-      } else if (appHiddenAt && (Date.now() - appHiddenAt) > 2500) {
+      } else if (appHiddenAt && (Date.now() - appHiddenAt) > REFRESH_COOLDOWN_MS) {
         const radioPlaying = Boolean(frameRadio.contentWindow?.cirkularIsRadioPlaying?.());
         if (!radioPlaying) {
           radioKeepAlive = false;
@@ -775,10 +888,12 @@
             frameRadio.contentWindow?.cirkularRetune?.();
           }
         }
-        if (activeMode === "archive" && archiveLoaded) {
+        if (activeMode === "archive" && archiveLoaded && shouldRefresh("archive")) {
           frameArchive.contentWindow?.cirkularRefreshArchive?.();
-        } else if (activeMode === "wire" && wireLoaded) {
+        } else if (activeMode === "wire" && wireLoaded && shouldRefresh("wire")) {
           frameWire.contentWindow?.cirkularRefreshWire?.();
+        } else if (activeMode === "now" && nowLoaded && shouldRefresh("now")) {
+          frameNow.contentWindow?.cirkularRefreshNow?.();
         }
       }
       syncStationAudio(!document.hidden);
@@ -801,7 +916,7 @@
         frameTv.src = isStandaloneTouchApp ? `${frameTv.dataset.src}&standalone=1` : frameTv.dataset.src;
       }
       if (mobileAudio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=bottom-1";
+        frameRadio.src = "/radio/?embed=app&hosthead=1&rev=polish-1";
         radioLoaded = true;
       }
     }
@@ -833,23 +948,28 @@
       retryVisibleTv();
     });
 
+    const modeSlots = {
+      tv: frameTv.closest(".pane-slot"),
+      archive: frameArchive.closest(".pane-slot"),
+      radio: frameRadio.closest(".pane-slot"),
+      shop: frameShop.closest(".pane-slot"),
+      wire: frameWire.closest(".pane-slot"),
+      now: frameNow.closest(".pane-slot"),
+    };
     const modeFrames = { tv: frameTv, archive: frameArchive, radio: frameRadio, shop: frameShop, wire: frameWire, now: frameNow };
     let cancelDirectSlide;
 
     function setTrackMode(previous, next) {
       cancelDirectSlide?.();
-      const outgoing = modeFrames[previous];
-      const incoming = modeFrames[next];
+      const outgoing = modeSlots[previous];
+      const incoming = modeSlots[next];
       const width = track.clientWidth;
-      const styles = getComputedStyle(track);
-      const duration = parseFloat(styles.getPropertyValue("--ck-motion-slide"));
-      const easing = styles.getPropertyValue("--ck-motion-ease").trim();
+      const duration = 380;
+      const easing = "cubic-bezier(.22, 1, .36, 1)";
       const distance = incoming.offsetLeft - outgoing.offsetLeft;
-      const direct = duration > 0 && width > 0 && Math.abs(distance) > width
-        && (previous === "shop" || next === "shop");
+      const direct = width > 0 && Math.abs(distance) > width;
 
-      // For a jump across tabs, put the outgoing pane next to the destination for this slide.
-      // Otherwise the track shows the intervening panes, including any that have yet to load.
+      // For any multi-tab jump, glide directly from outgoing pane to destination in one clean 1-screen sweep.
       if (direct) track.classList.add("is-direct-sliding");
       for (const mode of ["archive", "radio", "shop", "wire", "now"]) {
         track.classList.toggle(`is-${mode}`, mode === next);
@@ -860,7 +980,7 @@
       outgoing.style.translate = `${distance - step}px`;
       outgoing.style.zIndex = "1";
       const end = getComputedStyle(track).transform;
-      const slide = track.animate([{ transform: `translateX(${step}px) ${end}` }, { transform: end }],
+      const slide = track.animate([{ transform: `translate3d(${step}px, 0, 0) ${end}` }, { transform: end }],
         { duration, easing });
       const cleanUp = () => {
         if (cancelDirectSlide !== cleanUp) return;
@@ -893,38 +1013,45 @@
       }
       activeMode = mode;
       if (isRadio && !radioLoaded) {
-        frameRadio.src = "/radio/?embed=app&rev=bottom-1";
+        frameRadio.src = "/radio/?embed=app&hosthead=1&rev=polish-1";
         radioLoaded = true;
       }
       if (isNow) {
         if (!nowLoaded) {
-          frameNow.src = "/now/?embed=app&rev=today-period";
+          frameNow.src = "/now/?embed=app&hosthead=1&rev=polish-1";
           nowLoaded = true;
-        } else if (prevMode !== "now") {
+          lastRefreshAt.now = Date.now();
+        } else if (prevMode !== "now" && shouldRefresh("now")) {
           frameNow.contentWindow?.cirkularRefreshNow?.();
         }
       }
       if (isShop && !shopLoaded) {
-        frameShop.src = "/marketplace/?embed=1&rev=mobile-listing-header";
+        frameShop.src = "/marketplace/?embed=1&rev=polish-1";
         shopLoaded = true;
       }
       if (isArchive) {
         if (!archiveLoaded) {
-          frameArchive.src = "/world?embed=app&rev=compact-archive#history";
+          frameArchive.src = "/world?embed=app&hosthead=1&rev=polish-1#history";
           archiveLoaded = true;
-        } else if (prevMode !== "archive") {
+          lastRefreshAt.archive = Date.now();
+        } else if (prevMode !== "archive" && shouldRefresh("archive")) {
           frameArchive.contentWindow?.cirkularRefreshArchive?.();
         }
       }
       if (isWire) {
         if (!wireLoaded) {
-          frameWire.src = "/wire/?embed=app&rev=bottom-1";
+          frameWire.src = "/wire/?embed=app&hosthead=1&rev=polish-1";
           wireLoaded = true;
-        } else if (prevMode !== "wire") {
+          lastRefreshAt.wire = Date.now();
+        } else if (prevMode !== "wire" && shouldRefresh("wire")) {
           frameWire.contentWindow?.cirkularRefreshWire?.();
         }
       }
-      if (!isShop) shell.classList.remove("is-shop-photo-fs");
+      if (!isShop) {
+        shell.classList.remove("is-shop-photo-fs");
+        document.documentElement.classList.remove("is-shop-settled");
+        document.body.classList.remove("is-shop-settled");
+      }
       const slide = setTrackMode(prevMode, mode);
       outgoingRadioSlide = prevMode === "radio" && isShop ? slide : undefined;
       if (outgoingRadioSlide) {
@@ -935,12 +1062,24 @@
         });
       }
       syncStationAudio(!document.hidden, retuneRadio, fromTap && isTv);
-      if (isTv && prevMode !== "tv") {
-        const replayTv = () => {
-          if (activeMode === "tv") frameTv.contentWindow?.cirkularRefreshTv?.({ replayIntro: true });
-        };
-        if (slide) slide.finished.then(replayTv, () => {});
-        else replayTv();
+      const onSettled = () => {
+        if (activeMode !== mode) return;
+        if (isShop) {
+          document.documentElement.classList.add("is-shop-settled");
+          document.body.classList.add("is-shop-settled");
+        }
+        if (isTv && prevMode !== "tv") {
+          frameTv.contentWindow?.cirkularRefreshTv?.({ replayIntro: true, keepChannel: !shouldRefresh("tv") });
+        } else if (prevMode !== mode) {
+          try { modeFrames[mode]?.contentWindow?.postMessage({ type: "ck-pane-enter", mode }, location.origin); } catch {}
+        }
+      };
+      if (prevMode !== mode) {
+        if (slide) slide.finished.then(onSettled, () => {});
+        else onSettled();
+      } else if (isShop) {
+        document.documentElement.classList.add("is-shop-settled");
+        document.body.classList.add("is-shop-settled");
       }
       btnTv.setAttribute("aria-pressed", String(isTv));
       btnRadio.setAttribute("aria-pressed", String(isRadio));
@@ -949,7 +1088,7 @@
       btnArchive.setAttribute("aria-pressed", String(isArchive));
       btnWire.setAttribute("aria-pressed", String(isWire));
       syncNowDetailCloseBtn();
-      syncAllFrameSafeAreas();
+      requestAnimationFrame(syncAllFrameSafeAreas);
     }
     btnNow.addEventListener("click", () => setMode("now"));
     btnShop.addEventListener("click", () => setMode("shop"));
@@ -992,6 +1131,7 @@
     }
 
     let shopKeyboardLayout;
+    const frameSafeCache = new WeakMap();
 
     function syncAllFrameSafeAreas() {
       const visualViewport = window.visualViewport;
@@ -1019,22 +1159,29 @@
       if (shopPhotoOpen) appStyle.setProperty("--app-photo-viewport-height", `${innerHeight}px`);
       const topHidden = shopPhotoOpen || shell.matches(".is-archive-fs, .is-video-fs");
       const frameTop = topHidden ? insets.top : "0px";
+      const shopGap = isIosHomeScreen ? `${Math.max(0, innerHeight - viewportHeight)}px` : "";
+      const photoEdge = shopPhotoOpen ? getComputedStyle(shell).getPropertyValue("--shop-photo-edge") : "";
       for (const frame of [frameTv, frameRadio, frameShop, frameArchive, frameWire, frameNow]) {
         const root = frame?.contentDocument?.documentElement;
         if (!root) continue;
+        const bottom = frame === frameShop ? shopInsets.bottom : insets.bottom;
+        const outside = frame === frameShop ? (isIosHomeScreen && Boolean(shopInsets.insetIsOutsideViewport)) : false;
+        const sig = `${frameTop}|${insets.top}|${insets.right}|${bottom}|${insets.left}|${outside}|${shopGap}|${photoEdge}`;
+        if (frameSafeCache.get(root) === sig) continue;
+        frameSafeCache.set(root, sig);
         const style = root.style;
         style.setProperty("--app-safe-top", frameTop);
         style.setProperty("--app-safe-top-inset", insets.top);
         style.setProperty("--app-safe-right", insets.right);
-        style.setProperty("--app-safe-bottom", frame === frameShop ? shopInsets.bottom : insets.bottom);
+        style.setProperty("--app-safe-bottom", bottom);
         style.setProperty("--app-safe-left", insets.left);
         if (frame === frameShop) {
           root.toggleAttribute("data-app-home-screen", isIosHomeScreen);
-          root.toggleAttribute("data-app-bottom-outside", isIosHomeScreen && Boolean(shopInsets.insetIsOutsideViewport));
+          root.toggleAttribute("data-app-bottom-outside", outside);
           if (isIosHomeScreen) {
-            style.setProperty("--app-shop-viewport-gap", `${Math.max(0, innerHeight - viewportHeight)}px`);
+            style.setProperty("--app-shop-viewport-gap", shopGap);
           }
-          if (shopPhotoOpen) style.setProperty("--app-photo-edge", getComputedStyle(shell).getPropertyValue("--shop-photo-edge"));
+          if (shopPhotoOpen) style.setProperty("--app-photo-edge", photoEdge);
         }
         if (isIosHomeScreen && frame !== frameShop) {
           root.setAttribute("data-app-home-screen", "");
@@ -1105,9 +1252,12 @@
     };
     document.addEventListener("fullscreenchange", () => {
       if (!document.fullscreenElement) {
-        shell.classList.remove("is-fs", "is-archive-fs");
+        const wasArchiveFs = shell.classList.contains("is-archive-fs");
+        shell.classList.remove("is-fs", "is-archive-fs", "is-video-fs", "is-shop-photo-fs");
         syncAllFrameSafeAreas();
-        frameArchive.contentWindow?.postMessage({ ckExitArchiveFullscreen: true }, location.origin);
+        if (wasArchiveFs) {
+          frameArchive.contentWindow?.postMessage({ ckExitArchiveFullscreen: true }, location.origin);
+        }
       }
     });
     window.addEventListener("keydown", (e) => {

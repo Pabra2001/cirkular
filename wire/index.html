@@ -7,8 +7,9 @@
   <title>CIRKULAR.wire</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../transitions.css?rev=canvas-12">
-  <script src="../cirkular-nav.js?rev=10"></script>
+  <link rel="preload" href="../media/wordmark.svg" as="image">
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-14">
+  <script src="../cirkular-nav.js?rev=12"></script>
   <link rel="stylesheet" href="../cirkular-gestures.css?rev=1">
   <script defer src="../cirkular-gestures.js?rev=1"></script>
   <script src="../cirkular-touch-zoom.js?rev=fit-floor"></script>
@@ -17,6 +18,7 @@
       const q = new URLSearchParams(location.search);
       const isMacWidget = Boolean(window.webkit?.messageHandlers?.haptic);
       if (q.get("embed") === "app" || isMacWidget) document.documentElement.classList.add("app-embedded");
+      if (q.get("hosthead") === "1") document.documentElement.classList.add("app-host-head");
       if (isMacWidget) document.documentElement.classList.add("mac-widget");
       if (q.get("embed") === "portfolio" && window.self !== window.top) {
         document.documentElement.classList.add("portfolio-embedded");
@@ -28,10 +30,10 @@
       font-family: "Cirkular Inter";
       src: url("../assets/inter.woff2") format("woff2");
       font-weight: 100 900;
-      font-display: block;
+      font-display: swap;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     :root {
       --black: #000000;
@@ -72,10 +74,8 @@
 
     a { color: inherit; }
 
-    :focus-visible {
-      outline: 1px solid var(--lime);
-      outline-offset: 3px;
-    }
+    :focus { outline: none; }
+    :focus-visible { outline: none; }
 
     .mono {
       font-family: var(--mono);
@@ -910,6 +910,9 @@
       grid-template-rows: minmax(0, 1fr) calc(36px + var(--wire-safe-bottom));
       overflow: hidden;
     }
+    html.app-embedded.app-host-head .top { display: none !important; }
+    html.app-embedded.app-host-head .wire-loader { top: 0; }
+    html.app-embedded.app-host-head .shell { padding-top: 0; }
     html.app-embedded .wordmark-mask { height: 12px; }
     html.app-embedded .dot-suffix { font-size: 11px; }
     html.app-embedded .live-dot { width: 4.5px; height: 4.5px; transform: translateY(-7px); }
@@ -1157,7 +1160,7 @@
     /* Generous editorial tablet typography when embedded inside iPad PWA (>= 600px wide) */
     @media (min-width: 600px) {
       html.app-embedded .shell {
-        grid-template-rows: minmax(0, 1fr) 44px;
+        grid-template-rows: minmax(0, 1fr) calc(44px + var(--wire-safe-bottom, 0px));
       }
       html.app-embedded .hero {
         max-width: 680px;
@@ -1175,7 +1178,7 @@
       html.app-embedded .hero-then { padding: 26px 28px 34px; gap: 14px; }
       html.app-embedded .hero-then h2 { font-size: 24px; line-height: 1.15; }
       html.app-embedded .hero-then .archive-copy { font-size: 14px; line-height: 1.65; }
-      html.app-embedded .widget-pager { padding: 0 28px; }
+      html.app-embedded .widget-pager { padding: 0 28px var(--wire-safe-bottom, 0px); }
       html.app-embedded .pager-count,
       html.app-embedded .pager-btn { font-size: 11px; }
       html.app-embedded .pager-btn { padding: 10px 4px; }
@@ -1905,10 +1908,12 @@
       }
 
       let pairChange = 0;
+      let plateTimers = [];
 
-      function setActivePair(nextIdx, { scrollIntoView = false } = {}) {
+      function setActivePair(nextIdx, { scrollIntoView = false, dir = 0 } = {}) {
         if (!pairs.length || nextIdx < 0 || nextIdx >= pairs.length) return;
         const change = ++pairChange;
+        const prevIdx = activeIdx;
         activeIdx = nextIdx;
         itemEls.forEach((el, idx) => {
           const open = idx === activeIdx;
@@ -1928,7 +1933,14 @@
 
         if (isEmbedded || isPortfolio) {
           const mainEl = document.querySelector(".main");
-          if (mainEl) mainEl.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+          if (mainEl) mainEl.scrollTop = 0;
+          if (!reduceMotion && activeItemEl && prevIdx !== activeIdx) {
+            const slideX = dir === 0 ? (activeIdx > prevIdx ? 18 : -18) : dir * 18;
+            activeItemEl.animate([
+              { opacity: 0, transform: `translate3d(${slideX}px, 0, 0)` },
+              { opacity: 1, transform: "translate3d(0, 0, 0)" },
+            ], { duration: 280, easing: "cubic-bezier(.22, 1, .36, 1)" });
+          }
         }
 
         if (scrollIntoView && !isEmbedded && !isPortfolio) {
@@ -1949,6 +1961,8 @@
       }
 
       function buildWireStack() {
+        plateTimers.forEach((id) => clearTimeout(id));
+        plateTimers = [];
         stackEl.innerHTML = "";
         itemEls = [];
         let firstPlatePromise = Promise.resolve();
@@ -2122,9 +2136,11 @@
             firstPlatePromise = renderPlateToCanvas(plateCanvasEl, plateData, `${pair.now.title}-${pair.then.title}`);
           } else {
             drawFallbackPlate(plateCanvasEl, `${pair.now.title}-${pair.then.title}`);
-            setTimeout(() => {
+            const tId = setTimeout(() => {
+              if (!plateCanvasEl.isConnected) return;
               renderPlateToCanvas(plateCanvasEl, plateData, `${pair.now.title}-${pair.then.title}`);
             }, idx * 140);
+            plateTimers.push(tId);
           }
         });
 
@@ -2268,31 +2284,45 @@
       if (pagerPrev) {
         pagerPrev.addEventListener("click", () => {
           if (!pairs.length) return;
-          setActivePair((activeIdx - 1 + pairs.length) % pairs.length);
+          setActivePair((activeIdx - 1 + pairs.length) % pairs.length, { dir: -1 });
         });
       }
       if (pagerNext) {
         pagerNext.addEventListener("click", () => {
           if (!pairs.length) return;
-          setActivePair((activeIdx + 1) % pairs.length);
+          setActivePair((activeIdx + 1) % pairs.length, { dir: 1 });
         });
       }
       miniPrev?.addEventListener("click", (e) => {
         e.stopPropagation();
         if (!pairs.length) return;
-        setActivePair((activeIdx - 1 + pairs.length) % pairs.length);
+        setActivePair((activeIdx - 1 + pairs.length) % pairs.length, { dir: -1 });
       });
       miniNext?.addEventListener("click", (e) => {
         e.stopPropagation();
         if (!pairs.length) return;
-        setActivePair((activeIdx + 1) % pairs.length);
+        setActivePair((activeIdx + 1) % pairs.length, { dir: 1 });
       });
 
       window.cirkularRefreshWire = () => {
+        if (document.querySelector(".plate-lightbox.is-open")) return;
+        const scroller = document.querySelector(".main");
+        if (scroller && scroller.scrollTop > 40) return;
         loadWire({ background: pairs.length > 0 });
       };
       window.addEventListener("message", (e) => {
-        if (e.origin !== location.origin || e.data?.type !== "ck-shell-state") return;
+        if (e.origin !== location.origin) return;
+        if (e.data?.type === "ck-pane-enter" && e.data.mode === "wire" && !reduceMotion) {
+          const activeItem = itemEls[activeIdx];
+          if (activeItem) {
+            activeItem.animate([
+              { opacity: .82, transform: "translate3d(0, 8px, 0)" },
+              { opacity: 1, transform: "translate3d(0, 0, 0)" },
+            ], { duration: 280, easing: "cubic-bezier(.22, 1, .36, 1)" });
+          }
+          return;
+        }
+        if (e.data?.type !== "ck-shell-state") return;
         shellVisible = Boolean(e.data.visible);
         if (!shellVisible) {
           wireLoaderEngine?.stop();

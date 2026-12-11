@@ -107,9 +107,9 @@ html[data-vt][data-vt-split="1"] #ck-vt-plane {
   isolation: isolate;
 }
 
-/* Lock both page sheets to exact viewport bounds at 100% opacity (zero fade, zero mask) */
-::view-transition-old(root),
-::view-transition-new(root) {
+/* Lock both page sheets to exact viewport bounds at 100% opacity for cross-doc radial glides */
+html:not([data-mp-vt])::view-transition-old(root),
+html:not([data-mp-vt])::view-transition-new(root) {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -125,12 +125,12 @@ html[data-vt][data-vt-split="1"] #ck-vt-plane {
   will-change: transform;
 }
 
-/* Skip default crossfade flash when reloading or entering directly */
-html:not([data-vt])::view-transition-group(root),
-html:not([data-vt])::view-transition-old(root),
-html:not([data-vt])::view-transition-new(root),
-html:not([data-vt])::view-transition-group(ck-plane),
-html:not([data-vt])::view-transition-new(ck-plane) {
+/* Skip default crossfade flash when reloading or entering directly (except SPA transitions) */
+html:not([data-vt]):not([data-mp-vt])::view-transition-group(root),
+html:not([data-vt]):not([data-mp-vt])::view-transition-old(root),
+html:not([data-vt]):not([data-mp-vt])::view-transition-new(root),
+html:not([data-vt]):not([data-mp-vt])::view-transition-group(ck-plane),
+html:not([data-vt]):not([data-mp-vt])::view-transition-new(ck-plane) {
   animation-duration: 0.001ms !important;
 }
 

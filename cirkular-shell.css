@@ -86,6 +86,14 @@ body.ck-shell-on-subpage {
   height: 100%;
   border: 0;
   background: transparent;
+  opacity: 1;
+  transition: opacity 140ms cubic-bezier(.22, 1, .36, 1);
+}
+
+/* Gate unloaded iframe behind the solid sheet color so WebKit/Chromium never flash a white canvas */
+.ck-shell-iframe[data-shell-loading] {
+  opacity: 0;
+  transition: none;
 }
 
 /* During a Home <-> Subpage glide, lift .ck-home-plane cleanly onto the compositor */
