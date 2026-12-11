@@ -1716,10 +1716,7 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
   pointer-events: none;
 }
 
-.cirkular-pagination[data-centered-pagination] .ck-dot-track,
-.cirkular-pagination[data-centered-pagination] .ck-dot {
-  transition: none;
-}
+/* Cleanly centered moving pagination dots (no frozen center slot or vertical bow distortion) */
 .art-dialog[data-archive-unfold][open] {
   background: transparent !important;
 }
@@ -1804,10 +1801,6 @@ html.app-embedded .catalog .catalog-strip[data-collection] {
   height: 24px !important;
   z-index: 6;
 }
-.catalog-stage[data-mobile-floating] .ck-dot[data-slot="-2"],
-.catalog-stage[data-mobile-floating] .ck-dot[data-slot="2"] { translate: 0 -3px; }
-.catalog-stage[data-mobile-floating] .ck-dot[data-slot="-1"],
-.catalog-stage[data-mobile-floating] .ck-dot[data-slot="1"] { translate: 0 -1px; }
 .catalog .catalog-stage[data-mobile-floating] .desktop-reel-credit {
   top: auto !important;
   bottom: calc(14px + var(--floating-safe-bottom)) !important;

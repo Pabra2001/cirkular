@@ -261,7 +261,7 @@ async function resolveMp4Url(identifier, requestedFile, forDiscovery = false) {
   }
 }
 
-const PRELINGER_EDITORIAL = /\b(?:design|architecture|city planning|public housing|urban|animation|cartoons|futurism|world.s fair|fashion|consumerism|avant.garde|propaganda|cold war|atomic|nuclear|segregation|civil rights|race relations|racial|labor relations|labor unions|labor strikes|automation|ecology|pollution|conservation|citizenship|community|dance|jazz|choreography|performance|documentary|world war ii)\b/i;
+const PRELINGER_EDITORIAL = /\b(?:design|architecture|city planning|public housing|urban|animation|cartoons|futurism|world.s fair|fashion|consumerism|avant.garde|propaganda|cold war|atomic|nuclear|segregation|civil rights|race relations|racial|labor relations|labor unions|labor strikes|automation|ecology|pollution|conservation|citizenship|community|dance|jazz|choreography|performance|documentary|world war ii|railroad|subway|aviation|highway|space|computer|television|electronic|experimental|art|cinema|music)\b/i;
 
 const TITLE_EMOJI = /\p{RGI_Emoji}|[#*0-9]\u20E3|[[\p{Emoji}&&\p{Extended_Pictographic}]--[©®™]]/v;
 const titleGraphemes = new Intl.Segmenter();
@@ -375,11 +375,25 @@ function withoutEdition(title) {
     .replace(/\s*\((?:18|19|20)\d{2}\)\s*$/g, "");
 }
 
-export async function collectTvCatalog(additionalFilms = []) {
-  const searches = [
-    ...PRELINGER_PROGRAMS.map(([program, clause]) => discoverArchive("prelinger", program, clause)),
-    discoverArchive("open-film-trust", "INDEPENDENCE", ""),
-  ];
+export async function collectTvCatalog(additionalFilms = [], { deep = false } = {}) {
+  const searches = [];
+  if (deep) {
+    for (const [program, clause] of PRELINGER_PROGRAMS) {
+      searches.push(discoverArchive("prelinger", program, clause, 1));
+    }
+    // Sweep broad deep pages across all 1,872+ public-domain Prelinger works (not just top 110!)
+    const startPage = 2 + Math.floor(Math.random() * 4);
+    for (const offset of [0, 2, 4, 7, 10]) {
+      searches.push(discoverArchive("prelinger", "ARCHIVE", "", startPage + offset));
+    }
+    searches.push(discoverArchive("open-film-trust", "INDEPENDENCE", "", 1));
+    searches.push(discoverArchive("open-film-trust", "INDEPENDENCE", "", 2));
+  } else {
+    for (const [program, clause] of PRELINGER_PROGRAMS) {
+      searches.push(discoverArchive("prelinger", program, clause));
+    }
+    searches.push(discoverArchive("open-film-trust", "INDEPENDENCE", ""));
+  }
   const batches = await Promise.all(searches);
   const candidates = new Map();
   const reviewed = REVIEWED_FILMS.map(film => ({ ...film, sourceTitle: film.title, title: normalizeArchiveTitle(film.title) }));
@@ -425,9 +439,23 @@ export async function collectTvCatalog(additionalFilms = []) {
 
 const SNAPSHOT_URL = "https://raw.githubusercontent.com/Pabra2001/cirkular/open-tv-data/films-v2.json";
 
-async function publishedTvCatalog() {
-  const films = await cachedResult("published-v2", 900, () => fetchJson(SNAPSHOT_URL, 2600));
-  return Array.isArray(films) ? films : seed;
+async function publishedTvCatalog(requestUrl) {
+  const localCatalogUrl = requestUrl ? new URL("/tv-catalog.json", requestUrl).href : "";
+  const [remote, local] = await Promise.all([
+    cachedResult("published-v2", 900, () => fetchJson(SNAPSHOT_URL, 2600)),
+    localCatalogUrl ? cachedResult("local-tv-v1", 900, () => fetchJson(localCatalogUrl, 1500)) : null,
+  ]);
+  const merged = [];
+  const seen = new Set();
+  for (const list of [local, remote]) {
+    if (!Array.isArray(list)) continue;
+    for (const film of list) {
+      if (!film?.id || seen.has(film.id)) continue;
+      seen.add(film.id);
+      merged.push(film);
+    }
+  }
+  return merged.length ? merged : seed;
 }
 
 export async function onRequestGet({ request }) {
@@ -456,7 +484,7 @@ export async function onRequestGet({ request }) {
       }
     }
 
-    const catalog = await publishedTvCatalog();
+    const catalog = await publishedTvCatalog(request.url);
     const groups = new Map();
     for (const film of shuffle(catalog)) {
       if (excludedIds.has(film.id) || excludedIds.has(film.workKey) || rejectedWorks.has(film.workKey)) continue;
@@ -469,18 +497,43 @@ export async function onRequestGet({ request }) {
       groups.get(item.sourceKind).push(item);
     }
 
-    // Interleave institutions before preferring unused subjects and creators.
+    // Pool-size-weighted ordering so tiny 3-10 film buckets appear occasionally instead of repeating every pull,
+    // while preserving full source diversity when 5 or fewer sources are present.
     const ordered = [];
-    const providers = shuffle([...groups.values()]);
-    for (let i = 0; i < Math.max(0, ...providers.map(group => group.length)); i++) {
-      for (const group of providers) if (group[i]) ordered.push(group[i]);
+    const bucketEntries = shuffle([...groups.entries()].map(([kind, list]) => ({ kind, list: [...list] })));
+    if (bucketEntries.length <= 5) {
+      const maxLen = Math.max(0, ...bucketEntries.map(b => b.list.length));
+      for (let i = 0; i < maxLen; i++) {
+        for (const b of bucketEntries) if (b.list[i]) ordered.push(b.list[i]);
+      }
+    } else {
+      const queues = bucketEntries.map(b => ({ kind: b.kind, items: b.list, cursor: 0 }));
+      let remaining = queues.reduce((sum, q) => sum + q.items.length, 0);
+      while (remaining > 0) {
+        const active = queues.filter(q => q.cursor < q.items.length);
+        const totalWeight = active.reduce((sum, q) => sum + Math.sqrt(q.items.length - q.cursor), 0);
+        let roll = Math.random() * totalWeight;
+        let chosen = active[active.length - 1];
+        for (const q of active) {
+          roll -= Math.sqrt(q.items.length - q.cursor);
+          if (roll <= 0) { chosen = q; break; }
+        }
+        ordered.push(chosen.items[chosen.cursor++]);
+        remaining -= 1;
+      }
     }
     const usedWorks = new Set();
     const usedThemes = new Set();
     const usedCreators = new Set();
     const unique = [];
     const sourceCounts = new Map();
-    const sourceCaps = { prelinger: 4, commons: 1 };
+    const sourceCaps = {
+      prelinger: 4,
+      commons: 1,
+      blender: 1,
+      "open-film-trust": 1,
+      "media-art-institute": 1,
+    };
     function hasSourceRoom(item) {
       return (sourceCounts.get(item.sourceKind) || 0) < (sourceCaps[item.sourceKind] || 3);
     }

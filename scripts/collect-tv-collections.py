@@ -33,16 +33,16 @@ SOUND_PROGRAM = [
 ]
 NON_FEATURE = re.compile(r"\b(?:trailer|fragment|extr(a|as) footage|montage test|promo|test upload|part \d|acte \d|untitled)\b|bits\s*&\s*pieces", re.I)
 FEEDS = [
-    ("eye", "eye", 4),
-    ("nimk", "media-art-institute", 1),
-    ("euscreen", "sound-and-vision", 1),
-    ("celluloidremix", "celluloid-remix", 4),
+    ("eye", "eye", 6),
+    ("nimk", "media-art-institute", 2),
+    ("euscreen", "sound-and-vision", 2),
+    ("celluloidremix", "celluloid-remix", 6),
 ]
 
 
 def get(url, params):
     request = Request(url + "?" + urlencode(params), headers={"User-Agent": AGENT})
-    with urlopen(request, timeout=30) as response:
+    with urlopen(request, timeout=12) as response:
         return response.read()
 
 
@@ -172,6 +172,10 @@ def sound_vision_collection(workers):
         "jazz OR ballet OR modeontwerp OR popfestival",
         "Rietveld OR architectuur OR stadsvernieuwing OR bijlmer",
         "suriname emancipatie OR suriname onafhankelijkheid OR antillen OR gastarbeiders",
+        "kunstenaars OR tentoonstelling OR museum OR beeldhouwkunst",
+        "spoorwegen OR luchtvaart OR haven OR schiphol",
+        "televisie OR computer OR elektronica OR techniek",
+        "film OR bioscoop OR theater OR circus OR muziek",
     ]
     ids = dict.fromkeys(identifier for batch in workers.map(sound_vision_ids, themes) for identifier in batch)
     return [film for film in workers.map(sound_vision_record, ids) if film]
