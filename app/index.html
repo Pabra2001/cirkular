@@ -541,6 +541,13 @@
          Apply lime only after the slide settles into Marketplace so outgoing dark panes
          (like Radio) never show a premature green chunk along the bottom edge mid-slide. */
       :is(html, body).is-shop-settled { background: var(--cirkular-green); }
+      @media (max-width: 680px) and (orientation: portrait) {
+        /* Fixed roots can clip the moving pane above the iPhone home indicator. */
+        html[data-ios-home-screen]:has(.track:is(.is-radio, .is-shop)):not(:has(.is-shop-photo-fs)) {
+          &, & body { position: static; }
+          &, & body, & .widget-shell { height: 100vh; }
+        }
+      }
       :is(html, body):has(.widget-shell.is-shop-photo-fs) { background: var(--shop-photo-edge); }
       body { padding: 0; gap: 0; grid-template-rows: 1fr; }
       .page-top, .caption { display: none; }
@@ -909,6 +916,7 @@
       && (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true)
       && (matchMedia("(pointer: coarse)").matches || matchMedia("(any-pointer: coarse)").matches);
     const isIosHomeScreen = isStandaloneTouchApp && navigator.standalone === true;
+    document.documentElement.toggleAttribute("data-ios-home-screen", isIosHomeScreen);
 
     function bootAppFramesIfAwake() {
       if (!shellVisible && isOverviewApp) return;
