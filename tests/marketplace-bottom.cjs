@@ -15,6 +15,11 @@ async function run() {
       const url = new URL(route.request().url());
       if (url.pathname === '/cirkular-product/styles/marketplace.css') {
         return route.fulfill({ contentType: 'text/css', body: `
+          * { box-sizing: border-box; }
+          body { margin: 0; }
+          .screen-reader { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+          main, .market-frame { display: grid; }
+          .market-frame { grid-template-rows: auto minmax(0, 1fr); }
           .product-photo { position: relative; margin: 0; width: 100%; height: 180px; }
           .product-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
           .result-photo { display: block; width: 100%; height: 96px; object-fit: cover; }
@@ -176,9 +181,29 @@ async function run() {
     const shop = page.frameLocator('#frame-shop');
     await input.fill('Kapital denim');
     await input.press('Enter');
-    await shop.getByRole('link', { name: /View listing/ }).first().click();
+    // Some installed iPhones clip the page one status-bar height above its layout bottom.
+    // Measure all three card gutters from the visible viewport edges.
+    const checkVisibleCard = async () => {
+      const { bottom, left, right } = await page.locator('#frame-shop').evaluate(frame => {
+        const rect = frame.contentDocument.querySelector('.market-frame').getBoundingClientRect();
+        return {
+          bottom: visualViewport.height - frame.getBoundingClientRect().top - rect.bottom,
+          left: rect.left,
+          right: frame.clientWidth - rect.right,
+        };
+      });
+      assert.deepEqual([left, right, bottom], [10, 10, 10]);
+    };
+    const viewListing = shop.getByRole('link', { name: /View listing/ }).first();
+    await viewListing.waitFor();
+    await setGap(47);
+    await checkVisibleCard();
+    await viewListing.click();
     const back = shop.getByRole('link', { name: 'Back to results', exact: true });
     await back.waitFor();
+    await checkVisibleCard();
+    await setGap(0);
+    console.log('View listing and Buy now both have 10 CSS px left, right and bottom gutters above a 47px viewport cutoff.');
     assert.equal(await shop.getByRole('search').isVisible(), false, 'The listing header contains the back arrow');
     const expand = shop.getByRole('button', { name: 'Expand listing photo' });
     const hero = shop.locator('.product-photo img');

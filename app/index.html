@@ -16,7 +16,7 @@
     }
   </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="CIRKULAR">
   <link rel="manifest" href="./manifest.webmanifest?rev=vibrant-icon">
   <link rel="apple-touch-icon" href="./icon-512.png?rev=vibrant-icon">
@@ -543,19 +543,12 @@
          Apply lime only after the slide settles into Marketplace so outgoing dark panes
          (like Radio) never show a premature green chunk along the bottom edge mid-slide. */
       :is(html, body).is-shop-settled { background: var(--cirkular-green); }
-      @media (max-width: 680px) and (orientation: portrait) {
-        html.is-shop-settled:has(#frame-shop[data-market-card]):not(:has(.is-shop-photo-fs)) {
-          &, & body, & .widget-shell { height: var(--shop-card-height, var(--app-viewport-height, 100dvh)); }
-        }
-      }
-      /* Extend the moving panes through the drawable home area without resizing their contents. */
+      /* Carry both pane backgrounds on the track. Keep their contents inside the visual viewport. */
       html.radio-to-shop:not(.is-shop-settled) {
         --slide-gap: max(0px, calc(100dvh - var(--app-viewport-height, 100dvh)));
         &, & body, & .widget-shell { height: calc(var(--app-viewport-height, 100dvh) + var(--slide-gap)); }
-        &, & body { background: var(--cirkular-green); }
-        & .deck { background: #050604; }
-        & .track { height: calc(100% - var(--slide-gap)); }
-        & .pane-slot-shop { box-sizing: content-box; padding-bottom: var(--slide-gap); }
+        & .pane-slot:is([data-pane="radio"], [data-pane="shop"]) { padding-bottom: var(--slide-gap); }
+        & [data-pane="radio"] { background: #050604; }
       }
       html.radio-to-shop #frame-shop { transition: none; }
       :is(html, body):has(.widget-shell.is-shop-photo-fs) { background: var(--shop-photo-edge); }
@@ -1185,9 +1178,6 @@
       const shopInsets = viewportHeight === window.innerHeight ? insets : readResolvedSafeAreas(window.innerHeight);
       if (isIosHomeScreen && viewportHeight > 0) {
         appStyle.setProperty("--app-viewport-height", `${viewportHeight}px`);
-        // A settled listing uses the full layout viewport behind the home indicator.
-        appStyle.setProperty("--shop-card-height", shopKeyboardLayout
-          ? `${viewportHeight}px` : `max(100lvh, ${innerHeight}px)`);
       }
       const shopPhotoOpen = shell.classList.contains("is-shop-photo-fs");
       if (shopPhotoOpen) appStyle.setProperty("--app-photo-viewport-height", `${innerHeight}px`);

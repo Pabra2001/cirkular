@@ -338,9 +338,6 @@
         }, { capture: true });
 
         const syncResults = () => {
-          if (window.frameElement?.id === "frame-shop") {
-            window.frameElement.toggleAttribute("data-market-card", !!results.querySelector(".listing-carousel, .product-detail"));
-          }
           if (results.getAttribute("aria-busy") !== "true") {
             action.removeAttribute("data-reloading");
             const params = new URLSearchParams(location.search);
