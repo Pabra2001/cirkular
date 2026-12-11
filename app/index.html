@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#000000">
   <style>
@@ -541,6 +542,11 @@
          Apply lime only after the slide settles into Marketplace so outgoing dark panes
          (like Radio) never show a premature green chunk along the bottom edge mid-slide. */
       :is(html, body).is-shop-settled { background: var(--cirkular-green); }
+      /* Carry the pane edge across the viewport gap and blend the native home-area color. */
+      :is(html.radio-to-shop, html.radio-to-shop body) {
+        background: var(--cirkular-green) linear-gradient(to right, #050604 50%, var(--cirkular-green) 50%) 100% 0 / 200% 100% repeat-y;
+        transition: background-position-x 380ms cubic-bezier(.22, 1, .36, 1), background-color 380ms cubic-bezier(.22, 1, .36, 1);
+      }
       :is(html, body):has(.widget-shell.is-shop-photo-fs) { background: var(--shop-photo-edge); }
       body { padding: 0; gap: 0; grid-template-rows: 1fr; }
       .page-top, .caption { display: none; }
@@ -1052,6 +1058,7 @@
         document.documentElement.classList.remove("is-shop-settled");
         document.body.classList.remove("is-shop-settled");
       }
+      if (prevMode !== mode) document.documentElement.classList.toggle("radio-to-shop", prevMode === "radio" && isShop);
       const slide = setTrackMode(prevMode, mode);
       outgoingRadioSlide = prevMode === "radio" && isShop ? slide : undefined;
       if (outgoingRadioSlide) {
@@ -1065,6 +1072,7 @@
       const onSettled = () => {
         if (activeMode !== mode) return;
         if (isShop) {
+          document.documentElement.classList.remove("radio-to-shop");
           document.documentElement.classList.add("is-shop-settled");
           document.body.classList.add("is-shop-settled");
         }

@@ -563,7 +563,7 @@
       transform: translate3d(0, 8px, 0);
     }
     html.mp-embedded.mp-landing-armed[data-market-landing] #sourcing-form {
-      clip-path: inset(0 40% 0 40% round 999px);
+      clip-path: inset(calc(50% - 12px) round 999px);
       opacity: .96;
     }
     html.mp-embedded.mp-landing-armed[data-market-landing] #sourcing-form .search-entry::before,
@@ -584,7 +584,7 @@
       }
     }
     @keyframes mp-landing-bar-stretch {
-      0% { clip-path: inset(0 40% 0 40% round 999px); opacity: .96; }
+      0% { clip-path: inset(calc(50% - 12px) round 999px); opacity: .96; }
       100% { clip-path: inset(0 0% 0 0% round 999px); opacity: 1; }
     }
     @keyframes mp-landing-inner-in {
