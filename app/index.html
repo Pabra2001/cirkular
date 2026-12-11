@@ -2,7 +2,6 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="color-scheme" content="dark">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#000000">
   <style>
@@ -16,7 +15,7 @@
     }
   </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CIRKULAR">
   <link rel="manifest" href="./manifest.webmanifest?rev=vibrant-icon">
   <link rel="apple-touch-icon" href="./icon-512.png?rev=vibrant-icon">
@@ -35,11 +34,11 @@
   <link rel="apple-touch-startup-image" href="./startup/1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="./startup/1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" media="not (display-mode: standalone)" onload="this.media='all'" href="../cirkular-back-arrow.css?rev=brand-green">
+  <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
     <title>CIRKULAR.app</title>
-  <link rel="stylesheet" media="not (display-mode: standalone)" onload="this.media='all'" href="/cirkular-brand.css">
-  <link rel="stylesheet" media="not (display-mode: standalone)" onload="this.media='all'" href="../transitions.css?rev=canvas-14">
-  <link rel="preload" as="script" href="../cirkular-nav.js?rev=12">
+  <link rel="stylesheet" href="/cirkular-brand.css">
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-14">
+  <script src="../cirkular-nav.js?rev=12"></script>
   <style>
     @font-face {
       font-family: "Cirkular Inter";
@@ -86,7 +85,6 @@
       -webkit-font-smoothing: auto;
       will-change: opacity;
     }
-    html:not(.is-launching) .launch-intro { display: none; }
     .launch-intro.is-running {
       animation: launch-reveal 2.15s cubic-bezier(.22, 1, .36, 1) both;
     }
@@ -543,14 +541,6 @@
          Apply lime only after the slide settles into Marketplace so outgoing dark panes
          (like Radio) never show a premature green chunk along the bottom edge mid-slide. */
       :is(html, body).is-shop-settled { background: var(--cirkular-green); }
-      /* Carry both pane backgrounds on the track. Keep their contents inside the visual viewport. */
-      html.radio-to-shop:not(.is-shop-settled) {
-        --slide-gap: max(0px, calc(100dvh - var(--app-viewport-height, 100dvh)));
-        &, & body, & .widget-shell { height: calc(var(--app-viewport-height, 100dvh) + var(--slide-gap)); }
-        & .pane-slot:is([data-pane="radio"], [data-pane="shop"]) { padding-bottom: var(--slide-gap); }
-        & [data-pane="radio"] { background: #050604; }
-      }
-      html.radio-to-shop #frame-shop { transition: none; }
       :is(html, body):has(.widget-shell.is-shop-photo-fs) { background: var(--shop-photo-edge); }
       body { padding: 0; gap: 0; grid-template-rows: 1fr; }
       .page-top, .caption { display: none; }
@@ -609,6 +599,42 @@
       <div class="launch-layer launch-layer--focus"><p class="launch-phrase">consume consciously</p></div>
     </div>
   </div>
+  <script>
+    (() => {
+      const el = document.getElementById("launch-intro");
+      if (!el) return;
+      if (new URLSearchParams(location.search).get("embed") === "overview") {
+        window.__ckAppIntroActive = false;
+        el.remove();
+        return;
+      }
+      window.__ckAppIntroActive = true;
+      let started = false;
+      const finish = () => {
+        if (!window.__ckAppIntroActive) return;
+        window.__ckAppIntroActive = false;
+        document.documentElement.classList.remove("is-launching");
+        el.remove();
+        window.dispatchEvent(new Event("ck-app-intro-done"));
+      };
+      const start = () => {
+        if (started) return;
+        started = true;
+        requestAnimationFrame(() => {
+          el.classList.add("is-running");
+          setTimeout(finish, 2600);
+        });
+      };
+      el.addEventListener("animationend", (ev) => {
+        if (ev.animationName === "launch-reveal") finish();
+      });
+      if (document.fonts && document.fonts.ready) {
+        Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 140))]).then(start);
+      } else {
+        start();
+      }
+    })();
+  </script>
   <header class="page-top">
     <a class="back back-arrow" href="../" aria-label="Back to CIRKULAR">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -709,43 +735,6 @@
     </div>
   </dialog>
 
-  <script src="../cirkular-nav.js?rev=12"></script>
-  <script>
-    (() => {
-      const el = document.getElementById("launch-intro");
-      if (!el) return;
-      if (new URLSearchParams(location.search).get("embed") === "overview") {
-        window.__ckAppIntroActive = false;
-        el.remove();
-        return;
-      }
-      window.__ckAppIntroActive = true;
-      let started = false;
-      const finish = () => {
-        if (!window.__ckAppIntroActive) return;
-        window.__ckAppIntroActive = false;
-        document.documentElement.classList.remove("is-launching");
-        el.remove();
-        window.dispatchEvent(new Event("ck-app-intro-done"));
-      };
-      const start = () => {
-        if (started) return;
-        started = true;
-        requestAnimationFrame(() => {
-          el.classList.add("is-running");
-          setTimeout(finish, 2600);
-        });
-      };
-      el.addEventListener("animationend", (ev) => {
-        if (ev.animationName === "launch-reveal") finish();
-      });
-      if (document.fonts && document.fonts.ready) {
-        Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 140))]).then(start);
-      } else {
-        start();
-      }
-    })();
-  </script>
   <script>
     const track = document.getElementById("track");
     const mobileAudio = matchMedia("(pointer: coarse)").matches;
@@ -805,10 +794,17 @@
         frameTv.contentWindow.cirkularIntroduceChannels?.();
       }
     }
-    window.addEventListener("ck-app-intro-done", () => {
-      retryVisibleTv();
-      introduceTvChannels();
-    });
+    {
+      frameTv.addEventListener("load", () => {
+        if (!frameTv.contentDocument || frameTv.contentDocument.URL === "about:blank") return;
+        requestAnimationFrame(() => frameTv.removeAttribute("data-loading"));
+        introduceTvChannels();
+      });
+      window.addEventListener("ck-app-intro-done", () => {
+        retryVisibleTv();
+        introduceTvChannels();
+      });
+    }
 
     {
       const dlBtn = document.getElementById("btn-download-mac");
@@ -875,23 +871,8 @@
 
     for (const frame of [frameTv, frameRadio, frameArchive, frameWire, frameNow, frameShop]) {
       frame.addEventListener("load", () => {
-        const doc = frame.contentDocument;
-        if (doc?.URL === "about:blank") return;
-        if (frame === frameTv && isIosHomeScreen) {
-          if (!doc?.getElementById("tv-loader")) {
-            frame.setAttribute("data-loading", "");
-            frame.setAttribute("data-load-failed", "");
-            return;
-          }
-          // Give the styled TV document a rendering opportunity before exposing its surface.
-          requestAnimationFrame(() => requestAnimationFrame(() => {
-            if (frame.contentDocument === doc) frame.removeAttribute("data-loading");
-          }));
-        } else if (doc) {
-          requestAnimationFrame(() => frame.removeAttribute("data-loading"));
-        } else {
-          return;
-        }
+        if (!frame.contentDocument || frame.contentDocument.URL === "about:blank") return;
+        requestAnimationFrame(() => frame.removeAttribute("data-loading"));
         syncStationAudio(!document.hidden);
       });
     }
@@ -1031,10 +1012,6 @@
         radioKeepAlive = false;
       }
       activeMode = mode;
-      if (isTv && frameTv.hasAttribute("data-load-failed")) {
-        frameTv.removeAttribute("data-load-failed");
-        frameTv.src = frameTv.src;
-      }
       if (isRadio && !radioLoaded) {
         frameRadio.src = "/radio/?embed=app&hosthead=1&rev=polish-1";
         radioLoaded = true;
@@ -1075,7 +1052,6 @@
         document.documentElement.classList.remove("is-shop-settled");
         document.body.classList.remove("is-shop-settled");
       }
-      if (prevMode !== mode) document.documentElement.classList.toggle("radio-to-shop", prevMode === "radio" && isShop);
       const slide = setTrackMode(prevMode, mode);
       outgoingRadioSlide = prevMode === "radio" && isShop ? slide : undefined;
       if (outgoingRadioSlide) {

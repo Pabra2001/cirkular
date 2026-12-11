@@ -1230,10 +1230,6 @@ html.app-embedded .art-dialog[open] {
   gap: 0 !important;
   animation: ck-art-fade 150ms cubic-bezier(.22, 1, .36, 1) both;
 }
-/* The mobile image expansion already reveals the artwork and controls. */
-html.app-embedded:has(.catalog-stage[data-mobile-floating]) .art-dialog[open]:not([data-archive-model]):has(.art-image:not([hidden])) {
-  animation: none;
-}
 html.app-embedded .art-dialog .art-controls {
   position: static !important;
   inset: auto !important;
