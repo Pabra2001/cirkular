@@ -207,7 +207,7 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
       const seen = new Set(readSeenIds());
       const encoded = [...seen].reverse().map(encodeURIComponent).join('%2C');
       const exclude = encoded.length > 12000 ? encoded.slice(0, encoded.lastIndexOf('%2C', 12000)) : encoded;
-      const modelFlag = spatialArchive ? '&models=1' : '';
+      const modelFlag = '';
       const query = `/api/history?exclude=${exclude}&t=${Date.now()}${modelFlag}`;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), reqTimeout);
@@ -217,15 +217,12 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
         const data = await res.json();
         if (gen !== archiveLoadGen) return;
         if (!Array.isArray(data?.items)) continue;
-        if (spatialArchive && Array.isArray(data.models)) {
-          fetchedModels = data.models.map(item =>
-            typeof item === 'string' ? archiveModels.find(model => model.id === item) : item
-          ).filter(Boolean).slice(0, ARCHIVE_MODEL_LIMIT);
-        }
+        fetchedModels = [];
         const batchSrcs = new Set();
         const batchTitles = new Set();
         const latestSeen = new Set(readSeenIds());
         for (const item of data.items) {
+          if (item?.medium === '3d' || item?.medium === 'sculpture') continue;
           const title = item?.title?.trim().toLowerCase();
           if (!item?.src || !item.id || !title || latestSeen.has(item.id) || latestSeen.has(item.workKey)
             || batchSrcs.has(item.src) || batchTitles.has(title)) continue;
@@ -739,7 +736,7 @@ document.querySelectorAll('[data-collection]').forEach(button => button.addEvent
 // =========================================================================
 // Apple-Style Interactive Sliding-Window Dot-Pill Controller (Click + Scrub)
 // =========================================================================
-function createAppleDotPill(container, onSelect, onStep, centerRadius = () => 0) {
+function createAppleDotPill(container, onSelect, onStep, visibleLimit = () => 7) {
   if (!container) return null;
   container.classList.add('cirkular-pagination');
   container.replaceChildren();
@@ -751,13 +748,15 @@ function createAppleDotPill(container, onSelect, onStep, centerRadius = () => 0)
   viewport.appendChild(track);
   container.appendChild(viewport);
 
-  const MAX_VISIBLE = 7;
   const DOT_STEP = 14;
   const ACTIVE_W = 26;
   let count = 0;
   let activeIndex = 0;
+  let hasInitialized = false;
+  let cursor = 0;
+  let vis = 0;
   let dots = [];
-  let centeredRadius = 0;
+  let conveyorAnim = null;
 
   function fireHaptic() {
     try { window.webkit?.messageHandlers?.haptic?.postMessage(null); } catch {}
@@ -765,30 +764,43 @@ function createAppleDotPill(container, onSelect, onStep, centerRadius = () => 0)
 
   function setCount(n) {
     const next = Math.max(0, n | 0);
-    const nextRadius = centerRadius();
-    if (next === count && nextRadius === centeredRadius && dots.length) return;
-    centeredRadius = nextRadius;
-    const cyclic = centeredRadius > 0;
+    const nextVis = next ? Math.min(next, Math.max(3, visibleLimit())) : 0;
+    if (next === count && nextVis === vis && dots.length) return;
     count = next;
+    vis = nextVis;
+    hasInitialized = false;
+    cursor = 0;
     track.replaceChildren();
     dots = [];
-    const radius = Math.min(centeredRadius, Math.floor(count / 2));
-    const visibleCount = cyclic ? (count ? radius * 2 + 1 : 0) : Math.min(count, MAX_VISIBLE);
-    viewport.style.width = (Math.max(1, visibleCount) - 1) * DOT_STEP + ACTIVE_W + 'px';
-    container.toggleAttribute('data-centered-pagination', cyclic);
+    if (!vis) {
+      viewport.style.width = '0px';
+      return;
+    }
+    const infinite = count > vis;
+    viewport.style.width = (vis - 1) * DOT_STEP + ACTIVE_W + 'px';
+    track.style.marginInlineStart = infinite ? `${-DOT_STEP}px` : '0px';
+    container.removeAttribute('data-centered-pagination');
 
-    for (let i = 0; i < (cyclic ? visibleCount : count); i++) {
+    // Render `vis` visible slots plus 1 off-edge staging dot on each side when infinite
+    const startSlot = infinite ? -1 : 0;
+    const endSlot = infinite ? vis : vis - 1;
+    for (let slot = startSlot; slot <= endSlot; slot++) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'ck-dot';
-      if (cyclic) btn.dataset.slot = String(i - radius);
-      btn.dataset.index = String(i);
+      btn.dataset.slot = String(slot);
+      if (slot < 0 || slot >= vis) {
+        btn.setAttribute('aria-hidden', 'true');
+        btn.tabIndex = -1;
+      }
       btn.addEventListener('click', (e) => {
         if (didScrub) return;
         e.stopPropagation();
+        const clickedSlot = Number(btn.dataset.slot);
+        if (clickedSlot < 0 || clickedSlot >= vis) return;
+        const offset = clickedSlot - cursor;
         const target = Number(btn.dataset.index);
-        const offset = cyclic ? Number(btn.dataset.slot) : undefined;
-        if ((cyclic && offset === 0) || (!cyclic && target === activeIndex)) {
+        if (offset === 0) {
           const rect = container.getBoundingClientRect();
           onStep(e.clientX < rect.left + rect.width / 2 ? -1 : 1);
         } else {
@@ -802,53 +814,86 @@ function createAppleDotPill(container, onSelect, onStep, centerRadius = () => 0)
     sync(activeIndex);
   }
 
+  function shortestDelta(from, to, total) {
+    let d = ((to - from) % total + total) % total;
+    if (d > total / 2) d -= total;
+    return d;
+  }
+
   function sync(index) {
     if (!count) return;
-    activeIndex = ((index % count) + count) % count;
-    if (centerRadius() !== centeredRadius) {
+    const nextIndex = ((index % count) + count) % count;
+    const wantedVis = Math.min(count, Math.max(3, visibleLimit()));
+    if (wantedVis !== vis) {
+      activeIndex = nextIndex;
       setCount(count);
       return;
     }
 
-    if (centeredRadius) {
-      track.style.transform = '';
-      for (const btn of dots) {
-        const offset = Number(btn.dataset.slot);
-        const target = ((activeIndex + offset) % count + count) % count;
-        const isCenter = offset === 0;
-        btn.dataset.index = String(target);
-        btn.setAttribute('aria-label', 'Go to artwork ' + (target + 1) + ' of ' + count);
-        btn.setAttribute('aria-current', String(isCenter));
-        btn.style.setProperty('--dot-scale', String([1, .88, .69, .48][Math.abs(offset)]));
+    const infinite = count > vis;
+    let shiftDir = 0;
+
+    if (!hasInitialized) {
+      hasInitialized = true;
+      cursor = Math.min(nextIndex, Math.max(0, vis - 2));
+    } else if (nextIndex !== activeIndex) {
+      const delta = shortestDelta(activeIndex, nextIndex, count);
+      if (!infinite) {
+        cursor = nextIndex;
+      } else {
+        const leftEdge = 1;
+        const rightEdge = vis - 2;
+        const proposed = cursor + delta;
+        if (delta > 0) {
+          if (proposed <= rightEdge) {
+            cursor = proposed;
+          } else {
+            cursor = rightEdge;
+            shiftDir = 1;
+          }
+        } else if (delta < 0) {
+          if (proposed >= leftEdge) {
+            cursor = proposed;
+          } else {
+            cursor = leftEdge;
+            shiftDir = -1;
+          }
+        }
       }
-      return;
     }
+    activeIndex = nextIndex;
 
-    // Sliding window keeping active dot centered when count > MAX_VISIBLE
-    const vis = Math.min(count, MAX_VISIBLE);
-    const half = Math.floor(vis / 2);
-    const maxStart = Math.max(0, count - vis);
-    const winStart = Math.max(0, Math.min(maxStart, activeIndex - half));
-    const winEnd = winStart + vis - 1;
+    for (const btn of dots) {
+      const slot = Number(btn.dataset.slot);
+      const offset = slot - cursor;
+      const target = ((activeIndex + offset) % count + count) % count;
+      const isCurrent = slot === cursor;
+      btn.dataset.index = String(target);
+      if (slot >= 0 && slot < vis) {
+        btn.setAttribute('aria-label', 'Go to artwork ' + (target + 1) + ' of ' + count);
+        btn.setAttribute('aria-current', String(isCurrent));
+      } else {
+        btn.setAttribute('aria-current', 'false');
+      }
 
-    track.style.transform = `translateX(${-winStart * DOT_STEP}px)`;
-
-    for (let i = 0; i < count; i++) {
-      const btn = dots[i];
-      const isCurrent = i === activeIndex;
-      btn.setAttribute('aria-label', 'Go to artwork ' + (i + 1) + ' of ' + count);
-      btn.setAttribute('aria-current', String(isCurrent));
-
-      // Apple progressive edge scaling: outer dots shrink smoothly when more slides exist beyond
       let scale = 1;
-      if (!isCurrent) {
-        if (i === winStart && winStart > 0) scale = 0.54;
-        else if (i === winStart + 1 && winStart > 0) scale = 0.78;
-        else if (i === winEnd && winEnd < count - 1) scale = 0.54;
-        else if (i === winEnd - 1 && winEnd < count - 1) scale = 0.78;
-        else if (i < winStart || i > winEnd) scale = 0.45;
+      if (slot < 0 || slot >= vis) {
+        scale = 0.42;
+      } else if (!isCurrent && infinite) {
+        if (slot === 0 && cursor > 0) scale = 0.62;
+        else if (slot === vis - 1 && cursor < vis - 1) scale = 0.62;
+        else scale = 0.9;
       }
       btn.style.setProperty('--dot-scale', String(scale));
+    }
+
+    // Continuous conveyor slide when continuing past either edge (never resets or stalls!)
+    if (shiftDir !== 0 && !reducedMotion.matches) {
+      conveyorAnim?.cancel();
+      conveyorAnim = track.animate([
+        { transform: `translateX(${shiftDir * DOT_STEP}px)` },
+        { transform: 'translateX(0px)' },
+      ], { duration: 240, easing: 'cubic-bezier(.22, 1, .36, 1)' });
     }
   }
 
@@ -920,7 +965,7 @@ const mainDotPill = createAppleDotPill(
     centerSlide(idx, reducedMotion.matches ? 'instant' : 'smooth');
   },
   (dir) => stepArtwork(dir),
-  () => usesDesktopReel() ? 3 : usesMobileFloating() ? 2 : 0
+  () => usesDesktopReel() ? 7 : usesMobileFloating() ? 5 : 7
 );
 
 function curveDesktopDots() {
@@ -1151,10 +1196,10 @@ if (spatialArchive) {
   async function enableMobileFloating() {
     if ((compactArchive || mobilePointer.matches) && !mobileFloating) {
       try {
-        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=unified-archive');
+        const { createMobileArchiveFloating } = await import('./archive-mobile-floating.js?rev=polish-2');
         mobileFloating ??= createMobileArchiveFloating(mobileStage, reducedMotion, selectFloatingArtwork, (index, openFromFloating) => {
           if (catalogReady()) inspect(index, 0, openFromFloating);
-        }, showMobileModel);
+        }, () => {});
         mobileFloating.setActive(archiveIsActive());
       } catch {
         return;
@@ -1225,9 +1270,17 @@ function syncArchiveActivity() {
 }
 document.addEventListener('visibilitychange', syncArchiveActivity);
 window.addEventListener('message', event => {
-  if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'ck-shell-state') return;
-  archivePaneVisible = event.data.visible === true;
-  syncArchiveActivity();
+  if (event.origin !== location.origin || event.source !== window.parent) return;
+  if (event.data?.type === 'ck-shell-state') {
+    archivePaneVisible = event.data.visible === true;
+    syncArchiveActivity();
+  } else if (event.data?.type === 'ck-pane-enter' && !reducedMotion.matches) {
+    const target = usesMobileFloating() ? mobileStage : strip;
+    target?.animate?.([
+      { opacity: 0.72, transform: 'translate3d(0, 10px, 0) scale(0.975)' },
+      { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+    ], { duration: 340, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  }
 });
 
 function nearestCatalogIndex() {
@@ -1425,12 +1478,12 @@ let fsDotPill = null;
       const len = collections[collection].length;
       if (len) inspect((viewerReturnIndex + dir + len) % len, dir);
     },
-    usesDesktopReel
+    () => usesMobileFloating() ? 5 : 7
   );
   const style = document.createElement('style');
   style.textContent = [
-    '.fs-dots{height:20px!important;margin:0!important;pointer-events:auto;}',
-    '.art-dialog .art-caption{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 20px max(14px, calc(12px + max(env(safe-area-inset-bottom,0px), var(--app-safe-bottom,0px))))!important;text-align:center;max-width:92vw;margin-inline:auto;z-index:5;}',
+    '.fs-dots{height:24px!important;margin:0!important;flex-shrink:0;pointer-events:auto;}',
+    '.art-dialog .art-caption{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 20px max(16px, calc(12px + max(env(safe-area-inset-bottom,0px), var(--app-safe-bottom,0px))))!important;text-align:center;max-width:92vw;margin-inline:auto;z-index:5;}',
     '.art-caption span[data-clickable="true"]{display:inline-block;max-width:100%;padding:2px 4px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px/1.2 "Cirkular Inter",Inter,Arial,sans-serif;letter-spacing:.01em;text-decoration:none!important;opacity:.94;transition:opacity .15s ease;}',
     '.art-caption span[data-clickable="true"]:hover,.art-caption span[data-clickable="true"]:focus-visible,.art-caption span[data-clickable="true"]:active{opacity:1;text-decoration:underline!important;text-underline-offset:4px!important;text-decoration-thickness:1px!important;}',
     '.art-dialog .art-controls button,.art-dialog .art-controls a,.art-dialog .art-caption span{border:0!important;min-height:0!important;height:auto!important;line-height:1.15!important;border-radius:0!important;}',
@@ -1574,7 +1627,8 @@ dialog.addEventListener('touchend', (e) => {
   if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.1) {
     lastTouchSwipe = performance.now();
     const len = collections[collection].length;
-    inspect((viewerReturnIndex + (dx < 0 ? 1 : -1) + len) % len);
+    const dir = dx < 0 ? 1 : -1;
+    inspect((viewerReturnIndex + dir + len) % len, dir);
   }
   void fsSwiping;
 }, {passive: true});

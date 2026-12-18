@@ -1010,6 +1010,7 @@ function changeResults(update, direction) {
   }
   const backwards = direction === 'back';
   if (document.startViewTransition) {
+    document.documentElement.dataset.mpVt = direction;
     results.dataset.panelDirection = direction;
     const transition = document.startViewTransition(update);
     panelTransition = transition;
@@ -1017,15 +1018,41 @@ function changeResults(update, direction) {
       if (panelTransition !== transition) return;
       panelTransition = undefined;
       delete results.dataset.panelDirection;
+      delete document.documentElement.dataset.mpVt;
     };
     transition.finished.then(clear, clear);
   } else {
     update();
     results.animate([
-      {clipPath: backwards ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)'},
-      {clipPath: 'inset(0)'},
-    ], {duration: 280, easing: 'cubic-bezier(.22, 1, .36, 1)'});
+      { opacity: 0, transform: `translate3d(${backwards ? '-20px' : '20px'}, 0, 0)` },
+      { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+    ], { duration: 280, easing: 'cubic-bezier(.22, 1, .36, 1)' });
   }
+}
+
+function animateEmbeddedLanding({ hold = false } = {}) {
+  const root = document.documentElement;
+  if (!root.classList.contains('mp-embedded') || !root.hasAttribute('data-market-landing')) {
+    root.classList.remove('mp-landing-armed', 'mp-landing-entering');
+    return;
+  }
+  if (reduceNavigationMotion.matches) {
+    root.classList.remove('mp-landing-armed', 'mp-landing-entering');
+    return;
+  }
+  if (hold) {
+    root.classList.remove('mp-landing-entering');
+    root.classList.add('mp-landing-armed');
+    return;
+  }
+  root.classList.remove('mp-landing-entering');
+  root.classList.add('mp-landing-armed');
+  void form.offsetWidth;
+  root.classList.remove('mp-landing-armed');
+  root.classList.add('mp-landing-entering');
+  const clearEnter = () => root.classList.remove('mp-landing-entering');
+  form.addEventListener('animationend', clearEnter, { once: true });
+  setTimeout(clearEnter, 620);
 }
 
 function animateMarketplaceHeader({ hold = false } = {}) {
@@ -1224,6 +1251,17 @@ async function renderLocation({ focus = false, refresh = false, motion = false, 
       results.innerHTML = renderListing(selected);
       installPhotoViewer();
       loadPhotos(results.querySelector('.product-detail'), selected);
+      const koreDetails = results.querySelector('.product-analysis');
+      if (koreDetails) {
+        koreDetails.addEventListener('toggle', () => {
+          if (koreDetails.open && document.documentElement.classList.contains('mp-embedded')) {
+            requestAnimationFrame(() => {
+              const buyBtn = results.querySelector('.product-copy .buy');
+              if (buyBtn) buyBtn.scrollIntoView({ behavior: reduceNavigationMotion.matches ? 'instant' : 'smooth', block: 'nearest' });
+            });
+          }
+        });
+      }
       status.textContent = selected.title;
     } else if (itemId) {
       results.innerHTML = '<div class="empty-panel"><div class="empty-copy"><h2>This listing is unavailable.</h2><a class="market-results-back" href="' + escapeText(searchUrl(query, null, byPhoto)) + '">Back to results</a></div></div>';
@@ -1240,7 +1278,7 @@ async function renderLocation({ focus = false, refresh = false, motion = false, 
     }
     results.setAttribute('aria-busy', 'false');
     results.scrollTop = 0;
-    if (focus) {
+    if (focus && !matchMedia('(pointer: coarse)').matches) {
       const heading = results.querySelector('h1, h2');
       if (heading) {
         heading.tabIndex = -1;
@@ -1303,8 +1341,44 @@ document.addEventListener('click', event => {
 window.addEventListener('popstate', () => renderLocation({focus: true, motion: true}));
 const arrivalParams = new URLSearchParams(location.search);
 const inPersistentShell = arrivalParams.get('shell') === '1' && window.self !== window.top;
+const inEmbeddedApp = document.documentElement.classList.contains('mp-embedded');
 if (arrivalParams.get('from') === 'world' && !arrivalParams.get('q')) {
   marketplace.classList.add('marketplace-from-world');
+} else if (inEmbeddedApp) {
+  let embeddedAnimPlayed = false;
+  if (!arrivalParams.get('q') && !arrivalParams.get('item') && !arrivalParams.has('photo')) {
+    animateEmbeddedLanding({ hold: true });
+  }
+  const playEmbeddedEntry = () => {
+    const p = new URLSearchParams(location.search);
+    const onLanding = !p.get('q')?.trim() && !p.get('item') && !p.has('photo');
+    if (onLanding && !embeddedAnimPlayed) {
+      embeddedAnimPlayed = true;
+      requestAnimationFrame(() => animateEmbeddedLanding({ hold: false }));
+    } else if (!onLanding) {
+      document.documentElement.classList.remove('mp-landing-armed', 'mp-landing-entering');
+    }
+  };
+  // Safety fallback so opening Marketplace directly in /app/ always stretches cleanly after pane settles
+  const embeddedSafetyTimer = setTimeout(playEmbeddedEntry, 560);
+  window.addEventListener('message', (event) => {
+    if (event.origin !== location.origin) return;
+    if (event.data?.type === 'ck-pane-enter' && event.data.mode === 'shop') {
+      clearTimeout(embeddedSafetyTimer);
+      embeddedAnimPlayed = false;
+      playEmbeddedEntry();
+      return;
+    }
+    if (event.data?.type === 'ck-shell-state') {
+      const p = new URLSearchParams(location.search);
+      const onLanding = !p.get('q')?.trim() && !p.get('item') && !p.has('photo');
+      if (!event.data.visible && onLanding) {
+        clearTimeout(embeddedSafetyTimer);
+        embeddedAnimPlayed = false;
+        animateEmbeddedLanding({ hold: true });
+      }
+    }
+  });
 } else if (inPersistentShell) {
   // Hold the collapsed black pill poised until the 540ms shell glide lands so the user watches it stretch in
   if (!arrivalParams.get('q')) {

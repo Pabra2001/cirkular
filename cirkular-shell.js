@@ -170,6 +170,7 @@
 
       const iframe = document.createElement("iframe");
       iframe.className = "ck-shell-iframe";
+      iframe.setAttribute("data-shell-loading", "");
       iframe.title = `CIRKULAR ${nodeId}`;
       iframe.allow = "autoplay; fullscreen; clipboard-read; clipboard-write";
       iframe.src = meta.shellSrc;
@@ -178,6 +179,10 @@
       iframe.addEventListener("load", () => {
         if (isSheetBlank(entry)) return;
         entry.loaded = true;
+        // Reveal after one paint frame over the solid sheet backing to guarantee zero white flash
+        requestAnimationFrame(() => {
+          iframe.removeAttribute("data-shell-loading");
+        });
         // Sync current visibility/sleep state immediately once loaded
         sendState(nodeId, { visible: activeNode === nodeId, autoPlay: nodeId === "radio" && activeNode === nodeId });
       });
@@ -256,10 +261,17 @@
       if (onSubpage) {
         eyeController?.stop?.();
         const curEntry = sheets.get(nodeId);
-        nudgeIframePaint(curEntry);
+        if (curEntry?.loaded) {
+          curEntry.iframe.removeAttribute("data-shell-loading");
+          nudgeIframePaint(curEntry);
+        }
         const reenter = Boolean(curEntry?.loaded && curEntry?.hasLeft);
         if (reenter) curEntry.hasLeft = false;
-        sendState(nodeId, { visible: true, reenter, autoPlay: nodeId === "radio" });
+        // Avoid sending a duplicate visible:true message if openNode already dispatched it for this glide
+        if (prevId === nodeId || !curEntry?.notifiedVisible) {
+          sendState(nodeId, { visible: true, reenter, autoPlay: nodeId === "radio" });
+        }
+        if (curEntry) curEntry.notifiedVisible = false;
       } else {
         eyeController?.start?.();
       }
@@ -346,6 +358,7 @@
         targetEntry.el.classList.add("is-active", "is-gliding");
         const reenter = Boolean(targetEntry.loaded && targetEntry.hasLeft);
         if (reenter) targetEntry.hasLeft = false;
+        targetEntry.notifiedVisible = true;
         sendState(targetId, { visible: true, reenter, autoPlay: targetId === "radio" });
       }
       if (targetId === "home") {

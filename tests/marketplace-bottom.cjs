@@ -25,7 +25,7 @@ async function run() {
       }
       if (url.origin !== origin) return route.abort();
       if (url.pathname === '/tv/' || url.pathname === '/radio/') {
-        return route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Media pane</title>' });
+        return route.fulfill({ contentType: 'text/html', body: '<!doctype html><style>html { background: #050604 }</style><title>Media pane</title>' });
       }
       if (url.pathname === '/api/source') {
         const listings = ['Kapital Denim Jeans Indigo', 'Kapital Straight Denim Jeans'].map((title, index) => ({
@@ -107,7 +107,7 @@ async function run() {
     assert.deepEqual(await bottomPixel(), lime, 'Full-height Marketplace reaches the bottom pixel');
     await setGap(34);
     const gap = await page.locator('#frame-shop').evaluate(frame => innerHeight - frame.getBoundingClientRect().bottom);
-    assert.equal(gap, 34, 'The test must expose the 34px below the Marketplace frame');
+    assert.equal(gap, 0, 'The moving Marketplace frame must reach the layout edge even when the visual viewport is shorter');
     assert.deepEqual(await bottomPixel(), lime, 'Marketplace must fill the 34px iOS viewport gap with lime');
     assert.deepEqual(await backdrops(), ['rgb(172, 255, 7)', 'rgb(172, 255, 7)'],
       'The root and body both supply Marketplace lime to the installed app');
@@ -122,7 +122,19 @@ async function run() {
     assert.equal(await visiblePaneLeft('radio'), 0, 'The third tab displays Radio');
     assert.deepEqual(await bottomPixel(), [5, 6, 4, 255], 'Radio keeps its own background');
     assert.deepEqual(await backdrops(), ['rgb(5, 6, 4)', 'rgb(5, 6, 4)']);
-    await selectTab('shop');
+    await page.locator('#btn-shop').evaluate(button => button.click());
+    await page.evaluate(async () => {
+      const slide = document.querySelector('.track').getAnimations()[0];
+      await slide.ready;
+      slide.pause();
+      slide.currentTime = 50;
+    });
+    const edgeOwners = await page.evaluate(() => {
+      const shopLeft = document.querySelector('#frame-shop').getBoundingClientRect().left;
+      return [shopLeft / 2, (shopLeft + innerWidth) / 2].map(x => document.elementFromPoint(x, innerHeight - 2)?.id);
+    });
+    assert.deepEqual(edgeOwners, ['frame-radio', 'frame-shop'], 'Both moving panes own their side of the bottom edge');
+    await page.evaluate(() => document.querySelector('.track').getAnimations()[0].finish());
     assert.deepEqual(await bottomPixel(), lime, 'Returning to Marketplace restores the lime bottom edge');
     await page.evaluate(() => Object.defineProperty(screen, 'height', {value: innerHeight + 47, configurable: true}));
     await setGap(0);

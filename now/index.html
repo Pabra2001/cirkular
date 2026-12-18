@@ -7,13 +7,15 @@
   <title>CIRKULAR.now</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
   <link rel="preload" href="../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../transitions.css?rev=canvas-13">
+  <link rel="preload" href="../media/wordmark.svg" as="image">
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-14">
   <script src="../cirkular-nav.js?rev=12"></script>
   <script>
     (() => {
       const q = new URLSearchParams(location.search);
       const isMacWidget = Boolean(window.webkit?.messageHandlers?.haptic);
       if (q.get("embed") === "app" || isMacWidget) document.documentElement.classList.add("app-embedded");
+      if (q.get("hosthead") === "1") document.documentElement.classList.add("app-host-head");
       if (isMacWidget) document.documentElement.classList.add("mac-widget");
       if (q.get("embed") === "overview") document.documentElement.classList.add("overview-embedded");
       if (q.get("embed") === "portfolio") document.documentElement.classList.add("portfolio-embedded");
@@ -25,7 +27,7 @@
       font-family: "Cirkular Inter";
       src: url("../assets/inter.woff2") format("woff2");
       font-weight: 100 900;
-      font-display: block;
+      font-display: swap;
     }
 
     :root {
@@ -61,9 +63,9 @@
       border: 0;
       cursor: pointer;
     }
+    :focus { outline: none; }
     button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
-      outline: 1px solid var(--lime);
-      outline-offset: 2px;
+      outline: none;
     }
 
     /* =========================================================================
@@ -1541,6 +1543,14 @@
     }
     html.app-embedded .now-shell.is-detail-open {
       grid-template-rows: 36px minmax(0, 1fr) calc(54px + var(--now-safe-bottom));
+    }
+    html.app-embedded.app-host-head .top-bar { display: none !important; }
+    html.app-embedded.app-host-head .now-loader { top: 0; }
+    html.app-embedded.app-host-head .now-shell {
+      grid-template-rows: minmax(0, 1fr) calc(44px + var(--now-safe-bottom));
+    }
+    html.app-embedded.app-host-head .now-shell.is-detail-open {
+      grid-template-rows: minmax(0, 1fr) calc(54px + var(--now-safe-bottom));
     }
     html.app-embedded .foot-bar {
       padding: 0 16px var(--now-safe-bottom);
@@ -4477,15 +4487,18 @@
     document.getElementById("mmp-next").addEventListener("click", () => stepEvent(1));
 
     // Fetch live public activity (supports Any-City auto-detect via Cloudflare request.cf, preset zones, or local coords)
+    let liveFeedController = null;
     async function loadLiveFeed(apiUrl = "/api/now", glide = false) {
       const generation = ++feedGeneration;
+      liveFeedController?.abort();
+      liveFeedController = new AbortController();
       cancelMapSearch();
       mapAreaFeed = null;
       mapSearchStatus.textContent = "";
       isLoading = true;
       renderUI();
       try {
-        const res = await fetch(apiUrl);
+        const res = await fetch(apiUrl, { signal: liveFeedController.signal });
         if (res.ok) {
           const data = await res.json();
           if (generation !== feedGeneration) return;
@@ -5096,23 +5109,54 @@
         setDetailOpen(false);
         return;
       }
+      if (e.data?.type === "ck-pane-enter" && e.data.mode === "now") {
+        resizeMapCanvas();
+        drawOrganicMap(pulsePhase);
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          document.querySelector(".lower-region")?.animate([
+            { opacity: .82, transform: "translate3d(0, 8px, 0)" },
+            { opacity: 1, transform: "translate3d(0, 0, 0)" },
+          ], { duration: 280, easing: "cubic-bezier(.22, 1, .36, 1)" });
+        }
+        return;
+      }
       if (e.data?.type !== "ck-shell-state") return;
       shellVisible = Boolean(e.data.visible);
-      if (shellVisible) {
+      if (!shellVisible) {
+        nowLoaderEngine?.stop?.();
+      } else {
+        if (nowLoaderVisible && !document.hidden) nowLoaderEngine?.start?.();
         resizeMapCanvas();
         drawOrganicMap(pulsePhase);
       }
       syncLoop();
     });
 
-    document.addEventListener("visibilitychange", syncLoop);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) nowLoaderEngine?.stop?.();
+      else if (nowLoaderVisible && shellVisible) nowLoaderEngine?.start?.();
+      syncLoop();
+    });
     window.addEventListener("resize", resizeMapCanvas);
     window.cirkularCloseNowDetail = () => setDetailOpen(false);
     window.cirkularRefreshNow = () => {
+      if (detailOpen) return;
       if (mapAreaFeed) return queueMapSearch(true);
-      return loadLiveFeed(localUserCoords
-        ? `/api/now?lat=${localUserCoords[0].toFixed(2)}&lng=${localUserCoords[1].toFixed(2)}`
-        : `/api/now?zone=${encodeURIComponent(currentZone.id)}`);
+      if (localUserCoords) {
+        return loadLiveFeed(`/api/now?lat=${localUserCoords[0].toFixed(2)}&lng=${localUserCoords[1].toFixed(2)}`);
+      }
+      if (PRESET_ZONES[currentZone.id]) {
+        return loadLiveFeed(`/api/now?zone=${encodeURIComponent(currentZone.id)}`);
+      }
+      if (Array.isArray(currentZone.center)) {
+        const params = new URLSearchParams({
+          lat: currentZone.center[0].toFixed(3),
+          lng: currentZone.center[1].toFixed(3),
+        });
+        if (currentZone.label) params.set("city", currentZone.label);
+        return loadLiveFeed(`/api/now?${params}`);
+      }
+      return loadLiveFeed("/api/now");
     };
 
     // Boot (respect ?zone= or ?focus=<id> or #<id>, else auto-detect via Cloudflare request.cf)

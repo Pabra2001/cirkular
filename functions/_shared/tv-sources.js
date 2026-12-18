@@ -12,6 +12,7 @@ export const SOURCE_NAMES = {
   "sound-and-vision": "Netherlands Institute for Sound and Vision",
   "celluloid-remix": "Celluloid Remix",
   blender: "Blender Studio",
+  "internet-archive": "Internet Archive",
 };
 
 const OPEN_IMAGES_SOURCES = new Set(["eye", "media-art-institute", "sound-and-vision", "celluloid-remix"]);
@@ -52,6 +53,9 @@ export const PRELINGER_PROGRAMS = [
   ["PERFORMANCE", 'subject:(dance OR choreography OR jazz OR performance OR fashion)'],
   ["BELONGING", 'subject:("urban planning" OR housing OR neighborhood OR community)'],
   ["ECOLOGY", 'subject:(conservation OR pollution OR environment OR ecology OR "natural resources")'],
+  ["FUTURISM", 'subject:(futurism OR "space exploration" OR electronics OR computers OR television)'],
+  ["TRANSIT", 'subject:(railroads OR aviation OR highways OR subways OR "public transit")'],
+  ["EXPERIMENTAL", 'subject:("avant-garde" OR experimental OR documentary OR "short films")'],
 ];
 
 export const PRELINGER_RIGHTS_QUERY = '(licenseurl:"http://creativecommons.org/licenses/publicdomain/" OR licenseurl:"https://creativecommons.org/licenses/publicdomain/" OR licenseurl:"https://creativecommons.org/publicdomain/zero/1.0/" OR licenseurl:"http://creativecommons.org/publicdomain/zero/1.0/")';
