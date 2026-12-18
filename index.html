@@ -4,6 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CIRKULAR — A practice · A mindset · A people</title>
+  <meta name="mobile-web-app-capable" content="yes">
+  <!-- The site shell can show /app/ in an iframe. Installation uses the top document. -->
+  <link rel="manifest" href="/app/manifest.webmanifest?rev=vibrant-icon">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CIRKULAR">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <script>
+    // Home Screen launches may restore the saved homepage instead of the manifest start URL.
+    if (window.top === window && location.pathname === "/" && !location.hash &&
+        !document.referrer && (navigator.standalone === true || matchMedia("(display-mode: standalone)").matches)) {
+      location.replace("/app/");
+    }
+  </script>
   <link rel="apple-touch-icon" href="/app/icon-512.png?rev=vibrant-icon">
   <link rel="preconnect" href="https://prnce.pages.dev" crossorigin>
   <link rel="stylesheet" href="/cirkular-brand.css">
