@@ -1,5 +1,4 @@
 const assert = require('node:assert/strict');
-const { readFile } = require('node:fs/promises');
 const { resolve } = require('node:path');
 const { chromium, devices } = require('playwright');
 
@@ -25,10 +24,6 @@ async function run() {
         ` });
       }
       if (url.origin !== origin) return route.abort();
-      if (url.pathname === '/app/') {
-        const html = await readFile(resolve(root, 'app/index.html'), 'utf8');
-        return route.fulfill({ contentType: 'text/html', body: html.replaceAll('@media (display-mode: standalone)', '@media all') });
-      }
       if (url.pathname === '/tv/' || url.pathname === '/radio/') {
         return route.fulfill({ contentType: 'text/html', body: '<!doctype html><style>html { background: #050604 }</style><title>Media pane</title>' });
       }
@@ -90,7 +85,18 @@ async function run() {
       }, screenshot.toString('base64'));
     };
 
-    await page.goto(origin + '/app/', { waitUntil: 'domcontentloaded' });
+    // Exercise the saved homepage with only the iOS standalone flag, without rewriting CSS.
+    await page.goto(origin + '/', { waitUntil: 'commit' });
+    await page.waitForURL(origin + '/app/', { waitUntil: 'domcontentloaded' });
+    const manifestURL = await page.locator('link[rel="manifest"]').evaluate(link => link.href);
+    const install = await page.evaluate(async () => {
+      const home = new DOMParser().parseFromString(await (await fetch('/')).text(), 'text/html');
+      const link = home.querySelector('link[rel="manifest"]');
+      const url = new URL(link.getAttribute('href'), location.origin);
+      const manifest = await (await fetch(url)).json();
+      return [url.href, manifest.display, manifest.start_url, getComputedStyle(document.querySelector('.caption')).display];
+    });
+    assert.deepEqual(install, [manifestURL, 'standalone', '/app/', 'none']);
     await page.waitForFunction(() => !window.__ckAppIntroActive);
     assert.deepEqual(await page.locator('.mode-btn').evaluateAll(buttons => buttons.map(button => button.id)),
       ['btn-tv', 'btn-archive', 'btn-radio', 'btn-shop', 'btn-wire', 'btn-now']);
