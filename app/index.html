@@ -14,6 +14,7 @@
       document.documentElement.classList.add("is-launching");
     }
   </script>
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CIRKULAR">
@@ -527,8 +528,8 @@
     }
     .mac-dmg-link:hover { border-bottom-color: #acff07; }
 
-    /* Fullscreen standalone mobile PWA mode — zero green frame, pure edge-to-edge app */
-    @media (display-mode: standalone) {
+  </style>
+  <style id="standalone-layout" media="(display-mode: standalone)">
       html, body {
         height: var(--app-viewport-height, 100dvh);
         max-height: none;
@@ -561,8 +562,13 @@
       }
       .app-bar { padding: max(env(safe-area-inset-top, 0px), var(--sim-safe-top, 0px)) 16px 0; }
       .mode-pills { width: 100%; justify-content: space-between; gap: 0; }
-    }
   </style>
+  <script>
+    // Use the same full-screen layout when iOS only reports the legacy launch flag.
+    if (window.self === window.top && navigator.standalone === true) {
+      document.getElementById("standalone-layout").media = "all";
+    }
+  </script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
