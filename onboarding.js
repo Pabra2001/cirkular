@@ -30,7 +30,10 @@ const KORE_EXAMPLES = {
 let index = 0;
 
 function render(nextIndex) {
-  index = Math.max(0, Math.min(slides.length - 1, nextIndex));
+  const target = Math.max(0, Math.min(slides.length - 1, nextIndex));
+  if (target === index) return;
+  slides[target].style.setProperty('--slide-from', target > index ? '14px' : '-14px');
+  index = target;
   slides.forEach((s, i) => s.classList.toggle("active", i === index));
   dots.forEach((d, i) => d.classList.toggle("active", i === index));
   counter.textContent = `0${index + 1} / 0${slides.length}`;

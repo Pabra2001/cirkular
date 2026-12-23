@@ -33,7 +33,7 @@
   display: flex;
   align-items: center;
   will-change: transform;
-  transition: transform .28s cubic-bezier(.22, 1, .36, 1);
+  transition: transform var(--ck-motion-swap, 280ms) var(--ck-motion-ease, cubic-bezier(.22, 1, .36, 1));
 }
 
 .cirkular-pagination.is-scrubbing .ck-dot-track {

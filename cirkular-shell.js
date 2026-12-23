@@ -3,8 +3,8 @@
 // sleeps all off-screen WebGL/video loops (0% GPU), keeps Radio playing across pages,
 // and executes pure-color GPU-composited radial diagonal glides with zero fades.
 (() => {
-  const DUR = 540;
-  const EASE = "cubic-bezier(0.55, 0.04, 0.18, 1)";
+  const DUR = 520;
+  const EASE = "cubic-bezier(.32, .64, .25, 1)";
 
   const NODES = {
     home:        { x:  0.00, y:  0.00, bg: "#acff07", publicHref: "/",                   shellSrc: null },

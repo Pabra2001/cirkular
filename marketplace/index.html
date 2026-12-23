@@ -4,6 +4,7 @@
   <link rel="preconnect" href="https://prnce.pages.dev" crossorigin>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <style>html { background: #acff07; }</style>
   <meta name="description" content="Find secondhand pieces with Cirkular Marketplace.">
   <title>Cirkular Marketplace</title>
   <link rel="stylesheet" href="/cirkular-brand.css">
@@ -13,12 +14,12 @@
   <link rel="stylesheet" href="../transitions.css?rev=canvas-12">
   <script src="../cirkular-nav.js?rev=10"></script>
   <script defer src="https://prnce.pages.dev/cirkular-product/data/live_index.js"></script>
-  <script type="module" src="/marketplace/app.js?rev=worldwide-carousel"></script>
+  <script type="module" src="/marketplace/app.js?rev=focus-photos"></script>
 <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-search.css?rev=matched-caret-inset">
-<script type="module" src="/marketplace/search-hints.js?rev=typing-caret"></script>
+<script type="module" src="/marketplace/search-hints.js?rev=inline-caret"></script>
   <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-gestures.css?rev=1">
   <script defer src="https://prnce.pages.dev/cirkular-gestures.js?rev=1"></script>
-  <script src="../cirkular-touch-zoom.js?rev=1"></script>
+  <script src="../cirkular-touch-zoom.js?rev=fit-floor"></script>
   <style>
     :root { --green: var(--cirkular-green); background: var(--cirkular-green); }
     /* Hold Marketplace's arrow-separate & search-stretch animation until the canvas slide completes so it never splits in two */
@@ -378,10 +379,10 @@
     .market-search .photo-search {
       position: relative;
       display: grid;
-      flex: 0 0 44px;
+      flex: 0 0 var(--search-control-size);
       align-self: center;
       place-items: center;
-      min-height: 44px;
+      min-height: var(--search-control-size);
       padding: 0;
       border: 0;
       border-radius: 6px;
@@ -406,57 +407,98 @@
       .market-search .search-field input::placeholder { font-size: 12px; }
     }
 
+    #sourcing-form {
+      --search-height: 54px;
+      --search-inset: 5px;
+      --search-control-size: calc(var(--search-height) - 2 * var(--search-inset));
+      padding: 0;
+    }
+
+    #sourcing-form .search-brand { margin-inline-start: var(--search-inset); }
+
     #sourcing-form .search-entry {
-      --search-button-width: 44px;
-      padding-inline-end: 8px;
+      padding-block: var(--search-inset);
+      padding-inline-end: var(--search-inset);
     }
 
     #sourcing-form .search-entry::before {
-      inset: 2px;
-      visibility: hidden;
-      transition: none;
+      inset-block: var(--search-inset);
+      inset-inline-end: var(--search-inset);
+      inset-inline-start: calc(100% - var(--search-inset) - var(--search-control-size));
+      visibility: visible;
+      transition: inset-inline-start var(--search-wipe) ease;
     }
 
     #sourcing-form .search-submit {
       display: grid;
-      flex: 0 0 44px;
+      flex: 0 0 var(--search-control-size);
       place-items: center;
-      min-height: 44px;
+      min-height: var(--search-control-size);
       margin: 0;
       padding: 0;
       background: transparent;
-      color: var(--search-white);
-      transition: color 0s;
-    }
-
-    #sourcing-form .search-entry:is(:focus-within, :has(input:not(:placeholder-shown)))::before,
-    #sourcing-form[data-searching] .search-entry::before { visibility: visible; }
-
-    #sourcing-form .search-entry:is(:focus-within, :has(input:not(:placeholder-shown))) :is(input, .photo-search, .search-submit),
-    #sourcing-form[data-searching] :is(input, .photo-search, .search-submit) {
       color: var(--search-black);
       transition: none;
     }
 
+    #sourcing-form .photo-search {
+      --search-ink-delay: calc(var(--search-wipe) / 8);
+      transition: color 0s calc(var(--search-wipe) * .8);
+    }
+
+    #sourcing-form .search-entry:is(:focus-within, :has(input:not(:placeholder-shown)))::before,
+    #sourcing-form[data-searching] .search-entry::before { inset-inline-start: var(--search-inset); }
+
+    #sourcing-form .search-entry:is(:focus-within, :has(input:not(:placeholder-shown))) :is(input, .photo-search),
+    #sourcing-form[data-searching] :is(input, .photo-search) {
+      color: var(--search-black);
+      transition: color 0s var(--search-ink-delay, var(--search-wipe));
+    }
+
     @media (hover: hover) {
-      #sourcing-form .search-entry:hover::before { inset: 2px; visibility: visible; }
-      #sourcing-form .search-entry:hover :is(input, .photo-search, .search-submit) {
+      #sourcing-form .search-entry:hover::before { inset-inline-start: var(--search-inset); }
+      #sourcing-form .search-entry:hover :is(input, .photo-search) {
         color: var(--search-black);
-        transition: none;
+        transition: color 0s var(--search-ink-delay, var(--search-wipe));
       }
     }
 
     #sourcing-form input:focus { caret-color: var(--search-black); animation: none; }
-    .search-field[data-hint-caret]:has(input:placeholder-shown:not(:focus))::after {
+    .search-hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      color: #858585;
+      visibility: hidden;
+      overflow: hidden;
+      pointer-events: none;
+      white-space: pre;
+    }
+
+    .search-field[data-hint-caret]:has(input:placeholder-shown:not(:focus)) .search-hint {
+      visibility: visible;
+    }
+
+    .market-search .search-field[data-hint-caret] input:placeholder-shown:not(:focus)::placeholder {
+      color: transparent;
+    }
+
+    .search-hint-text {
+      position: relative;
+      flex: none;
+    }
+
+    .search-hint-text::after {
       content: '';
       position: absolute;
-      inset-inline-start: var(--hint-caret-left);
+      inset-inline-start: 100%;
+      margin-inline-start: 2px;
       inset-block-start: 50%;
       width: 1px;
-      height: var(--hint-caret-height, 12px);
+      height: .85em;
       transform: translateY(-50%);
       background: #90938a;
-      pointer-events: none;
     }
 
     #sourcing-form .search-submit:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
@@ -464,8 +506,8 @@
     .search-submit-face {
       display: grid;
       place-items: center;
-      width: 38px;
-      height: 38px;
+      width: calc(var(--search-control-size) - 6px);
+      aspect-ratio: 1;
       border: 2px solid transparent;
       border-radius: 50%;
       background-clip: padding-box;
@@ -499,7 +541,7 @@
         animation: ck-search-blink 440ms steps(1, end) infinite;
       }
 
-      .search-field[data-hint-caret]:has(input:placeholder-shown:not(:focus))::after {
+      .search-hint-text::after {
         animation: ck-hint-caret 1s steps(1, end) infinite;
       }
     }
@@ -524,6 +566,21 @@
     }
 
     .market-landing-title { display: none; }
+    .market-live-dot {
+      flex: 0 0 4.5px;
+      inline-size: 4.5px;
+      block-size: 4.5px;
+      margin-inline-start: 3px;
+      border-radius: 50%;
+      background: #000;
+      transform: translateY(-7px);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .market-live-dot { animation: market-live-pulse 1.4s ease-in-out infinite; }
+    }
+    @keyframes market-live-pulse { 50% { opacity: .15; } }
+
     .mp-embedded .back-arrow { display: none !important; }
 
     .result-card .result-copy h2 { min-block-size: 0; }
@@ -605,23 +662,27 @@
         display: flex;
         align-items: baseline;
         justify-content: center;
-        gap: 1px;
+        gap: 0;
         margin: 0 var(--market-gutter) 14px;
         color: var(--black);
-        font: 700 14px/1 "Cirkular Inter", sans-serif;
+        font: 700 11px/1 "Cirkular Inter", sans-serif;
         letter-spacing: -.01em;
       }
 
       .market-landing-mark {
         display: block;
-        height: clamp(12px, 4.65vw, 16px);
+        height: 12px;
         aspect-ratio: 1283 / 110;
         background: currentColor;
         -webkit-mask: url("../media/wordmark.svg") left center / contain no-repeat;
         mask: url("../media/wordmark.svg") left center / contain no-repeat;
       }
 
-      .mp-embedded[data-market-landing] .market-header { margin-block-end: 0; }
+      .mp-embedded[data-market-landing] .market-header {
+        margin-block-end: 0;
+        background: transparent;
+      }
+
       .mp-embedded[data-market-landing] #marketplace-results:not(:has(.listing-carousel, .product-detail)) {
         display: none;
       }
@@ -659,8 +720,7 @@
         width: calc(100% - 40px);
         margin-inline: auto;
       }
-      .mp-embedded .market-landing-mark { height: 18px; }
-      .mp-embedded .market-landing-title { font-size: 16px; margin-bottom: 18px; }
+      .mp-embedded .market-landing-title { margin-bottom: 18px; }
     }
 
     @media (max-width: 680px) {
@@ -671,14 +731,18 @@
         grid-template-rows: minmax(0, 1fr);
       }
 
+      .mp-embedded[data-app-bottom-outside] main:has(.listing-carousel, .product-detail) {
+        padding-block-end: 2px;
+      }
+
       .mp-embedded .market-frame:has(.listing-carousel, .product-detail) {
         block-size: 100%;
         min-block-size: 0;
-        border-radius: 26px;
+        border-radius: 27px;
       }
 
       .mp-embedded .market-frame:has(.listing-carousel, .product-detail) .market-header {
-        padding-block-start: 4px;
+        padding-block-start: 0;
         background: transparent;
         border-radius: 0;
       }
@@ -747,6 +811,9 @@
       pointer-events: none;
     }
 
+    .photo-dialog .result-thumbs { scrollbar-width: none; }
+    .photo-dialog .result-thumbs::-webkit-scrollbar { display: none; }
+
     .photo-dialog .result-thumbs button {
       position: relative;
       border: 0;
@@ -812,7 +879,7 @@
   <main data-search-start>
     <div class="market-frame">
       <h1 class="market-landing-title" aria-label="CIRKULAR.marketplace">
-        <span class="market-landing-mark" aria-hidden="true"></span><span aria-hidden="true">.marketplace</span>
+        <span class="market-landing-mark" aria-hidden="true"></span><span aria-hidden="true">.marketplace</span><span class="market-live-dot" aria-hidden="true"></span>
       </h1>
       <header class="market-header">
         <a class="back-arrow" href="../" aria-label="Back to Cirkular home">
@@ -822,7 +889,8 @@
           <span class="search-brand"><img src="https://prnce.pages.dev/cirkular-world/media/wordmark.svg" alt="Cirkular"><span>·&nbsp;Marketplace</span></span>
           <div class="search-entry">
             <div class="search-field">
-              <input name="q" type="search" id="sourcing-input" maxlength="240" aria-label="Search secondhand" placeholder="Blue jeans" required>
+              <input name="q" type="search" id="sourcing-input" maxlength="240" aria-label="Search secondhand" placeholder="Kapital denim" required>
+              <span class="search-hint" aria-hidden="true"><span class="search-hint-text"></span></span>
               <button class="search-clear" type="button" aria-label="Clear search"></button>
             </div>
             <button type="button" class="photo-search" aria-label="Search eBay by photo" title="Search by photo">

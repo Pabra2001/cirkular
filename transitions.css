@@ -17,8 +17,8 @@ html[data-vt] {
 }
 
 :root {
-  --ck-canvas-dur: 560ms;
-  --ck-canvas-ease: cubic-bezier(0.55, 0.04, 0.18, 1);
+  --ck-canvas-dur: 520ms;
+  --ck-canvas-ease: cubic-bezier(.32, .64, .25, 1);
   --ck-from: #acff07;
   --ck-to: #acff07;
 }

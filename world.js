@@ -1,6 +1,7 @@
 import { installCatalogUpload } from './catalog-upload.js?rev=brand-green';
+import { prepareArchiveDither, drawArchiveGreen, drawArchiveColor } from './archive-color-dither.js?rev=stable-color';
 
-const [greenRed, greenGreen, greenBlue] = getComputedStyle(document.documentElement).getPropertyValue('--cirkular-green-rgb').trim().split(/\s+/).map(Number);
+const green = getComputedStyle(document.documentElement).getPropertyValue('--cirkular-green-rgb').trim().split(/\s+/).map(Number);
 
 const scenes = [...document.querySelectorAll('[data-scene]')];
 const video = document.querySelector('.opening video');
@@ -32,6 +33,37 @@ const localColor = new Map();
 const localRawSrc = new Map();
 const localSourceUrl = new Map();
 const localMeta = new Map();
+const museumWorkerJobs = new Map();
+let museumWorker;
+
+function getMuseumWorker() {
+  if (museumWorker !== undefined) return museumWorker;
+  museumWorker = null;
+  if (!window.Worker || !window.OffscreenCanvas || !window.createImageBitmap) return museumWorker;
+  try {
+    museumWorker = new Worker(new URL('./archive-dither-worker.js?rev=stable-color', import.meta.url), { type: 'module' });
+    museumWorker.addEventListener('message', ({ data }) => {
+      museumWorkerJobs.get(data.url)?.(data);
+      museumWorkerJobs.delete(data.url);
+    });
+    museumWorker.addEventListener('error', () => {
+      museumWorker.terminate();
+      museumWorker = null;
+      for (const resolve of museumWorkerJobs.values()) resolve();
+      museumWorkerJobs.clear();
+    });
+  } catch {}
+  return museumWorker;
+}
+
+function readDitherBlob(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => resolve(reader.result));
+    reader.addEventListener('error', () => reject(reader.error));
+    reader.readAsDataURL(blob);
+  });
+}
 
 function loadImageWithTimeout(url, timeoutMs = 4500) {
   return new Promise((resolve) => {
@@ -54,97 +86,35 @@ function loadImageWithTimeout(url, timeoutMs = 4500) {
   });
 }
 
-async function ditherMuseumImagePair(url) {
-  const img = await loadImageWithTimeout(url, 6000);
-  if (!img) return null;
+async function ditherMuseumArtwork(url) {
   try {
-    const natW = img.naturalWidth || 300;
-    const natH = img.naturalHeight || 300;
-    const maxDim = 440;
-    const scale = Math.min(1, maxDim / Math.max(natW, natH));
-    const w = Math.max(32, Math.round(natW * scale));
-    const h = Math.max(32, Math.round(natH * scale));
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0, w, h);
-    const srcData = ctx.getImageData(0, 0, w, h);
+    const worker = getMuseumWorker();
+    let rendered;
+    if (worker) {
+      rendered = await new Promise(resolve => {
+        museumWorkerJobs.set(url, resolve);
+        worker.postMessage({ url, green });
+      });
+      if (rendered?.unavailable) return null;
+    }
 
-    // 1. Floyd-Steinberg Color Dither (quantized 4-level RGB — shown on centered card & default dialog)
-    const colorImg = ctx.createImageData(w, h);
-    const cd = colorImg.data;
-    const rgb = new Float32Array(w * h * 3);
-    for (let i = 0, p = 0, q = 0; i < w * h; i++, p += 4, q += 3) {
-      rgb[q] = srcData.data[p];
-      rgb[q + 1] = srcData.data[p + 1];
-      rgb[q + 2] = srcData.data[p + 2];
+    let limeUrl, colorUrl;
+    if (rendered?.color) {
+      [limeUrl, colorUrl] = await Promise.all([readDitherBlob(rendered.lime), readDitherBlob(rendered.color)]);
+    } else {
+      const image = await loadImageWithTimeout(url, 6000);
+      if (!image) return null;
+      const canvas = document.createElement('canvas');
+      const pixels = prepareArchiveDither(canvas, image);
+      drawArchiveGreen(canvas, pixels, green);
+      limeUrl = canvas.toDataURL('image/webp', 0.85);
+      drawArchiveColor(canvas, pixels);
+      colorUrl = canvas.toDataURL('image/png');
     }
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const q = (y * w + x) * 3;
-        const p = (y * w + x) * 4;
-        for (let c = 0; c < 3; c++) {
-          const old = rgb[q + c];
-          const val = Math.round(Math.max(0, Math.min(255, old)) / 85) * 85;
-          const err = old - val;
-          cd[p + c] = val;
-          if (x + 1 < w) rgb[q + 3 + c] += err * 7 / 16;
-          if (y + 1 < h) {
-            const rowBelow = ((y + 1) * w + x) * 3;
-            if (x > 0) rgb[rowBelow - 3 + c] += err * 3 / 16;
-            rgb[rowBelow + c] += err * 5 / 16;
-            if (x + 1 < w) rgb[rowBelow + 3 + c] += err * 1 / 16;
-          }
-        }
-        cd[p + 3] = 255;
-      }
-    }
-    ctx.putImageData(colorImg, 0, 0);
-    const colorUrl = canvas.toDataURL('image/webp', 0.86);
-
-    // 2. Floyd-Steinberg Green Dither (#060705 obsidian and CIRKULAR green — flanking carousel cards & mono toggle)
-    const limeImg = ctx.createImageData(w, h);
-    const ld = limeImg.data;
-    const luma = new Float32Array(w * h);
-    for (let i = 0, p = 0; i < luma.length; i++, p += 4) {
-      luma[i] = 0.299 * srcData.data[p] + 0.587 * srcData.data[p + 1] + 0.114 * srcData.data[p + 2];
-    }
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const idx = y * w + x;
-        const old = luma[idx];
-        const val = old >= 122 ? 255 : 0;
-        const err = old - val;
-        if (x + 1 < w) luma[idx + 1] += err * 7 / 16;
-        if (y + 1 < h) {
-          if (x > 0) luma[idx + w - 1] += err * 3 / 16;
-          luma[idx + w] += err * 5 / 16;
-          if (x + 1 < w) luma[idx + w + 1] += err * 1 / 16;
-        }
-        const p = idx * 4;
-        if (val > 0) {
-          ld[p] = greenRed; ld[p + 1] = greenGreen; ld[p + 2] = greenBlue; ld[p + 3] = 255;
-        } else {
-          ld[p] = 6; ld[p + 1] = 7; ld[p + 2] = 5; ld[p + 3] = 255;
-        }
-      }
-    }
-    ctx.putImageData(limeImg, 0, 0);
-    const limeUrl = canvas.toDataURL('image/webp', 0.85);
     return { limeUrl, colorUrl };
   } catch {
     return null;
   }
-}
-
-async function getOrComputeColorDither(limeUrl) {
-  if (localColor.has(limeUrl)) return localColor.get(limeUrl);
-  const raw = localRawSrc.get(limeUrl);
-  if (!raw) return '';
-  const pair = await ditherMuseumImagePair(raw);
-  if (pair?.colorUrl) localColor.set(limeUrl, pair.colorUrl);
-  return pair?.colorUrl || '';
 }
 
 const SEEN_STORAGE_KEY = 'ck_archive_seen';
@@ -255,10 +225,10 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
     }
 
     const loadedIds = [];
-    const registerItem = (item, limeUrl, colorUrl) => {
+    const registerItem = (item, { limeUrl, colorUrl }) => {
       if (item.id) loadedIds.push(String(item.id));
       localArt.add(limeUrl);
-      if (colorUrl) localColor.set(limeUrl, colorUrl);
+      localColor.set(limeUrl, colorUrl);
       if (item.src) localRawSrc.set(limeUrl, item.src);
       if (item.url) localSourceUrl.set(limeUrl, item.url);
       localMeta.set(limeUrl, {
@@ -284,10 +254,10 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
         if (gen !== archiveLoadGen || readyCount >= TARGET_CARDS) return;
         const i = nextIdx++;
         const item = items[i];
-        const pair = await ditherMuseumImagePair(item.src);
+        const preview = await ditherMuseumArtwork(item.src);
         if (gen !== archiveLoadGen) return;
-        if (pair?.limeUrl) {
-          results[i] = { item, pair };
+        if (preview) {
+          results[i] = { item, preview };
           readyCount += 1;
         }
       }
@@ -300,42 +270,48 @@ async function loadFreshMuseumHistory({ isRefresh = false } = {}) {
     const seenLime = new Set();
     for (const entry of results) {
       if (!entry) continue;
-      if (seenLime.has(entry.pair.limeUrl)) continue;
-      seenLime.add(entry.pair.limeUrl);
-      registerItem(entry.item, entry.pair.limeUrl, entry.pair.colorUrl);
-      fullBatch.push(entry.pair.limeUrl);
+      if (seenLime.has(entry.preview.limeUrl)) continue;
+      seenLime.add(entry.preview.limeUrl);
+      registerItem(entry.item, entry.preview);
+      fullBatch.push(entry.preview.limeUrl);
       if (fullBatch.length >= TARGET_CARDS) break;
     }
 
     if (loadedIds.length) recordSeenIds(loadedIds);
 
     if (fullBatch.length) {
+      const cards = buildCollectionCards('history', fullBatch);
+      // Decode both layers before replacing the current strip, including on refresh.
+      const images = cards.flatMap(card => [...card.querySelectorAll('img')]);
+      await Promise.all(images.map(image => image.decode().catch(() => {})));
+      if (gen !== archiveLoadGen) return;
+
+      for (const src of collections.history) {
+        if (!localMeta.has(src) || seenLime.has(src)) continue;
+        localArt.delete(src);
+        localColor.delete(src);
+        localRawSrc.delete(src);
+        localSourceUrl.delete(src);
+        localMeta.delete(src);
+      }
       collections.history = fullBatch;
       if (document.body.dataset.scene === 'catalog' && collection === 'history') {
-        renderCollection();
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          if (gen !== archiveLoadGen) return;
-          centerSlide(Math.min(2, fullBatch.length - 1), 'instant');
-          markArchiveReady();
-          if (!reducedMotion.matches && !hasExisting) {
-            strip.animate(
-              [
-                { opacity: 0, filter: 'blur(8px)' },
-                { opacity: 1, filter: 'blur(0px)' }
-              ],
-              { duration: 420, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both' }
-            );
-          }
-        }));
-      } else {
-        markArchiveReady();
+        renderCollection(cards);
+        centerSlide(Math.min(2, fullBatch.length - 1), 'instant');
+        if (!reducedMotion.matches && !hasExisting) {
+          strip.animate(
+            [
+              { opacity: 0, filter: 'blur(8px)' },
+              { opacity: 1, filter: 'blur(0px)' }
+            ],
+            { duration: 420, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both' }
+          );
+        }
       }
-    } else {
-      if (!collections.history.length && document.body.dataset.scene === 'catalog' && collection === 'history') {
-        selectCollection('world', 2);
-      }
-      markArchiveReady();
+    } else if (!collections.history.length && document.body.dataset.scene === 'catalog' && collection === 'history') {
+      selectCollection('world', 2);
     }
+    markArchiveReady();
   } catch {
     if (gen === archiveLoadGen) markArchiveReady();
   } finally {
@@ -433,18 +409,12 @@ function showRoute() {
   window.scrollTo(0, 0);
 }
 
-function renderCollection() {
-  const items = collections[collection];
-  strip.dataset.collection = collection;
-  if (!items || !items.length) {
-    strip.replaceChildren();
-    return;
-  }
+function buildCollectionCards(name, items) {
   // Only add wrap-around edge clones when the gallery has >= 5 unique items so small sets never repeat visible artworks
   const positions = items.length >= 5
     ? [-2, -1, ...items.keys(), items.length, items.length + 1]
     : [...items.keys()];
-  strip.replaceChildren(...positions.map(position => {
+  return positions.map(position => {
     const itemIndex = (position + items.length) % items.length;
     const isEdge = position < 0 || position >= items.length;
     const src = localArt.has(items[itemIndex]) ? items[itemIndex] : `https://prnce.pages.dev/cirkular-world/media/${items[itemIndex]}`;
@@ -453,8 +423,8 @@ function renderCollection() {
     button.type = 'button';
     button.tabIndex = -1;
     if (!isEdge) button.dataset.catalogItem = '';
-    button.setAttribute('aria-label', `Inspect ${collection} artwork ${itemIndex + 1}`);
-    if (collection === 'world' && !localArt.has(src) && !isEdge) button.dataset.focusSrc = src.replace('.mp4', '-full.mp4');
+    button.setAttribute('aria-label', `Inspect ${name} artwork ${itemIndex + 1}`);
+    if (name === 'world' && !localArt.has(src) && !isEdge) button.dataset.focusSrc = src.replace('.mp4', '-full.mp4');
     const media = moving ? document.createElement('video') : new Image();
     media.src = src;
     if (moving) {
@@ -466,12 +436,12 @@ function renderCollection() {
       media.alt = '';
       media.className = 'card-green';
       button.append(media);
-      const colorSrc = localColor.get(src) || (!localRawSrc.has(src) && collection === 'history' ? src.replace(/(?:-lime)?\.webp$/, '-color.webp') : '');
+      const colorSrc = localColor.get(src) || (!localRawSrc.has(src) && name === 'history' ? src.replace(/(?:-lime)?\.webp$/, '-color.webp') : '');
       if (colorSrc) {
         const colorImg = new Image();
-        colorImg.src = colorSrc;
         colorImg.alt = '';
         colorImg.className = 'card-color';
+        colorImg.src = colorSrc;
         colorImg.setAttribute('aria-hidden', 'true');
         button.append(colorImg);
       }
@@ -482,7 +452,7 @@ function renderCollection() {
         stepArtwork(position < 0 ? -1 : 1);
         return;
       }
-      if (itemIndex !== selectedIndex && !isCompactMacWidget()) {
+      if (itemIndex !== selectedIndex) {
         centerSlide(itemIndex, reducedMotion.matches ? 'instant' : 'smooth');
         return;
       }
@@ -494,13 +464,32 @@ function renderCollection() {
       blurThen(button, () => inspect(itemIndex));
     });
     return button;
-  }));
-  mainDotPill?.setCount(items.length);
-  fsDotPill?.setCount(items.length);
+  });
+}
+
+function renderCollection(cards = buildCollectionCards(collection, collections[collection])) {
+  strip.dataset.collection = collection;
+  strip.replaceChildren(...cards);
+  const count = collections[collection].length;
+  if (!count) return;
+  mainDotPill?.setCount(count);
+  fsDotPill?.setCount(count);
 }
 
 let viewerReturnIndex;
-function inspect(itemIndex) {
+let artworkArrival;
+
+function setColorArtwork() {
+  const url = artwork.dataset.source;
+  if (!url) return;
+  artwork.src = url;
+  download.href = url;
+  if (url.startsWith('data:image/png')) download.download = 'cirkular-archive-color.png';
+  else if (url.startsWith('data:')) download.download = 'cirkular-archive-color.webp';
+  else download.download = new URL(url, location.href).pathname.split('/').pop();
+}
+function inspect(itemIndex, direction = 0) {
+  const changed = viewerReturnIndex !== itemIndex;
   viewerReturnIndex = itemIndex;
   const items = collections[collection];
   const file = collection === 'world'
@@ -521,8 +510,8 @@ function inspect(itemIndex) {
     artVideo.dataset.color = localArt.has(src) ? localColor.get(src) || '' : src.replace('-full.mp4', '-color.mp4');
     artVideo.src = (keepInvert && artVideo.dataset.color) ? artVideo.dataset.color : src;
     artVideo.play().catch(() => {});
-  } else {
-    artwork.src = (keepInvert && colorSrc) ? colorSrc : src;
+  } else if (!keepInvert || !colorSrc) {
+    artwork.src = src;
   }
   artwork.dataset.treated = src;
   artwork.dataset.source = colorSrc;
@@ -604,19 +593,7 @@ function inspect(itemIndex) {
       control.setAttribute('aria-pressed', 'true');
       dialog.dataset.invert = 'false';
       if (!moving) {
-        if (artwork.dataset.source) {
-          artwork.src = artwork.dataset.source;
-          download.href = artwork.src;
-          download.download = artwork.src.startsWith('data:') ? 'cirkular-archive-color.webp' : new URL(artwork.src).pathname.split('/').pop();
-        } else if (localRawSrc.has(src)) {
-          getOrComputeColorDither(src).then((colorUrl) => {
-            if (colorUrl && artwork.dataset.treated === src && control.getAttribute('aria-pressed') === 'true') {
-              artwork.dataset.source = colorUrl;
-              artwork.src = colorUrl;
-              download.href = colorUrl;
-            }
-          });
-        }
+        setColorArtwork();
       } else if (moving && artVideo.dataset.color) {
         artVideo.src = artVideo.dataset.color;
         artVideo.play().catch(() => {});
@@ -628,6 +605,13 @@ function inspect(itemIndex) {
   }
   setFullView(true);
   if (!dialog.open) dialog.showModal();
+  artworkArrival?.cancel();
+  if ((!wasOpen || changed) && !reducedMotion.matches && !miniArt) {
+    artworkArrival = artStage.animate([
+      { opacity: .65, transform: direction ? `translateX(${direction * 16}px)` : 'translateY(12px)' },
+      { opacity: 1, transform: 'none' },
+    ], { duration: 280, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  }
   if (miniArt) reportMiniArchiveArt(true);
 }
 function selectCollection(next, startIndex = 2) {
@@ -801,17 +785,6 @@ const mainDotPill = createAppleDotPill(
   (dir) => stepArtwork(dir)
 );
 
-document.getElementById('archive-mini-prev')?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  try { window.webkit?.messageHandlers?.haptic?.postMessage(null); } catch {}
-  stepArtwork(-1);
-});
-document.getElementById('archive-mini-next')?.addEventListener('click', (e) => {
-  e.stopPropagation();
-  try { window.webkit?.messageHandlers?.haptic?.postMessage(null); } catch {}
-  stepArtwork(1);
-});
-
 new ResizeObserver(() => {
   if (strip.clientWidth && strip.querySelector('[data-centered]')) centerSlide(selectedIndex, 'instant');
 }).observe(strip);
@@ -825,21 +798,49 @@ const catalogCards = () => [...strip.querySelectorAll('[data-catalog-item]')];
 let spatialRaf = 0;
 let spatialLastScroll = -1;
 let spatialIdleFrames = 0;
+let pendingWrap;
+
+function positionArchiveCard(card, distance, width, pitch) {
+  const offset = distance / pitch;
+  const depth = Math.abs(offset);
+  const side = Math.sign(offset);
+  if (depth >= 1.62) {
+    card.style.visibility = 'hidden';
+    return;
+  }
+  card.style.visibility = '';
+
+  // Give the turning edges room to pass when the incoming card takes the front.
+  const near = Math.min(depth, 1);
+  const outward = 1 - (1 - near) ** 3;
+  const clearance = Math.sin(Math.PI * near) ** 2;
+  const x = side * width * (.424 * outward + .034 * clearance + .53 * Math.max(0, depth - 1));
+  const easing = near * near * (3 - 2 * near);
+
+  card.style.setProperty('--arc-x', `${x - distance}px`);
+  card.style.setProperty('--arc-y', `${width * .047 * near}px`);
+  card.style.setProperty('--arc-turn', `${-side * outward * 36}deg`);
+  card.style.setProperty('--arc-scale', String(1 - .26 * easing));
+  card.style.setProperty('--arc-opacity', String(1 - Math.max(0, depth - 1.08) / .54));
+  card.style.zIndex = String(1000 - Math.round(depth * 100));
+}
 
 function syncSpatialCenterColor() {
   const children = strip.children;
   const n = children.length;
   if (!n || !strip.clientWidth) return;
   const viewCenter = strip.scrollLeft + strip.clientWidth * 0.5;
-  const pitch = n > 1
-    ? Math.max(1, Math.abs(children[1].offsetLeft - children[0].offsetLeft))
-    : Math.max(1, children[0].offsetWidth);
+  const firstLeft = children[0].offsetLeft;
+  const width = children[0].offsetWidth;
+  const pitch = Math.max(1, n > 1 ? children[1].offsetLeft - firstLeft : width);
   const falloff = pitch * 0.92;
+  const distances = Array.from(children, card => card.offsetLeft + card.offsetWidth * 0.5 - viewCenter);
 
   for (let i = 0; i < n; i++) {
     const card = children[i];
-    const cardCenter = card.offsetLeft + card.offsetWidth * 0.5;
-    const dist = Math.abs(cardCenter - viewCenter);
+    const distance = distances[i];
+    positionArchiveCard(card, distance, width, pitch);
+    const dist = Math.abs(distance);
     const raw = dist >= falloff ? 0 : (1 - dist / falloff);
     const mix = raw * raw * (3 - 2 * raw);
     const rounded = mix < 0.002 ? 0 : (mix > 0.998 ? 1 : Number(mix.toFixed(4)));
@@ -862,12 +863,14 @@ function trackSpatialScroll() {
     spatialRaf = requestAnimationFrame(trackSpatialScroll);
   } else {
     spatialRaf = 0;
+    if (pendingWrap && Math.abs(strip.scrollLeft - pendingWrap.left) < 2) {
+      centerSlide(pendingWrap.index, 'instant');
+    }
   }
 }
 
 function kickSpatialScroll() {
   spatialIdleFrames = 0;
-  syncSpatialCenterColor();
   if (!spatialRaf) {
     spatialLastScroll = strip.scrollLeft;
     spatialRaf = requestAnimationFrame(trackSpatialScroll);
@@ -875,6 +878,9 @@ function kickSpatialScroll() {
 }
 
 strip.addEventListener('scroll', kickSpatialScroll, { passive: true });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) kickSpatialScroll();
+});
 
 function nearestCatalogIndex() {
   const cards = catalogCards();
@@ -893,16 +899,22 @@ function nearestCatalogIndex() {
   return bestIdx;
 }
 
+function catalogScrollTarget(card) {
+  return card.offsetLeft + (card.offsetWidth - strip.clientWidth) / 2;
+}
+
 function centerSlide(index, behavior) {
+  pendingWrap = undefined;
   const cards = catalogCards();
   if (!cards.length || !strip.clientWidth) return;
   const norm = ((index % cards.length) + cards.length) % cards.length;
   const card = cards[norm];
   if (!card) return;
-  const offset = card.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+  const motion = reducedMotion.matches ? 'instant' : behavior;
   selectedIndex = norm;
-  strip.scrollTo({ left: strip.scrollLeft + offset + (card.offsetWidth - strip.clientWidth) / 2, behavior });
+  strip.scrollTo({ left: catalogScrollTarget(card), behavior: motion });
   updateGalleryFocus(card);
+  if (motion === 'instant') syncSpatialCenterColor();
   kickSpatialScroll();
 }
 
@@ -933,17 +945,17 @@ function stepArtwork(direction) {
   const dir = direction >= 0 ? 1 : -1;
   const next = (selectedIndex + dir + count) % count;
   const wrapped = (dir > 0 && next === 0) || (dir < 0 && next === count - 1);
-  if (wrapped && !reducedMotion.matches) {
+  if (wrapped && count >= 5 && !reducedMotion.matches) {
     // Seamless infinite wrap via the adjacent edge clone card, then snap silently to real index
     const allBtns = [...strip.children];
     const cloneBtn = dir > 0 ? allBtns[allBtns.length - 2] : allBtns[1];
     if (cloneBtn) {
-      const off = cloneBtn.getBoundingClientRect().left - strip.getBoundingClientRect().left;
-      strip.scrollTo({ left: strip.scrollLeft + off + (cloneBtn.offsetWidth - strip.clientWidth) / 2, behavior: 'smooth' });
+      const left = catalogScrollTarget(cloneBtn);
+      pendingWrap = { index: next, left };
+      strip.scrollTo({ left, behavior: 'smooth' });
       kickSpatialScroll();
       selectedIndex = next;
       mainDotPill?.sync(next);
-      setTimeout(() => centerSlide(next, 'instant'), 240);
       return;
     }
   }
@@ -958,6 +970,7 @@ function stepArtwork(direction) {
   let moved = false;
 
   strip.addEventListener('pointerdown', (e) => {
+    pendingWrap = undefined;
     if (e.pointerType === 'touch' || (e.button && e.button !== 0)) return;
     dragging = true;
     moved = false;
@@ -1009,7 +1022,7 @@ let fsDotPill = null;
     (idx) => inspect(idx),
     (dir) => {
       const len = collections[collection].length;
-      if (len) inspect((viewerReturnIndex + dir + len) % len);
+      if (len) inspect((viewerReturnIndex + dir + len) % len, dir);
     }
   );
   const style = document.createElement('style');
@@ -1064,7 +1077,7 @@ window.addEventListener('wheel', event => {
   const dir = Math.sign(axis);
   if (inDialog) {
     const len = collections[collection].length;
-    inspect((viewerReturnIndex + dir + len) % len);
+    inspect((viewerReturnIndex + dir + len) % len, dir);
   } else {
     stepArtwork(dir);
   }
@@ -1095,7 +1108,7 @@ window.addEventListener('keydown', event => {
   if (dialog.open) {
     event.preventDefault();
     const len = collections[collection].length;
-    inspect((viewerReturnIndex + dir + len) % len);
+    inspect((viewerReturnIndex + dir + len) % len, dir);
     return;
   }
   if (!catalogReady()) return;
@@ -1384,26 +1397,14 @@ dialog.querySelectorAll('button[data-art]').forEach(button => button.addEventLis
       return;
     }
     if (artwork.dataset.source) {
-      artwork.src = artwork.dataset.source;
-      download.href = artwork.src;
-      download.download = artwork.src.startsWith('data:') ? 'cirkular-archive-color.webp' : new URL(artwork.src).pathname.split('/').pop();
-      return;
-    }
-    if (localRawSrc.has(treated)) {
-      getOrComputeColorDither(treated).then((colorUrl) => {
-        if (colorUrl && artwork.dataset.treated === treated && button.getAttribute('aria-pressed') === 'true') {
-          artwork.dataset.source = colorUrl;
-          artwork.src = colorUrl;
-          download.href = colorUrl;
-          download.download = 'cirkular-archive-color.webp';
-        }
-      });
+      setColorArtwork();
       return;
     }
   }
   dialog.dataset[button.dataset.art] = String(enabled);
 }));
 dialog.addEventListener('close', () => {
+  artworkArrival?.cancel();
   artTouchZoom?.reset(false);
   const wasMiniArt = dialog.dataset.miniArt === 'true';
   dialog.dataset.miniArt = 'false';

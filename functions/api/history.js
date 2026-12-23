@@ -5,6 +5,7 @@ const ALLOWED_IMAGE_HOSTS = [
   /^https:\/\/www\.artic\.edu\/iiif\/2\//i,
   /^https:\/\/framemark\.vam\.ac\.uk\/collections\//i,
   /^https:\/\/iip-thumb\.smk\.dk\//i,
+  /^https:\/\/iip\.smk\.dk\/iiif\//i,
   /^https:\/\/media\.sketchfab\.com\/models\//i,
   /^https:\/\/(upload|thumb)\.wikimedia\.org\//i,
 ];
@@ -50,6 +51,10 @@ function proxyImg(rawUrl) {
   return `/api/history?img=${encodeURIComponent(rawUrl)}`;
 }
 
+function detailImage(url) {
+  return url && ALLOWED_IMAGE_HOSTS.some(re => re.test(url)) ? proxyImg(url) : undefined;
+}
+
 function cleanTitle(t) {
   if (!t || typeof t !== "string") return "";
   const s = t
@@ -84,6 +89,7 @@ async function fetchCleveland(type, maxSkip, medium, limit = 18) {
       date: (a.creation_date || "").trim(),
       url: a.url || `https://www.clevelandart.org/art/${a.accession_number || a.id}`,
       src: proxyImg(img),
+      detailSrc: detailImage(a.images?.print?.url),
     });
   }
   return out;
@@ -101,7 +107,7 @@ async function fetchVA(params, maxPage, medium) {
     const imgId = r?._primaryImageId;
     const objType = String(r?.objectType || "");
     if (!imgId || !title || SKIP_TITLE_RE.test(title) || SKIP_TITLE_RE.test(objType)) continue;
-    const rawImg = `https://framemark.vam.ac.uk/collections/${imgId}/full/!800,800/0/default.jpg`;
+    const imageBase = `https://framemark.vam.ac.uk/collections/${imgId}/full`;
     const maker = (r?._primaryMaker?.name || "").trim();
     out.push({
       id: `va:${r.systemNumber}`,
@@ -111,7 +117,8 @@ async function fetchVA(params, maxPage, medium) {
       artist: maker && !/^unknown$/i.test(maker) ? maker : "V&A Collection",
       date: (r?._primaryDate || "").trim(),
       url: `https://collections.vam.ac.uk/item/${r.systemNumber}/`,
-      src: proxyImg(rawImg),
+      src: proxyImg(`${imageBase}/!800,800/0/default.jpg`),
+      detailSrc: detailImage(`${imageBase}/!2400,2400/0/default.jpg`),
     });
   }
   return out;
@@ -142,6 +149,7 @@ async function fetchSMK(objectName, maxOffset, medium) {
       date: (it?.production_date?.[0]?.period || "").trim(),
       url: `https://open.smk.dk/en/artwork/image/${encodeURIComponent(it.object_number || "")}`,
       src: proxyImg(img),
+      detailSrc: it.image_iiif_id ? detailImage(`${it.image_iiif_id}/full/!2400,2400/0/default.jpg`) : undefined,
     });
   }
   return out;
@@ -166,7 +174,7 @@ async function fetchWikimediaArt(medium = "painting") {
   const url =
     `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6` +
     `&gsrsearch=${encodeURIComponent(q)}&gsrlimit=18&gsroffset=${offset}` +
-    `&prop=imageinfo&iiprop=url|descriptionurl|extmetadata&iiurlwidth=800&format=json`;
+    `&prop=imageinfo&iiprop=url|size|descriptionurl|extmetadata&iiurlwidth=800&format=json`;
   const data = await fetchJson(url, 3800);
   const pages = Object.values(data?.query?.pages || {});
   const out = [];
@@ -175,6 +183,10 @@ async function fetchWikimediaArt(medium = "painting") {
     const img = info?.thumburl || info?.url;
     if (!img || !ALLOWED_IMAGE_HOSTS.some((re) => re.test(img))) continue;
     if (!/\.(jpe?g|png|webp)(\?|$)/i.test(img)) continue;
+    const largerThumb = info.thumburl?.replace(/\/\d+px-([^/]+)$/i, "/1920px-$1");
+    const detail = info.width <= 1920 && /\.(jpe?g|png|webp)$/i.test(info.url)
+      ? info.url
+      : largerThumb;
     const rawMetaTitle = info?.extmetadata?.ObjectName?.value || p.title || "";
     const title = cleanTitle(String(rawMetaTitle).replace(/<[^>]+>/g, " ")).slice(0, 88);
     if (!title || title.length < 4 || SKIP_TITLE_RE.test(title)) continue;
@@ -189,6 +201,7 @@ async function fetchWikimediaArt(medium = "painting") {
       date: dateRaw.slice(0, 24),
       url: info?.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(p.title || "")}`,
       src: proxyImg(img),
+      detailSrc: detail !== img ? detailImage(detail) : undefined,
     });
   }
   return out;
@@ -228,10 +241,9 @@ async function fetchSketchfab3D() {
     if (!m?.uid || !title || SKIP_3D_RE.test(title) || SKIP_TITLE_RE.test(title)) continue;
     const imgs = m?.thumbnails?.images;
     if (!Array.isArray(imgs) || !imgs.length) continue;
-    const best = imgs
-      .slice()
-      .sort((a, b) => Math.abs((a.width || 0) - 720) - Math.abs((b.width || 0) - 720))[0];
-    if (!best?.url || !ALLOWED_IMAGE_HOSTS.some((re) => re.test(best.url))) continue;
+    const sizes = imgs.filter(image => detailImage(image.url)).sort((a, b) => b.width - a.width);
+    const best = sizes.find(image => image.width <= 900) || sizes[0];
+    if (!best) continue;
     out.push({
       id: `sf:${m.uid}`,
       medium: "3d",
@@ -241,6 +253,7 @@ async function fetchSketchfab3D() {
       date: "",
       url: m.viewerUrl || `https://sketchfab.com/3d-models/${m.uid}`,
       src: proxyImg(best.url),
+      detailSrc: sizes[0] !== best ? detailImage(sizes[0].url) : undefined,
     });
   }
   return out;

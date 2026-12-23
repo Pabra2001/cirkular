@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <link rel="preconnect" href="https://prnce.pages.dev" crossorigin>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <style>html { background: #acff07; }</style>
+  <meta name="description" content="Find secondhand pieces with Cirkular Marketplace.">
+  <title>Cirkular Marketplace</title>
+  <link rel="stylesheet" href="/cirkular-brand.css">
+  <link rel="stylesheet" href="../cirkular-back-arrow.css?rev=brand-green">
+  <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-product/styles/marketplace.css?rev=card-line-limits">
+  <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-pagination.css?rev=1">
+  <link rel="stylesheet" href="../transitions.css?rev=canvas-12">
+  <script src="../cirkular-nav.js?rev=10"></script>
+  <script defer src="https://prnce.pages.dev/cirkular-product/data/live_index.js"></script>
+  <script type="module" src="/marketplace/app.js?rev=focus-photos"></script>
+<link rel="stylesheet" href="https://prnce.pages.dev/cirkular-search.css?rev=matched-caret-inset">
+<script type="module" src="/marketplace/search-hints.js?rev=inline-caret"></script>
+  <link rel="stylesheet" href="https://prnce.pages.dev/cirkular-gestures.css?rev=1">
+  <script defer src="https://prnce.pages.dev/cirkular-gestures.js?rev=1"></script>
+  <script src="../cirkular-touch-zoom.js?rev=fit-floor"></script>
+  <style>
+    :root { --green: var(--cirkular-green); background: var(--cirkular-green); }
+    /* Hold Marketplace's arrow-separate & search-stretch animation until the canvas slide completes so it never splits in two */
+    html[data-vt] .market-header-entering::before,
+    html[data-vt] .market-header-entering .back-arrow,
+    html[data-vt] .market-header-entering .market-search,
+    html.ck-market-hold .market-header-entering::before,
+    html.ck-market-hold .market-header-entering .back-arrow,
+    html.ck-market-hold .market-header-entering .market-search {
+      animation-play-state: paused !important;
+    }
+    .market-header-entering .back-arrow {
+      pointer-events: auto !important;
+    }
+    .result-card { position: relative; }
+    .market-listing-arrow { display: none; }
+
+    @media (min-width: 1121px) and (hover: hover) and (pointer: fine) {
+      html:not(.mp-embedded) .listing-carousel:has(> .market-listing-arrow) {
+        --listing-arrow-room: max(36px, calc((100vw - 1212px - 16px) / 2));
+        --listing-arrow-width: min(56px, var(--listing-arrow-room));
+        --listing-arrow-gap: min(16px, calc(var(--listing-arrow-room) - var(--listing-arrow-width)));
+        position: relative;
+      }
+
+      html:not(.mp-embedded) .market-listing-arrow {
+        position: absolute;
+        inset-block-start: 50%;
+        display: grid;
+        place-items: center;
+        width: var(--listing-arrow-width);
+        height: 60px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--black);
+        transform: translateY(-50%);
+      }
+
+      .market-listing-arrow[data-step="previous"] { inset-inline-end: calc(100% + var(--listing-arrow-gap)); }
+      .market-listing-arrow[data-step="next"] { inset-inline-start: calc(100% + var(--listing-arrow-gap)); }
+      .market-listing-arrow[aria-disabled="true"] { cursor: default; opacity: .42; }
+    }
+
+    .ck-market-reload {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 4;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: #f5f7ee;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: color .15s ease, opacity .15s ease;
+    }
+    .ck-market-reload:hover {
+      background: transparent;
+      color: var(--cirkular-green);
+    }
+    .ck-market-reload.is-loading {
+      color: var(--cirkular-green);
+      pointer-events: none;
+    }
+    .ck-market-reload.is-loading svg {
+      animation: ck-m-spin 680ms linear infinite;
+    }
+    @keyframes ck-m-spin { to { transform: rotate(360deg); } }
+
+    /* Lock KORE 2x2 pillar headers to 1 clean line so status labels never wrap and break alignment */
+    .kore-grid > *,
+    .kore-pillars > *,
+    [class*="kore"] [class*="head"],
+    [class*="kore"] [class*="row"],
+    [class*="pillar"] [class*="head"] {
+      min-width: 0;
+    }
+    .kore-pillar-head,
+    .kore-row-head,
+    [class*="kore"] dt,
+    [class*="kore"] header {
+      display: flex;
+      flex-wrap: nowrap !important;
+      align-items: baseline !important;
+      justify-content: space-between !important;
+      gap: 6px !important;
+      white-space: nowrap !important;
+    }
+    .kore-pillar-head > :last-child,
+    .kore-row-head > :last-child,
+    [class*="kore"] header > :last-child {
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+      min-width: 0 !important;
+      flex-shrink: 1 !important;
+    }
+  </style>
+  <script>
+    (() => {
+      let reloadAttempt = 0;
+      let lastQuery = '';
+      const seenIds = new Set();
+      const listingDetails = new Map();
+
+      function recordDisplayedIds() {
+        document.querySelectorAll('#marketplace-results .result-card a.result-open').forEach((link) => {
+          try {
+            const params = new URL(link.href, location.origin).searchParams;
+            const id = params.get('item');
+            if (id && !params.has('photo')) seenIds.add(id);
+          } catch {}
+        });
+      }
+
+      const origFetch = window.fetch.bind(window);
+      window.fetch = async function(input, init) {
+        const urlStr = typeof input === 'string' ? input : input?.url || '';
+        if (urlStr.startsWith('/api/source?q=')) {
+          const u = new URL(urlStr, location.origin);
+          const q = (u.searchParams.get('q') || '').trim().toLowerCase();
+          if (q !== lastQuery) {
+            lastQuery = q;
+            reloadAttempt = 0;
+            seenIds.clear();
+            listingDetails.clear();
+          }
+          if (reloadAttempt > 0) {
+            recordDisplayedIds();
+            u.searchParams.set('attempt', String(reloadAttempt));
+            if (seenIds.size) u.searchParams.set('exclude', Array.from(seenIds).slice(-120).join(','));
+          }
+          const res = await origFetch(u.pathname + u.search, init);
+          const embedded = document.documentElement.classList.contains("mp-embedded");
+          if (res.ok && (embedded || (reloadAttempt > 0 && seenIds.size))) {
+            try {
+              const data = await res.clone().json();
+              if (Array.isArray(data?.listings) && q === lastQuery) {
+                if (embedded) {
+                  for (const item of data.listings) {
+                    const title = typeof item?.title === "string" ? item.title.trim() : "";
+                    if (item?.id && title) listingDetails.set(item.id, {
+                      title, brand: item.brand, size: item.size, colors: item.colors,
+                      measurements: item.measurements, department: item.department
+                    });
+                  }
+                }
+                if (!reloadAttempt || !seenIds.size) return res;
+                const unseen = data.listings.filter((item) => item?.id && !seenIds.has(item.id));
+                if (unseen.length > 0 && unseen.length < data.listings.length) {
+                  data.listings = unseen;
+                  return new Response(JSON.stringify(data), {
+                    status: res.status,
+                    statusText: res.statusText,
+                    headers: res.headers,
+                  });
+                }
+                if (unseen.length === 0) {
+                  // Cycled through all available listings; reset so next reload starts fresh
+                  seenIds.clear();
+                }
+              }
+            } catch {}
+          }
+          return res;
+        }
+        return origFetch(input, init);
+      };
+
+      function normalizeKoreLabels() {
+        const map = {
+          'limited disclosure': 'Limited',
+          'partial disclosure': 'Partial',
+          'minimal disclosure': 'Minimal',
+          'no disclosure': 'Undisclosed',
+          'material disclosed': 'Disclosed'
+        };
+        document.querySelectorAll('span, dd, strong, p, div').forEach((el) => {
+          if (el.children.length > 0) return;
+          const raw = (el.textContent || '').trim();
+          const key = raw.toLowerCase();
+          if (map[key] && raw !== map[key]) {
+            el.textContent = map[key];
+          }
+        });
+      }
+
+      const RELOAD_SVG = '<svg class="market-control-icon reload-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.6 10A5.6 5.6 0 1 1 14 6L16 8m0-4v4h-4"/></svg>';
+      const CLEAR_SVG = '<svg class="market-control-icon clear-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8m0-8-8 8"/></svg>';
+
+      const narrowMarket = matchMedia("(max-width: 680px), (orientation: portrait) and (max-width: 1120px)");
+
+      function rerunSearch(form, results) {
+        if (results.getAttribute("aria-busy") === "true") return;
+        recordDisplayedIds();
+        reloadAttempt += 1;
+        form.requestSubmit();
+      }
+
+      function fitEmbeddedCards(results) {
+        if (!document.documentElement.classList.contains("mp-embedded")) return;
+        results.querySelectorAll(".result-card").forEach(card => {
+          const heading = card.querySelector(".result-copy h2");
+          const link = card.querySelector(".result-open");
+          if (heading && link && !heading.dataset.fitted) {
+            heading.dataset.fitted = "true";
+            const details = listingDetails.get(new URL(link.href).searchParams.get("item"));
+            const title = details?.title || heading.textContent.trim();
+            heading.textContent = title;
+            const range = document.createRange();
+            range.selectNodeContents(heading);
+            if (range.getClientRects().length < 2) {
+              const size = typeof details?.size === "string" ? details.size.trim() : "";
+              const hasSize = size && !/^(unstated|unknown|n\/?a|see (title|desc).*)$/i.test(size);
+              const sizeLabel = hasSize && !/^(?:one )?size\b/i.test(size) ? `Size ${size}` : size;
+              const titleLower = title.toLowerCase();
+              const attributes = [
+                hasSize ? sizeLabel : "",
+                details?.colors?.[0],
+                details?.measurements?.[0],
+                details?.department,
+                details?.brand
+              ].filter(value => typeof value === "string" && value.trim() && !titleLower.includes(value.trim().toLowerCase()));
+              const seller = card.querySelector(".result-seller")?.textContent.trim();
+              const secondLine = [...new Set(attributes)].slice(0, 2).join(" · ") || (seller ? `Listed on ${seller}` : "Secondhand listing");
+              heading.replaceChildren(title + " ", document.createElement("br"), secondLine);
+            }
+          }
+
+          const strip = card.querySelector(".result-thumbs");
+          const photo = card.querySelector(".result-photo");
+          if (strip && photo?.src && !strip.firstElementChild) {
+            const thumbnail = document.createElement("span");
+            thumbnail.className = "main-photo-thumb";
+            thumbnail.setAttribute("aria-hidden", "true");
+            const image = document.createElement("img");
+            image.src = photo.src;
+            image.alt = "";
+            image.loading = "lazy";
+            thumbnail.append(image);
+            strip.append(thumbnail);
+            strip.hidden = false;
+          }
+        });
+      }
+
+      function injectReloadButtons(form, results) {
+        fitEmbeddedCards(results);
+        normalizeKoreLabels();
+        recordDisplayedIds();
+        if (narrowMarket.matches || new URLSearchParams(location.search).has('photo')) return;
+        results.querySelectorAll(".result-card").forEach(card => {
+          if (card.querySelector(".ck-market-reload")) return;
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "ck-market-reload";
+          button.setAttribute("aria-label", "Load new listings");
+          button.title = "Load a fresh set of listings";
+          button.innerHTML = RELOAD_SVG;
+          button.addEventListener("click", () => {
+            if (results.getAttribute("aria-busy") === "true") return;
+            button.classList.add("is-loading");
+            rerunSearch(form, results);
+          });
+          card.appendChild(button);
+        });
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        const results = document.getElementById("marketplace-results");
+        const form = document.getElementById("sourcing-form");
+        const input = document.getElementById("sourcing-input");
+        const action = form.querySelector(".search-clear");
+        action.innerHTML = CLEAR_SVG + RELOAD_SVG;
+        let editing = false;
+
+        function updateSearchAction() {
+          const query = new URLSearchParams(location.search).get("q")?.trim();
+          const canRefresh = narrowMarket.matches && !editing && query && input.value.trim() === query;
+          action.dataset.action = canRefresh ? "reload" : "clear";
+          action.setAttribute("aria-label", canRefresh ? "Load new listings" : "Clear search");
+        }
+
+        input.addEventListener("focus", () => {
+          editing = true;
+          updateSearchAction();
+        });
+        input.addEventListener("input", updateSearchAction);
+        form.addEventListener("focusout", event => {
+          if (event.relatedTarget === input || event.relatedTarget === action) return;
+          editing = false;
+          updateSearchAction();
+        });
+        form.addEventListener("submit", () => {
+          if (!narrowMarket.matches || !input.value.trim()) return;
+          editing = false;
+          input.blur();
+          updateSearchAction();
+        });
+        action.addEventListener("pointerdown", event => {
+          if (editing) event.preventDefault();
+        });
+        action.addEventListener("click", event => {
+          if (action.dataset.action !== "reload") return;
+          event.stopImmediatePropagation();
+          if (results.getAttribute("aria-busy") === "true") return;
+          action.toggleAttribute("data-reloading", true);
+          rerunSearch(form, results);
+        }, { capture: true });
+
+        const syncResults = () => {
+          if (results.getAttribute("aria-busy") !== "true") {
+            action.removeAttribute("data-reloading");
+            const params = new URLSearchParams(location.search);
+            document.documentElement.toggleAttribute("data-market-landing", !params.get("q")?.trim() && !params.has("photo") && !params.has("item"));
+          }
+          injectReloadButtons(form, results);
+          updateSearchAction();
+        };
+        new MutationObserver(syncResults).observe(results, {
+          childList: true, subtree: true, attributes: true, attributeFilter: ["aria-busy"]
+        });
+        narrowMarket.addEventListener("change", syncResults);
+        window.addEventListener("popstate", updateSearchAction);
+        syncResults();
+      });
+    })();
+  </script>
+  <style>
+    .market-control-icon {
+      display: block;
+      width: 20px;
+      height: 20px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .search-clear:not([data-action="reload"]) .reload-icon,
+    .search-clear[data-action="reload"] .clear-icon,
+    .search-clear::before,
+    .search-clear::after { display: none; }
+
+    .market-search .search-clear { color: var(--search-black); }
+
+    .market-search .search-clear[data-action="reload"] {
+      background-color: transparent;
+    }
+
+    .market-search .photo-search {
+      position: relative;
+      display: grid;
+      flex: 0 0 var(--search-control-size);
+      align-self: center;
+      place-items: center;
+      min-height: var(--search-control-size);
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--search-white);
+      cursor: pointer;
+    }
+
+    .photo-search .market-control-icon {
+      stroke-linecap: square;
+      transform: translateX(4px);
+    }
+
+    .market-search .photo-search:focus-visible { outline-offset: -6px; }
+
+    @media (min-width: 681px) {
+      .market-header { grid-template-columns: minmax(0, 1fr) minmax(345px, 533px); }
+    }
+
+    @media (max-width: 360px) {
+      .market-search .search-field input:placeholder-shown { padding-inline: 12px 4px; }
+      .market-search .search-field input::placeholder { font-size: 12px; }
+    }
+
+    #sourcing-form {
+      --search-height: 54px;
+      --search-inset: 5px;
+      --search-control-size: calc(var(--search-height) - 2 * var(--search-inset));
+      padding: 0;
+    }
+
+    #sourcing-form .search-brand { margin-inline-start: var(--search-inset); }
+
+    #sourcing-form .search-entry {
+      padding-block: var(--search-inset);
+      padding-inline-end: var(--search-inset);
+    }
+
+    #sourcing-form .search-entry::before {
+      inset-block: var(--search-inset);
+      inset-inline-end: var(--search-inset);
+      inset-inline-start: calc(100% - var(--search-inset) - var(--search-control-size));
+      visibility: visible;
+      transition: inset-inline-start var(--search-wipe) ease;
+    }
+
+    #sourcing-form .search-submit {
+      display: grid;
+      flex: 0 0 var(--search-control-size);
+      place-items: center;
+      min-height: var(--search-control-size);
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      color: var(--search-black);
+      transition: none;
+    }
+
+    #sourcing-form .photo-search {
+      --search-ink-delay: calc(var(--search-wipe) / 8);
+      transition: color 0s calc(var(--search-wipe) * .8);
+    }
+
+    #sourcing-form .search-entry:is(:focus-within, :has(input:not(:placeholder-shown)))::before,
+    #sourcing-form[data-searching] .search-entry::before { inset-inline-start: var(--search-inset); }
+
+    #sourcing-form .search-entry:is(:focus-within, :has(input:not(:placeholder-shown))) :is(input, .photo-search),
+    #sourcing-form[data-searching] :is(input, .photo-search) {
+      color: var(--search-black);
+      transition: color 0s var(--search-ink-delay, var(--search-wipe));
+    }
+
+    @media (hover: hover) {
+      #sourcing-form .search-entry:hover::before { inset-inline-start: var(--search-inset); }
+      #sourcing-form .search-entry:hover :is(input, .photo-search) {
+        color: var(--search-black);
+        transition: color 0s var(--search-ink-delay, var(--search-wipe));
+      }
+    }
+
+    #sourcing-form input:focus { caret-color: var(--search-black); animation: none; }
+    .search-hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      color: #858585;
+      visibility: hidden;
+      overflow: hidden;
+      pointer-events: none;
+      white-space: pre;
+    }
+
+    .search-field[data-hint-caret]:has(input:placeholder-shown:not(:focus)) .search-hint {
+      visibility: visible;
+    }
+
+    .market-search .search-field[data-hint-caret] input:placeholder-shown:not(:focus)::placeholder {
+      color: transparent;
+    }
+
+    .search-hint-text {
+      position: relative;
+      flex: none;
+    }
+
+    .search-hint-text::after {
+      content: '';
+      position: absolute;
+      inset-inline-start: 100%;
+      margin-inline-start: 2px;
+      inset-block-start: 50%;
+      width: 1px;
+      height: .85em;
+      transform: translateY(-50%);
+      background: #90938a;
+    }
+
+    #sourcing-form .search-submit:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+
+    .search-submit-face {
+      display: grid;
+      place-items: center;
+      width: calc(var(--search-control-size) - 6px);
+      aspect-ratio: 1;
+      border: 2px solid transparent;
+      border-radius: 50%;
+      background-clip: padding-box;
+    }
+
+    .market-search .search-clear[data-action="reload"]:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: -6px;
+    }
+
+    #sourcing-form[data-searching] {
+      --search-sway-duration: 760ms;
+    }
+
+    #sourcing-form[data-searching] .search-submit-face {
+      border-color: var(--search-white);
+      background-color: var(--green);
+      color: var(--black);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .search-clear[data-action="reload"][data-reloading] .reload-icon {
+        animation: ck-m-spin 680ms linear infinite;
+      }
+
+      #sourcing-form[data-searching] #sourcing-input:not(:placeholder-shown) {
+        animation: ck-search-sway var(--search-sway-duration) ease-in-out infinite alternate;
+      }
+
+      #sourcing-form[data-searching] .search-submit-face {
+        animation: ck-search-blink 440ms steps(1, end) infinite;
+      }
+
+      .search-hint-text::after {
+        animation: ck-hint-caret 1s steps(1, end) infinite;
+      }
+    }
+
+    @keyframes ck-search-sway {
+      from { text-indent: 0; }
+      to { text-indent: 8px; }
+    }
+
+    @keyframes ck-search-blink {
+      0%, 100% { background-color: var(--green); }
+      50% { background-color: transparent; }
+    }
+
+    @keyframes ck-hint-caret { 50% { opacity: 0; } }
+
+    @font-face {
+      font-family: "Cirkular Inter";
+      src: url("../assets/inter.woff2") format("woff2");
+      font-weight: 100 900;
+      font-display: swap;
+    }
+
+    .market-landing-title { display: none; }
+    .mp-embedded .back-arrow { display: none !important; }
+
+    .result-card .result-copy h2 { min-block-size: 0; }
+
+    .listing-shipping {
+      margin-inline-start: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 400;
+      letter-spacing: normal;
+      white-space: nowrap;
+    }
+
+    .mp-embedded .result-card .result-copy {
+      display: flex;
+      flex-direction: column;
+      align-self: stretch;
+    }
+
+    .mp-embedded .result-card .result-copy h2 {
+      flex: none;
+    }
+
+    .mp-embedded .result-card .result-thumbs {
+      --thumbnail-size: 46px;
+      flex: none;
+      block-size: calc(var(--thumbnail-size) + 8px);
+    }
+
+    .mp-embedded .result-card .main-photo-thumb {
+      flex: 0 0 var(--thumbnail-size);
+      height: var(--thumbnail-size);
+      overflow: hidden;
+      border: 2px solid var(--green);
+      border-radius: 8px;
+    }
+
+    .mp-embedded .photo-dialog .result-thumbs:has(.main-photo-thumb) { display: none; }
+
+    @media (max-width: 680px) and (max-height: 590px) {
+      .mp-embedded .result-card .result-thumbs { --thumbnail-size: 38px; }
+    }
+    .mp-embedded .result-card .result-open {
+      align-self: stretch;
+      margin-block-start: auto;
+    }
+
+    @media (max-width: 680px), (orientation: portrait) and (max-width: 1120px) {
+      .market-frame:has(.listing-carousel, .product-detail) { overflow: clip; }
+
+      html.mp-embedded:has(.product-detail) {
+        overflow-y: hidden;
+      }
+      .mp-embedded .product-detail {
+        /* The panel margin and the copy's 6px padding already clear part of the inset. */
+        padding-block-end: max(9px, calc(max(var(--shop-safe-bottom, 0px), var(--app-safe-bottom, 0px)) - var(--market-top) - 6px));
+      }
+      .mp-embedded .market-frame:has(.product-detail) {
+        block-size: calc(100dvh - 2 * var(--market-top));
+      }
+      .mp-embedded .market-frame:has(.product-detail) #marketplace-results {
+        min-block-size: 0;
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+      }
+
+      .mp-embedded .market-frame:has(.listing-carousel, .product-detail) {
+        border-end-start-radius: 36px;
+        border-end-end-radius: 36px;
+      }
+      .ck-market-reload { display: none; }
+
+      .mp-embedded[data-market-landing] main[data-search-start]:not(:has(.listing-carousel, .product-detail)) {
+        align-content: safe center;
+        padding-block: var(--market-top) calc(var(--market-top) + 40px);
+      }
+
+      .mp-embedded[data-market-landing] .market-landing-title {
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 1px;
+        margin: 0 var(--market-gutter) 14px;
+        color: var(--black);
+        font: 700 14px/1 "Cirkular Inter", sans-serif;
+        letter-spacing: -.01em;
+      }
+
+      .market-landing-mark {
+        display: block;
+        height: clamp(12px, 4.65vw, 16px);
+        aspect-ratio: 1283 / 110;
+        background: currentColor;
+        -webkit-mask: url("../media/wordmark.svg") left center / contain no-repeat;
+        mask: url("../media/wordmark.svg") left center / contain no-repeat;
+      }
+
+      .mp-embedded[data-market-landing] .market-header {
+        margin-block-end: 0;
+        background: transparent;
+      }
+
+      .mp-embedded[data-market-landing] #marketplace-results:not(:has(.listing-carousel, .product-detail)) {
+        display: none;
+      }
+
+      .mp-embedded .market-header {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .market-search {
+        gap: 7px;
+      }
+
+      .search-brand {
+        display: none !important;
+      }
+
+      .mp-embedded .market-header .market-search {
+        width: 100%;
+        padding: 0;
+      }
+
+      .mp-embedded .market-search .search-field input { font-size: 16px; }
+
+      .mp-embedded .empty-panel {
+        --photo-gutter: 12px;
+        padding: var(--photo-gutter);
+      }
+
+      .mp-embedded .browse-photos { gap: var(--photo-gutter); }
+
+    }
+    @media (min-width: 681px) and (orientation: portrait) and (max-width: 1120px) {
+      .mp-embedded .market-header {
+        max-width: 640px;
+        width: calc(100% - 40px);
+        margin-inline: auto;
+      }
+      .mp-embedded .market-landing-mark { height: 18px; }
+      .mp-embedded .market-landing-title { font-size: 16px; margin-bottom: 18px; }
+    }
+
+    @media (max-width: 680px) {
+      .mp-embedded main:has(.listing-carousel, .product-detail) {
+        height: 100dvh;
+        min-height: 0;
+        padding-block: var(--market-top);
+        grid-template-rows: minmax(0, 1fr);
+      }
+
+      .mp-embedded[data-app-bottom-outside] main:has(.listing-carousel, .product-detail) {
+        padding-block-end: 2px;
+      }
+
+      .mp-embedded .market-frame:has(.listing-carousel, .product-detail) {
+        block-size: 100%;
+        min-block-size: 0;
+        border-radius: 27px;
+      }
+
+      .mp-embedded .market-frame:has(.listing-carousel, .product-detail) .market-header {
+        padding-block-start: 0;
+        background: transparent;
+        border-radius: 0;
+      }
+
+      .mp-embedded .market-frame:has(.listing-carousel, .product-detail) #marketplace-results {
+        padding-block-end: max(8px, calc(var(--app-safe-bottom, 0px) - var(--market-top)));
+      }
+
+      .mp-embedded .product-detail { padding-block-end: 12px; }
+    }
+
+    /* Touch pinch-to-zoom & pan inside Marketplace product photo lightbox */
+    html:has(.photo-dialog[open]),
+    html:has(.photo-dialog[open]) body {
+      overflow: hidden !important;
+      overscroll-behavior: none !important;
+      touch-action: none !important;
+    }
+    .photo-dialog,
+    .photo-dialog > img {
+      overflow: hidden;
+      touch-action: none !important;
+    }
+    .photo-dialog[data-touch-zoomed="true"] > img {
+      position: relative;
+      z-index: 4;
+      border-radius: 0;
+    }
+    .photo-dialog[data-touch-zoomed="true"] .result-thumbs {
+      opacity: 0.14;
+      pointer-events: none;
+      transition: opacity .18s ease;
+    }
+    .photo-dialog .photo-expand {
+      z-index: 20 !important;
+      top: calc(8px + var(--photo-safe-top));
+    }
+
+    .photo-dialog {
+      --photo-safe-top: max(env(safe-area-inset-top, 0px), var(--app-safe-top, 0px));
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      padding-block: calc(56px + var(--photo-safe-top)) max(16px, env(safe-area-inset-bottom, 0px), var(--app-safe-bottom, 0px));
+    }
+
+    .photo-dialog::backdrop { position: fixed; inset: 0; -webkit-backdrop-filter: blur(20px); }
+    .photo-dialog > img:focus { outline: none; }
+
+    .photo-open,
+    .photo-open:hover {
+      background: transparent;
+    }
+
+    :is(.result-media, .product-photo):has(> .photo-open)::after {
+      --arrow-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4l6 6m4 4 6 6M20 4l-6 6m-4 4-6 6M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E");
+      content: '';
+      position: absolute;
+      inset: 0;
+      /* Match the photo's crop, then show only the black or white arrow pixels. */
+      background: #141710 var(--listing-photo, none) center / cover no-repeat;
+      filter: grayscale(1) brightness(1.08) invert(1) contrast(1000);
+      -webkit-mask: var(--arrow-mask) right 21px bottom 21px / 22px 22px no-repeat;
+      mask: var(--arrow-mask) right 21px bottom 21px / 22px 22px no-repeat;
+      pointer-events: none;
+    }
+
+    .photo-dialog .result-thumbs { scrollbar-width: none; }
+    .photo-dialog .result-thumbs::-webkit-scrollbar { display: none; }
+
+    .photo-dialog .result-thumbs button {
+      position: relative;
+      border: 0;
+    }
+
+    .photo-dialog .result-thumbs button img {
+      display: block;
+      border-radius: inherit;
+    }
+
+    .photo-dialog .result-thumbs button:is([aria-pressed="true"], :focus-visible)::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border: 2px solid var(--green);
+      border-radius: inherit;
+      pointer-events: none;
+    }
+
+    .photo-dialog .result-thumbs button:focus-visible { outline: none; }
+    .photo-dialog .result-thumbs button:focus-visible::after { border-color: var(--white); }
+  </style>
+  <script>
+    const marketParams = new URLSearchParams(location.search);
+    const isShellOrOverview = marketParams.get("shell") === "1" || marketParams.get("embed") === "overview";
+    if (!isShellOrOverview && (marketParams.has("embed") || window.self !== window.top)) {
+      document.documentElement.classList.add("mp-embedded");
+      document.documentElement.toggleAttribute("data-market-landing", !marketParams.get("q")?.trim() && !marketParams.has("photo") && !marketParams.has("item"));
+    }
+  </script>
+  <script>
+    if (document.documentElement.classList.contains("mp-embedded") && matchMedia("(pointer: coarse)").matches) {
+      let swipe;
+
+      document.addEventListener("touchstart", event => {
+        swipe = null;
+        if (event.touches.length !== 1 || !event.target.closest(".result-track") ||
+            event.target.closest(".result-thumbs") || document.querySelector(".photo-dialog[open]")) return;
+        const { clientX, clientY } = event.touches[0];
+        swipe = { clientX, clientY, horizontal: null };
+      }, { passive: true });
+
+      document.addEventListener("touchmove", event => {
+        if (!swipe || event.touches.length !== 1) {
+          swipe = null;
+          return;
+        }
+        const touch = event.touches[0];
+        const x = Math.abs(touch.clientX - swipe.clientX);
+        const y = Math.abs(touch.clientY - swipe.clientY);
+        if (swipe.horizontal === null && Math.max(x, y) >= 8) swipe.horizontal = x > y;
+        // Keep a horizontal gesture in the iframe so the shared carousel sees touchend.
+        if (swipe.horizontal && event.cancelable) event.preventDefault();
+      }, { passive: false });
+
+      for (const type of ["touchend", "touchcancel"]) {
+        document.addEventListener(type, () => { swipe = null; }, { passive: true });
+      }
+    }
+  </script>
+</head>
+<body>
+  <main data-search-start>
+    <div class="market-frame">
+      <h1 class="market-landing-title" aria-label="CIRKULAR.marketplace">
+        <span class="market-landing-mark" aria-hidden="true"></span><span aria-hidden="true">.marketplace</span>
+      </h1>
+      <header class="market-header">
+        <a class="back-arrow" href="../" aria-label="Back to Cirkular home">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 12H4M11 5L4 12l7 7" stroke="currentColor" stroke-width="3" stroke-linejoin="miter"/></svg>
+        </a>
+        <form id="sourcing-form" class="market-search" role="search">
+          <span class="search-brand"><img src="https://prnce.pages.dev/cirkular-world/media/wordmark.svg" alt="Cirkular"><span>·&nbsp;Marketplace</span></span>
+          <div class="search-entry">
+            <div class="search-field">
+              <input name="q" type="search" id="sourcing-input" maxlength="240" aria-label="Search secondhand" placeholder="Kapital denim" required>
+              <span class="search-hint" aria-hidden="true"><span class="search-hint-text"></span></span>
+              <button class="search-clear" type="button" aria-label="Clear search"></button>
+            </div>
+            <button type="button" class="photo-search" aria-label="Search eBay by photo" title="Search by photo">
+              <svg class="market-control-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.2 5H3v10h4.2m5.6-10H17v10h-4.2"/></svg>
+            </button>
+            <button class="action search-submit" type="submit" aria-label="Search" title="Search">
+              <span class="search-submit-face" aria-hidden="true">
+                <svg class="market-control-icon" viewBox="0 0 20 20"><circle cx="8.8" cy="8.8" r="4.7"/><path d="m12.2 12.2 3.9 3.9"/></svg>
+              </span>
+            </button>
+          </div>
+          <input id="sourcing-photo" type="file" accept="image/*" hidden>
+        </form>
+      </header>
+      <section id="marketplace-results" aria-label="Marketplace listings" aria-busy="true"></section>
+    </div>
+    <p class="screen-reader" id="market-status" role="status"></p>
+  </main>
+  <template id="market-listing-arrows">
+    <button type="button" class="market-listing-arrow" data-step="previous" aria-label="Previous listing">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16.5 3.5 L7.5 12 L16.5 20.5" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button type="button" class="market-listing-arrow" data-step="next" aria-label="Next listing">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7.5 3.5 L16.5 12 L7.5 20.5" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </template>
+<!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "09eef96fe7b44e15b57fe6b0170f31a6"}'></script><!-- Cloudflare Pages Analytics --><script>
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('a.back-arrow');
+  if (!b || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const destination = new URL(b.href);
+  if (destination.origin !== location.origin || destination.pathname === location.pathname) return;
+  if (destination.pathname === '/') {
+    try {
+      if (window.parent !== window && window.parent.__ckShell) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.parent.__ckShell.goHome();
+        return;
+      }
+    } catch {}
+  }
+  window.__ckArmNav?.(b.href);
+}, true);
+
+// The dots already own slide selection, animation, and photo loading.
+(() => {
+  if (document.documentElement.classList.contains('mp-embedded')) return;
+  const results = document.getElementById('marketplace-results');
+  const template = document.getElementById('market-listing-arrows');
+  const activeDot = dots => dots.querySelector('button[aria-current="true"]');
+  let current;
+  let selectionObserver;
+
+  new MutationObserver(() => {
+    const carousel = results.querySelector('.listing-carousel');
+    if (carousel === current) return;
+    current = carousel;
+    selectionObserver?.disconnect();
+    const dots = results.querySelector('.listing-dots');
+    if (!carousel || !dots) return;
+
+    const controls = template.content.cloneNode(true);
+    const [previous, next] = controls.children;
+    const neighbors = () => {
+      const dot = activeDot(dots);
+      return [dot?.previousElementSibling, dot?.nextElementSibling];
+    };
+    const sync = () => {
+      const [before, after] = neighbors();
+      previous.setAttribute('aria-disabled', String(!before));
+      next.setAttribute('aria-disabled', String(!after));
+    };
+    previous.addEventListener('click', () => neighbors()[0]?.click());
+    next.addEventListener('click', () => neighbors()[1]?.click());
+    carousel.append(controls);
+    sync();
+    selectionObserver = new MutationObserver(sync);
+    selectionObserver.observe(dots, { attributes: true, subtree: true, attributeFilter: ['aria-current'] });
+  }).observe(results, { childList: true });
+})();
+
+// Attach universal touch pinch-zoom & pan to Marketplace's dynamically created .photo-dialog
+(() => {
+  if (!window.CirkularTouchZoom) return;
+  const bound = new WeakMap();
+
+  function wireDialog(dlg) {
+    if (!dlg || bound.has(dlg)) return;
+    const ctrl = window.CirkularTouchZoom.attach(
+      dlg,
+      () => dlg.querySelector(':scope > img') || dlg.querySelector('img'),
+      { maxScale: 5, doubleTapScale: 2.5 }
+    );
+    bound.set(dlg, ctrl);
+
+    dlg.addEventListener('close', () => ctrl.reset(false));
+    dlg.addEventListener('click', (e) => {
+      if (e.target === dlg && (ctrl.isZoomed() || ctrl.recentlyInteracted())) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      }
+    }, true);
+
+    const imgObserver = new MutationObserver(() => {
+      ctrl.reset(false);
+    });
+    imgObserver.observe(dlg, { subtree: true, attributes: true, attributeFilter: ['src'] });
+  }
+
+  document.querySelectorAll('.photo-dialog').forEach(wireDialog);
+  new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      for (const node of m.addedNodes) {
+        if (!(node instanceof Element)) continue;
+        if (node.matches('.photo-dialog')) wireDialog(node);
+        else node.querySelectorAll?.('.photo-dialog').forEach(wireDialog);
+      }
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
+</body>
+</html>

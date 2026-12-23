@@ -267,7 +267,7 @@ async function queryArchiveLane(query, sourceKind, { rows = 48, maxPage = 25, so
     `https://archive.org/advancedsearch.php?q=${encodeURIComponent(query)}` +
     `&fl[]=identifier&fl[]=title&fl[]=subject&fl[]=description&fl[]=creator&fl[]=date` +
     `&rows=${rows}&page=${page}&sort[]=${encodeURIComponent(sort)}&output=json`;
-  const cacheUrl = `https://cirkular.internal/ia-tv-lane/v2/${encodeURIComponent(`${sourceKind}|${sort}|${page}|${query.slice(0, 80)}`)}`;
+  const cacheUrl = `https://cirkular.internal/ia-tv-lane/v3/${encodeURIComponent(`${sourceKind}|${sort}|${page}|${query.slice(0, 80)}`)}`;
   const cache = typeof caches !== "undefined" ? caches.default : null;
   if (cache) {
     try {
@@ -291,6 +291,15 @@ async function queryArchiveLane(query, sourceKind, { rows = 48, maxPage = 25, so
   return parsed;
 }
 
+const TITLE_EMOJI = /\p{RGI_Emoji}|[#*0-9]\u20E3|[[\p{Emoji}&&\p{Extended_Pictographic}]--[©®™]]/v;
+const titleGraphemes = new Intl.Segmenter();
+
+function normalizeArchiveTitle(title) {
+  return Array.from(titleGraphemes.segment(String(title)), ({ segment }) =>
+    TITLE_EMOJI.test(segment) ? "" : segment
+  ).join("").replace(/\s+/g, " ").trim().toUpperCase().slice(0, 42);
+}
+
 function parseArchiveDocs(docs, sourceKind) {
   const flatten = (val) => (Array.isArray(val) ? val.join(" ") : String(val || ""));
   return (docs || [])
@@ -301,14 +310,15 @@ function parseArchiveDocs(docs, sourceKind) {
     })
     .map((d) => ({
       id: d.identifier,
-      title: String(d.title).replace(/\s+/g, " ").trim().toUpperCase().slice(0, 42),
+      title: normalizeArchiveTitle(d.title),
       sourceTitle: String(d.title),
       subjects: Array.isArray(d.subject) ? d.subject.join("; ") : flatten(d.subject),
       creator: flatten(d.creator),
       date: String(d.date || ""),
       description: flatten(d.description).replace(/<[^>]+>|https?:\/\/\S+/gi, " ").replace(/\s+/g, " ").trim().slice(0, 1800),
       sourceKind
-    }));
+    }))
+    .filter((item) => item.title);
 }
 
 export async function onRequestGet({ request }) {

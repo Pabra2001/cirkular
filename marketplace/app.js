@@ -443,6 +443,45 @@ function listingName(item) {
   return (title || item.title).split(/\s+/).slice(0, 7).join(' ').replace(/[\s(\[,:;–—-]+$/, '');
 }
 
+function listingPhotoForDisplay(src, size) {
+  const ebaySize = /^(https:\/\/i\.ebayimg\.com\/images\/g\/[^/?#]+\/)s-l\d+(\.(?:jpe?g|png|webp)(?:[?#].*)?)$/i;
+  const poshmarkSize = /^(https:\/\/di2ponv0v5otw\.cloudfront\.net\/posts\/\d{4}\/\d{2}\/\d{2}\/[a-f0-9]{24}\/)[sm]_/i;
+  return src?.replace(ebaySize, (_url, folder, suffix) => `${folder}s-l${size}${suffix}`)
+    .replace(poshmarkSize, '$1l_');
+}
+
+function listingPhotoAttributes(src) {
+  const display = listingPhotoForDisplay(src, 960);
+  const fallback = display !== src ? ` data-photo-fallback="${safeUrl(src)}"` : '';
+  return `src="${safeUrl(display)}"${fallback}`;
+}
+
+function useListingPhotoFallback(image) {
+  const fallback = image.dataset.photoFallback;
+  if (!fallback || image.src === fallback) return false;
+  delete image.dataset.photoFallback;
+  image.src = fallback;
+  return true;
+}
+
+function showListingPhoto(image, src, size = 960) {
+  const display = listingPhotoForDisplay(src, size);
+  if (!display || image.src === display) return;
+  const alreadyVisible = image.naturalWidth > 0;
+  if (display !== src) image.dataset.photoFallback = src;
+  else delete image.dataset.photoFallback;
+  image.src = display;
+  if (!alreadyVisible || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  image.decode().then(() => {
+    if (image.src !== display || !image.isConnected || document.hidden) return;
+    image.getAnimations().find(animation => animation.id === 'listing-photo')?.cancel();
+    const arrival = image.animate([{ opacity: .62 }, { opacity: 1 }], {
+      duration: 280, easing: 'cubic-bezier(.22, 1, .36, 1)',
+    });
+    arrival.id = 'listing-photo';
+  }, () => {});
+}
+
 const photoExpandButton = `<button type="button" class="photo-expand photo-open" aria-label="Expand listing photo"></button>`;
 const photoThumbnails = `<div class="result-thumbs" role="group" aria-label="Listing photos" hidden></div>`;
 const photoDialog = `<dialog class="photo-dialog" aria-label="Full listing photo">
@@ -458,10 +497,11 @@ function installPhotoViewer() {
   const filmstrip = dialog.querySelector('.result-thumbs');
   let sourcePhoto;
   let sourceStrip;
+  fullPhoto.addEventListener('error', () => useListingPhotoFallback(fullPhoto));
 
   function syncFilmstrip() {
     if (!dialog.open) return;
-    if (fullPhoto.src !== sourcePhoto.src) fullPhoto.src = sourcePhoto.src;
+    showListingPhoto(fullPhoto, sourcePhoto.dataset.photoFallback || sourcePhoto.src, 1600);
     fullPhoto.alt = sourcePhoto.alt;
     filmstrip.hidden = sourceStrip.hidden || !sourceStrip.querySelector('button');
   }
@@ -507,7 +547,11 @@ function installPhotoViewer() {
       }
     };
     photo.addEventListener('load', syncArrowContrast);
-    photo.addEventListener('error', syncArrowContrast);
+    photo.addEventListener('error', () => {
+      useListingPhotoFallback(photo);
+      syncArrowContrast();
+    });
+    if (photo.complete && !photo.naturalWidth) useListingPhotoFallback(photo);
     if (photo.complete) syncArrowContrast();
     button.addEventListener('click', event => {
       sourcePhoto = photo;
@@ -543,7 +587,7 @@ const listingConditions = new Map([
 function renderListing(item) {
   const materials = [...new Set([...(item.materials?.natural ?? []), ...(item.materials?.synthetic ?? [])])];
   return `<article class="product-detail">
-    <figure class="product-photo"><img src="${safeUrl(item.image)}" alt="${escapeText(item.title)}">${photoExpandButton}</figure>
+    <figure class="product-photo"><img ${listingPhotoAttributes(item.image)} alt="${escapeText(item.title)}">${photoExpandButton}</figure>
     <div class="product-copy">
       <p class="product-brand">${escapeText(item.brand)}</p>
       <div class="product-heading">
@@ -658,7 +702,7 @@ function showListingPhotos(card, item, images) {
     const identity = listingPhotoId(url);
     if (!unique.has(identity)) unique.set(identity, url);
   }
-  if (unique.size > 1 && photo.complete && !photo.naturalWidth) {
+  if (unique.size > 1 && photo.complete && !photo.naturalWidth && !useListingPhotoFallback(photo)) {
     unique.delete(listingPhotoId(photo.src));
     photo.src = unique.values().next().value;
   }
@@ -673,7 +717,7 @@ function showListingPhotos(card, item, images) {
     strip.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
     button.setAttribute('aria-pressed', 'true');
     const src = unique.get(button.dataset.photoId);
-    if (src && photo.src !== src) photo.src = src;
+    showListingPhoto(photo, src);
   };
   results.querySelector('.photo-dialog').dispatchEvent(new CustomEvent('listingphotosready', {detail: strip}));
 }
@@ -756,7 +800,7 @@ function renderResults(query, byPhoto) {
     <div class="result-track" aria-label="Matching listings">${products.map(item =>
       `<article class="result-card">
         <div class="result-media">
-          <img class="result-photo" src="${safeUrl(item.image)}" alt="${escapeText(listingName(item))}">
+          <img class="result-photo" ${listingPhotoAttributes(item.image)} alt="${escapeText(listingName(item))}">
           ${photoExpandButton}
         </div>
         <div class="result-copy">
@@ -779,7 +823,6 @@ function renderResults(query, byPhoto) {
   const start = Math.max(0, products.findIndex(item => item.id === lastViewedListing));
   let active = -1;
 
-  let frame;
   const position = index => index * track.getBoundingClientRect().width;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -787,21 +830,8 @@ function renderResults(query, byPhoto) {
     if (index === active) return;
     active = index;
     dots.forEach((dot, i) => dot.setAttribute('aria-current', String(i === index)));
+    track.scrollTo({ left: position(index), behavior: animate && !reducedMotion.matches ? 'smooth' : 'instant' });
     loadPhotos(cards[index], products[index]);
-    cancelAnimationFrame(frame);
-    if (!animate || reducedMotion.matches) {
-      track.scrollLeft = position(index);
-      return;
-    }
-    const from = track.scrollLeft;
-    const started = performance.now();
-    function slide(now) {
-      if (!track.isConnected) return;
-      const progress = Math.min(1, (now - started) / 180);
-      track.scrollLeft = from + (position(index) - from) * (1 - (1 - progress) ** 3);
-      if (progress < 1) frame = requestAnimationFrame(slide);
-    }
-    frame = requestAnimationFrame(slide);
   }
 
   dots.forEach((dot, index) => dot.addEventListener('click', () => goTo(index)));
@@ -812,13 +842,11 @@ function renderResults(query, byPhoto) {
   if (cards.length > 1) {
     installListingGestures(track, dialog, direction => goTo(Math.max(0, Math.min(cards.length - 1, active + direction))));
     const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      track.scrollLeft = position(active);
+      track.scrollTo({ left: position(active), behavior: 'instant' });
     });
     observer.observe(track);
     listingGestures.signal.addEventListener('abort', () => {
       observer.disconnect();
-      cancelAnimationFrame(frame);
     }, {once: true});
   }
   goTo(start, false);
@@ -878,7 +906,7 @@ function changeResults(update, direction) {
     delete marketplace.dataset.searchStart;
     update();
     if (!reduceNavigationMotion.matches) {
-      const options = {duration: 240, easing: 'cubic-bezier(.22,.8,.25,1)'};
+      const options = {duration: 420, easing: 'cubic-bezier(.22, 1, .36, 1)'};
       marketHeader.animate([
         {transform: `translateY(${start - marketHeader.getBoundingClientRect().top}px)`},
         {transform: 'translateY(0)'},
@@ -910,7 +938,7 @@ function changeResults(update, direction) {
     results.animate([
       {clipPath: backwards ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)'},
       {clipPath: 'inset(0)'},
-    ], {duration: 160, easing: 'cubic-bezier(.22,.8,.25,1)'});
+    ], {duration: 280, easing: 'cubic-bezier(.22, 1, .36, 1)'});
   }
 }
 

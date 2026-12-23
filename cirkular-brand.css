@@ -2,4 +2,13 @@
 :root {
   --cirkular-green-rgb: 172 255 7;
   --cirkular-green: rgb(var(--cirkular-green-rgb));
+  --ck-motion-ease: cubic-bezier(.22, 1, .36, 1);
+  --ck-motion-slide: 420ms;
+  --ck-motion-swap: 280ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ck-motion-slide: 0ms;
+    --ck-motion-swap: 0ms;
+  }
 }

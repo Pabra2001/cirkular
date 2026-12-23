@@ -1219,10 +1219,22 @@
         });
       }
 
+      let stationArrival;
+
       function updateStationHud() {
         const info = stationMeta.get(station || stations[0]) || STATION_LIST[0];
         if (stationLabelEl) {
-          stationLabelEl.textContent = `${info.name} · ${info.city}`;
+          const label = `${info.name} · ${info.city}`;
+          if (stationLabelEl.textContent !== label) {
+            stationLabelEl.textContent = label;
+            if (!document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+              stationArrival?.cancel();
+              stationArrival = stationLabelEl.animate([
+                { opacity: .5, transform: "translateY(5px)" },
+                { opacity: 1, transform: "translateY(0)" },
+              ], { duration: 280, easing: "cubic-bezier(.22, 1, .36, 1)" });
+            }
+          }
           stationLabelEl.href = info.url || "https://www.nts.live/";
         }
         if (stationShowEl) {
